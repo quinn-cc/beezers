@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Endpoint } from './network.js'
+export type AccountEndpoint = { url: string; auth?: string }
 
-export function gameHeaders(endpoint: Endpoint): Record<string, string> {
+export function gameHeaders(endpoint: AccountEndpoint): Record<string, string> {
   return { 'X-Beezers-Native': '1', ...(endpoint.auth ? { Authorization: 'Bearer ' + endpoint.auth } : {}) }
 }
 
@@ -10,7 +10,7 @@ export function gameHeaders(endpoint: Endpoint): Record<string, string> {
 export async function signIn(
   req: IncomingMessage,
   res: ServerResponse,
-  endpoint: Endpoint,
+  endpoint: AccountEndpoint,
   host: string,
   nonce: string,
 ) {
@@ -45,6 +45,9 @@ export async function signIn(
       chunks.push(chunk)
     }
     if (base !== endpoint.url) return fail('The game server changed. Sign in again.')
+    // A focus refresh can finish after a login or logout. A response
+    // belonging to the old session must never clear a newer credential.
+    const prior = endpoint.auth
     const response = await fetch(base + path, {
       method: req.method,
       headers: { ...gameHeaders(endpoint), 'Content-Type': 'application/json', 'X-Beezers': 'account' },
@@ -54,9 +57,14 @@ export async function signIn(
     })
     const result = (await response.json()) as Record<string, unknown>
     if (base !== endpoint.url) return fail('The game server changed. Sign in again.')
-    if (response.ok) {
-      if (result.player === null || path.endsWith('/logout')) delete endpoint.auth
-      if (typeof result.token === 'string' && /^[\w-]{43}$/.test(result.token)) endpoint.auth = result.token
+    if (response.ok && endpoint.auth === prior) {
+      if ((get && result.player === null) || path.endsWith('/logout')) delete endpoint.auth
+      else if (
+        /\/(?:login|reset|verify)$/.test(path) &&
+        typeof result.token === 'string' &&
+        /^[\w-]{43}$/.test(result.token)
+      )
+        endpoint.auth = result.token
     }
     delete result.token
     res.writeHead(response.status).end(JSON.stringify(result))

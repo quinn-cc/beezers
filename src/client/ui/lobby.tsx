@@ -1,7 +1,14 @@
+import {
+  nameClaimed,
+  membershipEnded,
+  sessionEnded,
+  registeredName,
+  groupRequired,
+} from '../../shared/community.js'
 import { useInviteAddress } from './lan.js'
 import type { WaitingRoom } from '../../shared/types.js'
 import { ReadyRoom } from './ready.js'
-import { AccountProvider, AccountForm, useAccount } from './account.js'
+import { AccountProvider, AccountForm, useAccount, nativeMenu } from './account.js'
 import { Popup } from './common.js'
 import { GarageMenu, Home, type MenuProps, type Screen } from './home.js'
 import { ControlsHelp, PilotForm, Settings } from './options.js'
@@ -16,6 +23,7 @@ export type LobbyProps = MenuProps & {
   gpu: Adapter
   sound: Sound
   pending: boolean
+  disconnected?: boolean
   waiting?: WaitingRoom
   error: string
   cancel: () => void
@@ -35,6 +43,14 @@ function Content(input: LobbyProps) {
   const props = player ? { ...input, prefs: { ...input.prefs, name: player.name } } : input
   const { screen, prefs, update, show, sound, gpu, pending, error, cancel, reload } = props
   const close = () => show('home')
+  const reserved = error === registeredName || error === nameClaimed
+  const restricted = error === groupRequired || error === membershipEnded
+  const needsAccount = reserved || restricted || error === sessionEnded
+  const disconnected = !!input.disconnected && !!error
+  const recover = (next: Screen) => {
+    cancel()
+    show(next)
+  }
   if (input.waiting) return <ReadyRoom catalog={props.catalog} waiting={input.waiting} close={cancel} />
   return (
     <>
@@ -55,23 +71,47 @@ function Content(input: LobbyProps) {
       {screen === 'rooms' && <Rooms {...props} close={close} />}
       {screen === 'guide' && <Guide {...props} close={close} />}
       {(pending || error) && (
-        <section class="scrim">
-          <div class="popup">
-            <div class="pop-body stack">
-              <h2>{pending ? 'Joining arena' : 'Unable to join'}</h2>
-              {pending && <div class="loader" />}
-              {error && <p>{error}</p>}
-              {error && (
+        <Popup
+          title={pending ? 'Joining arena' : disconnected ? 'Disconnected' : 'Unable to join'}
+          close={cancel}
+        >
+          <div class="stack">
+            {pending && <div class="loader" />}
+            {error && <p>{error}</p>}
+            {needsAccount ? (
+              <>
+                {!player && account?.secure && (
+                  <button class="primary" onClick={() => recover('account')}>
+                    Sign in to play
+                  </button>
+                )}
+                {reserved && (
+                  <button class="secondary" onClick={() => recover('pilot')}>
+                    Change pilot name
+                  </button>
+                )}
+                {restricted && player && nativeMenu() && (
+                  <p>Ask the host to check your access before rejoining.</p>
+                )}
+                {restricted && player && !nativeMenu() && (
+                  <a class="secondary" href="/community/#groups">
+                    View group invitations
+                  </a>
+                )}
+              </>
+            ) : (
+              error &&
+              !disconnected && (
                 <button class="primary" onClick={reload}>
                   Reload game
                 </button>
-              )}
-              <button class="secondary" onClick={cancel}>
-                {pending ? 'Cancel' : 'Back'}
-              </button>
-            </div>
+              )
+            )}
+            <button class={disconnected ? 'primary' : 'secondary'} onClick={cancel}>
+              {pending ? 'Cancel' : disconnected ? 'Main menu' : 'Back'}
+            </button>
           </div>
-        </section>
+        </Popup>
       )}
     </>
   )

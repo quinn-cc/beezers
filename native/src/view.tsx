@@ -22,7 +22,8 @@ const root = document.getElementById('ui')!
 mountSelectMenus()
 let app: Extract<ToView, { type: 'hello' }>
 let sound: NativeMixer
-let pending = false,
+let disconnected = false,
+  pending = false,
   error = '',
   screen: Screen = 'home'
 let session: MatchView | undefined
@@ -49,6 +50,7 @@ function show(next: Screen) {
 }
 function cancel() {
   if (pending) tell({ type: 'cancel' })
+  disconnected = false
   pending = false
   waiting = undefined
   error = ''
@@ -170,6 +172,7 @@ function refresh() {
           switchServer={switchServer}
           sound={sound}
           pending={pending}
+          disconnected={disconnected}
           waiting={waiting}
           error={error}
           screen={screen}
@@ -276,6 +279,7 @@ window.onNativePacket = (msg) => {
       refresh()
       break
     case 'lobby':
+      disconnected = !!session && !!msg.error
       waiting = undefined
       session = undefined
       pending = false

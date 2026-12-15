@@ -1,3 +1,9 @@
+export const nameClaimed = 'This name is now registered. Sign in or choose another name.'
+export const membershipEnded = 'This host now requires group membership.'
+export const sessionEnded = 'Your sign-in ended. Sign in again to resume play.'
+export const registeredName = 'That name is registered. Sign in or choose another pilot name.'
+export const groupRequired = 'Only members of this host’s player groups can join.'
+
 export type PlayerAccount = { name: string }
 export interface AccountState {
   enabled: boolean

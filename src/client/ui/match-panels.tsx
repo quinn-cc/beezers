@@ -13,6 +13,8 @@ import {
   Settings as Cog,
   Trophy,
 } from 'lucide-preact'
+import { membershipEnded } from '../../shared/community.js'
+import { nativeMenu } from './account.js'
 import { goalLabel, individual, modeInfo, paletteFor } from '../../shared/types.js'
 import { standings } from '../../shared/vision.js'
 import { invite } from '../profile.js'
@@ -241,6 +243,11 @@ export function MatchPanels(props: MatchProps) {
       <Popup title="Disconnected" close={props.leave}>
         <div class="stack">
           <p>{s.error}</p>
+          {s.error === membershipEnded && !nativeMenu() && (
+            <a class="secondary" href="/community/#groups">
+              View group invitations
+            </a>
+          )}
           <button class="primary" onClick={props.leave}>
             Main menu
           </button>

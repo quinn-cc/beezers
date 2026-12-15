@@ -57,6 +57,8 @@ const signin = z.strictObject({
   password: z.string().min(1).max(128),
 })
 const checkCode = (key: string, value: string) => createHmac('sha256', key).update(value).digest('hex')
+const latestChallenge =
+  'SELECT hash, created FROM challenges WHERE email=? AND kind=? ORDER BY created DESC LIMIT 1'
 const reserved = /^(?:server|admin|moderator|owner|everyone|console|beezers|system)$/i
 
 export class Accounts {
@@ -150,11 +152,7 @@ export class Accounts {
   ): Promise<CodeRequest> {
     if (!this.mail) throw new Problem('The server owner needs to set up email delivery first.', 503)
     const now = this.now()
-    const previous = this.db.one<Challenge>(
-      'SELECT * FROM challenges WHERE email=? AND kind=? ORDER BY created DESC LIMIT 1',
-      address,
-      kind,
-    )
+    const previous = this.db.one<Pick<Challenge, 'hash' | 'created'>>(latestChallenge, address, kind)
     if (previous && now - previous.created < minute)
       throw new Problem('Wait a minute before requesting another code.', 429)
     const exists = !!this.db.one('SELECT id FROM accounts WHERE email=?', address)
@@ -162,7 +160,10 @@ export class Accounts {
     const deliver = kind === 'register' ? !exists : exists
     const codeDigest = deliver ? checkCode(key, pin) : secret()
     this.db.atomic(() => {
-      this.db.run('DELETE FROM challenges WHERE expires<=? OR (email=? AND kind=?)', now, address, kind)
+      // Leave a delivered challenge usable while the SMTP request is in flight.
+      // On failure, only the new hash is withdrawn. A successful verification
+      // consumes every outstanding challenge for the address.
+      this.db.run('DELETE FROM challenges WHERE expires<=?', now)
       this.db.run(
         'INSERT INTO challenges(hash,kind,email,name,salt,password,code,created,expires) VALUES(?,?,?,?,?,?,?,?,?)',
         digest(key),
@@ -193,7 +194,23 @@ export class Accounts {
       this.db.run('DELETE FROM challenges WHERE hash=?', digest(key))
       throw new Problem('Could not deliver a code. Try again later.', 503)
     }
-    return { challenge: key, validFor: challengeLife / 1000, resendIn: 60 }
+    const active = this.db.atomic(() => {
+      const elapsed = Math.max(0, this.now() - now)
+      const latest = this.db.one<Pick<Challenge, 'hash'>>(latestChallenge, address, kind)
+      if (elapsed >= challengeLife || latest?.hash !== digest(key)) {
+        this.db.run('DELETE FROM challenges WHERE hash=?', digest(key))
+        return null
+      }
+      this.db.run('DELETE FROM challenges WHERE email=? AND kind=? AND hash<>?', address, kind, latest.hash)
+      return {
+        challenge: key,
+        validFor: Math.floor((challengeLife - elapsed) / 1000),
+        resendIn: Math.max(0, Math.ceil((minute - elapsed) / 1000)),
+      }
+    })
+    if (!active)
+      throw new Problem('This verification request has ended. Check your account or request a new code.', 409)
+    return active
   }
   async request(input: unknown, ip: string, kind: Challenge['kind']) {
     const data = kind === 'register' ? { ...join.parse(input), kind } : { ...beginReset.parse(input), kind }

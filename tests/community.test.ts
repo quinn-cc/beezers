@@ -304,3 +304,50 @@ test('only a trusted proxy serving the configured HTTPS origin can create produc
   assert.equal(await check(site.base, 'unrelated.example.test'), false)
   assert.equal(await check(site.base, 'play.example.test', 'http'), false)
 })
+test('a failed replacement message keeps the original code usable only until a new one is delivered', async (t) => {
+  let now = 0,
+    code = '',
+    fail = false
+  const portal = new Portal({
+    database: ':memory:',
+    now: () => now,
+    delivery: {
+      kind: 'smtp',
+      async send(_address, _subject, text) {
+        now += 2500
+        if (fail) throw Error('Service unavailable')
+        code = text.match(/\b[0-9]{8}\b/)?.[0] ?? ''
+      },
+    },
+  })
+  t.after(() => portal.close())
+  const auth = portal.accounts,
+    ip = '127.0.0.1'
+  const first = await auth.request({ name: 'Rowan', email: 'rowan@example.test', password }, ip, 'register')
+  assert.equal(first.validFor, 597)
+  const original = code
+  now += 60000
+  fail = true
+  await assert.rejects(auth.resend({ challenge: first.challenge }, ip), /deliver/)
+  const stillActive = await auth.finish(
+    { challenge: first.challenge, code: original },
+    ip,
+    'register',
+    'native',
+  )
+  assert.equal(stillActive.player.name, 'Rowan')
+  fail = false
+  const reset = await auth.request({ email: 'rowan@example.test' }, ip, 'reset')
+  const pin = code
+  now += 60000
+  const replacement = await auth.resend({ challenge: reset.challenge }, ip)
+  await assert.rejects(
+    auth.finish({ challenge: reset.challenge, code: pin, password }, ip, 'reset', 'web'),
+    /expired/,
+  )
+  assert.equal(
+    (await auth.finish({ challenge: replacement.challenge, code, password }, ip, 'reset', 'web')).player.name,
+    'Rowan',
+  )
+  assert.equal(auth.describe(stillActive.token, 'native'), undefined)
+})

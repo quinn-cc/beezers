@@ -31,23 +31,51 @@ export async function request<T>(action: string, body?: unknown): Promise<T> {
   if (!response.ok) throw Error(value.error || 'The server could not complete that request.')
   return value as T
 }
+// Survives closing a dialog, but stays in the current server's in-memory
+// provider. Passwords, verification digits and session tokens never live here.
+interface Verification {
+  mode: 'verify' | 'reset'
+  challenge: string
+  email: string
+  resendAt: number
+  expiresAt: number
+}
 interface Access {
   account: AccountState | null
+  pending?: Verification
+  remember: (value?: Verification) => void
   setPlayer: (player: PlayerAccount | null) => void
   refresh: () => void
 }
-const context = createContext<Access>({ account: null, setPlayer: () => {}, refresh: () => {} })
+const context = createContext<Access>({
+  account: null,
+  setPlayer: () => {},
+  refresh: () => {},
+  remember: () => {},
+})
 export const useAccount = () => useContext(context)
 const offline = { enabled: false, secure: false, player: null, delivery: 'off' } as const
 export function AccountProvider({ children }: { children: ComponentChildren }) {
   const [account, set] = useState<AccountState | null>(null)
+  const [pending, setPending] = useState<Verification>()
   const generation = useRef(0)
+  useEffect(() => {
+    if (!pending) return
+    const expiry = window.setTimeout(
+      () => setPending((current) => (current === pending ? undefined : current)),
+      Math.max(0, pending.expiresAt - Date.now()),
+    )
+    return () => clearTimeout(expiry)
+  }, [pending])
   const refresh = useCallback(() => {
     if (practiceSite()) return set(offline)
     const current = ++generation.current
     void request<AccountState>('account/session')
       .then((value) => {
-        if (generation.current === current) set(value)
+        if (generation.current === current) {
+          if (value.player) setPending(undefined)
+          set(value)
+        }
       })
       .catch(() => {
         if (generation.current === current) set(offline)
@@ -62,9 +90,12 @@ export function AccountProvider({ children }: { children: ComponentChildren }) {
     <context.Provider
       value={{
         account,
+        pending,
+        remember: setPending,
         refresh,
         setPlayer: (player) => {
           generation.current++
+          setPending(undefined)
           set((v) => ({ ...(v ?? offline), player }))
         },
       }}
@@ -73,7 +104,8 @@ export function AccountProvider({ children }: { children: ComponentChildren }) {
     </context.Provider>
   )
 }
-type Action = 'register' | 'login' | 'forgot' | 'verify' | 'reset'
+type Method = 'register' | 'login' | 'forgot'
+type Action = Method | Verification['mode']
 const labels: Record<Action, string> = {
   register: 'Create account',
   login: 'Sign in',
@@ -90,30 +122,37 @@ export function AccountForm({
   initialName?: string
   start?: 'login' | 'register'
 }) {
-  const { account, setPlayer, refresh } = useAccount()
-  const [mode, change] = useState<Action>(start)
+  const { account, setPlayer, refresh, pending, remember } = useAccount()
+  const [method, change] = useState<Method>(
+    pending ? (pending.mode === 'verify' ? 'register' : 'forgot') : start,
+  )
+  const mode = pending?.mode ?? method
   const [name, setName] = useState(initialName)
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(pending?.email ?? '')
   const [password, setPassword] = useState('')
   const [login, setLogin] = useState('')
   const [code, setCode] = useState('')
-  const [challenge, setChallenge] = useState('')
+  const challenge = pending?.challenge
   const [busy, working] = useState(false)
   const [error, report] = useState('')
-  const [until, wait] = useState(0)
+  const until = pending?.resendAt ?? 0
   const [time, tick] = useState(Date.now())
   const confirm = mode === 'verify' || mode === 'reset'
   useEffect(() => {
     if (!until) return
-    const timer = setInterval(() => tick(Date.now()), 1000)
+    const timer = setInterval(() => {
+      const now = Date.now()
+      tick(now)
+      if (now >= until) clearInterval(timer)
+    }, 1000)
     return () => clearInterval(timer)
   }, [until])
-  function switchTo(next: Action) {
+  function switchTo(next: Method) {
     report('')
     change(next)
     setCode('')
     setPassword('')
-    wait(0)
+    remember()
   }
   async function perform(resend = false) {
     if (busy || !account) return
@@ -128,12 +167,17 @@ export function AccountForm({
           'account/' + (resend ? 'resend' : mode),
           resend ? { challenge } : mode === 'register' ? { email, name, password } : { email },
         )
-        setChallenge(details.challenge)
+        const now = Date.now()
+        remember({
+          challenge: details.challenge,
+          email: pending?.email ?? email,
+          mode: mode === 'forgot' || mode === 'reset' ? 'reset' : 'verify',
+          resendAt: now + details.resendIn * 1000,
+          expiresAt: now + details.validFor * 1000,
+        })
         setPassword('')
         setCode('')
-        change(mode === 'forgot' || mode === 'reset' ? 'reset' : 'verify')
-        tick(Date.now())
-        wait(Date.now() + details.resendIn * 1000)
+        tick(now)
         return
       }
       const data = await request<AccountResult>(
@@ -150,7 +194,6 @@ export function AccountForm({
       setName('')
       setLogin('')
       setEmail('')
-      setChallenge('')
       switchTo('login')
       done?.()
     } catch (error) {
@@ -224,7 +267,7 @@ export function AccountForm({
           <Mail />
           <div>
             <strong>Check your email</strong>
-            <p>Look for an eight-digit code at {email}. It expires in 10 minutes.</p>
+            <p>Look for an eight-digit code at {pending?.email}. It expires in 10 minutes.</p>
           </div>
         </div>
       )}

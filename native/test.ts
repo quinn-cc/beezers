@@ -1,3 +1,4 @@
+import { sharedAdminRoom } from './lobby-fixture.js'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -165,6 +166,62 @@ try {
     assert.ok(moved > 440 && returned < moved * 0.8, 'Wheel must scroll and restore ' + before)
   }
   const profile = join(temp, 'Beezers/profile.json')
+  const password = 'beezerssamplepassword'
+  let revoke: (() => Promise<void>) | undefined
+  async function reserveName() {
+    await until(() => !!log('LOBBY'), 'account menu')
+    await delay(800)
+    await capture('account-start')
+    await click(885, 43)
+    await capture('account-login')
+    await click(418, 556)
+    await capture('account-register')
+    await click(445, 266)
+    input(
+      'down:Control_L',
+      'a',
+      'up:Control_L',
+      ...'raven',
+      'Tab',
+      ...'raven',
+      'down:Shift_L',
+      '2',
+      'up:Shift_L',
+      ...'example',
+      'period',
+      ...'test',
+      'Tab',
+      ...password,
+      'Return',
+    )
+    await delay(1170)
+    await capture('account-code')
+    input('Escape')
+    await delay(500)
+    await click(885, 43)
+    await capture('account-resume')
+    assert.match(pin, /^\d{8}$/)
+    await click(511, 380)
+    input(...pin, 'Return')
+    await delay(980)
+    await capture('account-verified')
+    await click(886, 40)
+    await capture('account-current')
+    assert.equal(host.community?.accounts.find('raven')?.name, 'raven')
+    const session = () =>
+      host.community!.accounts.db.one<{ hash: string }>("SELECT hash FROM sessions WHERE client='native'")
+        ?.hash
+    const original = session()
+    assert.ok(original)
+    await click(625, 431)
+    await until(() => !session(), 'native sign out')
+    await click(885, 43)
+    await click(477, 348)
+    input(...'raven', 'Tab', ...password, 'Return')
+    await delay(925)
+    await capture('account-relogin')
+    await until(() => !!session() && original !== session(), 'new native session')
+  }
   if (!browser && env.DRIVE) {
     await until(() => !!log('LOBBY'), 'terrain menu')
     await delay(650)
@@ -174,7 +231,12 @@ try {
     await click(917, 606)
   } else if (browser && env.LOBBY) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-    p.setDefaultTimeout(7200)
+    if (env.ACCOUNT === '1') {
+      assert.ok(!originalHost, 'The signed-in lobby check uses one account service')
+      await reserveName()
+      revoke = await sharedAdminRoom(browser, p, url, () => pin, password)
+    }
+    p.setDefaultTimeout(12500)
     const press = (name: string) => p.getByRole('button', { name, exact: true }).click()
     await p.goto(url, { waitUntil: 'networkidle' })
     await press('Multiplayer')
@@ -209,7 +271,10 @@ try {
     await capture('listed')
     await click(946, 416)
     await capture('waiting')
-    await p.getByText('Ember', { exact: false }).first().waitFor()
+    await p
+      .getByText(revoke ? 'raven' : 'Ember', { exact: false })
+      .first()
+      .waitFor()
     await click(756, 509)
     input(...'hello')
     await delay(380)
@@ -224,55 +289,7 @@ try {
     await press('Start match')
     await p.getByRole('button', { name: 'Match menu' }).waitFor()
   } else if (!browser && env.ACCOUNT === '1') {
-    await until(() => !!log('LOBBY'), 'account menu')
-    await delay(800)
-    await capture('account-start')
-    await click(885, 43)
-    await capture('account-login')
-    await click(418, 556)
-    await capture('account-register')
-    const password = 'beezerssamplepassword'
-    await click(445, 266)
-    input(
-      'down:Control_L',
-      'a',
-      'up:Control_L',
-      ...'raven',
-      'Tab',
-      ...'raven',
-      'down:Shift_L',
-      '2',
-      'up:Shift_L',
-      ...'example',
-      'period',
-      ...'test',
-      'Tab',
-      ...password,
-      'Return',
-    )
-    await delay(1170)
-    await capture('account-code')
-    assert.match(pin, /^\d{8}$/)
-    await click(511, 380)
-    input(...pin, 'Return')
-    await delay(980)
-    await capture('account-verified')
-    await click(886, 40)
-    await capture('account-current')
-    assert.equal(host.community?.accounts.find('raven')?.name, 'raven')
-    const session = () =>
-      host.community!.accounts.db.one<{ hash: string }>("SELECT hash FROM sessions WHERE client='native'")
-        ?.hash
-    const original = session()
-    assert.ok(original)
-    await click(625, 431)
-    await until(() => !session(), 'native sign out')
-    await click(885, 43)
-    await click(477, 348)
-    input(...'raven', 'Tab', ...password, 'Return')
-    await delay(925)
-    await capture('account-relogin')
-    await until(() => !!session() && original !== session(), 'new native session')
+    await reserveName()
     await click(222, 311)
   } else if (!browser) {
     await until(() => !!log('LOBBY'), 'intro screen')
@@ -405,6 +422,21 @@ try {
     await until(() => g.frame.stage === 'play', 'both clients in play')
     assert.equal(g.humans.length, 2)
     await capture('lobby-play')
+    if (revoke) {
+      const native = [...room.clients].find((c) => c.name === 'raven')
+      assert.ok(native?.player)
+      assert.equal(room.membersOnly, true)
+      assert.equal(native.creator, false)
+      assert.equal(room.control.rank(native), 'admin')
+      await revoke()
+      await until(() => !room.clients.has(native), 'live group revocation')
+      await until(() => lines.filter((l) => l.startsWith('LOBBY ')).length > 1, 'return to menu')
+      await delay(520)
+      await capture('membership-ended')
+      console.log(
+        'A browser accepted a shared admin group, admitted the verified native member, then revoked access live.',
+      )
+    }
     const done = once(client, 'close')
     client.kill('SIGINT')
     const [exit] = await done

@@ -1,6 +1,13 @@
 import type { Portal } from './community/portal.js'
 import type { Actor } from './community/identity.js'
-import { normalizeCallsign } from '../shared/community.js'
+import {
+  nameClaimed,
+  membershipEnded,
+  sessionEnded,
+  normalizeCallsign,
+  registeredName,
+  groupRequired,
+} from '../shared/community.js'
 import { randomBytes, randomInt } from 'node:crypto'
 import { deflateRawSync } from 'node:zlib'
 import { WebSocket } from 'ws'
@@ -178,11 +185,11 @@ export class Rooms {
       for (const peer of room.clients) {
         if (peer.player && !service.active(peer.player)) {
           peer.groupAdmin = false
-          peer.depart('Your sign-in ended. Sign in again to resume play.')
+          peer.depart(sessionEnded)
           continue
         }
         if (!peer.player && service.accounts.find(peer.name)) {
-          peer.depart('This name is now registered. Sign in or choose another name.')
+          peer.depart(nameClaimed)
           continue
         }
         const grant = host && peer.player ? service.groups.access(host, peer.player.id) : undefined
@@ -192,7 +199,7 @@ export class Rooms {
           room.control.refreshMenu(peer)
         }
         if (room.membersOnly && !peer.creator && !peer.operator && !admin && !grant?.permitted)
-          peer.depart('This host now requires group membership.')
+          peer.depart(membershipEnded)
       }
     }
   }
@@ -222,9 +229,8 @@ export class Rooms {
       throw new Error('The host changed the blueprints. Reload the game to join.')
     const { action, model, team, rules } = request
     const name = c.player?.name ?? request.name
-    if (c.player && !this.community?.active(c.player)) throw Error('Sign in again before joining.')
-    if (!c.player && this.community?.accounts.find(name))
-      throw Error('That name is registered. Sign in or choose another pilot name.')
+    if (c.player && !this.community?.active(c.player)) throw Error(sessionEnded)
+    if (!c.player && this.community?.accounts.find(name)) throw Error(registeredName)
     if (!Object.hasOwn(this.catalog.models, model)) throw new Error('That model is unavailable.')
     let room: Room
     c.name = name
@@ -287,7 +293,7 @@ export class Rooms {
       c.groupAdmin = rights.admin
       if (room.membersOnly && !rights.permitted && !rights.admin && !c.creator && !c.operator) {
         if (!room.clients.size) this.rooms.delete(room.code)
-        throw Error('Only members of this host’s player groups can join.')
+        throw Error(groupRequired)
       }
     }
     if (c.player && [...room.clients].some((peer) => peer.player?.id === c.player?.id))

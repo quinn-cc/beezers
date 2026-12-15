@@ -6,7 +6,7 @@ import { Engine } from './engine.js'
 import { readPrefs, save, type Update } from './profile.js'
 import type { MenuProps, Screen } from './ui/home.js'
 import { Lobby } from './ui/lobby.js'
-import { Session, connect } from './session.js'
+import { Session, JoinDenied, connect } from './session.js'
 import { Hud } from './ui/hud.js'
 import type { JoinRequest, WaitingRoom } from '../shared/types.js'
 import './ui/style.css'
@@ -67,7 +67,7 @@ function App({ engine }: { engine: Engine }) {
     } catch (e) {
       socket?.close()
       if (!ctrl.signal.aborted) {
-        console.error(e)
+        if (!(e instanceof JoinDenied)) console.error(e)
         setError(e instanceof Error ? e.message : 'Could not connect.')
       }
     } finally {

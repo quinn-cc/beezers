@@ -50,6 +50,8 @@ export interface Feed {
   id: number
 }
 
+// Admission refusals are shown in the lobby and can be resolved there.
+export class JoinDenied extends Error {}
 export function connect(
   request: JoinRequest,
   signal: AbortSignal,
@@ -59,12 +61,12 @@ export function connect(
     const socket = arenaSocket()
     socket.binaryType = 'arraybuffer'
     let done = false
-    const fail = (reason: string) => {
+    const fail = (reason: string | JoinDenied) => {
       if (done) return
       done = true
       clearTimeout(timeout)
       socket.close()
-      reject(new Error(reason))
+      reject(typeof reason === 'string' ? new Error(reason) : reason)
     }
     const timeout = setTimeout(() => fail('The server took too long to respond.'), 8500)
     signal.addEventListener('abort', () => fail('Cancelled'), { once: true })
@@ -74,8 +76,8 @@ export function connect(
     socket.onmessage = (e) => {
       const msg = decode(e.data)
       if (done) return
-      if (msg.op === 'error') fail(msg.message)
-      if (msg.op === 'depart') fail(msg.reason)
+      if (msg.op === 'error') fail(new JoinDenied(msg.message))
+      if (msg.op === 'depart') fail(new JoinDenied(msg.reason))
       if (msg.op === 'lobby') {
         clearTimeout(timeout)
         const room: WaitingRoom = {

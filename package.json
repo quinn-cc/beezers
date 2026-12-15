@@ -28,6 +28,7 @@
     "test:ui-latency": "tsx native/ui-latency.ts",
     "native:check": "node native/check-package.mjs",
     "test:vulkan": "tsx native/test.ts",
+    "test:vulkan:groups": "LOBBY=1 ACCOUNT=1 tsx native/test.ts",
     "test:vulkan:menu": "MENU=1 tsx native/test.ts",
     "test:vulkan:cache": "tsx native/menu-cache.ts",
     "test:vulkan:terrain": "tsx native/terrain.ts",

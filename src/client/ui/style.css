@@ -999,10 +999,18 @@ a.download-client {
   .network-tools.with-desktop .online {
     display: none;
   }
-  .download-message small,
-  .download-next,
-  .download-message strong span {
+  .download-next {
     display: none;
+  }
+  /* Keep the same spoken name when the download link gets smaller. */
+  .download-message small,
+  .download-message strong span {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+    width: 1px;
+    height: 1px;
   }
   .download-message strong {
     font-size: 1em;
@@ -1045,6 +1053,11 @@ a.download-client {
     padding: 0 0.42em;
   }
   .download-message {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+    width: 1px;
+    height: 1px;
   }
 }

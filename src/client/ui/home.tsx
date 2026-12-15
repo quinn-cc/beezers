@@ -130,13 +130,7 @@ function Connection() {
           )}
       </div>
       {downloads && !nativeMenu() && (
-        <a
-          href="/downloads/"
-          class="download-client"
-          aria-label="Download Beezers"
-          aria-describedby="desktop-benefits"
-          title="Download the desktop game for smoother play and richer graphics"
-        >
+        <a href="/downloads/" class="download-client" title="Beezers for Windows, macOS and Linux">
           <span class="download-icon">
             <Download size={22} strokeWidth={2.25} />
           </span>

@@ -33,7 +33,7 @@ function link(file, primary) {
   a.href = './' + file.name
   a.download = file.name
   a.title = file.name + ' · SHA-256 ' + file.sha256
-  a.setAttribute('aria-label', 'Download ' + file.title)
+  if (!primary) a.setAttribute('aria-label', 'Download ' + file.title)
   a.prepend(icon('get'))
   return a
 }

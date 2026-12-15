@@ -182,7 +182,9 @@ public final class MainActivity extends ComponentActivity {
             + "requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__painted=true}))}"
             + "if(window.__painted&&time&&time!==window.__time&&!document.querySelector('[role=dialog]')"
             + "&&!document.querySelector('.field-timer .late')) return 'ARENA';"
-            + "return document.body.innerText.slice(-300) })()", value -> {
+            + "return [document.visibilityState,time,window.__time,!!window.__painted,"
+            + "!!pad?.getBoundingClientRect().width,!!document.querySelector('.field-timer .late'),"
+            + "document.body.innerText.slice(-165)].join(' ') })()", value -> {
             if ("\"ARENA\"".equals(value)) Log.i("BeezersTest", "ARENA_READY");
             else if (attempt < 120) {
                 if (attempt % 10 == 0) Log.i("BeezersTest", "Loading " + value);

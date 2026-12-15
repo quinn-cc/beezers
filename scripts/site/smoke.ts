@@ -29,7 +29,7 @@ try {
   await p.goto(base + '/', { waitUntil: 'domcontentloaded' })
   const button = (name: string) => p.getByRole('button', { name, exact: true })
   await button('Quick Play').waitFor()
-  const downloads = p.getByRole('link', { name: 'Download Beezers' })
+  const downloads = p.getByRole('link', { name: /^Download for desktop/ })
   await downloads.waitFor()
   assert.equal(await downloads.getAttribute('href'), '/downloads/')
   assert.match(await downloads.innerText(), /smoother play and richer graphics/)

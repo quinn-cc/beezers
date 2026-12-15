@@ -1,10 +1,45 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
+import { OFFLINE_VIEW_TIMEOUT_MS } from '../src/shared/types.js'
 import { catalog } from './fixture.js'
 import { setup, pilot } from './network-fixture.js'
 
 const create = { ...pilot, action: 'create', lobby: true, rules: { ...catalog.defaults, fill: 4 } } as const
+
+test('cold offline Quick Play waits for first paint without timing out or queuing snapshots', async (t) => {
+  const { host, join } = await setup()
+  t.after(() => host.close())
+  const roomFor = async (action: 'quick' | 'public') => {
+    const peer = await join({ ...pilot, action })
+    const { code } = await peer.next('welcome')
+    const room = host.rooms.rooms.get(code)!
+    const [client] = room.clients
+    return { room, client, paint: room.waitForFirstPaint(client) }
+  }
+  const solo = await roomFor('quick')
+  const abandoned = await roomFor('quick')
+  const multiplayer = await roomFor('public')
+  assert.ok(solo.paint && abandoned.paint)
+  assert.equal(multiplayer.paint, undefined)
+  const { tick, remaining } = solo.room.match.frame
+  const now = performance.now()
+  solo.client.heartbeat = now - 35_000
+  abandoned.client.heartbeat = now - OFFLINE_VIEW_TIMEOUT_MS - 1
+  multiplayer.client.heartbeat = now - 35_000
+  // Allow one 2.5s heartbeat check. Only a loading solo game gets extra time.
+  await delay(2750)
+  assert.ok(host.rooms.clients.has(solo.client))
+  assert.ok(!host.rooms.clients.has(abandoned.client))
+  assert.ok(!host.rooms.clients.has(multiplayer.client))
+  assert.equal(solo.room.match.frame.tick, tick)
+  assert.equal(solo.room.match.frame.remaining, remaining)
+  solo.paint()
+  assert.ok(solo.client.heartbeat >= now)
+  solo.room.step()
+  assert.equal(solo.room.match.frame.tick, tick + 1)
+  assert.ok(solo.room.match.frame.remaining < remaining)
+})
 
 test('a code-only lobby pauses the simulation, reserves driver seats and starts everyone on the same tick', async (t) => {
   const { host, join, base } = await setup()

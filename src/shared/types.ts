@@ -7,6 +7,7 @@ export const HZ = 60
 export const DT = 1 / HZ
 export const BROADCAST_EVERY = 3
 export const PROTOCOL = 14
+export const OFFLINE_VIEW_TIMEOUT_MS = 240_000
 export const BASE_RADIUS = 8
 export const GATE_RADIUS = 3.05
 export const BEACON_RADIUS = 4.25

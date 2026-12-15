@@ -99,7 +99,7 @@ footer span {
 }
 .hero {
   background:
-    linear-gradient(90deg, #08181ff8 0, #0b1e25cc 27%, #0c1d2555 54%, transparent 77%),
+    linear-gradient(90deg, #08181ff8 0, #0b1e25d8 33%, #0c1d25a5 60%, transparent 79%),
     linear-gradient(0deg, #0e1b20 0%, #0e1b2022 25%, transparent 80%),
     url(./highland.jpg) 60% 57% / cover no-repeat;
 }
@@ -274,7 +274,7 @@ footer span {
       74% center;
   }
   .lead {
-    max-width: 335px;
+    max-width: min(335px, 55vw);
   }
 }
 @media (max-width: 570px) {
@@ -294,7 +294,7 @@ footer span {
   }
   .hero {
     background:
-      linear-gradient(0deg, #0e1b20 0%, #0e1b20 37%, #0e1b200d 74%),
+      linear-gradient(180deg, #0e1b200d 21vw, #0e1b20bc 47vw, #0e1b20 63%),
       url(./highland.jpg) right top/auto 58% no-repeat;
   }
   .hero .wrap {
@@ -368,9 +368,6 @@ footer {
   gap: 16px;
 }
 @media (max-width: 760px) {
-  .lead {
-    max-width: 100%;
-  }
   footer {
     justify-content: flex-start;
   }

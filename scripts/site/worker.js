@@ -52,8 +52,8 @@ class Peer {
   receive(packet) {
     if (packet == null) return this.close()
     if (packet.painted === true) {
-      if (this.starting) this.starting.paused = false
-      this.starting = undefined
+      this.startView?.()
+      this.startView = undefined
       return
     }
     if (packet.pong !== undefined) {
@@ -112,11 +112,8 @@ function attach(parent) {
       peer.receive(data.first)
       if (data.waitForView) {
         // Confined to solo games. Other players never wait on a renderer.
-        const room = [...rooms.clients].find((c) => c.socket === peer)?.room
-        if (room?.quick && room.match.frame.stage === 'ready' && !room.match.paused) {
-          peer.starting = room.match
-          peer.starting.paused = true
-        }
+        const client = [...rooms.clients].find((c) => c.socket === peer)
+        peer.startView = client?.room?.waitForFirstPaint(client)
       }
       return
     }

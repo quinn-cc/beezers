@@ -9,6 +9,7 @@ import { dist } from '../shared/geometry.js'
 import { identifyTarget } from '../shared/vision.js'
 import {
   allied,
+  OFFLINE_VIEW_TIMEOUT_MS,
   paletteFor,
   type Arena,
   type ClientPacket,
@@ -73,7 +74,7 @@ export function connect(
     // On phones the first WebGL driver compilation can block event
     // delivery even while the offline worker is already running.
     const timeout = offline
-      ? setTimeout(() => fail('The offline game took too long to start.'), 30000)
+      ? setTimeout(() => fail('The offline game took too long to start.'), OFFLINE_VIEW_TIMEOUT_MS)
       : setTimeout(() => fail('The server took too long to respond.'), 8500)
     signal.addEventListener('abort', () => fail('Cancelled'), { once: true })
     socket.onopen = () => socket.send(JSON.stringify(request))

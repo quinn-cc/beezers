@@ -11,7 +11,16 @@ function channel(path, port) {
       worker.start()
       shared = true
     } catch {
-      worker = new Worker(HOST_SCRIPT)
+      const host = new Worker(HOST_SCRIPT)
+      worker = host
+      // A crashed local host should fail immediately, even if we allow
+      // slow first-time WebGL compilation to take much longer than a join.
+      host.onerror = () => {
+        if (worker !== host) return
+        for (const peer of pool) peer.close('The offline game stopped. Please reload and try again.')
+        host.terminate()
+        worker = undefined
+      }
     }
   }
   if (port) return worker.postMessage(path, [port])

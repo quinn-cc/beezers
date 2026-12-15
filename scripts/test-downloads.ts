@@ -52,7 +52,9 @@ try {
         ),
       )
       await page.goto(start)
-      const link = page.getByRole('link', { name: 'Download Beezers' })
+      const link = page.getByRole('link', {
+        name: /^Download for desktop Get smoother play and richer graphics\./,
+      })
       await link.waitFor()
       const benefit = link.locator('#desktop-benefits')
       assert.ok(await benefit.isVisible())
@@ -83,6 +85,7 @@ try {
         [width, height],
       ]) {
         await page.setViewportSize({ width: w, height: h })
+        assert.ok(await link.isVisible(), w + ' × ' + h + ' should keep the full accessible name')
         const collisions = await page.evaluate(() => {
           const nodes = document.querySelectorAll(
             '.home .tools button,.home .network-tools a,.home .corner-right button,.home .menu h1,.home .match-select,.home .carousel',
@@ -163,7 +166,9 @@ try {
     const primary = p.locator('#suggestion a')
     const file = meta.files.find((f: { kind: string }) => f.kind === kind)
     assert.equal(await primary.getAttribute('download'), file?.name ?? null, platform)
-    if (!file)
+    if (file)
+      assert.ok(await p.getByRole('link', { name: 'Download for ' + file.os, exact: true }).isVisible())
+    else
       assert.equal(
         await primary.evaluate((el) => (el as HTMLAnchorElement).href),
         new URL(meta.play, url).href,

@@ -18,6 +18,7 @@ import type { Catalog, GameConfig, Rules } from '../shared/content.js'
 import {
   BROADCAST_EVERY,
   HZ,
+  OFFLINE_VIEW_TIMEOUT_MS,
   modeInfo,
   type JoinRequest,
   type RoomInfo,
@@ -96,6 +97,9 @@ export function describeWorld(base: Catalog, catalog: Catalog, rules: Rules): Wo
 
 export class Room {
   waiting?: Waiting
+  // Only the phone's own offline worker can set this. A public socket never
+  // controls the game clock or extends its heartbeat through the protocol.
+  loadingView = false
   hostAccount?: string
   membersOnly = false
   readonly control: RoomConsole
@@ -152,8 +156,19 @@ export class Room {
       remaining: Math.ceil(frame.remaining),
     }
   }
+  waitForFirstPaint(client: Client) {
+    if (!this.quick || this.loadingView || !this.clients.has(client) || this.match.frame.stage !== 'ready')
+      return
+    this.loadingView = true
+    return () => {
+      if (!this.loadingView) return
+      this.loadingView = false
+      client.heartbeat = performance.now()
+      client.metrics.activity()
+    }
+  }
   step() {
-    if (this.waiting) return
+    if (this.waiting || this.loadingView) return
     this.match.advance()
     if (this.match.frame.tick % BROADCAST_EVERY !== 0) return
     // Compress one self-contained snapshot per room. Slow receivers can
@@ -211,6 +226,9 @@ export class Rooms {
       if (this.community) this.refreshAccounts()
       for (const c of this.clients) {
         const now = performance.now()
+        // No pings or stale snapshots while a cold WebView compiles shaders.
+        // Still reclaim an abandoned solo session if it never paints.
+        if (c.room?.loadingView && now - c.heartbeat < OFFLINE_VIEW_TIMEOUT_MS) continue
         if (now - c.heartbeat > 30_000) c.socket.terminate()
         else if (c.socket.readyState === WebSocket.OPEN) {
           const kick = c.room && c.metrics.inspect(c.room.control.limits, c, now)

@@ -69,6 +69,7 @@ const pilots = columns<Pilot>()([
   'passingFloor',
   'badge',
   'headlights',
+  'placement',
 ] as const)
 const shots = columns<Shot>()([
   'id',
@@ -88,6 +89,8 @@ const shots = columns<Shot>()([
   'bounces',
   'zoned',
   'gateCd',
+  'request',
+  'pellet',
 ] as const)
 const pickups = columns<Pickup>()(['id', 'cooldown', 'x', 'y', 'z', 'expires', 'flight'] as const)
 

@@ -160,6 +160,8 @@ export interface Pilot extends Motion {
   assists: number
   seq: number
   age: number
+  // Changes only on host placements, never on ordinary delayed movement.
+  placement?: number
 }
 export interface FlagFlight {
   path: 'drop' | 'arrive' | 'depart'
@@ -194,6 +196,9 @@ export interface Echo extends Position {
   flag: string
 }
 export interface Shot extends Position {
+  // Input sequence and pellet index correlate local visuals with confirmed flights.
+  request?: number
+  pellet?: number
   zoned?: boolean
   id: number
   owner: string
@@ -252,6 +257,7 @@ export interface GameEvent extends Position {
   segments?: number[]
   // The flight that produced a launch, impact, bounce or gate event.
   shot?: number
+  request?: number
   value?: number
 }
 export interface Frame<T extends Pickup = Pickup> {
@@ -364,10 +370,22 @@ export interface WaitingRoom {
   state: LobbyState | TeamRoster
   send: (action: LobbyInput) => void
 }
+export interface ViewPose extends Position {
+  yaw: number
+  pitch: number
+}
+export interface DriverPose extends ViewPose {
+  placement: number
+  // Last world tick visible to the driver at this input.
+  seen: number
+}
 export interface ControlPacket extends Commands {
   op: 'input'
   seq: number
   step?: number
+  pose?: DriverPose
+  // Center of the displayed cockpit and the direction at trigger time.
+  launch?: ViewPose
 }
 export type ClientPacket =
   | JoinRequest
@@ -398,6 +416,7 @@ export type ServerPacket =
   | {
       op: 'welcome'
       paced?: boolean
+      driverPoses?: boolean
       console?: CommandIndex
       settings?: RoomSettings
       code: string

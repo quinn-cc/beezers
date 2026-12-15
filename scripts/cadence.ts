@@ -4,7 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
 import { neutral } from '../src/shared/types.js'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { launchBrowser } from './chromium.js'
 
 type RecordFrame = {
@@ -103,8 +103,8 @@ try {
   const game = Array.from(host.rooms.rooms.values())[0].match
   const me = game.humans[0]
   const pace = game.add('pace', 'Pace', game.rules.teams[1], me.model)
-  Object.assign(me, initialMotion({ x: -197, y: 0, z: 133 }, 0))
-  Object.assign(pace, initialMotion({ x: -211, y: 0, z: 121 }, 0))
+  relocate(me, initialMotion({ x: -197, y: 0, z: 133 }, 0))
+  relocate(pace, initialMotion({ x: -211, y: 0, z: 121 }, 0))
   const advance = game.advance.bind(game)
   game.advance = () => {
     game.input(pace.id, { op: 'input', seq: game.frame.tick + 1, ...neutral(), drive: 0.8 })

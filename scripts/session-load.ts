@@ -2,7 +2,7 @@ import { addTeams, chooseTeam } from './host-teams.js'
 import { strict as assert } from 'node:assert'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { createHost } from '../src/server/host.js'
 import { launchBrowser } from './chromium.js'
 
@@ -161,7 +161,7 @@ try {
       if (blasts && f.tick - startTick > 60 + 206 * burstCount) {
         const stage = burstCount++ % 4
         const [x, z, y, yaw] = visits[stage === 1 || stage === 3 ? 1 : 0]
-        Object.assign(driver, initialMotion({ x, z, y }, yaw), { protected: 2.4 })
+        relocate(driver, initialMotion({ x, z, y }, yaw), { protected: 2.4 })
         const count = stage === 3 ? 7 : 1
         for (let i = 0; i < count; i++) {
           const span = stage === 2 ? 0.4 : 7 + i * 3
@@ -175,8 +175,8 @@ try {
       if (tour && f.tick - startTick > section * 30 + 55) {
         const [x, z, y, yaw] = visits[Math.floor(section / 3) % visits.length]
         const ally = f.pilots[1]
-        Object.assign(driver, initialMotion({ x, z, y }, yaw), { protected: 1.5 })
-        Object.assign(ally, initialMotion({ x: x + Math.sin(yaw) * 12, z: z - Math.cos(yaw) * 12, y }, yaw), {
+        relocate(driver, initialMotion({ x, z, y }, yaw), { protected: 1.5 })
+        relocate(ally, initialMotion({ x: x + Math.sin(yaw) * 12, z: z - Math.cos(yaw) * 12, y }, yaw), {
           protected: 1.5,
         })
         const power = powers[section % powers.length]

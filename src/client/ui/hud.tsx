@@ -67,7 +67,11 @@ function Roster({ s, slots }: Props & { slots: number }) {
     ? rows.length
     : Math.max(1, slots - (observers.length ? observers.length + 1 : 0))
   const visible = rows.slice(0, capacity)
-  if (p && !s.watching && !visible.includes(p)) visible[capacity - 1] = p
+  if (p && !s.watching) {
+    // The predicted driver and the last snapshot are distinct objects.
+    const own = visible.findIndex((pilot) => pilot.id === p.id)
+    visible[own >= 0 ? own : Math.min(visible.length, capacity - 1)] = p
+  }
   return (
     <section class="field-roster" aria-label="Live scoreboard">
       <div class="roster-line heading">

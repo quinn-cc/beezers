@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { world, DEG } from '../src/shared/geometry.js'
 import { cueIds, samples, type Cue } from '../src/shared/samples.js'
 import { launchBrowser } from './chromium.js'
@@ -156,6 +156,15 @@ async function verify(disabled: boolean) {
     await page.evaluate(async () => {
       window.skyPlays = []
       await window.skyContext.suspend()
+      // Force a real first-frame race. Playback may be submitted while the
+      // device is still suspended. It must occur exactly once after waking.
+      const context = window.skyContext
+      const resume = context.resume.bind(context)
+      context.resume = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 80))
+        context.resume = resume
+        return resume()
+      }
       window.skyPeak = 0
     })
     await page.keyboard.press('e')
@@ -164,9 +173,37 @@ async function verify(disabled: boolean) {
     const expected = (['fire', 'jump', 'land'] as const).filter((k) => keys.includes(k))
     const ids = expected.map((k) => initial[keys.indexOf(k)].index)
     if (ids.length)
-      await page.waitForFunction((ids) => ids.every((id) => window.skyPlays.some((v) => v.index === id)), ids)
+      await page
+        .waitForFunction((ids) => ids.every((id) => window.skyPlays.some((v) => v.index === id)), ids)
+        .catch(async (error) => {
+          const { played, state } = await page.evaluate(() => ({
+            played: window.skyPlays.map((v) => v.index),
+            state: window.skyContext.state,
+          }))
+          const driver = [...host.rooms.rooms.values()][0]?.match.humans[0]
+          console.error(
+            'Missing cues',
+            expected.filter((_, i) => !played.includes(ids[i])),
+            {
+              state,
+              disabled,
+              played,
+              hp: driver?.hp,
+              y: driver?.y,
+              flag: driver?.flag,
+            },
+          )
+          throw error
+        })
     await page.waitForTimeout(ids.length ? 180 : 4650)
     await page.waitForFunction(() => window.skyContext.state === 'running')
+    const fire = initial[keys.indexOf('fire')]?.index
+    if (fire !== undefined)
+      assert.equal(
+        await page.evaluate((id) => window.skyPlays.filter((v) => v.index === id).length, fire),
+        1,
+        'The launch and its acknowledgement must play one cue after audio resumes',
+      )
     if (expected.length) assert.ok((await page.evaluate(() => window.skyPeak)) > 0.001)
     else assert.equal(await page.evaluate(() => window.skyPeak), 0)
     await page
@@ -230,8 +267,7 @@ async function verify(disabled: boolean) {
         await expectSound(cue, () => page.keyboard.press('f'))
       }
       const gate = game.map.gates[0][0]
-      const approach = () =>
-        Object.assign(pilot, initialMotion({ ...world(0, 2, gate), y: 0 }, gate.yaw * DEG))
+      const approach = () => relocate(pilot, initialMotion({ ...world(0, 2, gate), y: 0 }, gate.yaw * DEG))
       await give('phantom-zone')
       approach()
       await expectSound('phantom', async () => {
@@ -266,7 +302,7 @@ async function verify(disabled: boolean) {
         window.skyPlays = []
       })
       const inside = { x: house.at[0], y: 0, z: house.at[1] }
-      Object.assign(pilot, initialMotion(inside, 0))
+      relocate(pilot, initialMotion(inside, 0))
       await page.waitForTimeout(260)
       await page.keyboard.press('q')
       await page.waitForTimeout(130)
@@ -386,8 +422,8 @@ async function verify(disabled: boolean) {
         game.emit('score', pilot, pilot.id, { team: pilot.team, info: foe.team })
       })
       console.log('Ten knockouts without streak stingers. Verified team-specific grabs and captures.')
-      Object.assign(pilot, initialMotion({ x: 0, z: 84, y: 0 }, 0), { protected: 0 })
-      Object.assign(foe, initialMotion({ x: 0, z: 67, y: 0 }, Math.PI), { protected: 0 })
+      relocate(pilot, initialMotion({ x: 0, z: 84, y: 0 }, 0), { protected: 0 })
+      relocate(foe, initialMotion({ x: 0, z: 67, y: 0 }, Math.PI), { protected: 0 })
       game.flags.equip(foe, game.catalog.flags['shock-wave'])
       game.combat.fire(foe)
       await page.waitForFunction(

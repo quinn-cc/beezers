@@ -49,6 +49,7 @@ function trial(hz: number, jitter: number, seed: number, profile: string, pressu
       up.push({ packet, time: Math.max(up.at(-1)?.time ?? 0, hostTime + jitter * (0.5 + rng())) })
     },
     true,
+    !process.env.LEGACY,
   )
   const keys = new KeyDrive()
   let pressedK = -1,

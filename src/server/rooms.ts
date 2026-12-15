@@ -546,6 +546,7 @@ export class Rooms {
     send(c, {
       op: 'welcome',
       paced: true,
+      driverPoses: true,
       console: room.control.index(c),
       settings: room.control.settings(),
       code: room.code,

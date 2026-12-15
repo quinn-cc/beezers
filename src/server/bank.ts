@@ -1,6 +1,6 @@
 import type { Layout, ShotMod } from '../shared/content.js'
 import { angleTo, clamp, DEG, dist, lerpPos, wrap } from '../shared/geometry.js'
-import { flightLeg, redirect, traceMargin } from './flight-path.js'
+import { flightLeg, redirect, traceMargin } from '../shared/surfaces.js'
 import { rebounds } from '../shared/shots.js'
 import type { Arena, Position, XZ } from '../shared/types.js'
 import type { Contact } from './perception.js'

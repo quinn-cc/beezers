@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { build } from 'vite'
 import { launchBrowser } from './chromium.js'
 import { createHost } from '../src/server/host.js'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 
 const root = 'artifacts/.duel/web'
@@ -119,8 +119,8 @@ try {
   // A controlled stretch of the real room exercises the live snapshot and
   // HUD path. Only the host knows the next pickup until it is collected.
   if (process.env.FITTINGS === '1') {
-    Object.assign(a, initialMotion(pos(0, 24), 0), { protected: 0 })
-    Object.assign(b, initialMotion(pos(-1, 8), 2.38), { protected: 0 })
+    relocate(a, initialMotion(pos(0, 24), 0), { protected: 0 })
+    relocate(b, initialMotion(pos(-1, 8), 2.38), { protected: 0 })
     await delay(2400)
     const original = b.model
     const first = JSON.stringify([b.x, b.y, b.z])
@@ -143,8 +143,7 @@ try {
       await snap('pickup-' + flag.id)
       assert.equal(b.model, original)
       if (flag.shot.visual?.core === 'tracer') {
-        b.yaw = Math.PI
-        b.x = 0
+        relocate(b, { yaw: Math.PI, x: 0 })
         b.protected = a.protected = 0
         await guest.keyboard.press('f')
         await until(() => !a.hp, 'instant shot in the browser room')
@@ -152,8 +151,8 @@ try {
         await page.getByRole('button', { name: 'Restart' }).waitFor()
         await page.keyboard.press('u')
         await until(() => !!a.hp, 'respawn after tracer hit')
-        Object.assign(a, initialMotion(pos(0, 24), 0), { protected: 0 })
-        Object.assign(b, initialMotion(pos(-1, 8), 2.38), { protected: 0 })
+        relocate(a, initialMotion(pos(0, 24), 0), { protected: 0 })
+        relocate(b, initialMotion(pos(-1, 8), 2.38), { protected: 0 })
       }
       await guest.keyboard.press('q')
       await until(() => b.flag === '', flag.code + ' release')
@@ -165,7 +164,7 @@ try {
   // Drive the real D-key binding through both stages and retain a
   // normal full reload. On this lane the aperture reaches the perimeter.
   const house = g.map.blocks.find((b) => !b.floor && b.kind === 'hangar' && b.height > 8)!
-  Object.assign(a, initialMotion(pos(...house.at, house.height), 0), { protected: 0 })
+  relocate(a, initialMotion(pos(...house.at, house.height), 0), { protected: 0 })
   g.flags.equip(a, g.catalog.flags.overthruster)
   await delay(450)
   const roof = a.y
@@ -177,8 +176,8 @@ try {
   await page.keyboard.press('q')
   await delay(270)
   assert.equal(a.flag, 'overthruster')
-  Object.assign(a, initialMotion(pos(0, 120), 0))
-  Object.assign(b, initialMotion(pos(30, 120), 0))
+  relocate(a, initialMotion(pos(0, 120), 0))
+  relocate(b, initialMotion(pos(30, 120), 0))
   g.flags.equip(a, g.catalog.flags['dimension-door'])
   await delay(460)
   await page.keyboard.press('d')
@@ -223,8 +222,8 @@ try {
   assert.ok(a.slots.every((t) => t === 0))
   assert(a.hp && b.hp)
   const x = g.map.size[0] / 2 - 12
-  Object.assign(a, initialMotion(pos(x, 0), Math.PI / 2), { protected: 0 })
-  Object.assign(b, initialMotion(pos(x, 17), -Math.PI / 2), { protected: 0 })
+  relocate(a, initialMotion(pos(x, 0), Math.PI / 2), { protected: 0 })
+  relocate(b, initialMotion(pos(x, 17), -Math.PI / 2), { protected: 0 })
   g.flags.equip(a, g.catalog.flags['gruesome-killer'])
   const kills = a.kills,
     losses = a.losses

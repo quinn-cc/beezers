@@ -19,7 +19,7 @@ The counter is an average. Two successive frames at 8.3 and 25 ms average about 
 | GPU | Median of recent scene timer queries, when the extension is available. A dash means no valid result. | If it approaches the budget, try Auto quality, FXAA, then tracing off. A short spike can escape these sampled queries. |
 | Device, scene and volumes | WebGL adapter, internal resolution, tracing path and number of nearby smoke and fire volumes. | If this lists Intel on a hybrid Linux laptop, try the [NVIDIA launcher](GRAPHICS.md#selecting-the-gpu-on-a-hybrid-linux-laptop). A far explosion can show flames and smoke while the volume count stays at zero. |
 | Draw peak | Longest main-thread interval covering events and scene submission, including any waits imposed by the driver. | Look for shader compilation or long tasks. This measurement overlaps graphics work and cannot be added to GPU time. |
-| Correction | Largest position and yaw difference between the replayed host pose and local prediction over this window, before smoothing. Respawns and large warps are excluded. | If it spikes while the graph stays flat, compare `/lagstats` and try the same route in a local private room. A new power, collision or server setting may legitimately require a correction. |
+| Correction | Largest adjustment from reconciling a legacy host pose with local prediction. | On a host that accepts driver positions, ordinary snapshots leave the cockpit alone and this stays at zero. |
 
 A scene can be submitted on time and still be dropped during presentation. For a stubborn case, record a short run in [Chromium’s Performance panel](https://developer.chrome.com/docs/devtools/performance/reference) with the Frames track visible. The [web.dev smoothness guide](https://web.dev/articles/smoothness) explains why a smooth callback trace alone cannot certify smooth presentation.
 
@@ -28,7 +28,7 @@ A scene can be submitted on time and still be dropped during presentation. For a
 - [The frame pacer](../src/client/frame-rate.ts) measures browser animation timestamps in the garage and in play. It checks for repeating intervals and their integer multiples, preserves a known clock through short gaps, and relearns after a genuine change. Auto leaves an irregular clock alone. On a stable high-refresh clock with sustained misses it can space submissions by whole display intervals, keeping a nominal target of roughly 59 FPS or higher. At 240 Hz the possible targets are 240, 120, 80 and 60. A long run of on-time draws allows a gradual recovery. Native requests every callback. Half requests every other callback. Browser delivery follows [requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame).
 - [Engine](../src/client/engine.ts) keeps the input, prediction and network paths active on callbacks without a new scene. The renderer also preloads material variants for carried flags, reflected vehicles and disintegrating hulls. The graph's [GPU query](../src/client/render/gpu/timing.ts) has at most one outstanding request. The code checks availability later and discards disjoint results. See [MDN on GPU time queries](https://developer.mozilla.org/en-US/docs/Web/API/EXT_disjoint_timer_query).
 - [The sky loader](../src/client/render/sky.ts) keeps its decode worker alive across maps. Closing it after a single image could block the browser while queued graphics work completed. The game [uploads the image in strips](../src/client/render/gpu/sky-transfer.ts) and reuses the same lighting probe. The old sky or a procedural atmosphere remains visible until the entire image is ready.
-- [The server](../src/server/match.ts) simulates 60 steps per second and normally sends 20 complete snapshots per second. It preserves input duration when several transitions arrive together. If the scheduling margin shrinks, it restores a small margin during neutral input. The browser [replays unacknowledged controls](../src/client/prediction.ts) and interpolates the last two steps between displays. This follows the [fixed-step interpolation principle](https://gafferongames.com/post/fix_your_timestep/). The camera stops each axis independently. A changed flag size affects the physical hull once, while [the eye height blends](../src/client/presentation.ts) over 215 ms where clearance permits.
+- [The server](../src/server/match.ts) simulates 60 steps per second and normally sends 20 complete snapshots per second. The browser and Vulkan clients [interpolate the last two local steps](../src/client/prediction.ts) and preserve the stopped pose when an older snapshot arrives. The camera stops each axis independently. A changed flag size affects the physical hull once, while [the eye height blends](../src/client/presentation.ts) over 215 ms where clearance permits.
 
 ## Vulkan menus and presentation
 
@@ -65,6 +65,9 @@ From the source root with Playwright Chromium installed, run one graphics worklo
 ```sh
 SEEDS=13565,1,23,1337,85,15489,953 npm run test:pacing
 GPU=1 npm run test:steering
+GPU=1 UP_MS=90 DOWN_MS=140 npm run test:latency
+GPU=1 UP_MS=310 DOWN_MS=390 npm run test:latency
+GPU=1 npm run test:vulkan:latency
 GPU=1 QUALITY=auto WIDTH=1920 npm run test:cadence
 GPU=1 QUALITY=ultra DELAY_SKY=1 npm run test:cadence
 GPU=1 QUALITY=ultra DELAY_SKY=1 UNCAPPED=1 npm run test:cadence

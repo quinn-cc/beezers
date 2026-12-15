@@ -30,6 +30,7 @@ function trial(hz: number, jitter: number, turn: boolean, seed: number) {
       up.push({ time: Math.max(now + jitter * (0.6 + rng()), up.at(-1)?.time ?? 0), packet })
     },
     true,
+    !process.env.LEGACY,
   )
   const errors: number[] = [],
     yaw: number[] = [],

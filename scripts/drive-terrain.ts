@@ -3,7 +3,7 @@
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { createHost } from '../src/server/host.js'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 import { launchBrowser } from './chromium.js'
 
@@ -60,7 +60,7 @@ try {
   const room = Array.from(host.rooms.rooms.values())[0]
   assert.equal(room.match.map.id, 'estuary')
   const p = room.match.humans[0]
-  Object.assign(p, initialMotion(pos(0, 109)), { protected: 18 })
+  relocate(p, initialMotion(pos(0, 109)), { protected: 18 })
   await page.waitForTimeout(480)
   await page.keyboard.down('i')
   const until = async (pred: () => boolean) => {
@@ -98,7 +98,7 @@ try {
   }
   // Put the test pilot on the open approach. Use real keyboard input for
   // the entrance and exit so this exercises prediction and rendering too.
-  Object.assign(driver, initialMotion(pos(0, 151)), { protected: 35 })
+  relocate(driver, initialMotion(pos(0, 151)), { protected: 35 })
   await page.waitForTimeout(540)
   await lamps(false)
   await page.keyboard.down('i')
@@ -109,7 +109,7 @@ try {
   assert.equal(driver.y, 0)
   await page.screenshot({ path: dir + '/underground.png' })
   if (driver.flag) night.match.flags.clear(driver)
-  Object.assign(driver, initialMotion(pos(22, 53)), { protected: 30 })
+  relocate(driver, initialMotion(pos(22, 53)), { protected: 30 })
   await page.waitForTimeout(480)
   await lamps(true)
   await page.keyboard.down('i')
@@ -119,7 +119,7 @@ try {
   await lamps(false)
   await page.screenshot({ path: dir + '/emerge.png' })
   if (driver.flag) night.match.flags.clear(driver)
-  Object.assign(driver, initialMotion(pos(22, 109, 9.5)))
+  relocate(driver, initialMotion(pos(22, 109, 9.5)))
   await page.waitForTimeout(450)
   assert.equal(driver.y, 9.5)
   await lamps(false)

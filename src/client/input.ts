@@ -292,6 +292,14 @@ export class Controls {
     this.clearPointer()
     this.touch = { drive: 0, turn: 0, fire: false }
   }
+  get firePending() {
+    if (this.suspended || document.hidden || this.observing()) return false
+    return (
+      this.haveTap ||
+      (!this.gamepad.has(7) &&
+        !!navigator.getGamepads?.().find((p) => p?.mapping === 'standard')?.buttons[7]?.pressed)
+    )
+  }
   read(down = false, until = Infinity): Commands {
     if (document.hidden) return neutral()
     const pad = navigator.getGamepads?.().find((p) => p?.mapping === 'standard')

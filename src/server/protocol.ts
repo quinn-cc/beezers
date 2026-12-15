@@ -12,6 +12,19 @@ const safeText = (max: number) =>
     .regex(/^[^\p{Cc}\p{Cf}]*$/u)
 const bool = z.boolean()
 const axis = z.number().min(-1).max(1)
+const viewPose = z.strictObject({
+  x: z.number().min(-10000).max(10000),
+  y: z.number().min(-10000).max(10000),
+  z: z.number().min(-10000).max(10000),
+  yaw: z
+    .number()
+    .min(-Math.PI - 0.00001)
+    .max(Math.PI + 0.00001),
+  pitch: z
+    .number()
+    .min(-Math.PI / 2)
+    .max(Math.PI / 2),
+})
 export const codePattern = /^[A-Z2-9]{6}$/
 export const packetSchema: z.ZodType<ClientPacket> = z.discriminatedUnion('op', [
   z.strictObject({
@@ -52,6 +65,10 @@ export const packetSchema: z.ZodType<ClientPacket> = z.discriminatedUnion('op', 
     op: z.literal('input'),
     seq: z.int().min(1).max(2147483647),
     step: z.int().min(1).max(2147483647).optional(),
+    pose: viewPose
+      .extend({ placement: z.int().min(0).max(2147483647), seen: z.int().min(0).max(2147483647) })
+      .optional(),
+    launch: viewPose.optional(),
     drive: axis,
     turn: axis,
     fire: bool,

@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { createHost } from '../src/server/host.js'
 import type { Match } from '../src/server/match.js'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { launchBrowser } from './chromium.js'
 
 const width = 1920,
@@ -56,7 +56,7 @@ function positionDrivers(game: Match) {
   game.frame.remaining = 600
   for (const [i, [x, z, yaw, y]] of positions.entries()) {
     const p = i ? game.add('view' + i, 'Lookout ' + i, game.rules.teams[i % 2], pilot.model) : pilot
-    Object.assign(p, initialMotion({ x, y, z }, yaw))
+    relocate(p, initialMotion({ x, y, z }, yaw))
   }
 }
 

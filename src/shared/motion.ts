@@ -38,6 +38,12 @@ import {
   type Position,
 } from './types.js'
 
+// Explicit game-driven placements are the only updates that replace the
+// local driving pose. Give map scripts, admin moves and tests the same API.
+export function relocate(p: Pilot, transform: Partial<Motion>, extras?: Partial<Pilot>) {
+  return Object.assign(p, transform, extras, { placement: (p.placement ?? 0) + 1 })
+}
+
 export function initialMotion(at: Position, yaw = angleTo(at, { x: 0, z: 0 })): Motion {
   return {
     ...position(at),
@@ -252,11 +258,21 @@ export function insideCover(p: Position & Pick<Pilot, 'flag' | 'yaw'>, arena: Ar
   return !hullClear(arena.map, p, outline(p.yaw, extents(m)))
 }
 
-export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
+export interface DriveSettings {
+  flag: string
+  banner: string
+  slow: boolean
+}
+
+export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSettings): MotionEvents {
   const { map, catalog, rules } = arena
   const tune = catalog.physics,
     flag = catalog.flags[p.flag],
     m = flag?.motion ?? {}
+  // A pickup can change the drive ratio before its update arrives. Use the
+  // settings seen at input time for movement. The current hull, traversal
+  // permissions, interactions and combat still use the match's flag.
+  const driveMod = observed ? (catalog.flags[observed.flag]?.motion ?? {}) : m
   const e: MotionEvents = {}
   const size = extents(m),
     { r, h } = size
@@ -283,13 +299,13 @@ export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
   ] as const)
     p[key] = tickDown(p[key])
 
-  const sign = m.invert ? -1 : 1
+  const sign = driveMod.invert ? -1 : 1
   let drive = clamp(input.drive, -1, 1) * sign,
     turn = clamp(input.turn, -1, 1) * sign
-  if ((m.lock === 'forward' && drive < 0) || (m.lock === 'reverse' && drive > 0)) drive = 0
-  if ((m.lock === 'right' && turn < 0) || (m.lock === 'left' && turn > 0)) turn = 0
+  if ((driveMod.lock === 'forward' && drive < 0) || (driveMod.lock === 'reverse' && drive > 0)) drive = 0
+  if ((driveMod.lock === 'right' && turn < 0) || (driveMod.lock === 'left' && turn > 0)) turn = 0
   if (enclosed) drive = Math.max(0, drive)
-  const grip = p.grounded ? 1 : (m.air ?? 0)
+  const grip = p.grounded ? 1 : (driveMod.air ?? 0)
   const dash = tune.dashCooldown > 0 && p.grounded && input.dash && p.dashCd === 0 && p.boost === 0 && !p.slow
   if (dash) {
     p.dashCd = tune.dashCooldown / (m.dashRate ?? 1)
@@ -302,16 +318,16 @@ export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
   // Ground commands set velocity directly. In flight the velocity vector
   // travels independently of the yaw angle. Only a flight modifier can steer.
   if (grip > 0) {
-    const traction = m.traction ?? 1
+    const traction = driveMod.traction ?? 1
     // The wheel brakes still act in a single tick. Only the drive ratio
     // changes across a bank, never the collision floor or cockpit height.
     const drag = p.grounded && p.y < 0.001 && !p.zoned ? resistance(map, p.x, p.z) : 0
-    const desired = tune.turn * turn * (m.turn ?? 1) * (dug ? 0.55 : 1) * (1 - 0.45 * drag)
+    const desired = tune.turn * turn * (driveMod.turn ?? 1) * (dug ? 0.55 : 1) * (1 - 0.45 * drag)
     p.spin =
-      m.traction !== undefined
+      driveMod.traction !== undefined
         ? approach(p.spin, desired, DT * 2 * traction * grip)
         : p.spin + (desired - p.spin) * grip
-    if (m.agility && !p.surge && p.grounded) {
+    if (driveMod.agility && !p.surge && p.grounded) {
       const along = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw)
       const request = Math.max(-0.5, drive)
       if (Math.abs(request) > 0.12 && (Math.abs(along) < 0.12 || along * request < -2)) p.surge = 0.53
@@ -319,19 +335,19 @@ export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
     const top =
       tune.speed *
       (1 - drag) *
-      (m.speed ?? 1) *
+      (driveMod.speed ?? 1) *
       (dug ? 0.52 : 1) *
-      (p.slow ? 0.52 : 1) *
+      ((observed?.slow ?? !!p.slow) ? 0.52 : 1) *
       (p.surge ? 1.38 : 1) *
-      (p.banner ? tune.carrySpeed : 1)
+      ((observed?.banner ?? p.banner) ? tune.carrySpeed : 1)
     const speed = p.boost ? Math.min(64, top * 2.25 * (m.dashPower ?? 1)) : top * Math.max(-0.5, drive)
     // Evaluate heading halfway through the tick for equal left and right arcs.
     const bearing = p.yaw + p.spin * DT * 0.5
     const dx = Math.sin(bearing) * speed - p.vx
     const dz = -Math.cos(bearing) * speed - p.vz
     const factor =
-      m.accel !== undefined || m.traction !== undefined
-        ? Math.min(grip, (65 * DT * (m.accel ?? 1) * grip * traction) / (Math.hypot(dx, dz) || 1))
+      driveMod.accel !== undefined || driveMod.traction !== undefined
+        ? Math.min(grip, (65 * DT * (driveMod.accel ?? 1) * grip * traction) / (Math.hypot(dx, dz) || 1))
         : grip
     p.vx += dx * factor
     p.vz += dz * factor
@@ -352,15 +368,15 @@ export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
   }
   if (
     !p.passingFloor &&
-    (input.jump || (m.bounce && p.grounded)) &&
-    (p.grounded || p.jumps < (m.jumps ?? 0)) &&
-    (rules.jump || m.lift !== undefined || m.bounce) &&
+    (input.jump || (driveMod.bounce && p.grounded)) &&
+    (p.grounded || p.jumps < (driveMod.jumps ?? 0)) &&
+    (rules.jump || driveMod.lift !== undefined || driveMod.bounce) &&
     !enclosed &&
-    m.lift !== 0
+    driveMod.lift !== 0
   ) {
     if (!p.grounded) p.jumps++
-    const impulse = tune.jump * (m.lift ?? 1)
-    p.vy = !p.grounded && m.air ? Math.max(p.vy, impulse + Math.min(0, p.vy)) : impulse
+    const impulse = tune.jump * (driveMod.lift ?? 1)
+    p.vy = !p.grounded && driveMod.air ? Math.max(p.vy, impulse + Math.min(0, p.vy)) : impulse
     p.grounded = false
     e.jump = true
   }
@@ -388,7 +404,7 @@ export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
     p.z = p.phaseZ
     p.vx = p.vz = 0
   }
-  const acceleration = map.gravity * (m.gravity ?? 1)
+  const acceleration = map.gravity * (driveMod.gravity ?? 1)
   let rise = p.vy * DT - 0.5 * acceleration * DT * DT
   // Bound displacement even for an authored dash or a paper-thin hull.
   const steps = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * DT) / 0.48))

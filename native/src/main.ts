@@ -245,7 +245,12 @@ async function run() {
         const elapsed = time - last
         const dt = clamp(elapsed * 0.001, 0.00001, 0.1)
         last = time
-        const { f, viewer } = room.sample(time, dt, (t, down) => controls.sample(t, down, width, height))
+        const { f, viewer } = room.sample(
+          time,
+          dt,
+          (t, down) => controls.sample(t, down, width, height),
+          controls.firePending,
+        )
         if (!viewer || minimized) {
           await sleep(30)
           continue

@@ -1,6 +1,6 @@
 {
   "name": "beezers",
-  "version": "2.4.2",
+  "version": "2.4.3",
   "private": true,
   "description": "An original multiplayer arcade driving game in the highlands.",
   "type": "module",
@@ -33,6 +33,7 @@
     "test:ui-latency": "tsx native/ui-latency.ts",
     "native:check": "node native/check-package.mjs",
     "test:vulkan": "tsx native/test.ts",
+    "test:vulkan:latency": "DELAY_FIRE=1 tsx native/test.ts",
     "test:vulkan:groups": "LOBBY=1 ACCOUNT=1 tsx native/test.ts",
     "test:vulkan:menu": "MENU=1 tsx native/test.ts",
     "test:vulkan:cache": "tsx native/menu-cache.ts",
@@ -49,6 +50,7 @@
     "test:hud": "tsx scripts/hud.ts",
     "test:arenas": "tsx scripts/arenas.ts",
     "test:commands": "tsx scripts/commands.ts",
+    "test:latency": "tsx scripts/trigger-latency.ts",
     "test:stops": "tsx scripts/release-motion.ts",
     "test:pacing": "tsx scripts/frame-pacing.ts",
     "test:refresh": "tsx scripts/refresh.ts",

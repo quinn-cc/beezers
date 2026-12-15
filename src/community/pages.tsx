@@ -79,8 +79,15 @@ export function Updates() {
   return (
     <article class="read-page">
       <div class="lead-copy">
-        <p class="section-label">Beezers 2.4.2</p>
-        <h2>Pick your team</h2>
+        <p class="section-label">Beezers 2.4.3</p>
+        <h2>Fire on the first frame</h2>
+        <p>
+          Pull the trigger and see your shot immediately. The server handles its flight and hits. Your cockpit
+          follows your controls, so a late network update won’t pull you back after a stop.
+        </p>
+      </div>
+      <section>
+        <h3>Pick your team</h3>
         <p>
           Harbor League has four teams of one on Windward Isle XL. Night Shift is a red versus green duel on
           Moonrise Pass. See who’s playing and pick an open side. Both rooms are human-only, with no time
@@ -89,7 +96,7 @@ export function Updates() {
         <a class="primary" href="/?multiplayer=1">
           Browse arenas <ArrowUpRight />
         </a>
-      </div>
+      </section>
       <section>
         <h3>Highcross and Ashfall Abbey</h3>
         <p>

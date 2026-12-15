@@ -117,6 +117,9 @@ export class Waves {
         this.active.push(w)
       }
       w.id = s.id
+      w.x = s.x
+      w.y = s.y
+      w.z = s.z
       w.last = this.now
       w.life = s.maxLife
       w.age = s.maxLife - s.life
@@ -132,7 +135,11 @@ export class Waves {
             : Math.max(w.radius, waveRadius(w.initial, w.maximum, w.age, w.life))
       }
     this.active = this.active
-      .filter((w) => w.age < w.life + (w.initial || w.pressure ? 0 : 0.12) - 1e-7)
+      .filter(
+        (w) =>
+          (w.id === undefined || w.id >= 0 || w.last === this.now) &&
+          w.age < w.life + (w.initial || w.pressure ? 0 : 0.12) - 1e-7,
+      )
       .slice(-64)
   }
   visible(eye: THREE.Vector3, reduced = false) {

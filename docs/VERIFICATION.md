@@ -1,5 +1,24 @@
 # Verification record
 
+## Beezers 2.4.3
+
+### Input to first draw
+
+[Browser latency test](../scripts/trigger-latency.ts) measured from the keyboard event in Chromium to the end of the first game draw containing that shot. The acknowledgement column measures when a draw first had a matching host sequence. These are measurements of the application, excluding compositor and monitor latency. The two network columns show delays inserted by the test on top of the ordinary browser, WebSocket and host work.
+
+| Added outbound | Added inbound | Key | First draw | Host acknowledgement |
+| ---: | ---: | --- | ---: | ---: |
+| 90 ms | 140 ms | F | 11.5 ms | 358.7 ms |
+| 90 ms | 140 ms | E | 16.0 ms | 331.4 ms |
+| 310 ms | 390 ms | F | 14.1 ms | 810.6 ms |
+| 310 ms | 390 ms | E | 15.2 ms | 830.8 ms |
+
+All four presses appeared on the first draw, spent a slot, produced a single fire cue and kept the same visual ID. The [Vulkan test](../native/test.ts) held the native input on the host before it could reach the match. A swapchain capture showed the white center of the shot while the host still had zero projectiles. Releasing those inputs created one confirmed projectile. Browser and Vulkan pilots scored, restarted, dropped a flag inside a timing window after a Dimension Door warp and completed the match on an RTX 5080 Laptop GPU.
+
+### Motion under delay
+
+[The stopping test](../scripts/release-motion.ts) covered 42,336 releases in 1,512 runs from 48 to 360 Hz. It recorded zero backward motion, reverse turning or subsequent drift and zero final separation between the host and stopped cockpit. [The regression suite](../tests/local-launch.test.ts) also covers airborne movement, delayed speed changes, held fire, charged slots, missed event frames, surface reflections, guided turns, server placements and older hosts. The browser audio test suspended the output device, delayed resume by 80 ms and checked for a single shot cue. It verified all 34 recordings with both the installed and bundled sound paths.
+
 ## Beezers 2.4.2
 
 ### Highcross and Ashfall Abbey

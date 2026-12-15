@@ -204,7 +204,8 @@ export class Session implements ActiveView {
     this.commands = new ClientCommands(this, welcome.console)
     this.field = new Field(this.arena, !engine.renderer.shadowMap.enabled, engine.gpu.maxTexture)
     this.instruments = new Instruments(this.field)
-    this.live = new Prediction(this.arena, id, frame, (p) => this.send(p), welcome.paced)
+    this.live = new Prediction(this.arena, id, frame, (p) => this.send(p), welcome.paced, welcome.driverPoses)
+    this.live.onPreview = (e) => this.events.push(e)
     this.observers = welcome.observers ?? []
     this.controls = new Controls(
       engine.canvas,
@@ -305,6 +306,8 @@ export class Session implements ActiveView {
   }
   get viewer() {
     const selected = this.selected
+    const driver = this.prediction.driver
+    if (driver && driver.id === selected) return driver
     return this.frame.pilots.find((p) => p.id === selected) ?? this.frame.pilots[0]
   }
   get delayed() {
@@ -392,8 +395,8 @@ export class Session implements ActiveView {
       }
       if (this.review && (!this.playback || p.frame.tick < this.playback.latest.tick)) {
         this.playback = new Prediction(this.arena, '', p.frame, () => {})
-      } else this.prediction.receive(p.frame, now)
-      this.events.push(...p.frame.events)
+        this.events.push(...p.frame.events)
+      } else this.events.push(...this.prediction.receive(p.frame, now))
       if (this.events.length > 144) this.events.splice(0, this.events.length - 144)
     } else if (p.op === 'pong') this.ping = Math.round(now - p.time)
     else if (p.op === 'error') {
@@ -540,7 +543,12 @@ export class Session implements ActiveView {
     const f: Frame =
       this.review && (!this.playback || this.review.status === 'load' || this.review.status === 'pause')
         ? this.prediction.latest
-        : this.prediction.sample(t * 1000, dt, (until) => this.controls.read(this.viewer?.hp === 0, until))
+        : this.prediction.sample(
+            t * 1000,
+            dt,
+            (until) => this.controls.read(this.viewer?.hp === 0, until),
+            this.controls.firePending,
+          )
     const selected = this.selected
     const viewer =
       f.pilots.find((p) => p.id === selected) ??

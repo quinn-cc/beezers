@@ -11,6 +11,7 @@ import {
   type Frame,
   type Pilot,
   type Position,
+  type ViewPose,
 } from './types.js'
 
 type Decoy = Pilot & { echoOf: string }
@@ -141,8 +142,9 @@ export function launchDistance(catalog: Arena['catalog'], flag: string) {
 }
 // The world position and projection use one center ray on flat ground
 // and on ramps. Scaling length never scales the small clearance at the tip.
-export function shotOrigin(p: Pilot, arena: Arena) {
-  const { from, yaw, pitch } = cockpit(p, arena)
+export function shotOrigin(p: Pilot, arena: Arena, view?: ViewPose) {
+  const { yaw, pitch } = view ?? p
+  const from = view ? { x: view.x, y: view.y, z: view.z } : cockpit(p, arena).from
   const ahead = launchDistance(arena.catalog, p.flag)
   const run = Math.cos(pitch) * ahead
   return {

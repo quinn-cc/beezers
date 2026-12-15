@@ -1,13 +1,14 @@
+import { DriverTrack } from './driver.js'
+import { advanceReload } from '../shared/launch.js'
 import { newPilot } from '../shared/pilots.js'
 import { roomCatalog, teamFull } from '../shared/teams.js'
 import type { Catalog, Rules } from '../shared/content.js'
 import { spawnPoint } from './spawn.js'
 import { randomSeed } from '../shared/geometry.js'
-import { initialMotion, move, tickDown } from '../shared/motion.js'
+import { initialMotion, move, relocate, tickDown } from '../shared/motion.js'
 import {
   alive,
   at,
-  DT,
   HZ,
   INTERMISSION,
   neutral,
@@ -54,22 +55,59 @@ const names = [
 // earlier-than-usual arrivals without resetting the clock mid-move.
 const maxInputLead = 12
 
-function combineInput(previous: Commands | undefined, packet: ControlPacket): ControlPacket {
+type TimedInput = Commands &
+  Partial<Pick<ControlPacket, 'pose' | 'launch' | 'step'>> & {
+    request?: number
+    driving?: boolean
+    wait?: boolean
+    seen?: number
+  }
+type ScheduledPacket = ControlPacket & TimedInput
+
+function combineInput(previous: TimedInput | undefined, packet: ScheduledPacket): ScheduledPacket {
   const input = { ...packet }
+  if (packet.pose) {
+    input.driving = true
+    input.seen = packet.pose.seen
+    if (packet.fire) input.request ??= packet.seq
+  }
+  if (previous?.fire) {
+    // A later steering packet can share this tick. Keep the origin and
+    // acknowledgement of the actual press even when the button was released.
+    input.launch = previous.launch
+    input.request = previous.request
+  }
   if (previous)
     for (const key of ['jump', 'dash', 'pass', 'drop', 'fire', 'use', 'identify'] as const)
       input[key] ||= !!previous[key]
   return input
 }
 
+function idleInput(q: ControlPacket) {
+  return !(
+    q.drive ||
+    q.turn ||
+    q.held ||
+    q.jump ||
+    q.dash ||
+    q.drop ||
+    q.use ||
+    q.pass ||
+    q.fire ||
+    q.identify
+  )
+}
+
 interface InputLine {
   offset: number
   step: number
   seq: number
-  queue: { tick: number; packet: ControlPacket }[]
+  // Pose streams are ordered by client tick. Legacy lines use host ticks.
+  driver?: { cursor: number; resume: number; slack: number }
+  queue: { tick: number; packet: ScheduledPacket }[]
 }
 interface Held {
-  input: Commands
+  input: TimedInput
   seq: number
   received: number
   fresh: boolean
@@ -84,6 +122,7 @@ export class Match extends State {
   private readonly spawnRoll: () => number
   private held = new Map<string, Held>()
   private lines = new Map<string, InputLine>()
+  private tracks = new WeakMap<Pilot, DriverTrack>()
 
   constructor(catalog: Catalog, rules: Rules, seed = 1) {
     super(roomCatalog(catalog, rules), rules, seed)
@@ -132,7 +171,7 @@ export class Match extends State {
   private spawn(p: Pilot) {
     delete p.door
     const site = spawnPoint(this, p, this.spawnRoll)
-    Object.assign(p, initialMotion(site.at, site.yaw), {
+    relocate(p, initialMotion(site.at, site.yaw), {
       hp: this.catalog.physics.health,
       respawn: 0,
       protected: this.catalog.physics.protection,
@@ -152,6 +191,7 @@ export class Match extends State {
       fired: 5,
       age: 0,
     })
+    if (!p.bot) this.tracks.set(p, new DriverTrack(p, this.frame.tick))
     this.emit('spawn', p, p.id, { team: p.team })
   }
   private selectTeam(request: string, bot: boolean) {
@@ -238,7 +278,20 @@ export class Match extends State {
     const now = this.frame.tick
     if (!line) {
       line = { offset: now + 3 - packet.step, step: 0, seq: 0, queue: [] }
+      if (packet.pose) {
+        line.driver = { cursor: packet.step - 1, resume: now + 3, slack: 27 }
+      }
       this.lines.set(id, line)
+    }
+    if (line.driver) {
+      // A reliable ordered WebSocket delivers every input edge. Preserve its
+      // original duration even after a burst. Never process two moves in one
+      // host tick, or let a sender fill an unbounded future queue.
+      if (line.queue.length >= HZ) return
+      line.queue.push({ tick: packet.step, packet })
+      line.seq = packet.seq
+      line.step = packet.step
+      return
     }
     let tick = line.offset + packet.step
     // Restore slack between commands while parked. When the first press
@@ -264,18 +317,50 @@ export class Match extends State {
     line.seq = packet.seq
     line.step = packet.step
   }
-  private latch(id: string, packet: ControlPacket, received: number) {
+  private latch(id: string, packet: ScheduledPacket, received: number) {
     const last = this.held.get(id)
     // A tap must survive another input arriving in the same server tick.
     const input = combineInput(last?.fresh ? last.input : undefined, packet)
     this.held.set(id, { seq: packet.seq, input, received, fresh: true })
   }
-  private nextInput(p: Pilot) {
+  private nextInput(p: Pilot): TimedInput {
     if (p.bot) return this.bots.think(p)
-    const queue = this.lines.get(p.id)?.queue
-    while (queue?.length && queue[0].tick <= this.frame.tick) {
-      this.latch(p.id, queue.shift()!.packet, this.frame.tick - 1)
-    }
+    const line = this.lines.get(p.id)
+    const queue = line?.queue
+    if (line?.driver && queue) {
+      const now = this.frame.tick
+      const stream = line.driver
+      if (now < stream.resume || !queue.length) {
+        // Never predict another step of steering past the last known pose.
+        // Bound the wait so a disconnected driver still falls and lands.
+        if (stream.slack >= 1 && alive(p)) {
+          stream.slack--
+          return { ...neutral(), wait: true }
+        }
+        return neutral()
+      }
+      stream.slack = Math.min(27, stream.slack + 0.2)
+      // Recover extra buffering only in a known parked stretch.
+      if (p.grounded && !p.vx && !p.vz && !p.spin) {
+        while (queue.length > 3 && idleInput(queue[0].packet) && idleInput(queue[1].packet)) {
+          stream.cursor = queue.shift()!.tick
+        }
+      }
+      const next = queue[0]
+      if (next.tick === stream.cursor + 2 && this.held.has(p.id)) {
+        // An unchanged command is normally transmitted every second step.
+        // Only repeat it once the following timestamp confirms the gap.
+        stream.cursor++
+        const last = this.held.get(p.id)!
+        last.received = now - 2
+      } else {
+        stream.cursor = next.tick
+        this.latch(p.id, queue.shift()!.packet, now - 1)
+      }
+    } else
+      while (queue?.length && queue[0].tick <= this.frame.tick) {
+        this.latch(p.id, queue.shift()!.packet, this.frame.tick - 1)
+      }
     const held = this.held.get(p.id)
     if (!held) return neutral()
     p.seq = held.seq
@@ -285,12 +370,24 @@ export class Match extends State {
     const cmd = { ...held.input }
     held.input.jump = held.input.dash = held.input.drop = held.input.pass = false
     held.input.fire = held.input.use = held.input.identify = false
+    held.input.pose = held.input.launch = held.input.request = undefined
+    if (cmd.pose && cmd.pose.placement !== (p.placement ?? 0)) {
+      // Commands can already be on the wire when the host moves a driver.
+      // Keep button edges from this life (e.g. Q directly after a warp),
+      // but never use the stale pose or sight line at the new location.
+      const life = this.tracks.get(p)?.life ?? 0
+      if (cmd.pose.placement < life || cmd.pose.placement > (p.placement ?? 0)) {
+        held.input = neutral()
+        return neutral()
+      }
+      cmd.pose = cmd.launch = undefined
+    }
     return cmd
   }
   private stepPilot(p: Pilot) {
     if (p.door && this.frame.tick >= p.door.expires) delete p.door
     const resting = this.lesson?.resting(p)
-    const cmd = resting ? neutral() : this.nextInput(p)
+    const cmd: TimedInput = resting ? neutral() : this.nextInput(p)
     if (!alive(p)) {
       p.respawn = tickDown(p.respawn)
       if (cmd.identify) p.queued = true
@@ -301,13 +398,14 @@ export class Match extends State {
       return
     }
     p.protected = tickDown(p.protected)
-    for (let i = 0; i < p.slots.length; i++) p.slots[i] = tickDown(p.slots[i])
-    p.cooldown = Math.min(...p.slots)
+    advanceReload(p)
     p.ramCd = tickDown(p.ramCd)
     p.handoff = tickDown(p.handoff)
-    p.fired = Math.min(10, p.fired + DT)
     const old = this.catalog.flags[p.flag]
-    const e = move(p, cmd, this)
+    const track = this.tracks.get(p)
+    const settings = track?.motion(p, this.frame.tick, cmd.seen)
+    const e = cmd.wait ? {} : move(p, cmd, this, settings)
+    const accepted = cmd.pose && cmd.step && track?.accept(p, this, cmd.pose, this.frame.tick)
     if (e.warp) this.emit('warp', p, p.id, { team: p.team, info: old?.id })
     if (e.sink && old?.audio?.sink) this.emit('sink', p, p.id, { team: p.team, info: old.id })
     if (e.jump || e.pad === 'lift')
@@ -348,6 +446,7 @@ export class Match extends State {
     if (e.pad === 'repair') this.heal(p)
     if (cmd.pass || (cmd.drop && p.banner)) this.goals.release(p, cmd.pass)
     this.flags.update(p, cmd.drop, e.pad === 'wash')
+    if (cmd.drop || cmd.pass) track?.released(p, this.frame.tick)
     this.combat.ram(p)
     const use = cmd.use ? this.combat.use(p) : undefined
     const report = cmd.identify ? this.combat.identify(p) : use
@@ -356,9 +455,9 @@ export class Match extends State {
     if (
       !resting &&
       !(p.bot && this.lesson?.holdFire()) &&
-      (cmd.fire || shot?.automatic || (cmd.held && shot?.repeat))
+      (cmd.fire || shot?.automatic || (!cmd.driving && cmd.held && shot?.repeat))
     )
-      this.combat.fire(p)
+      this.combat.fire(p, cmd.request, accepted ? cmd.launch : undefined)
   }
   advance() {
     const f = this.frame

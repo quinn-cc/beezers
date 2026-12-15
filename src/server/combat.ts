@@ -1,8 +1,10 @@
-import { flightLeg, redirect, surfaceEpsilon, surfacesPerTick } from './flight-path.js'
+import { flightLeg, redirect, surfaceEpsilon, surfacesPerTick } from '../shared/surfaces.js'
+import { launchPlan, pelletOffset, projectile, readySlot, spendSlot, turnFlight } from '../shared/launch.js'
+import { launchView } from './driver.js'
 import { useDoor } from './doors.js'
 import type { ShotMod } from '../shared/content.js'
-import { angleTo, cast, clamp, dist, strike, lerpPos, wrap, DEG } from '../shared/geometry.js'
-import { extents, insideCover, tickDown, unstick } from '../shared/motion.js'
+import { angleTo, dist, strike, lerpPos } from '../shared/geometry.js'
+import { extents, relocate, tickDown, unstick } from '../shared/motion.js'
 import {
   alive,
   allied,
@@ -14,9 +16,10 @@ import {
   type Pilot,
   type Position,
   type Shot,
+  type ViewPose,
 } from '../shared/types.js'
-import { armingDelay, areaRadius, waveRadius, flight, cascadeTicks, inheritLaunch } from '../shared/shots.js'
-import { aimPoint, shotOrigin, sightSelection, cloaked } from '../shared/vision.js'
+import { armingDelay, areaRadius, waveRadius, cascadeTicks, inheritLaunch } from '../shared/shots.js'
+import { aimPoint, sightSelection, cloaked } from '../shared/vision.js'
 import type { Flags } from './flags.js'
 import type { Objectives } from './objectives.js'
 import type { State } from './state.js'
@@ -87,6 +90,7 @@ export class Combat {
         who: owner.id,
         info: q.flag,
         shot: q.id,
+        request: q.request,
       }
       if (this.s.frame.events.length < 256) this.s.frame.events.push(e)
       path.packet = e
@@ -275,17 +279,14 @@ export class Combat {
         break
       case 'push': {
         const angle = angleTo(owner, victim)
-        victim.vx = Math.sin(angle) * 25
-        victim.vz = -Math.cos(angle) * 25
-        victim.vy = 7
-        victim.grounded = false
+        relocate(victim, { vx: Math.sin(angle) * 25, vz: -Math.cos(angle) * 25, vy: 7, grounded: false })
         break
       }
       case 'swap':
         if (alive(owner) && owner.id !== victim.id) {
           const a = position(owner)
-          Object.assign(owner, position(victim))
-          Object.assign(victim, a)
+          relocate(owner, position(victim))
+          relocate(victim, a)
           for (const p of [owner, victim]) {
             p.boost = 0
             p.gateCd = 0.4
@@ -457,55 +458,49 @@ export class Combat {
     }
   }
   private makeShot(p: Pilot, from: Position, yaw: number, pitch: number, m: ShotMod, flag = p.flag) {
-    const { catalog, rules } = this.s
-    const shot: Shot = {
-      ...position(from),
-      id: ++this.s.serial,
-      owner: p.id,
-      zoned: p.zoned || undefined,
-      team: p.team,
-      flag,
-      ...flight(catalog.physics, m, rules.ricochet),
-      yaw,
-      pitch,
-      gateCd: 0,
-    }
-    if (shot.zoned) shot.bounces = 0
+    const shot = projectile(p, this.s, ++this.s.serial, from, yaw, pitch, m, flag)
     this.touched.set(shot, new Set())
     return shot
   }
   mine(p: Pilot) {
     this.s.frame.shots.push(this.makeShot(p, { ...position(p), y: p.y + 0.4 }, p.yaw, 0, { kind: 'pod' }, ''))
   }
-  fire(p: Pilot) {
-    if (!alive(p) || p.cooldown > 0) return
+  fire(p: Pilot, request?: number, view?: ViewPose) {
     const { frame, catalog } = this.s
-    const f = catalog.flags[p.flag],
-      m = f?.shot ?? {}
-    if ((p.boost > 0 && f?.motion.phaseDash) || insideCover(p, this.s)) return
-    if (frame.shots.length >= 420 || frame.shots.filter((s) => s.owner === p.id).length >= 30) return
-    const slot = p.slots.findIndex((t) => t <= 0)
+    const slot = readySlot(p, this.s, frame.shots)
     if (slot < 0) return
-    const { eye, tip, ahead, yaw, pitch } = shotOrigin(p, this.s)
-    const fixed = m.kind === 'wave' || m.kind === 'pod'
-    const flag = p.flag
-    const count = m.count ?? 1,
-      spread = (m.spread ?? 0) * DEG
-    p.reload = catalog.physics.reload * (m.cooldown ?? 1)
-    p.slots[slot] = p.reload
-    p.cooldown = Math.min(...p.slots)
-    p.fired = 0
-    p.protected = 0
-    const wall = fixed ? null : cast(this.s.map, eye, tip, 0.09, m.through || p.zoned ? 'boundary' : 'shot')
-    const from = fixed ? position(p) : wall ? lerpPos(eye, tip, wall.t) : tip
+    const {
+      flag,
+      mod: m,
+      fixed,
+      eye,
+      from,
+      ahead,
+      yaw,
+      pitch,
+      reload,
+      count,
+    } = launchPlan(p, this.s, launchView(p, this.s, view))
+    const f = catalog.flags[flag]
+    spendSlot(p, slot, reload)
     for (let i = 0; i < count; i++) {
-      const offset = count === 1 ? 0 : spread * (i / (m.spread === 360 ? count : count - 1) - 0.5)
+      const offset = pelletOffset(m, i)
       const shot = this.makeShot(p, fixed ? from : eye, yaw, pitch, m, flag)
-      if (i === 0) this.s.emit('fire', from, p.id, { info: flag, team: p.team, shot: shot.id })
+      if (request !== undefined) {
+        shot.request = request
+        if (i) shot.pellet = i
+      }
+      if (i === 0) this.s.emit('fire', from, p.id, { info: flag, team: p.team, shot: shot.id, request })
       if (fixed) {
         if (shot.kind === 'pod') shot.y = p.y + 0.4
         if (shot.kind === 'wave')
-          this.s.emit('wave', from, p.id, { team: p.team, value: areaRadius(m), shot: shot.id, info: flag })
+          this.s.emit('wave', from, p.id, {
+            team: p.team,
+            value: areaRadius(m),
+            shot: shot.id,
+            info: flag,
+            request,
+          })
       } else {
         // Sweep the gap once at time zero. A nearby wall, gate or pilot
         // must never be skipped when the visible start lies beyond it.
@@ -551,11 +546,7 @@ export class Combat {
       owner.lock = ''
       return
     }
-    const delta = wrap(angleTo(q, target) - q.yaw)
-    const pitch = Math.atan2(aimPoint(target, this.s).y - q.y, dist(q, target))
-    const step = DT * m.seek
-    q.yaw = wrap(q.yaw + clamp(delta, -step, step))
-    q.pitch += clamp(pitch - q.pitch, -step, step)
+    turnFlight(q, aimPoint(target, this.s), DT * m.seek)
   }
   // Sweep every segment, including the leftover distance after a bounce or
   // gate transit. The iteration cap bounds pathological geometry per step.

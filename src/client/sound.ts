@@ -87,6 +87,7 @@ export class Sound {
     if (!loop) source.stop(now + part.seconds + 0.002)
   }
   private generation = 0
+  private resuming?: Promise<void>
   private out?: GainNode
   private enabled = true
   private voices = new Map<AudioBufferSourceNode, () => void>()
@@ -136,8 +137,12 @@ export class Sound {
   }
   resume() {
     const ctx = this.ctx
-    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden)
-      void ctx.resume().catch(() => {})
+    if (!ctx || this.resuming || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return
+    const pending = ctx.resume().catch(() => {})
+    this.resuming = pending
+    void pending.then(() => {
+      if (this.resuming === pending) this.resuming = undefined
+    })
   }
   unlock() {
     if (!window.AudioContext) return
@@ -154,6 +159,7 @@ export class Sound {
     this.voices.clear()
     this.last.clear()
     this.ctx = ctx
+    this.resuming = undefined
     this.out = ctx.createGain()
     this.world = new BuildingBus(ctx, this.out)
     this.out.gain.value = this.enabled ? this.master : 0
@@ -194,7 +200,20 @@ export class Sound {
       }
       return
     }
-    if (ctx.state !== 'running') return
+    if (ctx.state !== 'running') {
+      // The same press can wake Web Audio and produce a launch on this
+      // frame. Keep that cue across the async resume, without playing stale
+      // effects after a tab switch or an extended device interruption.
+      if (wait && volume >= 0.8 && this.resuming) {
+        const generation = this.generation,
+          start = performance.now()
+        void this.resuming.then(() => {
+          if (this.ctx === ctx && generation === this.generation && performance.now() - start < 240)
+            this.play(key, volume, pan, false, space, rate, rays)
+        })
+      }
+      return
+    }
     const when = ctx.currentTime
     // Suppress barely separated copies of a distant sound, e.g. a beam
     // reflecting several times, while leaving the driver's own cues intact.

@@ -99,7 +99,15 @@ export class Room {
     }
     this.commands = hello.console
     this.observers = hello.observers ?? []
-    this.prediction = new Prediction(this.arena, hello.id, frame, (p) => this.send(p), hello.paced)
+    this.prediction = new Prediction(
+      this.arena,
+      hello.id,
+      frame,
+      (p) => this.send(p),
+      hello.paced,
+      hello.driverPoses,
+    )
+    this.prediction.onPreview = (e) => this.events.push(e)
   }
   send(p: ClientPacket) {
     if (this.socket.readyState === WebSocket.OPEN && this.socket.bufferedAmount < 65536)
@@ -108,8 +116,7 @@ export class Room {
   receive(p: ServerPacket) {
     switch (p.op) {
       case 'frame':
-        this.prediction.receive(p.frame, (this.lastFrame = performance.now()))
-        this.events.push(...p.frame.events)
+        this.events.push(...this.prediction.receive(p.frame, (this.lastFrame = performance.now())))
         if (this.events.length > 144) this.events.splice(0, this.events.length - 144)
         break
       case 'observers':
@@ -141,10 +148,10 @@ export class Room {
       this.send({ op: 'ping', time })
     }
   }
-  sample(time: number, dt: number, read: (until: number, dead: boolean) => Commands) {
+  sample(time: number, dt: number, read: (until: number, dead: boolean) => Commands, firePending = false) {
     const selected = this.selected
     const dead = this.prediction.latest.pilots.find((p) => p.id === selected)?.hp === 0
-    const f: Frame = this.prediction.sample(time, dt, (until) => read(until, dead))
+    const f: Frame = this.prediction.sample(time, dt, (until) => read(until, dead), firePending)
     const viewer =
       f.pilots.find((p) => p.id === selected) ??
       f.pilots[0] ??

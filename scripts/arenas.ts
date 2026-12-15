@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createHost } from '../src/server/host.js'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { neutral, pos } from '../src/shared/types.js'
 import { launchBrowser } from './chromium.js'
 
@@ -57,10 +57,10 @@ try {
         .first()
         .waitFor({ state: 'attached' })
     if (id === 'ashfall') {
-      Object.assign(me, initialMotion(pos(-14, 150), Math.PI - 0.19))
+      relocate(me, initialMotion(pos(-14, 150), Math.PI - 0.19))
       await lights(false)
       await capture('ashfall')
-      Object.assign(me, initialMotion(pos(220, 141), 0))
+      relocate(me, initialMotion(pos(220, 141), 0))
       await lights(true)
       await capture('crypt')
       await page.keyboard.press('z')
@@ -72,11 +72,11 @@ try {
       await page.waitForTimeout(190)
       assert.equal(me.headlights, 'on')
     } else {
-      Object.assign(me, initialMotion(pos(0, 165, 14), 0))
+      relocate(me, initialMotion(pos(0, 165, 14), 0))
       const [upper, lower, peer] = others
-      Object.assign(upper, initialMotion(pos(96, 96, 28), -Math.PI / 4))
-      Object.assign(lower, initialMotion(pos(-81, 97), 0))
-      Object.assign(peer, initialMotion(pos(55, 128, 14), 0))
+      relocate(upper, initialMotion(pos(96, 96, 28), -Math.PI / 4))
+      relocate(lower, initialMotion(pos(-81, 97), 0))
+      relocate(peer, initialMotion(pos(55, 128, 14), 0))
       const captured = match.frame.banners.find((b) => b.team !== peer.team)!
       captured.owner = peer.id
       peer.banner = captured.team

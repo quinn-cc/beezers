@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { addTeams, chooseTeam } from '../scripts/host-teams.js'
 import { launchBrowser } from '../scripts/chromium.js'
 import { createHost } from '../src/server/host.js'
-import { initialMotion } from '../src/shared/motion.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
 import { HZ, pos } from '../src/shared/types.js'
 import { flight } from '../src/shared/shots.js'
 
@@ -434,8 +434,8 @@ try {
     await capture('observer-empty')
     const a = g.add('alice', 'Albatross', g.rules.teams[0], 'comet')
     const b = g.add('jay', 'Jay', g.rules.teams[1], 'osprey')
-    Object.assign(a, initialMotion(pos(0, 120), 0), { kills: 6 })
-    Object.assign(b, initialMotion(pos(15, 120), Math.PI), { kills: 4 })
+    relocate(a, initialMotion(pos(0, 120), 0), { kills: 6 })
+    relocate(b, initialMotion(pos(15, 120), Math.PI), { kills: 4 })
     await delay(830)
     await capture('observer-leader')
     await click(191, 115)
@@ -514,7 +514,7 @@ try {
     const p = g.humans[0]
     const drive = async (x: number, z: number, end: number) => {
       if (p.flag) g.flags.clear(p)
-      Object.assign(p, initialMotion(pos(x, z), 0), { protected: 30 })
+      relocate(p, initialMotion(pos(x, z), 0), { protected: 30 })
       await delay(600)
       input('down:i')
       await until(() => p.z < end, 'forward motion through ' + g.map.id)
@@ -528,7 +528,7 @@ try {
       await capture('tunnel')
       await drive(22, 52, 21)
       await capture('emerge')
-      Object.assign(p, initialMotion(pos(22, 109, 9.5), 0))
+      relocate(p, initialMotion(pos(22, 109, 9.5), 0))
       await delay(655)
       await capture('overpass')
       assert.equal(p.y, 9.5)
@@ -680,11 +680,59 @@ try {
     const stopped = a.z
     await delay(230)
     assert.equal(a.z, stopped)
+    if (env.DELAY_FIRE) {
+      // Hold all of this client's inputs at the server boundary until after
+      // reading the actual Vulkan swapchain. No shot can be acknowledged yet.
+      relocate(a, initialMotion(pos(-197, 133), 0))
+      relocate(b, initialMotion(pos(-211, 121), 0))
+      await delay(400)
+      await capture('trigger-before')
+      const submit = g.input.bind(g)
+      const queued: Parameters<typeof submit>[] = []
+      g.input = (id, packet) => {
+        if (id === a.id && (queued.length || packet.fire)) queued.push([id, packet])
+        else submit(id, packet)
+      }
+      input('f')
+      await until(() => !!queued.length, 'native fire input')
+      const press = queued[0][1]
+      assert.ok(press.pose && press.launch)
+      assert.equal(press.launch.z, 133)
+      await capture('trigger-local')
+      assert.ok(!g.frame.shots.some((q) => q.owner === a.id))
+      assert.ok(a.seq < press.seq)
+      const whiteCore = async (label: string) => {
+        const img = await loadImage(join(out, label + '.png'))
+        const context = createCanvas(img.width, img.height).getContext('2d')
+        context.drawImage(img, 0, 0)
+        const data = context.getImageData(img.width / 2 - 16, img.height / 2 - 16, 32, 32).data
+        let count = 0
+        for (let i = 0; i < data.length; i += 4)
+          if (Math.min(data[i], data[i + 1], data[i + 2]) > 222) count++
+        return count
+      }
+      const before = await whiteCore('trigger-before')
+      const after = await whiteCore('trigger-local')
+      assert.ok(after > before + 64, 'Missing local hot core ' + JSON.stringify({ before, after }))
+      g.input = submit
+      for (const [id, packet] of queued) submit(id, packet)
+      await until(
+        () => g.frame.shots.some((q) => q.owner === a.id && q.request === press.seq),
+        'confirmed flight',
+      )
+      assert.equal(g.frame.shots.filter((q) => q.owner === a.id).length, 1)
+      console.log('Native shot before acknowledgement', { before, after, held: queued.length })
+      // Start the next scene with clear lanes and all slots ready.
+      g.frame.shots.length = 0
+      a.slots.fill(0)
+      a.cooldown = 0
+      await until(() => a.seq >= queued.at(-1)![1].seq, 'input queue drained')
+    }
     const arrange = async () => {
       // Cross the centre at an angle so a reflected beam doesn't hit its owner.
       const offset = Math.atan2(3, 16)
-      Object.assign(a, initialMotion(pos(-1.5, 8), offset), { protected: 0 })
-      Object.assign(b, initialMotion(pos(1.5, -8), Math.PI + offset), { protected: 0 })
+      relocate(a, initialMotion(pos(-1.5, 8), offset), { protected: 0 })
+      relocate(b, initialMotion(pos(1.5, -8), Math.PI + offset), { protected: 0 })
       await delay(395)
     }
     await arrange()
@@ -719,7 +767,7 @@ try {
     const house = g.map.blocks.find((b) => !b.floor && b.kind !== 'ramp' && b.height > 4)!
     g.flags.equip(a, g.catalog.flags.overthruster)
     const roof = house.height + house.floor
-    Object.assign(a, initialMotion(pos(...house.at, roof), 0))
+    relocate(a, initialMotion(pos(...house.at, roof), 0))
     await delay(360)
     assert.equal(a.y, roof)
     input('d')
@@ -734,8 +782,8 @@ try {
     await arrange()
     input('q')
     await until(() => !a.flag, 'native drop')
-    Object.assign(a, initialMotion(pos(0, 120), 0))
-    Object.assign(b, initialMotion(pos(30, 120), 0))
+    relocate(a, initialMotion(pos(0, 120), 0))
+    relocate(b, initialMotion(pos(30, 120), 0))
     g.flags.equip(a, g.catalog.flags['dimension-door'])
     await delay(460)
     const slots = [...a.slots]
@@ -754,7 +802,7 @@ try {
     await until(() => !a.flag, 'native drops Dimension Door')
     // The plaza at the centre is too open for an early echo. Test the same
     // short, unobstructed street with nearby walls as the Web Audio suite.
-    Object.assign(a, initialMotion(pos(0, 84), 0), { protected: 0 })
+    relocate(a, initialMotion(pos(0, 84), 0), { protected: 0 })
     await delay(390)
     g.emit('fire', { x: 0, y: 1.57, z: 67 }, b.id, { team: b.team })
     await delay(390)

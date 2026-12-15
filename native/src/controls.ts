@@ -222,6 +222,9 @@ export class Controls {
     if (edge) this.released.set(code, action)
     if (edge !== 'up') return this.action(action, code, at)
   }
+  get firePending() {
+    return this.taps.has('fire')
+  }
   sample(until: number, dead: boolean, w: number, h: number): Commands {
     const box = steeringBox(w, h, this.p.sensitivity)
     const mouse = this.pointer.active

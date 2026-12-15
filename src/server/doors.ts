@@ -3,7 +3,7 @@ import { aperture, type Door } from '../shared/door.js'
 import { flight, inheritLaunch } from '../shared/shots.js'
 import { cast, clamp, dist, lerpPos } from '../shared/geometry.js'
 import { hullClear, hullSupport, hullRamp, outline } from '../shared/hull.js'
-import { extents, insideCover } from '../shared/motion.js'
+import { extents, insideCover, relocate } from '../shared/motion.js'
 import { alive, HZ, position, type Pilot, type Position } from '../shared/types.js'
 import { shotOrigin } from '../shared/vision.js'
 import type { State } from './state.js'
@@ -121,7 +121,7 @@ export function useDoor(s: State, p: Pilot, use: DoorUse) {
       const departure = position(p)
       // Only position changes. Keep heading, spin, jump budget, velocity,
       // reload slots and the player's existing state of motion intact.
-      Object.assign(p, spot)
+      relocate(p, spot)
       p.phaseX = p.x
       p.phaseY = p.y
       p.phaseZ = p.z

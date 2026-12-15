@@ -47,13 +47,16 @@ export class ArenaSocket {
   constructor() {
     this.port = channel('/arena')
     pool.add(this)
+    // MessageChannel queues messages before the worker attaches its peer.
+    // Start locally so a slow first frame cannot delay our join packet past
+    // the host's deadline while the UI waits for a redundant ready message.
+    queueMicrotask(() => {
+      if (this.readyState !== 0) return
+      this.readyState = 1
+      this.onopen?.()
+    })
     this.port.onmessage = ({ data }) => {
       if (data === null) return this.close()
-      if (data.ready) {
-        this.readyState = 1
-        this.onopen?.()
-        return
-      }
       if (data.ping !== undefined) {
         this.port.postMessage({ pong: data.ping })
         return

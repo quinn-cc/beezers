@@ -94,6 +94,18 @@ try {
     const mod = await fetch('/').then((r) => r.text())
     const link = /name="beezers-preview" content="(\/link-[a-f0-9]+\.js)"/.exec(mod)![1]
     const api = await import(link)
+    // An offline join can be posted before the first worker response.
+    // Canceling before the microtask must suppress the open callback.
+    let opened = 0
+    const early = new api.ArenaSocket()
+    early.onopen = () => opened++
+    early.close()
+    const live = new api.ArenaSocket()
+    live.onopen = () => opened++
+    await Promise.resolve()
+    if (early.readyState !== 3 || live.readyState !== 1 || opened !== 1)
+      throw Error('Local join was gated on the first worker event')
+    live.close()
     const rooms = await (await api.arenaData('/api/rooms')).json()
     const catalog = await (await api.arenaData('/api/catalog')).json()
     const flags = Object.keys(catalog.flags)

@@ -42,7 +42,7 @@ function App({ engine }: { engine: Engine }) {
     engine.apply(p)
     save(p)
   }
-  engine.staticMenu = screen !== 'home' && screen !== 'garage'
+  engine.staticMenu = pending || (screen !== 'home' && screen !== 'garage')
   engine.garage.setFocus(screen === 'garage')
   const [loaded, select] = useState(catalog)
   const launch = async (request: JoinRequest, gameCatalog = catalog) => {

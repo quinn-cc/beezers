@@ -1,4 +1,4 @@
-import { arenaSocket } from './transport.js'
+import { arenaSocket, phoneApp } from './transport.js'
 import { roomCatalog } from '../shared/teams.js'
 import { listeningSpace } from './acoustics.js'
 import { ClientCommands } from './commands.js'
@@ -58,7 +58,9 @@ export function connect(
   waiting?: (room: WaitingRoom) => void,
 ): Promise<[WebSocket, Welcome]> {
   return new Promise((resolve, reject) => {
-    const socket = arenaSocket(request.action === 'quick' || request.action === 'practice')
+    const local = request.action === 'quick' || request.action === 'practice'
+    const offline = local && phoneApp()
+    const socket = arenaSocket(local)
     socket.binaryType = 'arraybuffer'
     let done = false
     const fail = (reason: string | JoinDenied) => {
@@ -68,7 +70,11 @@ export function connect(
       socket.close()
       reject(typeof reason === 'string' ? new Error(reason) : reason)
     }
-    const timeout = setTimeout(() => fail('The server took too long to respond.'), 8500)
+    // On phones the first WebGL driver compilation can block event
+    // delivery even while the offline worker is already running.
+    const timeout = offline
+      ? setTimeout(() => fail('The offline game took too long to start.'), 30000)
+      : setTimeout(() => fail('The server took too long to respond.'), 8500)
     signal.addEventListener('abort', () => fail('Cancelled'), { once: true })
     socket.onopen = () => socket.send(JSON.stringify(request))
     socket.onclose = () => fail('Connection closed. Please try again.')

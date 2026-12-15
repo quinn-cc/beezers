@@ -96,7 +96,6 @@ function attach(parent) {
         secure: false,
         account: randomBytes(8).toString(),
       })
-      port.postMessage({ ready: true })
       return
     }
     let value,

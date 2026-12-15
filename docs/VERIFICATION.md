@@ -84,14 +84,25 @@ The WebGL and Vulkan fixtures share [camera and pilot poses](../scripts/graphics
 
 ## Native input and menu rendering
 
-On 15 December 2026, two runs per build alternated in the order previous, updated, updated, previous. Each run drove the packaged Linux client at 1280 × 720 on the same RTX 5080 Laptop GPU. [The probe](../native/latency.py) sent XTest events into an isolated Xvfb desktop and measured time to a visible change. The baseline was commit `09ae20a`. The display used FIFO presentation. These numbers include scheduling and the virtual display. They exclude physical display scanout.
+On 15 December 2026, each comparison alternated two runs per build in the order previous, updated, updated, previous. [The probe](../native/latency.py) sent XTest events into an isolated Xvfb desktop and measured time to a visible change. Both Linux executables ran at 1280 × 720 on the same RTX 5080 Laptop GPU, with Ultra quality and FIFO presentation. Times include scheduling and the virtual display. They exclude physical display scanout.
 
-| Input | Samples per build | Previous median | Updated median | Previous p95 | Updated p95 |
+The first comparison covers the whole update. The original desktop executable connected to the server from `ec0460c` with protocol 11. Beezers 2.2.1 used `6cb8fc2` with protocol 13. The probe and sample areas were identical.
+
+| Input | Samples per build | Starting median | 2.2.1 median | Starting p95 | 2.2.1 p95 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| C to toggle the console | 72 | 30.4 ms | 27.5 ms | 37.7 ms | 33.9 ms |
-| Wheel over the flag guide | 72 | 55.1 ms | 35.3 ms | 71.5 ms | 51.4 ms |
+| C to toggle the console | 72 | 59.0 ms | 30.4 ms | 73.3 ms | 43.2 ms |
+| Wheel over the flag guide | 72 | 70.8 ms | 32.5 ms | 85.7 ms | 50.1 ms |
 
-The first guide open took 136 and 139 ms before the change, then 95 and 103 ms in the updated build. Two opens per build are too few to estimate a reliable percentile. Repeat the input test with `BIN=/path/to/Beezers SAMPLES=36 npm run test:ui-latency`. Set `MODE=guide` or `MODE=console` to isolate one interaction. Keep the machine idle during comparisons. A later comparison of two builds with the optimization enabled recorded console medians of 32.5 and 32.3 ms and guide medians of 52.4 and 49.6 ms. Times vary with scheduling and system load.
+The first guide open took 114 and 121 ms before the change, then 90 and 111 ms in 2.2.1. Two opens per build are too few to estimate a reliable percentile.
+
+A separate comparison isolated the later menu changes. Commit `09ae20a` already included the console toggle and partial HUD updates. Here are the medians from two trials with 72 inputs per action per build.
+
+| Baseline | Updated build | Console before | Console after | Guide before | Guide after |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `09ae20a` | `4a2c814` | 30.4 ms | 27.5 ms | 55.1 ms | 35.3 ms |
+| `09ae20a` | `6cb8fc2` | 33.2 ms | 33.9 ms | 66.6 ms | 53.6 ms |
+
+The later menu changes consistently helped guide scrolling. The console difference in that comparison was small and changed direction on the second run. Timing varies with scheduling and load. Run `BIN=/path/to/Beezers SAMPLES=36 npm run test:ui-latency` on an idle machine with a compatible server. Set `MODE=guide` or `MODE=console` to isolate one interaction.
 
 [The offscreen test](../native/menu-cache.ts) alternates frame slots and changes the UI, removes the panel and changes the tank paint. Uncovered pixels matched the original exactly. With 120 measured frames at 1920 × 1080, the animated terrace used 0.692 ms of median GPU time per frame and the retained background used 0.041 ms. The latter still composites panel changes. Run `WIDTH=1920 HEIGHT=1080 FRAMES=120 npm run test:vulkan:cache` after a native build. Vulkan validation is enabled by default.
 

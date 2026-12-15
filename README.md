@@ -10,7 +10,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **Choose a bot** · Open the mode and map strip under **Flag Guide**, choose **Bot difficulty** and press **Play now** or **Save choice**. Pilot is the default. Ace uses the improved scripted driver. Neural uses a trained model in duels. [How the bots see, train and play](docs/BOTS.md).
 
-**Reserve a pilot name** · On a host with email delivery, choose **Sign in** and **Create account** on the game menu in either build. Open [Community](http://127.0.0.1:4173/community/) in a browser for forums, groups and host sharing. A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
+**Reserve a pilot name** · On a host with email delivery, choose **Sign in** and **Create account** on the game menu in either build. Open [Community](https://beezers.io/community/) in a browser for forums, groups and host sharing. For a local host, use [its community page](http://127.0.0.1:4173/community/). A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
 
 **What ships** · Four models with independent team paint, seven maps, four team colors, five modes, 33 power flags, bot fill, spectators, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 

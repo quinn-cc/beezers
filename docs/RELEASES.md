@@ -1,6 +1,6 @@
 # Beezers installers and downloads
 
-Open [Downloads](http://127.0.0.1:4173/downloads/) while the game host is running. Use a current Vulkan graphics driver. Browser players can join the same host as desktop players.
+Choose an installer on [beezers.io/downloads](https://beezers.io/downloads/). A running local host also serves [its own download page](http://127.0.0.1:4173/downloads/). Use a current Vulkan graphics driver. Browser players can join the same host as desktop players.
 
 | Platform | File | Installation |
 | --- | --- | --- |

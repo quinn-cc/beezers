@@ -10,6 +10,10 @@ Team modes use four seats on each of two teams. In individual modes, alternate s
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Ace vs previous Ace | 578 | 348 | 54 | 61.7% | 59.1% – 64.3% |
 | Neural vs Ace | 487 | 438 | 55 | 52.5% | 49.6% – 55.5% |
+| Neural vs previous Ace | 577 | 346 | 57 | 61.8% | 58.9% – 64.5% |
+| Neural vs neutral controls | 260 | 1 | 19 | 96.3% | 95.2% – 97.1% |
+
+Both new controllers scored over 61% against the previous Ace. Their direct matchup was close. Neural scored 52.5% against Ace and the interval includes 50%. The strongest difference in that matchup was in Team Battle, where Neural won 123 games, lost 73 and drew none. The neutral control checks whether the learned decisions matter when the rest of the controller stays active. It is intentionally weak.
 
 ### Points share by mode
 
@@ -17,6 +21,8 @@ Team modes use four seats on each of two teams. In individual modes, alternate s
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Ace vs previous Ace | 52.0% | 58.2% | 74.0% | 59.7% | 64.8% |
 | Neural vs Ace | 49.0% | 49.2% | 62.8% | 51.0% | 50.5% |
+| Neural vs previous Ace | 56.4% | 57.4% | 79.1% | 57.1% | 58.9% |
+| Neural vs neutral controls | 95.5% | 86.6% | 100.0% | 99.1% | 100.0% |
 
 ### Castle Scarwall only
 
@@ -26,6 +32,8 @@ These games are included in the map totals. The learner never trained on this co
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Ace vs previous Ace | 73 | 62 | 5 | 53.9% | 46.4% – 61.4% |
 | Neural vs Ace | 75 | 58 | 7 | 56.1% | 48.6% – 63.6% |
+| Neural vs previous Ace | 78 | 58 | 4 | 57.1% | 48.9% – 65.4% |
+| Neural vs neutral controls | 40 | 0 | 0 | 100.0% | 100.0% – 100.0% |
 
 ## Short duels
 
@@ -34,7 +42,9 @@ Random starting offsets, distances, powers and jumps on a flat training course. 
 | Matchup | Wins | Losses | Draws | Points share | 95% interval |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Ace vs previous Ace | 5426 | 4080 | 2494 | 55.6% | 55.0% – 56.2% |
-| Neural vs Ace | 5094 | 4698 | 2208 | 51.6% | 51.2% – 52.1% |
+| Neural vs Ace | 5094 | 4698 | 2208 | 51.7% | 51.2% – 52.1% |
+| Neural vs previous Ace | 5915 | 4096 | 1989 | 57.6% | 56.9% – 58.2% |
+| Neural vs neutral controls | 11207 | 450 | 343 | 94.8% | 94.4% – 95.2% |
 
 ## How to read the evidence
 
@@ -50,5 +60,7 @@ On 221,013 development examples the objective readout had mean absolute errors o
 ## Runtime checks
 
 A separate playtest ran each of Pilot, Ace and Neural for 35 complete rounds with the default team lineups. Every simulation finished and passed the position, possession and end-of-round checks. Pilot had 31 decisive rounds, Ace 33 and Neural 31. A decisive round in a same-level bot match is a completion measure.
+
+On an Intel Core Ultra 9 275HX with Node.js 22.23.5, the CPU model alone took a median of 10.8 µs per decision with the objective output and 11.0 µs with the elimination output. These are batch averages from 41 passes over 2,048 development inputs per output after six warm-up passes. They exclude perception, navigation, world simulation and networking.
 
 The local WebSocket benchmark sustained 60 simulation ticks and 20 updates per second with two clients and 22 Neural bots for 15 seconds. This is a single-room measurement on the development computer with no internet transit. Capacity depends on the host and how many matches and downloads are active.

@@ -1,5 +1,25 @@
 # Verification record
 
+## Beezers 2.3
+
+The [bot evaluation](BOT-RESULTS.md) reports the paired games, uncertainty and CPU timings. The [test methodology](BOTS.md) covers which player observations a controller may use.
+
+* All 349 automated checks passed on Node.js 22.23.5. The seven-map simulation ran 21 rounds over 2,520 seconds of game time with 24 seats, checking 3,202,905 state conditions across all 33 powers.
+* In an isolated deployment behind Caddy, a private mail service handled STARTTLS verification. Two clients shared a match over WSS. Sign-in persisted through a restart. A browser host admitted a verified Vulkan player through a shared admin group, then revoked access while the player was connected. The private mail service contained all test messages.
+* A separate Linux loopback test ran the packaged server with a 304 MiB old-space limit on a Core Ultra 9 275HX. It added Quick Play rooms in stages from 1 to 24, rotating through the seven maps. Every room had one scripted WebSocket client and seven Neural bots. After five seconds of settling, the final ten-second sample had 60 ticks and 20 snapshots per second in the slowest room, 5.17 ms p95 client round-trip time and 161 MiB resident server memory at the end. This short desktop test cannot establish sustained AWS capacity.
+
+### Public deployment on December 15, 2026
+
+[Build 49572482244](https://github.com/quinn-cc/bzflag3/actions/runs/49572482244) packaged commit `e841ab4`. Windows x64, Apple silicon macOS, Linux x64 and the server passed their respective CI jobs. The Windows and macOS checks cover installation and startup. Gameplay on physical machines running those operating systems remains unverified. Each of the five files retrieved from [the public download page](https://beezers.io/downloads/) matched its release SHA-256. The website and the running server came from the same server archive.
+
+The [host check](../scripts/host-smoke.ts) opened one unlisted match on an otherwise idle 1 GB Lightsail instance in Ohio. Over 15 seconds, two WSS clients and 22 Neural bots averaged 60.02 simulation ticks and 20.01 snapshots per second as observed by the second client. The second client saw the first turn. Both connections closed after the test. These are server and network rates. The renderer has a separate frame rate.
+
+In a second match, a Linux Vulkan client extracted from the public Debian package and Chromium joined the same private room with four Neural bots. Both clients steered, both inputs appeared in the snapshots, and the Vulkan validation layer reported zero errors and warnings. Browser checks at widths of 390 and 1520 CSS pixels also verified the public lobby, room creation menu, saved Neural choice and download links. The narrow viewport used touch emulation.
+
+A longer connection put the downloaded Debian client and a 1280 × 720 Chromium window on the same RTX 5080 Laptop GPU and repeated this match setup on Windward Isle. During a 21.93-second window after warm-up, the browser received 440 snapshots. HUD samples ranged from 58 to 60 FPS with a median of 60, and from 19 to 25 ms round-trip time with a median of 23. The 1,315 browser callback intervals had a median of 16.7 ms, p95 of 16.8 ms and peak of 33.3 ms. Initial scene loading and shader compilation are outside that window. These are browser timing observations on one connection, without a physical display measurement.
+
+## Beezers 2.2 local measurements
+
 Beezers 2.2 was exercised on Linux x86-64 with Node.js 22.23.5 and the locked dependencies. The graphics numbers below come from Playwright Chromium on an NVIDIA GeForce RTX 5080 Laptop GPU through ANGLE and WebGL 2. All multiplayer tests ran on loopback. These runs do not measure a physical monitor, speaker output, a physical phone or the quality of a remote internet connection.
 
 ## Close explosions and frame timing

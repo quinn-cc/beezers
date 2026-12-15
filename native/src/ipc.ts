@@ -1,6 +1,8 @@
 import type { Catalog, Rules } from '../../src/shared/content.js'
+import type { UpgradeState } from './updates.js'
+export type { UpgradeState } from './updates.js'
 import type { CommandInfo, Rank } from '../../src/shared/commands.js'
-import type { ClientPacket, Frame, JoinRequest, LobbyState } from '../../src/shared/types.js'
+import type { ClientPacket, Frame, JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import type { Cue } from '../../src/shared/samples.js'
 import type { Adapter } from '../../src/client/render/gpu/profile.js'
 import type { FrameHistory } from '../../src/client/frame-rate.js'
@@ -39,6 +41,7 @@ export interface Live {
   timings?: { stats: ReturnType<FrameHistory['summary']>; columns: FrameHistory['columns'] }
 }
 export type ToView =
+  | { type: 'upgrade'; state: UpgradeState | null }
   | {
       type: 'hello'
       catalog: Catalog
@@ -60,9 +63,10 @@ export type ToView =
   | { type: 'live'; live: Live }
   | { type: 'lobby'; error?: string }
   | { type: 'server'; catalog: Catalog; prefs: Prefs; url: string; code: string }
-  | { type: 'waiting'; state: LobbyState }
+  | { type: 'waiting'; state: WaitingRoom['state'] }
   | { type: 'offline'; error: string }
 export type FromView =
+  | { type: 'upgrade'; action: 'start' | 'dismiss' }
   | { type: 'ready' | 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' }
   | { type: 'screen'; screen: Screen }
   | { type: 'join'; request: JoinRequest }

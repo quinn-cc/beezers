@@ -14,6 +14,8 @@ Choose one Linux installer. Both need Vulkan, SDL 2, GTK 3 and WebKitGTK 4.1. Th
 
 These builds are for testing. The Windows and macOS installers have no publisher signature. The macOS app has an ad hoc signature and has not been notarized. The OS may warn about or block them. Check the source of a download before running it. Compare its SHA-256 hash with the release's `SHA256SUMS`, using `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux. A matching checksum detects a damaged file and does not establish who published it.
 
+Desktop version 2.4.2 and later check the [signed release manifest](UPDATES.md) at startup. The manifest signature covers the installer hashes. Windows and macOS may also require separate platform signing or approval.
+
 ## Build and test a candidate
 
 The [workflow](../.github/workflows/build.yml) checks pushes to main and pull requests. In **Actions → Beezers → Run workflow**, select **all** for a complete build. With **candidate** enabled on the private repository this also prepares a draft release. A draft leaves the public download site unchanged. You can also run the workflow with the GitHub CLI.

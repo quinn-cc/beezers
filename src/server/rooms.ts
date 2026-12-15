@@ -113,7 +113,26 @@ export class Room {
     return this.match.lesson?.power.id ?? ''
   }
   refillAt = 0
+  // A player choosing a team is connected but has no pilot, spectator feed,
+  // vote or command privileges. Only send the public roster to that socket.
   readonly clients = new Set<Client>()
+  readonly selecting = new Map<Client, string>()
+  get occupied() {
+    return this.clients.size + this.selecting.size > 0
+  }
+  get connected() {
+    return this.selecting.size ? [...this.clients, ...this.selecting.keys()] : this.clients
+  }
+  roster(peer?: Client, error?: string) {
+    if (!this.selecting.size) return
+    const state = {
+      rules: this.match.rules,
+      title: this.title,
+      players: this.match.frame.pilots.map(({ id, team, name, bot }) => ({ id, team, name, bot })),
+      error,
+    }
+    for (const c of peer ? [peer] : this.selecting.keys()) c.send({ op: 'teams', state })
+  }
   readonly match: Match
   constructor(
     catalog: Catalog,
@@ -157,8 +176,7 @@ export class Room {
     }
   }
   waitForFirstPaint(client: Client) {
-    if (!this.quick || this.loadingView || !this.clients.has(client) || this.match.frame.stage !== 'ready')
-      return
+    if (this.joinable || this.loadingView || !this.clients.has(client) || this.match.frame.round !== 1) return
     this.loadingView = true
     return () => {
       if (!this.loadingView) return
@@ -168,7 +186,7 @@ export class Room {
     }
   }
   step() {
-    if (this.waiting || this.loadingView) return
+    if (!this.clients.size || this.waiting || this.loadingView) return
     this.match.advance()
     if (this.match.frame.tick % BROADCAST_EVERY !== 0) return
     // Compress one self-contained snapshot per room. Slow receivers can
@@ -221,7 +239,7 @@ export class Rooms {
     this.pulse = setInterval(() => {
       for (const room of this.rooms.values()) {
         if (room.waiting?.expired(performance.now()))
-          for (const client of room.clients) client.depart('This lobby expired after 15 idle minutes.')
+          for (const client of room.connected) client.depart('This lobby expired after 15 idle minutes.')
       }
       if (this.community) this.refreshAccounts()
       for (const c of this.clients) {
@@ -247,7 +265,7 @@ export class Rooms {
       const before = room.membersOnly
       room.membersOnly = !!host && service.groups.restricted(host)
       if (before !== room.membersOnly) room.waiting?.update()
-      for (const peer of room.clients) {
+      for (const peer of room.connected) {
         if (peer.player && !service.active(peer.player)) {
           peer.groupAdmin = false
           peer.depart(sessionEnded)
@@ -262,7 +280,7 @@ export class Rooms {
           !!grant?.admin || (!room.unlisted && !!peer.player && service.accounts.isAdmin(peer.player.id))
         if (!!peer.groupAdmin !== admin) {
           peer.groupAdmin = admin
-          room.control.refreshMenu(peer)
+          if (room.clients.has(peer)) room.control.refreshMenu(peer)
         }
         if (room.membersOnly && !peer.creator && !peer.operator && !admin && !grant?.permitted)
           peer.depart(membershipEnded)
@@ -342,6 +360,8 @@ export class Rooms {
     if (request.revision !== this.catalog.revision)
       throw new Error('The host changed the blueprints. Reload the game to join.')
     const { action, model, team, rules } = request
+    if (request.chooseTeam && !['join', 'create', 'public'].includes(action))
+      throw Error('Team choice is for multiplayer drivers.')
     const name = c.player?.name ?? request.name
     if (/^[+@]/.test(normalizeCallsign(name)))
       throw Error('The + and @ prefixes are reserved for account status.')
@@ -412,7 +432,7 @@ export class Rooms {
     }
     if (!Object.hasOwn(room.match.catalog.models, model)) throw Error('That model is unavailable.')
     c.creator = action === 'create' || action === 'practice' || room.quick
-    if (!room.clients.size && !room.quick && !room.practice) {
+    if (!room.occupied && !room.quick && !room.practice) {
       room.hostAccount = room.unlisted
         ? action === 'create'
           ? c.player?.id
@@ -420,24 +440,38 @@ export class Rooms {
         : this.community?.owner
       room.membersOnly = !!room.hostAccount && !!this.community?.groups.restricted(room.hostAccount)
     }
+    c.version = request.version
+    if (request.chooseTeam) {
+      this.checkAdmission(c, room)
+      if (room.match.humans.length >= room.match.rules.capacity) throw Error('This room is full.')
+      c.room = room
+      room.selecting.set(c, model)
+      room.roster(c)
+      return
+    }
+    this.seat(room, c, team, model)
+  }
+  private checkAdmission(c: Client, room: Room) {
+    if (c.player && !this.community?.active(c.player)) throw Error(sessionEnded)
+    if (!c.player && this.community?.accounts.unavailable(c.name)) throw Error(registeredName)
     if (room.hostAccount && this.community) {
       const rights = this.community.groups.access(room.hostAccount, c.player?.id ?? '')
       if (c.player?.id === room.hostAccount) c.creator = true
       c.groupAdmin =
         rights.admin || (!room.unlisted && !!c.player && this.community.accounts.isAdmin(c.player.id))
       if (room.membersOnly && !rights.permitted && !c.groupAdmin && !c.creator && !c.operator) {
-        if (!room.clients.size) this.rooms.delete(room.code)
         throw Error(groupRequired)
       }
     }
-    if (c.player && [...room.clients].some((peer) => peer.player?.id === c.player?.id))
+    if (c.player && [...room.connected].some((peer) => peer !== c && peer.player?.id === c.player?.id))
       throw Error('You are already in this room.')
-    c.version = request.version
     const reason = room.control.blocked(c)
-    if (reason || room.control.closed) {
-      if (!room.clients.size) this.rooms.delete(room.code)
-      throw Error(reason || 'That room has closed.')
-    }
+    if (reason || room.control.closed) throw Error(reason || 'That room has closed.')
+  }
+  private seat(room: Room, c: Client, team: string, model: string) {
+    // Access, capacity and name ownership can change while the chooser is open.
+    this.checkAdmission(c, room)
+    const name = c.name
     if (this.community) {
       // Check the final guest suffix too. A duplicate guest name cannot be
       // used to impersonate a registered pilot or an observer.
@@ -465,7 +499,7 @@ export class Rooms {
       )
       for (let i = 2; names.has(c.name.toLowerCase()); i++) c.name = name.slice(0, 12) + '-' + i
     } else {
-      const p = room.match.add(c.id, c.name, team, model)
+      const p = room.match.add(c.id, c.name, team, model, false, room.selecting.has(c) ? 'exact' : 'balance')
       p.badge = room.control.badge(c)
       c.name = p.name
       if (!room.waiting) room.match.fill()
@@ -473,7 +507,9 @@ export class Rooms {
     }
     if (c.watch && !room.waiting && !room.clients.size) room.match.fill()
     c.room = room
+    room.selecting.delete(c)
     room.clients.add(c)
+    room.roster()
     if (room.waiting) {
       room.match.drainEvents()
       room.waiting.update()
@@ -542,17 +578,22 @@ export class Rooms {
       this.clients.delete(c)
       if (!c.room) return
       const r = c.room
-      r.clients.delete(c)
-      r.control.leave(c)
-      if (!r.clients.size) {
+      const selecting = r.selecting.delete(c)
+      if (!selecting) {
+        r.clients.delete(c)
+        r.control.leave(c)
+      }
+      if (!r.occupied) {
         this.rooms.delete(r.code)
         return
       }
+      if (selecting && r.waiting?.leader !== c.id) return
       r.match.remove(c.id)
       if (r.waiting) {
         r.match.drainEvents()
         r.waiting.leave(c)
-      } else r.match.fill()
+      } else if (r.clients.size) r.match.fill()
+      r.roster()
     })
     socket.on('error', () => socket.terminate())
     let credit = 120,
@@ -589,7 +630,7 @@ export class Rooms {
           clearTimeout(timeout)
         } catch (error) {
           // Join is synchronous. An admission failure must not leave an empty simulation running.
-          for (const [code, room] of this.rooms) if (!room.clients.size) this.rooms.delete(code)
+          for (const [code, room] of this.rooms) if (!room.occupied) this.rooms.delete(code)
           send(c, {
             op: 'error',
             message: error instanceof Error ? error.message : 'Unable to enter the arena.',
@@ -599,6 +640,22 @@ export class Rooms {
         return
       }
       if (!c.room) return
+      const choice = c.room.selecting.get(c)
+      if (choice) {
+        if (packet.op !== 'lobby' || packet.action.kind !== 'team') return
+        const { team } = packet.action
+        if (!c.room.match.rules.teams.includes(team)) {
+          c.room.roster(c, 'Choose a team in this room.')
+          return
+        }
+        try {
+          c.metrics.activity()
+          this.seat(c.room, c, team, choice)
+        } catch (error) {
+          c.depart(error instanceof Error ? error.message : 'Unable to join this team.')
+        }
+        return
+      }
       if (c.room.waiting) {
         if (packet.op === 'lobby') {
           const room = c.room
@@ -606,6 +663,7 @@ export class Rooms {
           if (room.waiting!.act(c, packet.action, now)) {
             room.waiting = undefined
             room.match.fill()
+            room.roster()
             for (const member of room.clients) this.welcome(room, member)
           }
         }

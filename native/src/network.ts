@@ -186,7 +186,7 @@ export async function connect(
         if (room) room.receive(p)
         else if (p.op === 'error') fail(p.message)
         else if (p.op === 'depart') fail(p.reason)
-        else if (p.op === 'lobby') {
+        else if (p.op === 'lobby' || p.op === 'teams') {
           clearTimeout(timer)
           const next: WaitingRoom = {
             state: p.state,
@@ -195,6 +195,11 @@ export async function connect(
             },
           }
           if (waiting) waiting(next)
+          else if (p.op === 'teams')
+            next.send({
+              kind: 'team',
+              team: p.state.rules.teams.includes(req.team) ? req.team : p.state.rules.teams[0],
+            })
           else next.send({ kind: 'ready', value: true })
         } else if (p.op === 'welcome') {
           clearTimeout(timer)

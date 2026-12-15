@@ -73,7 +73,7 @@ For the [transactional SES relay](../deploy/mail-relay/README.md), set `BEEZERS_
 
 Before opening a new server, reserve the first owner with both `BEEZERS_OWNER_NAME` and `BEEZERS_OWNER_EMAIL` in the private server environment. Open `/register` on the public site and use exactly that pair. The code sent to the reserved mailbox must be verified before the database records the owner. A matching name on its own grants no privileges. Conflicts with existing accounts cause startup to fail. Back up the original database before changing any owner configuration.
 
-The owner can grant or revoke site admin access for verified players on `/admins`. Site admins can moderate forums and administer public matches. Private hosts keep control of their own groups. The scoreboard shows **@** for a match admin, **+** for other verified players and no badge for guests. A display badge by itself never authorizes a command.
+The owner can grant or revoke site admin access for verified players on `/admins`. Site admins can moderate forums and administer public matches. Private hosts keep control of their own groups. The cyan column to the left of the scoreboard callsign shows **@** for a match admin, **+** for other verified players and a blank for guests. The lobby, chat and cockpit display the callsign alone. A display badge by itself never authorizes a command.
 
 For an existing account, omit the reservation pair and first verify the name and email. Look up the exact account in `accounts.sqlite` on the server, for example with `SELECT id, name FROM accounts WHERE handle='yourname'`. Set `BEEZERS_OWNER_ID` to that account’s 24-character ID and restart. This account receives moderator and server owner privileges. You can leave it unset.
 

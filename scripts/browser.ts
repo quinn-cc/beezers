@@ -1,3 +1,4 @@
+import { chooseTeam } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -346,6 +347,8 @@ async function multi(p: Page) {
   await press(p, 'Boosts only')
   await snap(p, 'private')
   await press(p, 'Create private room')
+  await button(p, 'Join Pacific').waitFor()
+  await chooseTeam(p)
   await press(p, 'Start match')
   await button(p, 'Match menu').waitFor()
   const room = roomOf(),
@@ -369,6 +372,7 @@ async function multi(p: Page) {
   await press(p, 'Resume')
   const friend = await open('?room=' + code, 980, 640)
   await press(friend, 'Join')
+  await chooseTeam(friend, 'rays')
   await play(friend)
   const viewer = await open('', 980, 640)
   await press(viewer, 'Multiplayer')
@@ -416,6 +420,7 @@ async function multi(p: Page) {
   await snap(friend, 'relay')
   const guest = await open('?room=' + code, 900, 620)
   await press(guest, 'Join')
+  await chooseTeam(guest)
   await play(guest)
   const input = friend.getByLabel('Chat message')
   const target = friend.getByLabel('Message recipient')
@@ -609,6 +614,11 @@ async function phone() {
   }
   await press(p, 'Quick Play')
   await play(p)
+  // Isolate the input sequence from random respawns during a viewport rotation.
+  const training = roomOf().match
+  assert.ok(training.frame.pilots.some((p) => p.bot))
+  training.rules.fill = 0
+  for (const bot of training.frame.pilots.filter((p) => p.bot)) training.remove(bot.id)
   await checkFit(p)
   await snap(p, 'phone-match')
   await p.setViewportSize({ width: 844, height: 390 })
@@ -657,11 +667,11 @@ async function guideExpansion() {
     await p.getByLabel('Team name').fill('Dusk Owls')
     await press(p, 'Add team')
     await p.getByRole('switch', { name: 'Random spawns' }).click()
-    await p.getByLabel('Join as', { exact: true }).selectOption('owls')
     await p.getByLabel('Fill with bots to').selectOption('0')
     await checkFit(p)
     await snap(p, 'sundial-config')
     await press(p, 'Create private room')
+    await chooseTeam(p, 'owls')
     await press(p, 'Start match')
     await play(p)
     const room = Array.from(server.rooms.rooms.values())[0]

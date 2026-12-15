@@ -171,3 +171,165 @@
     font-size: 15px;
   }
 }
+.choice-map,
+.choice-map > span,
+.choice-title,
+.choice-players {
+  display: flex;
+  align-items: center;
+}
+.choice-map {
+  gap: 18px;
+}
+.choice-map > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.choice-map .map-art {
+  width: 148px;
+  height: 94px;
+  flex: none;
+  border-radius: 4px;
+}
+.choice-map small {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.choice-map h3 {
+  margin: 3px 0 4px;
+}
+.choice-map > span {
+  flex: none;
+  gap: 9px;
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.choice-map > span svg {
+  width: 20px;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+button.choice-team {
+  border: 1px solid var(--edge);
+  border-left: 5px solid var(--paint);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--paint) 11%, #172e32), #102529);
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  padding: 16px;
+  gap: 12px;
+  text-align: left;
+  color: #f1f7f7;
+  min-width: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+}
+button.choice-team:hover,
+button.choice-team:focus-visible {
+  border-color: var(--ink);
+}
+.choice-title {
+  gap: 10px;
+}
+.choice-title .emblem {
+  width: 36px;
+  height: 36px;
+}
+.choice-title b {
+  font-size: 21px;
+  font-weight: 750;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.choice-title small {
+  margin-left: auto;
+  min-width: 1.8em;
+  padding: 3px;
+  border-radius: 3px;
+  text-align: center;
+  background: #081a20aa;
+  font-variant-numeric: tabular-nums;
+}
+.choice-title svg:last-child {
+  width: 18px;
+  color: var(--ink);
+}
+.choice-players {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 16px;
+  font-weight: 550;
+  min-height: 25px;
+  border-top: 1px solid #ddeee524;
+  padding-top: 10px;
+}
+.choice-players > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.choice-empty,
+.choice-players small {
+  font-weight: 450;
+  color: var(--muted);
+}
+@media (max-width: 620px) {
+  .choice-map {
+    gap: 12px;
+  }
+  .choice-map .map-art {
+    width: 94px;
+    height: 72px;
+  }
+  .choice-map h3 {
+    font-size: 18px;
+  }
+  .choice-map p {
+    font-size: 14px;
+  }
+  .choice-map > span {
+    display: none;
+  }
+  .choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+@media (max-height: 560px), (max-width: 620px) {
+  button.choice-team {
+    gap: 5px;
+    padding: 10px;
+  }
+  .choice-title .emblem {
+    width: 25px;
+    height: 25px;
+  }
+  .choice-title b {
+    font-size: 18px;
+  }
+  .choice-players {
+    padding-top: 4px;
+    font-size: 15px;
+  }
+}
+@media (max-height: 460px) {
+  .choice-map .map-art,
+  .choice-map small {
+    display: none;
+  }
+  .choice-map h3,
+  .choice-map p {
+    display: inline;
+    margin-right: 8px;
+  }
+}

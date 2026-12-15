@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
 import { launchBrowser } from './chromium.js'
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 import { createHost } from '../src/server/host.js'
 
 const dir = 'artifacts/checks/lan/'
@@ -39,6 +39,7 @@ try {
   await click(host, 'Private server')
   await addTeams(host, 2, true)
   await click(host, 'Create private room')
+  await chooseTeam(host)
   await host.getByRole('button', { name: 'Start match' }).waitFor()
   const game = [...server.rooms.rooms.values()][0]
   await host.evaluate(
@@ -53,6 +54,7 @@ try {
   await click(guest, 'Connect')
   await guest.waitForURL(invite)
   await click(guest, 'Join')
+  await chooseTeam(guest, 'rays')
   await click(guest, 'Ready up')
   await click(host, 'Start match')
   await guest.getByRole('button', { name: 'Match menu' }).waitFor()

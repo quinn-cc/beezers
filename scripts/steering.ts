@@ -1,4 +1,4 @@
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
@@ -77,6 +77,7 @@ try {
   const random = page.getByRole('switch', { name: 'Random spawns' })
   if ((await random.getAttribute('aria-checked')) === 'true') await random.click()
   await click('Create private room')
+  await chooseTeam(page)
   await page.getByRole('button', { name: 'Match menu' }).waitFor()
   await page.locator('.countdown').waitFor({ state: 'hidden' })
   await page.waitForTimeout(450)

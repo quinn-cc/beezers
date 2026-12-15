@@ -106,8 +106,15 @@ export class Variables {
     requireValue((text === undefined && key === '*') || hits.length === 1, 'Select one variable.')
     const changes = hits.map((d) => d.prepare(text))
     return () => {
+      const { match } = this.control.room
+      const wasTimed = match.rules.minutes > 0
       for (const apply of changes) apply()
+      if (match.frame.stage === 'play' && wasTimed !== match.rules.minutes > 0) {
+        match.frame.remaining = match.rules.minutes * 60
+        match.paused = false
+      }
       for (const c of this.control.room.clients) c.send({ op: 'settings', ...this.control.settings() })
+      this.control.room.roster()
       this.control.broadcast([
         'Room settings · ' +
           (hits.length === 1 ? hits[0].name + ' = ' + hits[0].current() : 'defaults restored'),
@@ -169,6 +176,8 @@ export function game(api: ServerAPI) {
       control.broadcast(['The owner ended this round.'])
       return
     }
+    if (f.stage === 'play' && (definition.option === 'modify' || op === 'pause' || op === 'resume'))
+      requireValue(m.rules.minutes > 0, 'This round has no time limit.')
     if (definition.option === 'modify') {
       requireValue(/^[+-]\d{1,4}$/.test(op) && f.stage !== 'over', syntax(definition))
       f.remaining = Math.min(7200, Math.max(0, f.remaining + Number(op)))
@@ -179,8 +188,12 @@ export function game(api: ServerAPI) {
       requireValue(f.stage === 'ready', 'There is no countdown to cancel.')
       f.stage = 'play'
       f.remaining = m.rules.minutes * 60
-      m.paused = true
-      control.broadcast(['Countdown cancelled. Practice continues with the clock stopped.'])
+      m.paused = m.rules.minutes > 0
+      control.broadcast([
+        m.paused
+          ? 'Countdown cancelled. Practice continues with the clock stopped.'
+          : 'Countdown cancelled. Play continues with no time limit.',
+      ])
       return
     } else {
       const n = op ? Number(op) : ROUND_READY

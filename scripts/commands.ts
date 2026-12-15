@@ -1,4 +1,4 @@
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'vite'
@@ -36,6 +36,7 @@ try {
   await addTeams(page, 4)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await button('Create private room').click()
+  await chooseTeam(page)
   await button('Match menu').waitFor()
   const room = [...host.rooms.rooms.values()][0]
   assert.ok(room)

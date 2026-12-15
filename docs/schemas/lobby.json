@@ -108,8 +108,9 @@
         },
         "minutes": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 30
+          "minimum": 0,
+          "maximum": 30,
+          "description": "Round length in minutes. Zero disables the time limit."
         },
         "goal": {
           "type": "integer",

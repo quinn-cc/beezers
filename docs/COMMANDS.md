@@ -16,6 +16,8 @@ In the cockpit press **/** to enter a command or **O** to browse the current roo
 
 Quote callsigns containing spaces. The parser accepts up to 500 characters per command. Commands are case-insensitive. Arguments in angle brackets are required, square brackets indicate optional input. Available options also depend on the game mode and your role. For example, reading variables is open to players while editing them requires ownership. The browser shows the renderer and graphics timing only to you. See [frame pacing](PACING.md) for the graph and [hosting](HOSTING.md) for owner configuration.
 
+Room owners can set `/set _timeLimit 0` for score-only play. Use `/reset _timeLimit` to restore the room default. A positive limit uses seconds in whole minutes. For example, `/set _timeLimit 300` enables a five-minute clock. In untimed play, `/modcount` and clock pause or resume have no clock to change. Admins can still invoke `/gameover` or start a pre-match countdown.
+
 ## Who can do what
 
 - **Player** is the usual public room role. Local actions change this browser. Silencing someone locally hides their chat on your screen. A server mute affects the room.

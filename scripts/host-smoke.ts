@@ -1,4 +1,5 @@
 // Run against your own deployment. This creates a temporary, unlisted room.
+import { readRelease } from '../native/src/updates.js'
 import { verifyServedAudio } from './sound-assets.js'
 import { bankSchema, verifyMod } from '../src/shared/mods.js'
 import assert from 'node:assert/strict'
@@ -35,7 +36,11 @@ if (origin === 'https://beezers.io') {
     lobby.filter((room: { remote?: string }) => !room.remote).map((room: { code: string }) => room.code),
     ['WINDCT', 'LUNAR2'],
   )
+  const metadata = await (await get('/downloads/manifest.json')).text()
+  for (const target of ['windows', 'mac', 'linux', 'deb'] as const)
+    assert.ok(readRelease(metadata, target, '0.0.0'), 'Missing signed update for ' + target)
   for (const room of lobby) {
+    if (!room.remote) assert.equal(room.rules.minutes, 0, room.title + ' should have no time limit')
     assert.equal(room.rules.fill, 0, room.title + ' should have bot fill disabled')
     assert.equal(room.bots, 0, room.title + ' should have no bots')
   }

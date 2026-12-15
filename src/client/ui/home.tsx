@@ -304,7 +304,7 @@ export function GarageMenu({ show, catalog: c, prefs: p, update }: MenuProps) {
           change={(team) => update({ team })}
         />
         <p>
-          <b>{c.teams[p.team].name}</b> · Matches balance team sizes.
+          <b>{c.teams[p.team].name}</b> · Used in Quick Play. Pick your side when you join a multiplayer game.
         </p>
         {styles.length > 0 && (
           <label class="flag-fit">

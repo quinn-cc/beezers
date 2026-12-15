@@ -42,6 +42,7 @@ const { values: o } = parseArgs({
     fullscreen: yes,
     validate: yes,
     'no-vsync': yes,
+    'no-update-check': yes,
     offscreen: yes,
     hidden: yes,
     frames: str,
@@ -54,6 +55,7 @@ const { values: o } = parseArgs({
 })
 const usage = `Beezers  /  Vulkan · ${process.platform} ${process.arch}
   Run without options to open the main menu and garage.
+  --no-update-check            Skip checking for a desktop update this time
   --quick                      Quick Play
   --difficulty LEVEL           rookie, pilot, ace or neural (Quick Play or Create)
   --create [--bots 0]          Create a private room, print the invite code
@@ -168,6 +170,7 @@ async function run() {
     await desktop.open(!!o.offscreen && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY)
     let practice = flag ?? ''
     if (auto) room = await connect(e, request)
+    else if (!o['no-update-check'] && !o.hidden && !target) void desktop.updates.check()
     while (!closing && !desktop.quit) {
       if (!room) {
         const chosen = await desktop.lobby(() => closing, target, o.capture)
@@ -392,6 +395,7 @@ async function run() {
     gpu.close()
     await e?.close()
   }
+  await desktop?.updates.relaunch()
 }
 run().catch((err) => {
   failure(err)

@@ -18,6 +18,7 @@ const partner = {
   publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'),
   title: 'Independent',
   code: 'WINDCT',
+  rules: { minutes: 0 },
 }
 function draft() {
   const folder = mkdtempSync(join(tmpdir(), 'bee-listing-'))

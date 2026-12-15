@@ -2,6 +2,10 @@
 
 Android and iPhone run the shared WebGL game inside a native view. Quick Play and flag practice use the packaged simulation worker and assets offline. The public lobby connects to `https://beezers.io` and uses the same authoritative matches and mod checks as desktop. Phones join as guests. Keep account management, forums, groups and support payments on the website.
 
+## Updating
+
+On launch Android checks with Google Play and iPhone looks up the installed bundle in the App Store. **Update now** opens the platform’s install flow. **Later** keeps the current build. A sideloaded debug APK or unsigned archive cannot receive a store update without the corresponding published, signed product. See [update channels and device checks](../docs/UPDATES.md).
+
 ## Build and test
 
 From the project root install the root and native lockfiles with `npm ci` and `npm ci --prefix native`, then run `npm run phone:build`. This prepares the on-device client, images, public sound set, integrity hashes and version metadata. Generated material lives under `artifacts/phone/`. Do not edit that directory by hand.

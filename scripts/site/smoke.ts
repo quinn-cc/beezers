@@ -1,3 +1,4 @@
+import { chooseTeam } from '../host-teams.js'
 import { launchBrowser } from '../chromium.js'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -82,6 +83,7 @@ try {
     .filter({ hasText: 'Windward Isle' })
     .getByRole('button', { name: 'Join', exact: true })
     .click()
+  await chooseTeam(p)
   await p.locator('.hud').waitFor()
   const peer = await context.newPage()
   await peer.goto(base + '/', { waitUntil: 'domcontentloaded' })
@@ -144,6 +146,7 @@ try {
   await peer.goto(base + '/?room=' + code, { waitUntil: 'domcontentloaded' })
   const second = (name: string) => peer.getByRole('button', { name, exact: true })
   await second('Join').last().click()
+  await chooseTeam(peer, 'rays')
   await peer.locator('.hud').waitFor()
   await peer.locator('.field-roster').getByText('Maverick', { exact: true }).waitFor()
   await p.bringToFront()
@@ -195,6 +198,7 @@ try {
     .filter({ hasText: 'Windward Isle' })
     .getByRole('button', { name: 'Join', exact: true })
     .click()
+  await chooseTeam(alone)
   await alone.locator('.hud').waitFor()
   await alone.keyboard.press('Escape')
   await single('Leave match').waitFor()

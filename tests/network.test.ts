@@ -27,8 +27,7 @@ test('private room, independent clients, authority, spectator, team chat and cle
   assert.notEqual(welcome.id, second.id)
   assert.notEqual(second.frame.pilots[0].team, second.frame.pilots[1].team)
   assert.notEqual(second.frame.pilots[0].name, second.frame.pilots[1].name)
-  const game = host.rooms.rooms.get(code)!.match
-  game.frame.remaining = 0.01
+  assert.equal(welcome.frame.stage, 'play')
   await a.next('frame', (p) => p.frame.stage === 'play')
   const get = (frame: Frame) => frame.pilots.find((p) => p.id === welcome.id)!
   const z = get(welcome.frame).z
@@ -74,6 +73,7 @@ test('public arenas stay human-only through joins, spectating, restarts and depa
   t.after(() => host.close())
   for (const slot of host.rooms.list()) {
     assert.equal(slot.rules.fill, 0)
+    assert.equal(slot.rules.minutes, 0)
     assert.equal(slot.bots, 0)
     const request = { ...pilot, code: slot.code, mods: slot.mods.map((m) => m.sha256) }
     const watcher = await join({ ...request, action: 'watch' })
@@ -82,6 +82,7 @@ test('public arenas stay human-only through joins, spectating, restarts and depa
     const a = await join(request)
     const first = await a.next('welcome')
     assert.equal(first.rules.fill, 0)
+    assert.equal(first.rules.minutes, 0)
     assert.deepEqual(
       first.frame.pilots.map((p) => p.id),
       [first.id],
@@ -153,7 +154,7 @@ test('practice powers stay isolated and ordinary matches ignore refill', async (
   )
   const training = host.rooms.rooms.get(lesson.code)!.match
   const trainee = training.player(lesson.id)!
-  training.frame.remaining = match.frame.remaining = 0.01
+  assert.equal(lesson.frame.stage, 'play')
   await practice.next('frame', (p) => p.frame.stage === 'play')
   await normal.next('frame', (p) => p.frame.stage === 'play')
   training.flags.clear(trainee)
@@ -180,7 +181,7 @@ test('public servers forbid arbitrary maps and modes, ignore rule edits and reje
   const defaults = host.rooms.catalog.defaults
   const a = await join({ ...pilot, rules: { ...defaults, fill: 10, goal: 94, minutes: 1 } })
   const room = await a.next('welcome')
-  assert.deepEqual(room.rules, { ...defaults, fill: 0 })
+  assert.deepEqual(room.rules, { ...defaults, fill: 0, minutes: 0 })
   const b = await join({ ...pilot, rules: { ...defaults, map: 'petal' } })
   const d = await join({ ...pilot, rules: { ...defaults, mode: 'relay' } })
   for (const peer of [b, d]) assert.match((await peer.next('error')).message, /matching public server/)
@@ -271,7 +272,7 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   const site = g.frame.pickups.find((s) => !catalog.flags[s.flag].sticky)!
   const driver = g.player(welcome.id)!
   Object.assign(driver, { x: site.x, z: site.z, y: site.y })
-  g.frame.remaining = 0.01
+  assert.equal(g.frame.stage, 'play')
   const view = await a.next('frame', ({ frame }) => frame.pilots[0].flag === site.flag)
   anonymous(view.frame)
   assert.ok(view.frame.events.some((e) => e.kind === 'grab' && e.info === site.flag))

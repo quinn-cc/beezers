@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
 import { launchBrowser } from './chromium.js'
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 import { createHost } from '../src/server/host.js'
 
 const out = 'artifacts/checks/mods'
@@ -53,10 +53,12 @@ try {
   await snap(p, 'public')
   assert.equal(await p.locator('.server-card').count(), 2)
   assert.equal(await p.locator('.server-card').getByText('No bots', { exact: true }).count(), 2)
+  assert.equal(await p.locator('.server-card').filter({ hasText: 'No time limit' }).count(), 2)
   await click(p, 'Preview Moonrise Pass')
   await night.getByText('6.5 m/s²').waitFor()
   await night.getByText('Required mods').waitFor()
   await night.locator('.room-settings div').filter({ hasText: 'Bots' }).getByText('Off').waitFor()
+  await night.locator('.room-settings').getByText('No time limit').waitFor()
   await snap(p, 'world')
   await verifySize(p, 'preview')
   await night.getByRole('button', { name: 'Join', exact: true }).click()
@@ -83,8 +85,18 @@ try {
   assert.equal(host.rooms.rooms.size, 0)
   bad = false
   await confirm.click()
+  const chooser = p.getByRole('dialog', { name: 'Choose a team' })
+  await chooser.waitFor()
+  assert.equal(await chooser.locator('.choice-team').count(), 4)
+  assert.equal(host.rooms.rooms.get('LUNAR2')!.match.frame.pilots.length, 0)
+  await snap(p, 'teams')
+  await chooseTeam(p, 'finches')
   await button(p, 'Match menu').waitFor()
+  assert.equal(await p.locator('.countdown').count(), 0)
+  await p.locator('.field-timer strong[aria-label="No time limit"]').waitFor()
   const lunar = host.rooms.rooms.get('LUNAR2')!
+  assert.equal(lunar.match.humans[0].team, 'finches')
+  assert.equal(lunar.match.frame.stage, 'play')
   assert.equal(lunar.match.map.id, 'moonrise-pass')
   assert.equal(lunar.match.map.gravity, 6.5)
   assert.equal(requests.length, 2)
@@ -120,6 +132,7 @@ try {
   assert.equal(await p.getByLabel('Map', { exact: true }).inputValue(), 'moonrise-pass')
   await p.locator('.select-mods summary').filter({ hasText: 'Moonrise' }).waitFor()
   await click(p, 'Create private room')
+  await chooseTeam(p)
   await button(p, 'Start match').waitFor()
   const code = await p.locator('.share .copy-row b').innerText()
   const friend = await page()
@@ -131,6 +144,7 @@ try {
   await snap(friend, 'join-code')
   await click(friend, 'Join')
   await friend.getByRole('button', { name: /Download & join/ }).click()
+  await chooseTeam(friend, 'rays')
   await click(friend, 'Ready up')
   await click(p, 'Start match')
   await button(p, 'Match menu').waitFor()

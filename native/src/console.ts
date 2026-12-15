@@ -145,10 +145,10 @@ export class ConsolePort implements CommandSurface {
       this.chat.push({ ...p, time: performance.now() })
       if (this.chat.length > 60) this.chat.shift()
       const recipient = p.to ? this.frame.pilots.find((q) => q.id === p.to) : undefined
-      const sender = (p.badge ?? '') + p.name
+      const sender = p.name
       const prefix = p.to
         ? p.id === this.welcome.id
-          ? 'To ' + (recipient ? (recipient.badge ?? '') + recipient.name : 'player')
+          ? 'To ' + (recipient?.name ?? 'player')
           : 'From ' + sender
         : (p.team ? '[Team] ' : '') + sender
       this.log(p.text, p.to ? '#fcb9fb' : p.team ? '#85ffe4' : '#e5f2ff', 'chat', prefix)

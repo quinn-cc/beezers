@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-preact'
 import { crests } from '../render/pennant.js'
-import { paletteFor } from '../../shared/types.js'
+import { paletteFor, type Badge } from '../../shared/types.js'
 import type { Catalog, Model, Team } from '../../shared/content.js'
 
 export interface PopupProps {
@@ -81,6 +81,14 @@ export function Popup({
         <div class="pop-body">{children}</div>
       </div>
     </div>
+  )
+}
+export function PilotMark({ badge }: { badge?: Badge }) {
+  const label = badge === '@' ? 'Admin' : badge === '+' ? 'Registered' : undefined
+  return (
+    <strong class="pilot-mark" title={label} aria-label={label} aria-hidden={label ? undefined : true}>
+      {badge}
+    </strong>
   )
 }
 export function Emblem({ team, catalog }: { team: Team; catalog: Catalog }) {
@@ -213,5 +221,6 @@ export function TankIcon() {
     </svg>
   )
 }
+export const roundDuration = (minutes: number) => (minutes === 0 ? 'No time limit' : minutes + ' min')
 export const clock = (seconds: number) =>
   Math.floor(Math.ceil(seconds) / 60) + ':' + String(Math.ceil(seconds) % 60).padStart(2, '0')

@@ -14,6 +14,10 @@ Select **Multiplayer → Play online at beezers.io** to use the same [lobby](htt
 
 For a local Neural match, open the strip below **Flag Guide**, select **Neural** and choose **Play now**. From the command line, use `./Beezers --quick --difficulty neural`. The [server-side bot](../docs/BOTS.md) works without Python or a GPU for inference.
 
+## Updating
+
+The desktop menu checks for a [signed update](../docs/UPDATES.md) once at launch. Choose **Update now** to download and verify it. Windows, macOS and Debian open the system installer. The per-user Linux build installs into the user’s applications directory and restarts. **Later** keeps the current game open. Use `--no-update-check` to skip this check for one session.
+
 ## Driving
 
 I and K drive forward and back. J and L steer. F or E fires, Space jumps, D activates the flag, R identifies, Q drops the current flag and U restarts. S toggles scores and C toggles the console. H toggles flags on radar. Shift + R toggles radar. With D, Guided Missile locks on, Dimension Door sends a portal through buildings or enters it while the countdown runs, and Overthruster drops through the current floor. Shift + E shows flag help. Ready shots are white bars to the right of the aiming box. Green fills each red bar during reload. Escape opens the menu. F1 switches fullscreen and F5 takes a screenshot. Rebind keys under **Settings → Gameplay → Customize controls**.

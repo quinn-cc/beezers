@@ -1,4 +1,4 @@
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
@@ -41,6 +41,7 @@ try {
   await press('Off')
   await page.getByRole('switch', { name: 'Random spawns' }).click()
   await press('Create private room')
+  await chooseTeam(page)
   await page.getByRole('button', { name: 'Start match' }).waitFor()
   const room = Array.from(server.rooms.rooms.values())[0]
   const { match: g, code } = room
@@ -59,6 +60,7 @@ try {
   )
   await guest.goto(url + '/?room=' + code, { waitUntil: 'networkidle' })
   await guest.getByRole('button', { name: 'Join', exact: true }).click()
+  await chooseTeam(guest, 'rays')
   await guest.getByRole('button', { name: 'Ready up' }).waitFor()
   const before = g.frame.tick
   assert.equal(await page.getByRole('button', { name: 'Start match' }).isEnabled(), false)

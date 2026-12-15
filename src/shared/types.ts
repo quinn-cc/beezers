@@ -322,10 +322,13 @@ export interface JoinRequest {
   rules?: Rules
   flag?: string
   lobby?: boolean
+  /** Interactive clients choose a side on the connected socket before spawning. */
+  chooseTeam?: boolean
   listed?: boolean
   mods?: string[]
 }
 export type LobbyInput =
+  | { kind: 'team'; team: string }
   | { kind: 'ready'; value: boolean }
   | { kind: 'start' }
   | { kind: 'chat'; text: string }
@@ -344,14 +347,18 @@ export interface LobbyState {
     model: string
     watch: boolean
     ready: boolean
-    verified: boolean
-    badge?: Badge
   }[]
-  chat: { id: number; name: string; badge?: Badge; text: string }[]
+  chat: { id: number; name: string; text: string }[]
+  error?: string
+}
+export interface TeamRoster {
+  title?: string
+  rules: Rules
+  players: Pick<Pilot, 'id' | 'team' | 'name' | 'bot'>[]
   error?: string
 }
 export interface WaitingRoom {
-  state: LobbyState
+  state: LobbyState | TeamRoster
   send: (action: LobbyInput) => void
 }
 export interface ControlPacket extends Commands {
@@ -370,6 +377,7 @@ export type ClientPacket =
 export type RoomSettings = { physics: Catalog['physics']; gravity: number; rules: Rules }
 export type CommandIndex = { commands: CommandInfo[]; level: Rank }
 export type ServerPacket =
+  | { op: 'teams'; state: TeamRoster }
   | { op: 'lobby'; state: LobbyState }
   | ({ op: 'commands' } & CommandIndex)
   | ({ op: 'settings' } & RoomSettings)
@@ -403,7 +411,6 @@ export type ServerPacket =
       to?: string
       id: string
       name: string
-      badge?: Badge
       team: boolean
       text: string
       action?: boolean

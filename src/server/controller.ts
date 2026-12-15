@@ -141,7 +141,7 @@ export class Controller {
       if (guard && view.tick % (HZ * 32) < HZ * 9) {
         const patrol = { x: home.x * 0.66, z: home.z * 0.66, y: home.y }
         // Leave a teammate's starting lane clear.
-        if (rules.minutes * 60 - view.seconds < 7) {
+        if (rules.minutes > 0 && rules.minutes * 60 - view.seconds < 7) {
           const side = p.x * home.z - p.z * home.x < 0 ? -1 : 1
           patrol.x += home.z * side * 0.43
           patrol.z -= home.x * side * 0.43
@@ -245,7 +245,8 @@ export class Controller {
       )
       if (wash && dist(p, wash) < 30) target = wash
     } else if (!p.flag && !p.banner && !approaching) {
-      const opening = rules.mode === 'capture' && rules.minutes * 60 - observed.seconds < 6
+      const opening =
+        rules.mode === 'capture' && rules.minutes > 0 && rules.minutes * 60 - observed.seconds < 6
       const along = dist(p, target)
       const f = closest(
         p,

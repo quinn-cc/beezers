@@ -34,7 +34,9 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 ## Start playing
 
-[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** uses the base game. **Night Shift** offers the optional Moonrise pack. Both run in Northern Virginia and accept human players only. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
+Starting with version 2.4.2, the desktop game checks for [updates](docs/UPDATES.md) on launch. Select **Update now** or **Later**. Earlier versions need a one-time install from [Downloads](https://beezers.io/downloads/).
+
+[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** uses the base game. **Night Shift** offers the optional Moonrise pack. Both run in Northern Virginia with human players only and no time limit. Select **Join** to see who is on each team. Pick any listed side to spawn immediately. Harbor League plays to five captures and Night Shift plays to 25 knockouts. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
 
 The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. Sound works without a local library. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
 
@@ -71,8 +73,8 @@ Stop the host with Ctrl+C. The production server binds to `127.0.0.1:4173` by de
 Choose **Multiplayer → LAN & hosts** in the browser or Vulkan client to connect to a server or paste an invite. For devices on your network, start **Share on LAN** on one computer, use `node Beezers.mjs --lan` from the archive or run `npm run lan` from a built source checkout.
 
 1. Use **Find servers** or enter the host’s **Network** address on every device.
-2. Choose **Multiplayer → Private server**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall has two bases. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Pick your own team under **Join as**. Choose **Create private room**.
-3. Use the lobby or match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** or **Watch**.
+2. Choose **Multiplayer → Private server**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall has two bases. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Choose **Create private room**, then select a team.
+3. Use the lobby or match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** to pick a team or **Watch** to spectate.
 4. With **Wait in lobby** on, drivers chat and choose **Ready up**. The host presses **Start match**. Turn this option off to start immediately. Only operator-configured servers appear in the public lobby.
 
 Private rooms are unlisted. Guests can join with the code unless the host restricts access to groups. A [deployment with HTTPS](deploy/README.md) supports internet play, accounts and community pages. See [hosting and networking](docs/HOSTING.md) for the Docker build, reverse proxy requirements, limits and measurements.

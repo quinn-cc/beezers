@@ -32,8 +32,6 @@ export class Waiting {
         team: pilot?.team ?? '',
         model: pilot?.model ?? '',
         watch: c.watch,
-        verified: !!c.player,
-        badge: this.room.control.badge(c),
         ready: !c.watch && (c.id === this.leader || this.ready.has(c.id)),
       }
     })
@@ -62,7 +60,7 @@ export class Waiting {
     if (peer.id === this.leader) {
       const next = [...this.room.clients].find((c) => !c.watch)
       if (!next) {
-        for (const c of this.room.clients) c.depart('The last driver left the lobby.')
+        for (const c of this.room.connected) c.depart('The last driver left the lobby.')
         return
       }
       // Leadership permits starting the match. It conveys no command or group rights.
@@ -73,14 +71,13 @@ export class Waiting {
   }
   act(peer: Client, cmd: LobbyInput, now: number) {
     const members = this.room.clients
-    if (!members.has(peer)) return false
+    if (!members.has(peer) || cmd.kind === 'team') return false
     if (cmd.kind === 'chat') {
       if (now < peer.nextChat) return false
       peer.nextChat = now + 450
       this.chat.push({
         id: ++this.sequence,
         name: peer.name,
-        badge: this.room.control.badge(peer),
         text: cmd.text,
       })
       if (this.chat.length > 18) this.chat.shift()

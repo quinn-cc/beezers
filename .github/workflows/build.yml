@@ -183,6 +183,7 @@ jobs:
           retention-days: 7
 
   distribution:
+    environment: desktop-updates
     needs: [verify, linux, portable]
     runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
@@ -204,10 +205,13 @@ jobs:
       - name: Assemble download page and verify every file
         env:
           BEEZERS_PLAY_URL: ${{ vars.BEEZERS_PLAY_URL }}
+          BEEZERS_UPDATE_SIGNING_KEY: ${{ secrets.BEEZERS_UPDATE_SIGNING_KEY }}
         run: |
           mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip
           chmod +x artifacts/releases/*.run
-          node scripts/downloads.mjs --all --site
+          args=(--all --site)
+          if [[ "$GITHUB_REPOSITORY" == 'quinn-cc/bzflag3' ]]; then args+=(--require-signature); fi
+          node scripts/downloads.mjs "${args[@]}"
           (cd artifacts/releases && sha256sum --check SHA256SUMS)
           (cd artifacts/download-site/downloads && sha256sum --check SHA256SUMS)
           (cd artifacts/download-site && tar -czf ../Beezers-Downloads.tar.gz .)
@@ -228,7 +232,7 @@ jobs:
             gh release create "$version" --verify-tag --generate-notes --title "Beezers $version" artifacts/releases/* artifacts/Beezers-Downloads.tar.gz
           else
             test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
-            gh release create "candidate-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --draft --title "Beezers installer check · $GITHUB_RUN_ID" --notes 'Installation test for the private repository. The installers are unsigned.' artifacts/releases/* artifacts/Beezers-Downloads.tar.gz
+            gh release create "candidate-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --draft --title "Beezers installer check · $GITHUB_RUN_ID" --notes 'Installation test for the private repository. The update manifest is signed. OS installer certificates are not configured.' artifacts/releases/* artifacts/Beezers-Downloads.tar.gz
           fi
       - name: Stage optional Pages site
         if: startsWith(github.ref, 'refs/tags/v') && vars.BEEZERS_PAGES_ENABLED == 'true'

@@ -73,3 +73,33 @@ body {
   padding: 0.55em 1em;
   font-size: clamp(13px, 1.7vh, 18px);
 }
+.upgrade-dialog.installing .close {
+  display: none;
+}
+.upgrade-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.upgrade-title > svg {
+  flex: none;
+  padding: 12px;
+  width: 54px;
+  height: 54px;
+  border-radius: 6px;
+  background: #e8c57818;
+  color: var(--yellow);
+}
+.upgrade-title p {
+  color: var(--muted);
+  margin-top: 4px;
+}
+.upgrade-meter {
+  font-variant-numeric: tabular-nums;
+}
+.upgrade-meter progress {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  accent-color: var(--yellow);
+}

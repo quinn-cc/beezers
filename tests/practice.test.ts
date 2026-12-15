@@ -6,7 +6,7 @@ import { TestDrive } from '../src/server/practice.js'
 import { defineFlag } from '../src/shared/blueprints.js'
 import { blockSchema } from '../src/shared/content.js'
 import { angleTo, dist, wrap } from '../src/shared/geometry.js'
-import { HZ, position, ROUND_READY } from '../src/shared/types.js'
+import { HZ, position } from '../src/shared/types.js'
 import { catalog, game, step } from './fixture.js'
 
 function practice(id: string, team: string, map: string, seed = 27, randomSpawn = true) {
@@ -44,7 +44,7 @@ test('each team and course offers a live first contact with both practice rays a
           assert.equal(g.rules.ricochet, true)
           assert.ok(Math.abs(wrap(angleTo(p, bot) - p.yaw)) < 1e-7)
           assert.equal(g.frame.pickups.length, 0)
-          step(g, (ROUND_READY + 1) * HZ)
+          step(g, HZ)
           assert.deepEqual(position(bot), start)
           g.drainEvents()
           step(g, 1, p, { fire: true })
@@ -67,7 +67,7 @@ test('each team and course offers a live first contact with both practice rays a
 
 test('practice refills retain the current view and restage the partner, including after a restart', () => {
   const { g, p, bot } = practice('thief', catalog.defaults.teams[0], catalog.defaults.map)
-  step(g, (ROUND_READY + 1) * HZ)
+  step(g, HZ)
   step(g, 1, p, { fire: true })
   p.yaw += 0.08
   const yaw = p.yaw,
@@ -128,7 +128,7 @@ test('the default cascade lesson uses live targets spaced beyond the first front
   const line = g.frame.pilots.filter((q) => g.lesson!.resting(q))
   assert.equal(line.length, 3)
   assert.ok(dist(line[0], line[2]) > 15)
-  step(g, Math.ceil(ROUND_READY * HZ) + 1)
+  step(g, 1)
   g.combat.fire(p)
   step(g, 70)
   assert.equal(p.kills, 3)

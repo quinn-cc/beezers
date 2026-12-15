@@ -1,4 +1,4 @@
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'vite'
@@ -149,6 +149,7 @@ async function verify(disabled: boolean) {
     const rebounds = page.getByRole('switch', { name: 'Ricochets' })
     if ((await rebounds.getAttribute('aria-checked')) === 'true') await rebounds.click()
     await click('Create private room')
+    await chooseTeam(page)
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
     await page.locator('.countdown').waitFor({ state: 'hidden' })
     await page.waitForTimeout(165)

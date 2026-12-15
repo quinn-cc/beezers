@@ -1,10 +1,16 @@
 import { roomVisibility, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { Check, Crown, Eye, LogOut, Play, Send, UserMinus } from 'lucide-preact'
+import { ArrowRight, Check, Crown, Eye, LogOut, Play, Send, UserMinus, UsersRound } from 'lucide-preact'
 import { roomCatalog } from '../../shared/teams.js'
-import { modeInfo, type WaitingRoom } from '../../shared/types.js'
+import {
+  modeInfo,
+  paletteFor,
+  type LobbyState,
+  type TeamRoster,
+  type WaitingRoom,
+} from '../../shared/types.js'
 import type { Catalog } from '../../shared/content.js'
-import { Popup, Emblem, type PopupProps } from './common.js'
+import { Popup, Emblem, roundDuration, type PopupProps } from './common.js'
 import { RoomLink } from './match-panels.js'
 import { MapArt } from './quick.js'
 import './ready.css'
@@ -14,7 +20,96 @@ export function ReadyRoom({
   catalog,
   close,
 }: PopupProps & { waiting: WaitingRoom; catalog: Catalog }) {
-  const { send, state: s } = waiting
+  const { send, state } = waiting
+  return 'players' in state ? (
+    <TeamSelection catalog={catalog} state={state} send={send} close={close} />
+  ) : (
+    <PrivateLobby catalog={catalog} state={state} send={send} close={close} />
+  )
+}
+
+type RoomProps<T> = PopupProps & { catalog: Catalog; state: T; send: WaitingRoom['send'] }
+
+function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
+  const { rules, players, title, error } = state
+  const c = roomCatalog(catalog, rules)
+  const map = c.maps[rules.map]
+  const full = players.filter((p) => !p.bot).length >= rules.capacity
+  const [pending, select] = useState('')
+  useEffect(() => {
+    if (error) select('')
+  }, [state])
+  return (
+    <Popup title="Choose a team" close={close} wide extra="team-choice">
+      <div class="stack">
+        <div class="choice-map">
+          <MapArt map={map} catalog={c} teams={rules.teams} />
+          <div>
+            <small>{title ?? 'Private match'}</small>
+            <h3>{map.name}</h3>
+            <p>
+              {modeInfo[rules.mode].name} · {roundDuration(rules.minutes)}
+            </p>
+          </div>
+          <span aria-live="polite">
+            <UsersRound /> {players.length} / {rules.capacity}
+          </span>
+        </div>
+        {full && <p role="status">All seats are taken. You can join when a player leaves.</p>}
+        {error && (
+          <p role="alert" class="error-text">
+            {error}
+          </p>
+        )}
+        <div class="choice-grid">
+          {rules.teams.map((id) => {
+            const team = c.teams[id]
+            const paint = paletteFor(c, id)
+            const members = players.filter((p) => p.team === id)
+            return (
+              <button
+                type="button"
+                key={id}
+                class="choice-team"
+                data-team={id}
+                style={{ '--paint': paint.body, '--ink': paint.hud }}
+                aria-label={'Join ' + team.name}
+                aria-describedby={'lineup-' + id}
+                disabled={!!pending || full}
+                onClick={() => {
+                  if (pending) return
+                  select(id)
+                  send({ kind: 'team', team: id })
+                }}
+              >
+                <span class="choice-title">
+                  <Emblem catalog={c} team={team} />
+                  <b>{team.name}</b>
+                  <small>{members.length}</small>
+                  <ArrowRight />
+                </span>
+                <span class="choice-players" id={'lineup-' + id}>
+                  {members.length ? (
+                    members.map((p) => (
+                      <span key={p.id}>
+                        {p.name}
+                        {p.bot && <small> Bot</small>}
+                      </span>
+                    ))
+                  ) : (
+                    <span class="choice-empty">No players yet</span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </Popup>
+  )
+}
+
+function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>) {
   const [message, compose] = useState('')
   const [remove, target] = useState('')
   const history = useRef<HTMLDivElement>(null)
@@ -43,7 +138,7 @@ export function ReadyRoom({
           <div>
             <h3>{map.name}</h3>
             <p>
-              {modeInfo[s.rules.mode].name} · {s.rules.minutes} min
+              {modeInfo[s.rules.mode].name} · {roundDuration(s.rules.minutes)}
             </p>
             <span class="small">
               {drivers.length} of {s.rules.capacity} drivers
@@ -68,9 +163,6 @@ export function ReadyRoom({
                   {p.watch ? <Eye /> : <Emblem catalog={c} team={c.teams[p.team]} />}
                   <div>
                     <strong>
-                      {p.badge && (
-                        <span aria-label={p.badge === '@' ? 'Admin' : 'Registered'}>{p.badge}</span>
-                      )}
                       {p.name}
                       {p.id === s.id && <small> (you)</small>}
                     </strong>
@@ -117,11 +209,7 @@ export function ReadyRoom({
               {s.chat.length ? (
                 s.chat.map((line) => (
                   <p key={line.id}>
-                    <b>
-                      {line.badge}
-                      {line.name}
-                    </b>{' '}
-                    {line.text}
+                    <b>{line.name}</b> {line.text}
                   </p>
                 ))
               ) : (

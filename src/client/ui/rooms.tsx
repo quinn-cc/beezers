@@ -7,13 +7,13 @@ import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
 import { useMods, ModBank, PrivateMods, ModLabel } from './mods.js'
 import { designRules, roomCatalog } from '../../shared/teams.js'
-import { TeamEditor, TeamList, MatchChoices } from './teams.js'
+import { TeamEditor, TeamList } from './teams.js'
 import { useEffect, useState, useRef } from 'preact/hooks'
 import { Bot, Eye, KeyRound, LockKeyhole, Plus, RotateCw, UsersRound } from 'lucide-preact'
 import type { Catalog, Mode, Rules, TeamDesign } from '../../shared/content.js'
 import { botLevels, modeInfo, type RoomInfo } from '../../shared/types.js'
 import { ordered } from '../profile.js'
-import { clock, Picker, Popup, Switch, type PopupProps } from './common.js'
+import { clock, roundDuration, Picker, Popup, Switch, type PopupProps } from './common.js'
 import { joinPrefs, newRules, type MenuProps } from './home.js'
 import { Row } from './options.js'
 import { BotPicker, MapArt, modes } from './quick.js'
@@ -112,7 +112,7 @@ function WorldDetails({ room, local }: { room: RoomInfo; local: Map<string, ModR
   const settings = [
     ['Mode', mode.name],
     ['Goal', r.goal + ' ' + mode.unit],
-    ['Round', r.minutes + ' min'],
+    ['Round', roundDuration(r.minutes)],
     ['Players', 'Up to ' + r.capacity],
     ['Bots', r.fill ? 'Fill to ' + r.fill + ' · ' + botLevels[r.difficulty] : 'Off'],
     ['Flags', r.flags === 'none' ? 'Off' : r.flags === 'all' ? 'All' : 'Positive'],
@@ -178,7 +178,14 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
       const rules = validateRules(catalog, r)
       const team = rules.teams.includes(p.team) ? p.team : rules.teams[0]
       launch(
-        { ...joinPrefs(p, c), team, action, code: room.code, mods: room.mods.map((m) => m.sha256) },
+        {
+          ...joinPrefs(p, c),
+          team,
+          action,
+          ...(action === 'join' ? { chooseTeam: true } : {}),
+          code: room.code,
+          mods: room.mods.map((m) => m.sha256),
+        },
         catalog,
       )
     } catch (e) {
@@ -216,7 +223,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
           </div>
           <h3>{room.world.name}</h3>
           <b>
-            {modeInfo[r.mode].name} · {r.minutes} min
+            {modeInfo[r.mode].name} · {roundDuration(r.minutes)}
           </b>
           {room.membersOnly && <span class="small">Members only</span>}
           <div class="room-counts">
@@ -242,7 +249,9 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
                 : room.waiting
                   ? 'Lobby · ' + room.waiting.ready + ' ready'
                   : room.stage === 'play'
-                    ? clock(room.remaining)
+                    ? r.minutes === 0
+                      ? 'In play'
+                      : clock(room.remaining)
                     : room.stage === 'ready'
                       ? 'Starting'
                       : 'Results'}
@@ -459,7 +468,6 @@ function Code(props: MenuProps & { initial: string }) {
   useEffect(() => {
     if (!props.initial) input.current?.focus({ preventScroll: true })
   }, [])
-  const [preference, prefer] = useState(props.prefs.team)
   const [room, setRoom] = useState<RoomInfo>()
   const [error, warn] = useState('')
   useEffect(() => {
@@ -491,8 +499,7 @@ function Code(props: MenuProps & { initial: string }) {
       clearInterval(poll)
     }
   }, [code])
-  const { catalog: c, prefs: p } = props
-  const team = room?.rules.teams.includes(preference) ? preference : (room?.rules.teams[0] ?? p.team)
+  const { catalog: c } = props
   return (
     <div class="stack">
       <div class="code-entry">
@@ -528,21 +535,7 @@ function Code(props: MenuProps & { initial: string }) {
       ) : room && room.revision !== c.revision ? (
         <ReloadCatalog />
       ) : room && room.code === code ? (
-        <>
-          <RoomCard {...props} prefs={{ ...p, team }} room={room} />
-          {room.rules.teams.every((id) => Object.hasOwn(c.teams, id)) && (
-            <div class="stack tight">
-              <h3>Preferred team</h3>
-              <MatchChoices
-                ids={room.rules.teams}
-                catalog={roomCatalog(c, room.rules)}
-                team={team}
-                change={prefer}
-              />
-              <p class="small">Teams are balanced when you join. Watching uses a separate spectator slot.</p>
-            </div>
-          )}
-        </>
+        <RoomCard {...props} room={room} />
       ) : (
         code.length === 6 && <div class="loader" />
       )}
@@ -594,8 +587,6 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
   const [r, set] = useState<Rules>(() => ({ ...newRules(p, c), ...designRules(c, []) }))
   const [editing, edit] = useState<number>()
   const [lobby, wait] = useState(true)
-  const [preference, prefer] = useState(p.team)
-  const team = r.teams.includes(preference) ? preference : r.teams[0]
   const update = (patch: Partial<Rules>) => set((old) => adjust(c, old, patch))
   const map = c.maps[r.map]
   const info = modeInfo[r.mode]
@@ -616,7 +607,6 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
           if (value) {
             const choices = [...(r.teamDesigns ?? [])]
             choices[editing] = value
-            if (team === r.teams[editing]) prefer(designRules(c, choices).teams[editing])
             changeTeams(choices)
           }
           edit(undefined)
@@ -632,8 +622,8 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
           launch(
             {
               ...joinPrefs(p, c),
-              team,
               action: 'create',
+              chooseTeam: true,
               rules: r,
               lobby,
               mods: mods.map((m) => m.info.sha256),
@@ -732,18 +722,6 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
             change={changeTeams}
             edit={edit}
           />
-          {!!r.teams.length && (
-            <label class="form-label">
-              Join as
-              <select aria-label="Join as" value={team} onChange={(e) => prefer(e.currentTarget.value)}>
-                {r.teams.map((id) => (
-                  <option key={id} value={id}>
-                    {roomTeams.teams[id].name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
         </div>
       </div>
       <div class="form-list">

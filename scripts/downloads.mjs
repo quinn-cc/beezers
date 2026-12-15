@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, createPrivateKey, createPublicKey, sign } from 'node:crypto'
 import {
   createReadStream,
   existsSync,
@@ -47,8 +47,27 @@ for (const [suffix, kind, os, title, detail] of builds) {
   files.push({ name, kind, os, title, detail, bytes, sha256: hash.digest('hex') })
 }
 if (!files.length) throw Error('Build at least one installer or package first.')
-const manifest = (target) =>
-  JSON.stringify({ version, play: target, practice: target === practice, files }, null, 2) + '\n'
+// A desktop build trusts only the release key packaged in its own binary.
+const pem =
+  process.env.BEEZERS_UPDATE_SIGNING_KEY ||
+  (process.env.BEEZERS_UPDATE_SIGNING_KEY_FILE && readFileSync(process.env.BEEZERS_UPDATE_SIGNING_KEY_FILE))
+const key = pem ? createPrivateKey(pem) : undefined
+if (process.argv.includes('--require-signature') && !key) throw Error('Missing release signing key.')
+if (key) {
+  const pinned = JSON.parse(readFileSync('native/update-public.json', 'utf8')).ed25519
+  if (
+    key.asymmetricKeyType !== 'ed25519' ||
+    createPublicKey(key).export({ format: 'der', type: 'spki' }).toString('base64') !== pinned
+  )
+    throw Error('Release signing key does not match the bundled public key.')
+}
+function manifest(target) {
+  const metadata = { version, play: target, practice: target === practice, files }
+  const signature = key
+    ? sign(null, Buffer.from(JSON.stringify(metadata)), key).toString('base64')
+    : undefined
+  return JSON.stringify({ ...metadata, signature }, null, 2) + '\n'
+}
 for (const [name, text] of [
   ['SHA256SUMS', files.map((f) => f.sha256 + '  ' + f.name).join('\n') + '\n'],
   ['manifest.json', manifest(play)],

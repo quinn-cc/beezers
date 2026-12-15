@@ -51,9 +51,9 @@ export function About() {
           <Shield /> Names and permissions
         </h3>
         <p>
-          You can play as a guest. <a href="#register">Verify an account</a> to reserve your name. A + marks a
-          verified pilot and @ marks an administrator in the current match. Hosts can share access with{' '}
-          <a href="#groups">player groups</a>.
+          You can play as a guest. <a href="#register">Verify an account</a> to reserve your name. The blue
+          column on the scoreboard shows + for verified pilots and @ for match admins. Hosts can share access
+          with <a href="#groups">player groups</a>.
         </p>
       </section>
       <section>
@@ -71,16 +71,25 @@ export function Updates() {
   return (
     <article class="read-page">
       <div class="lead-copy">
-        <p class="section-label">Beezers 2.4</p>
-        <h2>Two ways to play together</h2>
+        <p class="section-label">Beezers 2.4.2</p>
+        <h2>Pick your team</h2>
         <p>
           Jump straight into Harbor League for Capture the Flag on Windward Isle, or try a lower-gravity team
-          battle on Moonrise Pass in Night Shift. Both official rooms run in Northern Virginia.
+          battle on Moonrise Pass in Night Shift. See who’s playing on each team and choose your side. Both
+          rooms are human-only, with no time limit or opening countdown.
         </p>
         <a class="primary" href="/?multiplayer=1">
           Browse arenas <ArrowUpRight />
         </a>
       </div>
+      <section>
+        <h3>Desktop updates</h3>
+        <p>
+          Starting with this version, Beezers checks for updates when you open the desktop game. Select Update
+          now to get the latest installer or Later to keep playing. If you have an older version,{' '}
+          <a href="/downloads/">download this release</a> once.
+        </p>
+      </section>
       <section>
         <h3>Private matches and mods</h3>
         <p>

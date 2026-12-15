@@ -1,5 +1,6 @@
 // Exercise a published build independently of the server and native code in this checkout.
 // Install into a temporary directory only. This test never writes to the player's profile.
+import { chooseTeam } from './host-teams.js'
 import { verifyArchiveAudio } from './sound-assets.js'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -180,6 +181,7 @@ try {
   assert.match(code, /^[A-Z0-9]{6}$/)
   await page.goto(url + '/?room=' + code)
   await button('Join').click()
+  await chooseTeam(page, 'rays')
   await button('Match menu').waitFor()
   assert.equal((await info('api/rooms/' + code)).humans, 2)
   const message = page.getByLabel('Chat message')

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Screen } from '../../src/client/ui/home.js'
 import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import { gpu, type GraphicsInfo } from './gpu.js'
+import { DesktopUpdates } from './updates.js'
 import { PanelHost } from './panel.js'
 import { Recordings } from './library.js'
 import { Terrace } from './garage.js'
@@ -18,6 +19,7 @@ export const snapshotFile = () => join(homedir(), 'Beezers-' + Date.now() + '.pn
 
 export class Desktop {
   readonly panel = new PanelHost()
+  readonly updates: DesktopUpdates
   readonly bank: Recordings
   screen: Screen = 'home'
   quit = false
@@ -31,6 +33,13 @@ export class Desktop {
     private full: boolean,
   ) {
     this.bank = new Recordings(profile)
+    this.updates = new DesktopUpdates(
+      join(profile.directory, 'updates'),
+      (state) => this.panel.send({ type: 'upgrade', state }),
+      () => {
+        this.quit = true
+      },
+    )
   }
   async open(headless: boolean) {
     const clips = this.bank.open()
@@ -173,6 +182,10 @@ export class Desktop {
         const now = performance.now()
         for (const msg of this.poll(false)) {
           if (msg.type === 'shortcut' && msg.key === 'snapshot') snapshot = snapshotFile()
+          if (msg.type === 'upgrade' && !joining && this.screen === 'home') {
+            if (msg.action === 'dismiss') this.updates.dismiss()
+            else if (msg.action === 'start') this.updates.start()
+          }
           if (msg.type === 'server') void selectServer(msg.url, msg.code)
           if (msg.type === 'join') launch(msg.request)
           if (msg.type === 'client' && msg.packet.op === 'lobby') waiting?.send(msg.packet.action)
@@ -274,6 +287,7 @@ export class Desktop {
     }
   }
   async close() {
+    await this.updates.close()
     await this.jobs
     await Promise.all([this.profile.flush(), this.panel.close()])
   }

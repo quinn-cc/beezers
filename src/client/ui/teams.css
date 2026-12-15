@@ -11,8 +11,7 @@
 .team-save,
 .lineup-team,
 .edit-team,
-.swatches button,
-.room-choices .team-option {
+.swatches button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -71,9 +70,7 @@
   flex: 1;
 }
 .edit-team b,
-.edit-team small,
-.room-choices .team-option small,
-.room-choices .team-option b {
+.edit-team small {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -167,17 +164,6 @@
 .team-save button {
   width: auto;
   margin: 0 !important;
-}
-.room-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-}
-.room-choices .team-option {
-  text-align: left;
-  min-width: 0;
-}
-.room-choices .team-option span {
-  min-width: 0;
 }
 @media (max-width: 550px) {
   .team-fields {

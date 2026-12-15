@@ -168,7 +168,6 @@ export class RoomConsole {
       if (c.watch && !other.watch && !allowed(this.rank(c), 'admin')) continue
       other.send({
         op: 'chat',
-        badge: this.badge(c),
         name: c.name,
         id: c.id,
         text,

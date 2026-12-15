@@ -575,7 +575,7 @@ export const rulesSchema = z.strictObject({
   teamDesigns: z.array(teamDesignSchema).min(2).max(6).optional(),
   capacity: z.int().min(2).max(24),
   fill: z.int().min(0).max(24),
-  minutes: z.int().min(1).max(30),
+  minutes: z.int().min(0).max(30).describe('Round length in minutes. Zero disables the time limit.'),
   goal: z.int().min(1).max(200),
   difficulty: z.enum(['rookie', 'pilot', 'ace', 'neural']),
   flags: z.enum(['all', 'boosts', 'none']),

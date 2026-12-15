@@ -1,4 +1,4 @@
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 import { strict as assert } from 'node:assert'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
@@ -129,6 +129,7 @@ try {
     await page.getByLabel('Player limit', { exact: true }).selectOption('24')
     await page.getByLabel('Fill with bots to', { exact: true }).selectOption('24')
     await click('Create private room')
+    await chooseTeam(page)
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
     await page.locator('.countdown').waitFor({ state: 'hidden' })
     const game = Array.from(host.rooms.rooms.values()).find((g) => g.match.humans.length)?.match

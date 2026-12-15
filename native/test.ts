@@ -8,7 +8,7 @@ import { mkdir, rename, readdir, mkdtemp, rm } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
-import { addTeams } from '../scripts/host-teams.js'
+import { addTeams, chooseTeam } from '../scripts/host-teams.js'
 import { launchBrowser } from '../scripts/chromium.js'
 import { createHost } from '../src/server/host.js'
 import { initialMotion } from '../src/shared/motion.js'
@@ -270,6 +270,7 @@ try {
     }
     await addTeams(p, 2, true)
     await press('Create private room')
+    await chooseTeam(p)
     await p.getByRole('button', { name: 'Start match' }).waitFor()
     await until(() => !!log('LOBBY'), 'menu')
     await delay(540)
@@ -309,6 +310,9 @@ try {
       await click(882, 636)
       await delay(900)
     }
+    await capture('teams')
+    await click(830, 450)
+    await delay(550)
     await capture('waiting')
     await p
       .getByText(revoke ? 'raven' : 'Ember', { exact: false })
@@ -608,6 +612,7 @@ try {
     )
     await page.goto(url + '/?room=' + code, { waitUntil: 'networkidle' })
     await page.getByRole('button', { name: 'Join', exact: true }).click()
+    await chooseTeam(page, 'rays')
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
     await until(() => g.humans.length === 2 && g.frame.stage === 'play', 'both drivers')
     const [a, b] = g.humans

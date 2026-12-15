@@ -2,6 +2,15 @@ package io.beezers.game;
 
 import android.annotation.SuppressLint;
 import androidx.activity.ComponentActivity;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.android.play.core.appupdate.AppUpdateInfo;
+import com.google.android.play.core.appupdate.AppUpdateManager;
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+import com.google.android.play.core.appupdate.AppUpdateOptions;
+import com.google.android.play.core.install.model.AppUpdateType;
+import com.google.android.play.core.install.model.UpdateAvailability;
 import androidx.activity.OnBackPressedCallback;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -51,6 +60,57 @@ public final class MainActivity extends ComponentActivity {
         };
     }
     private WebView arena;
+    private AppUpdateManager updates;
+    private boolean offeredUpdate;
+    private final ActivityResultLauncher<IntentSenderRequest> updateFlow = registerForActivityResult(
+        new ActivityResultContracts.StartIntentSenderForResult(), result -> {
+            // Cancelling is a valid choice. Leave the game usable until the next launch.
+            if (result.getResultCode() != RESULT_OK && result.getResultCode() != RESULT_CANCELED)
+                openPlayListing();
+        });
+
+    private void checkForUpdate() {
+        // Play evaluates the installed package, certificate, device and rollout.
+        // An offline or sideloaded build can still start the bundled game.
+        if (updates == null) updates = AppUpdateManagerFactory.create(this);
+        updates.getAppUpdateInfo().addOnSuccessListener(this, info -> {
+            if (isFinishing() || isDestroyed() || arena == null) return;
+            if (info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                offeredUpdate = true;
+                beginUpdate(info);
+                return;
+            }
+            if (offeredUpdate || info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE
+                    || info.availableVersionCode() <= BuildConfig.VERSION_CODE) return;
+            offeredUpdate = true;
+            arena.evaluateJavascript("!document.querySelector('.hud, .scrim')", idle -> {
+                if (isFinishing() || isDestroyed() || arena == null || !"true".equals(idle)) return;
+                new AlertDialog.Builder(this)
+                    .setTitle("Beezers update available")
+                    .setMessage("Get the latest version from Google Play? Your settings will be kept.")
+                    .setNegativeButton("Later", null)
+                    .setPositiveButton("Update now", (d, which) -> beginUpdate(info))
+                    .show();
+            });
+        });
+    }
+
+    private void beginUpdate(AppUpdateInfo info) {
+        if (!info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
+                || !updates.startUpdateFlowForResult(info, updateFlow,
+                    AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build())) openPlayListing();
+    }
+
+    private void openPlayListing() {
+        Uri url = Uri.parse("https://play.google.com/store/apps/details?id=" + getPackageName());
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, url));
+        } catch (android.content.ActivityNotFoundException missing) {
+            new AlertDialog.Builder(this).setTitle("Update unavailable")
+                .setMessage("Open Google Play to update Beezers. You can keep playing this version.")
+                .setPositiveButton("OK", null).show();
+        }
+    }
     private ValueCallback<Uri[]> pending;
 
     @Override public void onCreate(Bundle state) {
@@ -225,6 +285,7 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onResume() {
         super.onResume();
         if (arena != null) arena.onResume();
+        checkForUpdate();
     }
     private void teardown() {
         if (pending != null) { pending.onReceiveValue(null); pending = null; }

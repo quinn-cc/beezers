@@ -26,7 +26,7 @@ import type { Group } from '../session.js'
 import type { MatchView as Session } from './contract.js'
 import { wantsTouch, silenced, toggleAudio } from '../profile.js'
 import { panelLayout, scoreLayout } from '../render/instruments.js'
-import { clock } from './common.js'
+import { clock, PilotMark } from './common.js'
 import { Chat, MatchPanels, type MatchProps } from './match-panels.js'
 import { Touch } from './touch.js'
 
@@ -74,6 +74,7 @@ function Roster({ s, slots }: Props & { slots: number }) {
         <span>Score</span>
         <span>W / L</span>
         <span>Vs</span>
+        <span aria-label="Account status" />
         <span>Callsign</span>
       </div>
       {rows.slice(0, slots).map((v) => {
@@ -92,12 +93,8 @@ function Roster({ s, slots }: Props & { slots: number }) {
             <span>
               {same ? v.versus[v.id] || '·' : (p?.versus[v.id] ?? 0) + '/' + (v.versus[p?.id] ?? 0)}
             </span>
+            <PilotMark badge={v.badge} />
             <span class="callsign">
-              {v.badge && (
-                <strong class="pilot-mark" title={v.badge === '@' ? 'Admin' : 'Registered'}>
-                  {v.badge}
-                </strong>
-              )}
               <span>{v.name}</span>
               {held(s, v) && <em>/{held(s, v)}</em>}
             </span>
@@ -271,10 +268,7 @@ function Tools({ s }: Props) {
       )}
       <div class="hud-title">
         <span class="field-name" style={{ color: p ? paletteFor(c, p.team).hud : '#ffffff' }}>
-          <span>
-            {p?.badge}
-            {p?.name ?? 'Observer'}
-          </span>
+          <span>{p?.name ?? 'Observer'}</span>
           {p && <b>{p.kills - p.losses - p.teamKills}</b>}
         </span>
         <span
@@ -320,7 +314,13 @@ function Tools({ s }: Props) {
       </div>
       {p && (
         <div class="field-timer">
-          <strong>{clock(s.frame.stage === 'ready' ? rules.minutes * 60 : s.frame.remaining)}</strong>
+          {rules.minutes === 0 && s.frame.stage !== 'over' ? (
+            <strong title="No time limit" aria-label="No time limit">
+              ∞
+            </strong>
+          ) : (
+            <strong>{clock(s.frame.stage === 'ready' ? rules.minutes * 60 : s.frame.remaining)}</strong>
+          )}
           <span class={s.delayed ? 'late' : ''}>
             {s.delayed
               ? 'Connecting'

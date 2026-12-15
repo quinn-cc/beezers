@@ -40,6 +40,8 @@ test('Quick Play gives one pilot room commands without exposing a join code or g
   assert.notEqual(first.code, second.code)
   for (const hello of [first, second]) {
     assert.ok(hello.quick && hello.private)
+    assert.equal(hello.rules.minutes, catalog.defaults.minutes)
+    assert.equal(hello.frame.stage, 'play')
     assert.equal(hello.console?.level, 'owner')
     assert.equal(hello.frame.pilots.filter((p) => !p.bot).length, 1)
     assert.equal(hello.frame.pilots.length, hello.rules.fill)
@@ -297,4 +299,29 @@ test('misconfigured command levels and overlapping group names fail validation',
     () => new CommandPack('content', { refresh: () => ({ groups: { Leads: 'owner', leads: 'admin' } }) }),
     /unique/,
   )
+})
+test('a room owner can disable, restore and end a round clock without accidental timeouts', async (t) => {
+  const { host, join } = await setup()
+  t.after(() => host.close())
+  const peer = await join(create)
+  const first = await peer.next('welcome')
+  const { match } = host.rooms.rooms.get(first.code)!
+  const round = first.frame.round
+  assert.equal(first.frame.stage, 'play')
+  await request(peer, '/set _timeLimit 0', /_timeLimit = 0/)
+  await request(peer, '/modcount +12', /no time limit/)
+  await request(peer, '/countdown pause', /no time limit/)
+  assert.equal(match.frame.remaining, 0)
+  assert.equal(match.frame.round, round)
+  assert.equal(match.frame.stage, 'play')
+  await request(peer, '/reset _timeLimit', /_timeLimit = /)
+  assert.ok(match.frame.remaining > 0)
+  assert.equal(match.rules.minutes, catalog.defaults.minutes)
+  await request(peer, '/countdown 10', /Countdown/)
+  await request(peer, '/set _timeLimit 0', /_timeLimit = 0/)
+  assert.ok(match.frame.remaining > 0 && match.frame.remaining <= 10)
+  await request(peer, '/countdown cancel', /no time limit/)
+  assert.equal(match.paused, false)
+  await request(peer, '/gameover', /ended this round/)
+  assert.equal(match.frame.stage, 'over')
 })

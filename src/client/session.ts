@@ -86,7 +86,7 @@ export function connect(
       if (done) return
       if (msg.op === 'error') fail(new JoinDenied(msg.message))
       if (msg.op === 'depart') fail(new JoinDenied(msg.reason))
-      if (msg.op === 'lobby') {
+      if (msg.op === 'lobby' || msg.op === 'teams') {
         clearTimeout(timeout)
         const room: WaitingRoom = {
           state: msg.state,
@@ -95,6 +95,11 @@ export function connect(
           },
         }
         if (waiting) waiting(room)
+        else if (msg.op === 'teams')
+          room.send({
+            kind: 'team',
+            team: msg.state.rules.teams.includes(request.team) ? request.team : msg.state.rules.teams[0],
+          })
         else room.send({ kind: 'ready', value: true })
         return
       }
@@ -385,10 +390,10 @@ export class Session implements ActiveView {
       // cancelling a draft and incoming chats leave the shortcut alone.
       if (p.id === this.welcome.id && p.to) this.lastTo = p.to
       if (p.id !== this.welcome.id) this.engine.sound.message(!!p.to, p.team)
-      const sender = (p.badge ?? '') + p.name
+      const sender = p.name
       const prefix = recipient
         ? p.id === this.welcome.id
-          ? 'To ' + (recipient.badge ?? '') + recipient.name
+          ? 'To ' + recipient.name
           : 'From ' + sender
         : p.team
           ? '[Team] ' + sender

@@ -87,7 +87,7 @@ export class Match extends State {
   constructor(catalog: Catalog, rules: Rules, seed = 1) {
     super(roomCatalog(catalog, rules), rules, seed)
     this.spawnRoll = randomSeed(seed ^ 0x66731aaf)
-    this.restart()
+    this.restart(true)
   }
   get humans() {
     return this.frame.pilots.filter((p) => !p.bot)
@@ -106,12 +106,12 @@ export class Match extends State {
     this.held.clear()
     this.lines.clear()
   }
-  private restart() {
+  private restart(opening = false) {
     this.paused = false
     const f = this.frame
     f.round++
-    f.stage = 'ready'
-    f.remaining = ROUND_READY
+    f.stage = opening ? 'play' : 'ready'
+    f.remaining = opening ? this.rules.minutes * 60 : ROUND_READY
     f.winner = ''
     f.events = []
     f.scores = Object.fromEntries(this.rules.teams.map((t) => [t, 0]))
@@ -126,7 +126,7 @@ export class Match extends State {
     }
     for (const p of f.pilots) this.spawn(p)
     if (this.lesson) for (const p of this.humans) this.lesson.prepare(p, true)
-    this.emit('ready', at(this.map.relay), '')
+    if (!opening) this.emit('ready', at(this.map.relay), '')
   }
   private spawn(p: Pilot) {
     delete p.door
@@ -163,10 +163,18 @@ export class Match extends State {
     if (preferred && preferred.count <= min) return request
     return counts.find((c) => c.count === min)!.team
   }
-  add(id: string, name: string, team: string, model: string, bot = false) {
+  add(
+    id: string,
+    name: string,
+    team: string,
+    model: string,
+    bot = false,
+    selection: 'balance' | 'exact' = 'balance',
+  ) {
     if (this.player(id)) throw new Error('Pilot already exists.')
     if (!Object.hasOwn(this.catalog.models, model)) throw new Error('Select a valid model.')
-    const selected = this.selectTeam(team, bot)
+    if (selection === 'exact' && !this.rules.teams.includes(team)) throw Error('Choose a team in this room.')
+    const selected = selection === 'exact' ? team : this.selectTeam(team, bot)
     if (
       !bot &&
       this.frame.pilots.length >= Math.min(this.rules.fill || this.rules.capacity, this.rules.capacity)
@@ -385,7 +393,9 @@ export class Match extends State {
   advance() {
     const f = this.frame
     f.tick++
-    if (!this.paused) f.remaining = tickDown(f.remaining)
+    // Ready and intermission always count down, even in a score-only match.
+    if (f.stage === 'play' && this.rules.minutes === 0) f.remaining = 0
+    else if (!this.paused) f.remaining = tickDown(f.remaining)
     if (f.stage === 'ready') {
       if (!f.remaining) {
         f.stage = 'play'
@@ -404,7 +414,7 @@ export class Match extends State {
     this.flags.time()
     this.goals.update()
     const scores = standings(f, this)
-    if (f.remaining === 0 || (scores[0]?.score ?? 0) >= this.rules.goal) {
+    if ((this.rules.minutes > 0 && f.remaining === 0) || (scores[0]?.score ?? 0) >= this.rules.goal) {
       this.finishRound(scores)
     }
   }

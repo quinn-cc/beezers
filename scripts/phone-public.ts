@@ -9,7 +9,7 @@ import type { Page } from 'playwright'
 import type { Frame, ServerPacket } from '../src/shared/types.js'
 import { decode } from '../src/shared/wire.js'
 import { launchBrowser } from './chromium.js'
-import { addTeams } from './host-teams.js'
+import { addTeams, chooseTeam } from './host-teams.js'
 
 const host = 'https://beezers.io'
 const app = 'https://app.beezers.io'
@@ -98,6 +98,7 @@ try {
   await addTeams(page, 2, true)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await button(page, 'Create private room').tap()
+  await chooseTeam(page)
   await button(page, 'Start match').tap()
   await page.locator('.touch-play .stick').waitFor()
   await until(() => phone.frame?.stage === 'play', 'Phone did not enter online play')
@@ -107,6 +108,7 @@ try {
   const web = await watch(guest, run + 'Web')
   await guest.goto(host + '/?room=' + joined.code)
   await button(guest, 'Join').click()
+  await chooseTeam(guest, 'rays')
   await until(() => web.frame?.stage === 'play' && phone.frame?.pilots.length === 2, 'Guest did not join')
   assert.equal(web.welcome?.code, joined.code)
   const avatar = () => web.frame?.pilots.find((p) => p.id === joined.id)

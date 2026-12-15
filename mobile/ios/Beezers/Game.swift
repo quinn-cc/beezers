@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import WebKit
+import StoreKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {}
@@ -69,7 +70,48 @@ final class GameAssets: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
 }
 
-final class GameViewController: UIViewController, WKNavigationDelegate {
+final class GameViewController: UIViewController, WKNavigationDelegate, SKStoreProductViewControllerDelegate {
+    private var checkedStore = false
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard !checkedStore else { return }
+        checkedStore = true
+        Task { [weak self] in
+            guard let update = await AppStoreUpdate.check(), let self,
+                  self.view.window != nil, self.presentedViewController == nil else { return }
+            // Don't cover an active match if the storefront was slow to answer.
+            let idle = try? await self.arena.evaluateJavaScript("!document.querySelector('.hud, .scrim')")
+            guard idle as? Bool == true, self.view.window != nil,
+                  self.presentedViewController == nil else { return }
+            let alert = UIAlertController(title: "Beezers \(update.version) is available",
+                message: "Get the latest version from the App Store? Your settings will be kept.",
+                preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Later", style: .cancel))
+            alert.addAction(UIAlertAction(title: "Update now", style: .default) { [weak self] _ in
+                self?.openStore(update.trackId)
+            })
+            self.present(alert, animated: true)
+        }
+    }
+
+    private func openStore(_ id: Int) {
+        let store = SKStoreProductViewController()
+        store.delegate = self
+        let parameters: [String: Any] = [SKStoreProductParameterITunesItemIdentifier: NSNumber(value: id)]
+        store.loadProduct(withParameters: parameters) { [weak self] loaded, _ in
+            guard let self, self.view.window != nil else { return }
+            if loaded && self.presentedViewController == nil {
+                self.present(store, animated: true)
+            } else if let url = URL(string: "https://apps.apple.com/app/id\(id)") {
+                UIApplication.shared.open(url)
+            }
+        }
+    }
+
+    func productViewControllerDidFinish(_ viewController: SKStoreProductViewController) {
+        viewController.dismiss(animated: true)
+    }
+
     private var arena: WKWebView!
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -168,4 +210,47 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         }
     }
     #endif
+}
+// Ask Apple's public catalog about the signed bundle. An unpublished app or
+// unavailable storefront must never turn a normal launch into an error.
+private struct AppStoreUpdate: Decodable {
+    struct Lookup: Decodable { let results: [AppStoreUpdate] }
+    let bundleId: String
+    let trackId: Int
+    let version: String
+    let minimumOsVersion: String
+
+    static func newer(_ candidate: String, than installed: String) -> Bool {
+        func components(_ value: String) -> [Int]? {
+            let parts = value.split(separator: ".", omittingEmptySubsequences: false)
+            guard (1...3).contains(parts.count),
+                  parts.allSatisfy({ !$0.isEmpty && $0.count < 9 && $0.allSatisfy { $0.isASCII && $0.isNumber } })
+                  else { return nil }
+            return parts.compactMap { Int($0) } + Array(repeating: 0, count: 3 - parts.count)
+        }
+        guard let a = components(candidate), let b = components(installed) else { return false }
+        return b.lexicographicallyPrecedes(a)
+    }
+
+    @MainActor static func check() async -> AppStoreUpdate? {
+        guard let id = Bundle.main.bundleIdentifier,
+              let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              var endpoint = URLComponents(string: "https://itunes.apple.com/lookup") else { return nil }
+        var params = [URLQueryItem(name: "bundleId", value: id), URLQueryItem(name: "entity", value: "software")]
+        if let region = Locale.current.region?.identifier, region.count == 2 {
+            params.append(URLQueryItem(name: "country", value: region))
+        }
+        endpoint.queryItems = params
+        guard let url = endpoint.url else { return nil }
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
+        guard let (data, response) = try? await session.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 1_048_576,
+              let result = try? JSONDecoder().decode(Lookup.self, from: data) else { return nil }
+        return result.results.first {
+            $0.bundleId == id && $0.trackId > 0 && newer($0.version, than: current)
+                && !newer($0.minimumOsVersion, than: UIDevice.current.systemVersion)
+        }
+    }
 }

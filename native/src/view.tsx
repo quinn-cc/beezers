@@ -1,6 +1,8 @@
 import { roomCatalog } from '../../src/shared/teams.js'
 import { render } from 'preact'
 import { wheel } from './wheel.js'
+import { UpgradeDialog } from './upgrade-dialog.js'
+import type { UpgradeState } from './ipc.js'
 import { Lobby } from '../../src/client/ui/lobby.js'
 import { Hud } from '../../src/client/ui/hud.js'
 import type { Screen } from '../../src/client/ui/home.js'
@@ -29,6 +31,11 @@ let disconnected = false,
 let session: MatchView | undefined
 let waiting: WaitingRoom | undefined
 let inviteCode = ''
+let upgrade: UpgradeState | null = null
+const showUpgrade = () => !!upgrade && screen === 'home' && !pending && !error && !session
+function dismissUpgrade() {
+  if (upgrade?.stage !== 'install') tell({ type: 'upgrade', action: 'dismiss' })
+}
 function switchServer(url: string, code: string) {
   if (pending) return
   pending = true
@@ -189,6 +196,13 @@ function refresh() {
           cancel={cancel}
           reload={() => location.reload()}
         />
+        {showUpgrade() && upgrade && (
+          <UpgradeDialog
+            state={upgrade}
+            dismiss={dismissUpgrade}
+            start={() => tell({ type: 'upgrade', action: 'start' })}
+          />
+        )}
         {app.alternate && screen === 'home' && !error && !pending && (
           <aside class="local-session">Port 4173 is busy. Playing locally at {app.server}</aside>
         )}
@@ -238,6 +252,10 @@ Object.defineProperties(document, {
 document.documentElement.requestFullscreen = nativeFullscreen
 window.onNativePacket = (msg) => {
   switch (msg.type) {
+    case 'upgrade':
+      upgrade = msg.state
+      if (!session && screen === 'home' && !pending) refresh()
+      break
     case 'hello':
       app = msg
       sound = new NativeMixer(msg.audio, msg.prefs)
@@ -348,6 +366,10 @@ document.addEventListener('keydown', (ev) => {
     return
   }
   if (session) return
+  if (showUpgrade()) {
+    if (ev.key === 'Escape') dismissUpgrade()
+    return
+  }
   if (ev.key === 'Escape') {
     if (error || pending) cancel()
     else if (screen !== 'home') show('home')

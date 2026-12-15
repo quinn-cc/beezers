@@ -202,14 +202,18 @@
   border-top: 1px solid var(--edge);
   padding: 6px 9px;
 }
-.score-popup th:first-child,
-.score-popup td:first-child {
+.score-popup .status-col {
+  width: 1.25em;
+  padding-inline: 0;
+}
+.score-popup th:nth-child(2),
+.score-popup td:nth-child(2) {
   text-align: left;
 }
 .score-popup .me {
   background: #f6c93720;
 }
-.score-popup .me strong {
+.score-popup .me .roster-name strong {
   color: #ffe780;
 }
 .roster-name {
@@ -593,7 +597,7 @@
   text-align: left;
 }
 .field-roster {
-  width: min(21.35em, 31.5vw);
+  width: min(22.9em, 32.5vw);
 }
 .roster-line,
 .team-line {
@@ -602,7 +606,7 @@
   gap: 0.59em;
 }
 .roster-line {
-  grid-template-columns: 2.5em 3.8em 2.6em minmax(0, 1fr);
+  grid-template-columns: 2.5em 3.8em 2.6em 1em minmax(0, 1fr);
 }
 .roster-line > span:not(:last-child):not(:first-child),
 .team-line > :not(:first-child) {
@@ -1141,8 +1145,11 @@
     display: none;
   }
 }
-.roster-line .pilot-mark {
-  flex: none;
-  font-weight: 700;
-  margin-right: 0.12em;
+.pilot-mark {
+  text-align: center;
+  font-weight: 800;
+  color: #72dcff;
+  text-shadow:
+    0 1px 2px #031828,
+    0 0 4px #063664;
 }

@@ -19,7 +19,7 @@ import { goalLabel, individual, modeInfo, paletteFor } from '../../shared/types.
 import { standings } from '../../shared/vision.js'
 import { invite } from '../profile.js'
 import type { MatchView as Session } from './contract.js'
-import { Emblem, Popup } from './common.js'
+import { Emblem, PilotMark, Popup } from './common.js'
 import { ControlsHelp, Settings } from './options.js'
 
 export { Chat } from './chat.js'
@@ -174,6 +174,7 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
         <table>
           <thead>
             <tr>
+              <th class="status-col" aria-label="Account status" />
               <th>Pilot</th>
               <th class="held-col">Power</th>
               <th>Pts</th>
@@ -185,6 +186,9 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
           <tbody>
             {pilots.map((p) => (
               <tr key={p.id} class={p.id === w.id ? 'me' : ''}>
+                <td class="status-col">
+                  <PilotMark badge={p.badge} />
+                </td>
                 <td>
                   <div class="roster-name">
                     <Emblem team={c.teams[p.team]} catalog={c} />

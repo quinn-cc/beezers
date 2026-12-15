@@ -1,5 +1,39 @@
 # Verification record
 
+## Beezers 2.4.2
+
+### Highcross and Ashfall Abbey
+
+The [navigation test](../tests/crossings.test.ts) checks the routes to the raised bases and ground objectives. `npm run test:arenas` selects each world in the browser, checks the available teams and every power type, and exercises the radar and headlights. The 24-seat soak completed 3,600 simulated seconds with 720 joins and 23 rounds across ten maps.
+
+The desktop comparison ran three times per map at 1920 × 1080 on an RTX 5080 Laptop GPU. Both clients used Auto quality, uncapped rendering and the full HUD. Highcross placed the driver on a viaduct 28 units above the meadow. Ashfall Abbey placed the driver on the ground facing the lit courtyard. Three other tanks held their positions in both scenes.
+
+| Scene | Timing source | Median interval | 95th percentile |
+| --- | --- | ---: | ---: |
+| Highcross | Vulkan frame loop | 2.22–2.25 ms | 3.18–3.24 ms |
+| Highcross | Chromium animation callbacks | 4.6–4.8 ms | 7.8 ms |
+| Ashfall Abbey | Vulkan frame loop | 2.45–2.48 ms | 3.43–3.48 ms |
+| Ashfall Abbey | Chromium animation callbacks | 4.9–5.1 ms | 8.3–8.9 ms |
+
+These ranges describe the application intervals in the stationary scenes. They exclude display latency, active combat and network jitter. Use [the comparison script](../scripts/desktop-cadence.ts) with the same GPU on both clients. On the Linux test laptop, SDL used X11 to get matching pixel dimensions at the desktop's fractional scale.
+
+```sh
+export DEVICE=NVIDIA GPU=1 SDL_VIDEODRIVER=x11
+MAP=highcross node --import tsx scripts/desktop-cadence.ts
+MAP=ashfall node --import tsx scripts/desktop-cadence.ts
+```
+
+Each report and its two cockpit captures are in `artifacts/checks/desktop-cadence-<map>/`. To reproduce the map previews in the README, run these commands after building the native renderer.
+
+```sh
+WIDTH=1120 SHADOW=4096 MAP=highcross SCENES=cross-viaduct npm run test:vulkan:terrain
+WIDTH=1120 SHADOW=4096 MAP=ashfall SCENES=court npm run test:vulkan:terrain
+```
+
+### Feedback, observers and mods
+
+The [browser accounts test](../scripts/accounts.ts) posts a feature request and a bug in a disposable community, checks replies, changes status as an administrator and filters the results at phone width. The [observer test](../scripts/browser.ts) follows the leader, pins a cockpit from each scoreboard and checks the separate white observer list. The [mod test](../scripts/mods.ts) verifies that browser players see an app download link even with a cached pack. It also checks consent and file verification for installed clients.
+
 ## Beezers 2.4.1
 
 The download button, pilot name, sign-in, community links, tank selector and Controls button share the main menu. A window exactly as wide as it was tall could apply two different layouts at once. On compact landscape screens the tank selector could cover Controls. After the layout fixes, Chromium, Firefox and WebKit each passed 1,108 viewport checks using a 16-character pilot name and a four-digit connection time. The checks looked for overlapping controls and controls outside the window. The [download regression test](../scripts/test-downloads.ts) exercises eight representative sizes, follows the link with Enter and verifies the served files. The Linux build runs it before uploading the installers.

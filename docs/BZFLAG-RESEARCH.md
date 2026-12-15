@@ -1,8 +1,14 @@
 # BZFlag field notes
 
-**Scope.** This is a study of upstream gameplay and hosting. The playable game in this repository is **Beezers**, an independent design. The tables below describe BZFlag, including mechanics the new game does not implement. No upstream code, levels, graphics or audio are part of this build.
+**Scope.** This is a study of upstream gameplay and hosting. The playable game in this repository is **Beezers**, an independent design. The tables below describe BZFlag, including mechanics the new game does not implement. The code, maps and graphics are original. The bundled recordings have [separate sound credits](../public/sounds/NOTICE.txt).
 
 I reviewed the [official release page](https://www.bzflag.org/downloads/), checked out the [v2.4.32 source](https://github.com/BZFlag-Dev/bzflag/tree/v2.4.32) separately at commit `f11f05485d7406c78159aac00ace3c58b4b17ec2` and cross-checked the player documentation against the versioned client, server, manuals and shared definitions. The release page dates 2.4.32 to November 15, 2026. The project still has active maintenance. Its [README](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/README) describes an SGI IRIX origin, a multi-platform C++/OpenGL application and an LGPL/MPL license choice. Release behavior, defaults and host decisions are three different things.
+
+## Arena references
+
+[HiX](https://wiki.bzflag.org/Hix) uses vertical separation to give teams a choice of routes. Its [world definition](https://github.com/BZFlag-Dev/bzflag/blob/master/misc/maps/hix.bzw#L68-L71) gives a half-width of 400. The [BZFlag world parser](https://github.com/BZFlag-Dev/bzflag/blob/master/src/bzfs/CustomWorld.cxx#L32-L36) doubles that value for a full width of 800. [Highcross](../content/maps/highcross.json) uses this scale and four elevated bases, with original bridge spans, drive-up approaches, a low circuit and paired portals.
+
+The [Apocalypse map description](https://wiki.bzflag.org/Apocalypse) identifies a two-team capture game with scattered flags. It gives no dimensions or building coordinates. [Ashfall Abbey](../content/maps/ashfall.json) uses an original 560 × 680 layout for two teams, with a choice between elevated galleries and covered approaches. Both worlds use the Beezers power set.
 
 ## How a round feels
 

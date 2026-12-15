@@ -17,9 +17,10 @@ export const nightViews = [
   'roof',
   'exitLane',
 ] as const
-export const abbeyViews = ['abbey', 'nave', 'rose', 'crypt', 'abbey-vista', 'galleries'] as const
+export const abbeyViews = ['abbey', 'court', 'nave', 'rose', 'crypt', 'abbey-vista', 'galleries'] as const
 export const crossingViews = [
   'cross-meadow',
+  'cross-viaduct',
   'cross-gate',
   'cross-deck',
   'cross-vista',
@@ -41,6 +42,12 @@ export function terrainView(scene: string, frame: Frame, t = 0) {
     put(other, 20, 176, -0.4)
     put(third, -8, 172, -0.2)
     put(far, 42, 250, 1.62)
+    if (scene === 'court') {
+      put(driver, -14, 156, 2.99, 1.6, 0.07)
+      put(other, 0, 178, -0.8)
+      put(third, -16, 177, 2.63)
+      put(far, 46, 247, 2.5)
+    }
     if (scene === 'nave') put(driver, 0, 94, 0.26, 0, 0.08)
     if (scene === 'rose') put(driver, 75, 78, 0.24, 0, 0.29)
     if (scene === 'crypt') put(driver, 219, 138, 0.014)
@@ -53,6 +60,12 @@ export function terrainView(scene: string, frame: Frame, t = 0) {
     put(other, 11, 48, -0.4)
     put(third, -26, 14, 1.23)
     put(far, 37, 49, 1.62)
+    if (scene === 'cross-viaduct') {
+      put(driver, 91, 94, -0.797, 31.15, -0.086)
+      put(other, 79, 74, 1.93, 28)
+      put(third, 69, 74, -1.03, 28)
+      put(far, 52, 51, 2.76, 28)
+    }
     if (scene === 'cross-gate') put(driver, 267, 282, 2.19)
     if (scene === 'cross-deck') put(driver, 51, 51, -Math.PI / 4, 28, 0.025)
     if (scene === 'cross-vista') put(driver, -209, 368, 0.56, 188, -0.45)

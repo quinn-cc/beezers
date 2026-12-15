@@ -15,8 +15,33 @@ import { launchBrowser } from './chromium.js'
 const width = 1920,
   height = 1080,
   frames = 4600
+// Use the same four tank poses for the two clients. Each sample includes the
+// deck height so the first frame never starts under a bridge or in midair.
+const scenes = {
+  windward: [
+    [0, 180, 0, 0],
+    [-8, 162, 2, 0],
+    [9, 158, Math.PI, 0],
+    [0, 142, 1, 0],
+  ],
+  highcross: [
+    [91, 94, -0.797, 28],
+    [79, 74, 1.93, 28],
+    [69, 74, -1.03, 28],
+    [52, 51, 2.76, 28],
+  ],
+  ashfall: [
+    [-14, 156, 2.99, 0],
+    [0, 178, -0.8, 0],
+    [-16, 177, 2.63, 0],
+    [20, 178, 2.5, 0],
+  ],
+} as const
+const map = process.env.MAP ?? 'windward'
+assert.ok(Object.hasOwn(scenes, map), 'Set MAP to ' + Object.keys(scenes).join(', '))
+const positions = scenes[map as keyof typeof scenes]
 const bin = resolve(process.env.BIN || 'artifacts/Beezers-Vulkan/Beezers')
-const out = resolve('artifacts/checks/desktop-cadence')
+const out = resolve('artifacts/checks/desktop-cadence' + (map === 'windward' ? '' : '-' + map))
 const software = /swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|basic render driver/i
 await access(bin)
 await access('dist/web/index.html')
@@ -29,15 +54,9 @@ function positionDrivers(game: Match) {
   for (const bot of game.frame.pilots.filter((p) => p.bot)) game.remove(bot.id)
   game.frame.stage = 'play'
   game.frame.remaining = 600
-  const positions = [
-    [0, 180, 0],
-    [-8, 162, 2],
-    [9, 158, Math.PI],
-    [0, 142, 1],
-  ]
-  for (const [i, [x, z, yaw]] of positions.entries()) {
+  for (const [i, [x, z, yaw, y]] of positions.entries()) {
     const p = i ? game.add('view' + i, 'Lookout ' + i, game.rules.teams[i % 2], pilot.model) : pilot
-    Object.assign(p, initialMotion({ x, y: 0, z }, yaw))
+    Object.assign(p, initialMotion({ x, y, z }, yaw))
   }
 }
 
@@ -54,7 +73,7 @@ async function desktop(url: string) {
         '--bots',
         '0',
         '--map',
-        'windward',
+        map,
         '--difficulty',
         'neural',
         '--name',
@@ -114,18 +133,20 @@ async function web(url: string) {
     const p = await browser.newPage({ viewport: { width, height } })
     const errors: string[] = []
     p.on('pageerror', (e) => errors.push(e.message))
-    await p.addInitScript(() =>
-      localStorage.setItem(
-        'skytreads.profile.v3',
-        JSON.stringify({
-          quality: 'auto',
-          name: 'Studio',
-          map: 'windward',
-          muted: true,
-          steering: 'keys',
-          pacing: 'native',
-        }),
-      ),
+    await p.addInitScript(
+      (arena) =>
+        localStorage.setItem(
+          'skytreads.profile.v3',
+          JSON.stringify({
+            quality: 'auto',
+            name: 'Studio',
+            map: arena,
+            muted: true,
+            steering: 'keys',
+            pacing: 'native',
+          }),
+        ),
+      map,
     )
     await p.goto(url)
     await p.getByRole('button', { name: 'Quick Play', exact: true }).click()
@@ -185,13 +206,13 @@ try {
   console.log('Chromium callbacks (ms)', chromium.renderer, chromium.callbackMs)
   assert.equal(games.size, 2)
   for (const game of games) {
-    assert.equal(game.map.id, 'windward')
+    assert.equal(game.map.id, map)
     assert.equal(game.frame.pilots.length, 4)
     assert.equal(game.frame.stage, 'play')
   }
   await writeFile(
     join(out, 'report.json'),
-    JSON.stringify({ width, height, quality: 'auto', native, chromium }, null, 2) + '\n',
+    JSON.stringify({ map, width, height, quality: 'auto', native, chromium }, null, 2) + '\n',
   )
   console.log('Check both GPU names and the two screenshots in', out)
   console.log('These intervals exclude display latency. Frame caps can still depend on the driver.')

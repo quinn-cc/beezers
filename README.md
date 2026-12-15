@@ -16,7 +16,12 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **What ships** · Four models with independent team paint, ten maps, four team colors, five modes, 36 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
-**Try the new maps** · Open the map strip above Controls. Highcross has four hilltop bases, a high viaduct, a lower circuit and portals in the corners. Ashfall Abbey has two keeps, lanterns, stained glass and dark passages.
+**Try the new maps** · Select the mode and map strip under **Flag Guide**, choose a map, then press **Play now**. Both maps are also available under **Multiplayer → Private server**.
+
+| [Highcross](content/maps/highcross.json) · 800 × 800 | [Ashfall Abbey](content/maps/ashfall.json) · 560 × 680 |
+| --- | --- |
+| ![Three tanks on a high stone viaduct above the meadow](docs/images/highcross.png) | ![Two tanks at the ramp between moonlit towers with stained glass](docs/images/ashfall.png) |
+| Four hilltop bases overlook a lower circuit. Take a corner portal up to the viaducts. | Two keeps face each other across the valley. Cross the high galleries or drive through the crypts with your headlights on. |
 
 **Share feedback** · Browse [player feedback](https://beezers.io/feedback), [suggest a feature](https://beezers.io/suggest) or [report a bug](https://beezers.io/bugs). Verified pilots can post and reply.
 

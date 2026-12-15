@@ -70,6 +70,11 @@ timeout -k 2 8 adb wait-for-device
 timeout -k 5 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
 echo "Installing the verified debug APK"
 timeout -k 3 12 adb shell input keyevent 82
+# A new Android user sees the system's full-screen tutorial over the HUD.
+# Dismiss the tutorial on the disposable CI image before taking screenshots.
+if [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  timeout -k 3 12 adb shell settings put secure immersive_mode_confirmations confirmed
+fi
 timeout -k 5 90 adb install artifacts/phones/android/*-debug.apk
 # The app and practice game must come up even with the network disabled.
 timeout -k 3 12 adb shell svc wifi disable

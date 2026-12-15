@@ -29,6 +29,8 @@ These intervals measure the application loops after startup. They exclude physic
 * The [download test](../scripts/test-downloads.ts) checked layout, installer choice, HTTP range support, sizes and digests. A separate browser check of the live site exercised the download button, the five links, registration, community and disabled checkout on desktop and phone layouts. The [ChatGPT Site](https://skytreads.sarevok222.chatgpt.site/) links to the same installers.
 * The [phone crossplay check](../scripts/phone-public.ts) used the 79 packaged files in Chromium with touch events. It fetched the public room and mod lists, canceled the Night Shift prompt without downloading a pack and created a private match. A second browser joined by code and saw the touch player's jump and landing.
 
+The [iPhone simulator](https://github.com/quinn-cc/bzflag3/actions/runs/49624036440/job/152826827307) and [Android emulator](https://github.com/quinn-cc/bzflag3/actions/runs/49626134224/job/152836625806) each ran an offline Quick Play match. The checks waited for a rendered cockpit, a visible touch stick and a running clock. Android used ANGLE on the hosted runner after the earlier GLES emulator process crashed. The APK, Play bundle, iOS simulator ZIP and device archive carried identical game files. A temporary test key exercised Play bundle signing. Physical devices, production signing and store submissions remain untested.
+
 ## Beezers 2.3
 
 The [bot evaluation](BOT-RESULTS.md) reports the paired games, uncertainty and CPU timings. The [test methodology](BOTS.md) covers which player observations a controller may use.

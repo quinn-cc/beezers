@@ -16,7 +16,7 @@ xcodebuild "${common[@]}" -quiet -configuration Release -destination 'generic/pl
 product="$target/Products/Applications/Beezers.app"
 test "$(plutil -extract CFBundleIdentifier raw "$product/Info.plist")" = 'io.beezers.game'
 test "$(plutil -extract CFBundleShortVersionString raw "$product/Info.plist")" = "$version"
-xcrun lipo -verify_arch arm64 "$product/Beezers"
+xcrun lipo "$product/Beezers" -verify_arch arm64
 archive="$out/Beezers-iOS-$version-unsigned.xcarchive.zip"
 ditto -c -k --norsrc --keepParent "$target" "$archive"
 xcodebuild "${common[@]}" -quiet -configuration Debug -destination 'generic/platform=iOS Simulator' \

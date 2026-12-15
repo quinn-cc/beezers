@@ -22,7 +22,7 @@ env:
 
 jobs:
   android:
-    if: inputs.platform != 'ios'
+    if: inputs.platform != 'ios' && github.event_name != 'push'
     timeout-minutes: 24
     runs-on: ubuntu-24.04
     steps:

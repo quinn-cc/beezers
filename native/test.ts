@@ -336,9 +336,10 @@ try {
     await capture('intro')
     await click(198, 377)
     await capture('rooms')
-    await click(730, 196)
+    // The private server tab sits between Join by code and the mod bank.
+    await click(640, 202)
     await capture('host')
-    await click(781, 505)
+    await click(810, 592)
     await capture('team-editor')
     // Choose the fourth stock color and add it under its default name.
     await click(718, 419)
@@ -350,6 +351,12 @@ try {
     )
     for (let j = 1; j < photos.length; j++)
       assert.ok(!photos[j].equals(photos[j - 1]), 'Expected a visible change at team editor step ' + j)
+    // Unrelated dropdowns can also change all five frames. Check the
+    // selected team's swatch in the saved row at this test's fixed size.
+    const saved = createCanvas(1280, 720).getContext('2d')
+    saved.drawImage(await loadImage(photos[4]), 0, 0)
+    const [red, green, blue] = saved.getImageData(650, 596, 1, 1).data
+    assert.ok(green > 130 && green > red + 60 && green > blue + 25, 'Expected a saved green team')
     input('Escape')
     await delay(460)
     await click(206, 445)

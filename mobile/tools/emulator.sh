@@ -14,10 +14,16 @@ export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd -f -n Beezers -k "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/Beezers.avd"
+# The stock Pixel profile can request over 7 GiB after reserving space
+# for userdata. Keep the disposable test device within the hosted runner.
+avd_config="$ANDROID_AVD_HOME/Beezers.avd/config.ini"
+sed -i '/^disk\.dataPartition\.size[[:space:]]*=/d' "$avd_config"
+printf '\ndisk.dataPartition.size=2048M\n' >> "$avd_config"
+df -h "$ANDROID_AVD_HOME"
 avdmanager list avd
 emulator -list-avds | grep -Fx Beezers
 adb start-server
-emulator -avd Beezers -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -cores 3 -memory 3072 -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
+emulator -avd Beezers -partition-size 2048 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -cores 2 -memory 3072 -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
   timeout 8 adb logcat -d -s BeezersTest:I AndroidRuntime:E chromium:W WebViewFactory:I >"$out/device.log" || true

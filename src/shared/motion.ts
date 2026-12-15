@@ -246,7 +246,7 @@ export interface MotionEvents {
 }
 // The host integrates this once per tick. The client runs the same function
 // on a copy of its acknowledged pose to hide round-trip steering delay.
-export function insideCover(p: Pilot, arena: Arena) {
+export function insideCover(p: Position & Pick<Pilot, 'flag' | 'yaw'>, arena: Arena) {
   const m = arena.catalog.flags[p.flag]?.motion
   if (m?.traverse !== 'forward') return false
   return !hullClear(arena.map, p, outline(p.yaw, extents(m)))

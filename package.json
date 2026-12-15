@@ -1,6 +1,6 @@
 {
   "name": "beezers",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "private": true,
   "description": "An original multiplayer arcade driving game in the highlands.",
   "type": "module",
@@ -64,6 +64,10 @@
     "reel": "tsx scripts/reel.ts",
     "schemas": "tsx scripts/schemas.ts",
     "benchmark": "tsx scripts/benchmark.ts",
+    "test:public": "tsx scripts/host-smoke.ts",
+    "bots:collect": "tsx scripts/bot-lab/collect.ts",
+    "bots:evaluate": "tsx scripts/bot-lab/evaluate.ts",
+    "bots:evolve": "tsx scripts/bot-lab/evolve.ts",
     "package": "npm run build && tsx scripts/package.ts",
     "check:package": "tsx scripts/check-package.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/*.ts\" \"scripts/**/*.{ts,css}\" vite.config.ts index.html",

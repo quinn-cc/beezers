@@ -15,7 +15,13 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'src/server/main.ts']
 })
 const { catalog } = loadCatalog()
 const sockets: WebSocket[] = []
-async function exercise(url: string, size: number, humans: number, seconds: number) {
+async function exercise(
+  url: string,
+  size: number,
+  humans: number,
+  seconds: number,
+  difficulty = catalog.defaults.difficulty,
+) {
   const pings: number[] = []
   const startTicks: number[] = [],
     endTicks: number[] = []
@@ -35,7 +41,7 @@ async function exercise(url: string, size: number, humans: number, seconds: numb
       revision: catalog.revision,
       action: i ? 'join' : 'create',
       code: i ? code : undefined,
-      rules: i ? undefined : { ...base, capacity: size, fill: size },
+      rules: i ? undefined : { ...base, capacity: size, fill: size, difficulty },
       model: names[i % names.length],
       name: 'Test ' + i,
       team: base.teams[i % base.teams.length],
@@ -94,6 +100,7 @@ async function exercise(url: string, size: number, humans: number, seconds: numb
   console.log(
     JSON.stringify({
       drivers: size,
+      difficulty,
       humans,
       bots: size - humans,
       seconds: +duration.toFixed(2),
@@ -116,6 +123,7 @@ try {
   assert.ok(port)
   const address = 'ws://127.0.0.1:' + port + '/arena'
   await exercise(address, 8, 2, 10)
+  await exercise(address, 24, 2, 15, 'neural')
   await exercise(address, 24, 24, 10)
 } finally {
   for (const s of sockets) s.terminate()

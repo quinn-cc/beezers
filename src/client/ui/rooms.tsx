@@ -1,5 +1,5 @@
 import { practiceSite, arenaData, singleTab } from '../transport.js'
-import { Servers } from './lan.js'
+import { HostedLobby, onLocalHost, onPublicHost, Servers } from './lan.js'
 import { Network } from 'lucide-preact'
 import { designRules, roomCatalog } from '../../shared/teams.js'
 import { TeamEditor, TeamList, MatchChoices } from './teams.js'
@@ -11,7 +11,7 @@ import { ordered } from '../profile.js'
 import { clock, Picker, Popup, Switch, type PopupProps } from './common.js'
 import { joinPrefs, newRules, type MenuProps } from './home.js'
 import { Row } from './options.js'
-import { MapArt, modes } from './quick.js'
+import { BotPicker, MapArt, modes } from './quick.js'
 
 type RoomTab = 'browse' | 'code' | 'host' | 'servers'
 function roomCode(value: string) {
@@ -115,8 +115,17 @@ function Browse(props: MenuProps) {
   }, [revision])
   return (
     <div class="stack">
-      <div class="subhead">
-        <h3>{practiceSite() ? 'Rooms in this browser' : 'Public rooms'}</h3>
+      <div class="subhead room-sources">
+        <h3>
+          {practiceSite()
+            ? 'Rooms in this browser'
+            : props.switchServer && onPublicHost()
+              ? 'beezers.io rooms'
+              : onLocalHost()
+                ? 'Local rooms'
+                : 'Public rooms'}
+        </h3>
+        <HostedLobby switchServer={props.switchServer} />
         <button class="link" onClick={() => reload((n) => n + 1)}>
           <RotateCw />
           Refresh
@@ -424,20 +433,7 @@ function Host({ catalog: c, prefs: p, launch }: MenuProps) {
         </div>
       </div>
       <div class="form-list">
-        {r.fill > 0 && (
-          <Row title="Bot difficulty">
-            <Picker
-              label="Bot difficulty"
-              value={r.difficulty}
-              change={(difficulty) => update({ difficulty })}
-              options={[
-                ['rookie', 'Rookie'],
-                ['pilot', 'Pilot'],
-                ['ace', 'Ace'],
-              ]}
-            />
-          </Row>
-        )}
+        {r.fill > 0 && <BotPicker value={r.difficulty} change={(difficulty) => update({ difficulty })} />}
         <Row title="Power flags">
           <Picker
             label="Power flags"

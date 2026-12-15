@@ -3,10 +3,13 @@ import assert from 'node:assert/strict'
 import { loadCatalog } from '../src/server/catalog.js'
 import { Match } from '../src/server/match.js'
 import { MODES } from '../src/shared/content.js'
-import { HZ, modeInfo } from '../src/shared/types.js'
+import { HZ, botLevels, modeInfo } from '../src/shared/types.js'
 import { standings } from '../src/shared/vision.js'
 
 const { catalog } = loadCatalog()
+const level = process.argv[2] ?? catalog.defaults.difficulty
+if (!Object.hasOwn(botLevels, level)) throw Error('Choose a level from ' + Object.keys(botLevels).join(', '))
+const difficulty = level as keyof typeof botLevels
 let ticks = 0,
   played = 0,
   won = 0
@@ -19,6 +22,7 @@ for (const map of Object.keys(catalog.maps))
         ...catalog.defaults,
         mode,
         map,
+        difficulty,
         teams: lineupFor(catalog, catalog.maps[map]),
         goal: modeInfo[mode].goal,
       },

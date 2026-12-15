@@ -53,6 +53,7 @@ export function newRules(p: Prefs, c: Catalog): Rules {
   const goal = mode === c.defaults.mode ? c.defaults.goal : modeInfo[mode].goal
   return {
     ...c.defaults,
+    difficulty: p.difficulty,
     mode,
     goal,
     map: p.map,
@@ -203,10 +204,21 @@ export function Home(props: MenuProps) {
             <ChevronRight class="tail" />
           </button>
         </div>
-        <button class="match-select" aria-label="Choose mode and map" onClick={() => show('quick')}>
+        <button
+          class="match-select"
+          aria-label="Choose mode and map"
+          title="Quick Play mode, map and bots"
+          onClick={() => show('quick')}
+        >
           <span>{modeInfo[p.mode].name}</span>
           <i />
           {c.maps[p.map].name}
+          {p.difficulty === 'neural' && (
+            <>
+              <i />
+              <span>Neural</span>
+            </>
+          )}
           <SlidersHorizontal size={17} />
         </button>
       </nav>

@@ -1,0 +1,49 @@
+# Beezers on one Linux host
+
+The [site](https://beezers.io/), [lobby](https://beezers.io/?multiplayer), [community](https://beezers.io/community/) and [downloads](https://beezers.io/downloads/) share one HTTPS origin. The same Node process accepts browser and desktop WebSocket connections on `/arena` and simulates each room at 60 Hz. A listed room appears when a player starts a public match and disappears when the last client leaves. This avoids keeping empty simulations busy. Quick Play creates a private bot match.
+
+The production installation uses one Ubuntu 24.04 LTS Lightsail instance in Ohio and an attached static IPv4 address. Check the [current instance prices](https://aws.amazon.com/lightsail/pricing/) and [billing FAQ](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-frequently-asked-questions-faq-billing-and-account-management.html) before resizing or detaching an address. The website and installers share the instance transfer allowance. The selected AWS Region for this project is `us-east-2`, independent of CLI defaults. The [project Region rules](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html) apply to regional services.
+
+## Runtime layout
+
+- The Lightsail firewall exposes TCP 80 and 443. Keep SSH closed outside operator maintenance. During maintenance allow only the operator's current source address. The public network never needs inbound TCP 4173 or UDP discovery.
+- The apex DNS-only A record points at the attached static address. The www CNAME points at the apex. Caddy manages both TLS certificates, redirects www and HTTP, serves WebSocket upgrades, blocks LAN and local audio APIs and replaces incoming client-IP headers.
+- Node 22.13 or newer lives at `/usr/local/bin/node`. Caddy uses `/etc/caddy/Caddyfile`. Install [the unit](beezers.service) as `/etc/systemd/system/beezers.service`. Use a dedicated `beezers` system user and group with no login shell. Build directories are read-only to this user.
+- `/opt/beezers/current` links to `/opt/beezers/builds/vX.Y.Z`. `/opt/beezers/downloads` links to `/opt/beezers/releases/vX.Y.Z`. Each versioned directory is owned by root. Keep one verified previous pair for rollback.
+- `/var/lib/beezers` holds persistent community data, independent of both links. Protect this directory and maintain a consistent off-host SQLite backup before schema changes. See [accounts and backups](../../docs/ACCOUNTS.md). Live rooms are in memory. A service restart ends them.
+- `/etc/beezers/server.env` is a root-only file with mode 0600. For a guest-only service set `BEEZERS_PUBLIC_ORIGIN=https://beezers.io`. Leave SMTP settings out until mail delivery is ready. `BEEZERS_OWNER_NAME` is a display label. Grant community ownership only via `BEEZERS_OWNER_ID` for a verified player you control. Never put credentials in the web root, source archive, release artifacts or game client. Keep local audio import on the player device.
+
+For initial provisioning point the two links at the first verified matching build and releases directory, then enable the services.
+
+```sh
+sudo systemctl daemon-reload
+sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+sudo systemctl enable --now beezers caddy
+curl --fail https://beezers.io/health
+```
+
+## Promote a build
+
+1. Use the matching [GitHub build](../../docs/RELEASES.md) for the server and all four installers. Confirm its commit, the CI result and the release asset digests. The unsigned installers have SHA-256 checksums. A checksum alone does not verify the publisher.
+2. Copy only `manifest.json`, `SHA256SUMS` and the five listed downloads into a fresh staging directory on the host. Verify the checksums there. Extract `Beezers-Server.zip` as the unprivileged operator. Use the enclosed `Beezers/` directory as the build. This keeps the running server byte-for-byte identical to the downloadable host. The sample commands assume `stage/releases/` is the staged download directory. Install the reviewed activation script as `/usr/local/sbin/beezers-activate` with mode 0755 and owner root.
+
+```sh
+set -eu
+version=v2.3.0
+(cd stage/releases && sha256sum --check SHA256SUMS)
+python3 -m zipfile -e stage/releases/Beezers-Server.zip "stage/$version"
+sudo mkdir "/opt/beezers/builds/$version" "/opt/beezers/releases/$version"
+sudo rsync -rt --chown=root:root --chmod=D755,F644 "stage/$version/Beezers/" "/opt/beezers/builds/$version/"
+sudo rsync -rt --chown=root:root --chmod=D755,F644 stage/releases/ "/opt/beezers/releases/$version/"
+sudo beezers-activate "$version"
+```
+
+3. [Activation](activate.sh) checks every asset hash and byte count, the extracted server, and that the running instance has zero rooms and clients. It switches each link with a rename, restarts the game and checks local health and the versioned manifest. Failure after switching invokes rollback. Promotion requires a short restart. To roll back a working deployment manually, pass the previous version after checking data compatibility. The script expects the current host to be up.
+4. From the repository, check live gameplay and download range requests. The smoke test opens one temporary unlisted room and closes both connections. The optional full room test uses 22 bots and two clients for about 15 seconds on an idle server. Run it only on a host you operate.
+
+```sh
+npm run test:public -- https://beezers.io --release 2.3.0 --neural
+npm run test:public -- https://beezers.io --release 2.3.0 --neural --full-room
+```
+
+5. Check `systemctl status beezers caddy`, `journalctl -u beezers`, disk space, CPU burst capacity and transfer. Close the temporary SSH rule and confirm the firewall. Download builds stay private in GitHub until promoted explicitly to the public host. No GitHub or AWS token is needed by the serving process.

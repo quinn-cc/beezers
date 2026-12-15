@@ -231,6 +231,12 @@ async function lobby(p: Page) {
   await press(p, 'Choose mode and map')
   await press(p, 'Crown Run')
   await press(p, 'Frostfall')
+  await press(p, 'Neural')
+  const quick = p.locator('.popup.quick .stack')
+  assert.ok(
+    await quick.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+    'Quick Play should fit at 720p',
+  )
   await snap(p, 'maps')
   await checkFit(p)
   await press(p, 'Save choice')
@@ -239,6 +245,7 @@ async function lobby(p: Page) {
   await play(p)
   const { match: m } = roomOf()
   assert.equal(m.rules.mode, 'crown')
+  assert.equal(m.rules.difficulty, 'neural')
   assert.equal(m.rules.ricochet, true)
   assert.equal(m.rules.map, 'frostfall')
   const a = m.humans[0]
@@ -302,6 +309,9 @@ async function lobby(p: Page) {
 }
 async function multi(p: Page) {
   await press(p, 'Multiplayer')
+  await button(p, 'Play online at beezers.io').waitFor()
+  await press(p, 'Servers')
+  await button(p, 'Play online at beezers.io').waitFor()
   await press(p, 'Create')
   await p.getByLabel('Map', { exact: true }).selectOption('red-rock')
   await p.getByLabel('Mode', { exact: true }).selectOption('relay')
@@ -443,6 +453,15 @@ async function multi(p: Page) {
     .waitFor()
   assert.equal(await p.getByText(/Second private reply/).count(), 0)
   assert.equal(await viewer.getByText(/Second private reply/).count(), 0)
+  // A different browser's delivery can precede the sender's confirmation.
+  // This shortcut remembers acknowledged recipients, even with C toggled off.
+  await friend.keyboard.press('c')
+  await friend
+    .locator('.console-lines')
+    .getByText(/Second private reply/)
+    .waitFor()
+  await friend.keyboard.press('c')
+  await friend.locator('.field-log').waitFor({ state: 'detached' })
   await friend.keyboard.press('.')
   assert.equal(await target.inputValue(), next)
   await input.press('ArrowRight')
@@ -824,6 +843,15 @@ try {
   await lobby(main)
   await multi(main)
   await practice(main)
+  // Desktop and loopback lobbies may opt in to public play. Keep this
+  // test independent of DNS and external infrastructure.
+  await main.goto(base + '/?multiplayer', { waitUntil: 'networkidle' })
+  await panel(main, 'Multiplayer')
+  await main.route('https://beezers.io/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<b>Public lobby</b>' }),
+  )
+  await press(main, 'Play online at beezers.io')
+  await main.waitForURL('https://beezers.io/?multiplayer')
   await main.close()
   await rayPractice()
   await phone()

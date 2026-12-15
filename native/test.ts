@@ -248,8 +248,9 @@ try {
     await delay(650)
     await click(216, 570)
     await click(env.DRIVE === 'midnight' ? 1080 : 936, 430)
+    await click(1120, 558)
     await capture('picker-' + env.DRIVE)
-    await click(917, 606)
+    await click(917, 630)
   } else if (browser && env.LOBBY) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
     if (env.ACCOUNT === '1') {
@@ -327,6 +328,11 @@ try {
     await capture('team-green')
     await click(845, 599)
     await capture('first-team')
+    const photos = ['rooms', 'host', 'team-editor', 'team-green', 'first-team'].map((name) =>
+      readFileSync(join(out, name + '.png')),
+    )
+    for (let j = 1; j < photos.length; j++)
+      assert.ok(!photos[j].equals(photos[j - 1]), 'Expected a visible change at team editor step ' + j)
     input('Escape')
     await delay(460)
     await click(206, 445)
@@ -423,6 +429,7 @@ try {
     throw Error('The local test host did not create the expected match')
   } else if (!browser && env.DRIVE) {
     assert.equal(g.map.id, env.DRIVE)
+    assert.equal(g.rules.difficulty, 'neural')
     await until(() => g.frame.stage === 'play', 'driving start')
     const p = g.humans[0]
     const drive = async (x: number, z: number, end: number) => {

@@ -576,7 +576,7 @@ export const rulesSchema = z.strictObject({
   fill: z.int().min(0).max(24),
   minutes: z.int().min(1).max(30),
   goal: z.int().min(1).max(200),
-  difficulty: z.enum(['rookie', 'pilot', 'ace']),
+  difficulty: z.enum(['rookie', 'pilot', 'ace', 'neural']),
   flags: z.enum(['all', 'boosts', 'none']),
   jump: z.boolean(),
   ricochet: z.boolean(),

@@ -2,6 +2,10 @@
 
 One process serves the page, its local assets, the room directory and the live simulation. Everyone who wants to meet must connect to the same host. The default process listens only on its own computer.
 
+## Public service
+
+Open [beezers.io](https://beezers.io/?multiplayer) or choose **Multiplayer → Play online at beezers.io** in the installed game. Entering `https://beezers.io` under **Servers** works in older clients. A local installation stays local until you connect. See [the single-host instructions](../deploy/lightsail/README.md) to operate this deployment.
+
 ## Local and LAN play
 
 Use Node.js 22.13 or newer. Extract the entire portable archive and run the following in the folder that contains `Beezers.mjs`.
@@ -49,6 +53,8 @@ The private `/api/sounds` index and `/api/sounds/{cue}` routes require a loopbac
 LAN mode and the supplied container disable the host library by binding to the network. On each client, choose **Settings → Audio → Import folder** to use recordings on that device. Imported files stay in the browser’s local storage for that origin. They are never sent to the game server. The file picker also works for a single event. Select **Listen** to check the recording. Resetting an override restores installed audio if available.
 
 ## Room lifecycle
+
+The [bot levels](BOTS.md) are `rookie`, `pilot`, `ace` and `neural`. To change the host default, edit `defaults.difficulty` in `content/server.json`. Pilots can select a level for Quick Play and for a new room with bot fill. Joining a room keeps its settings.
 
 - **Quick Play** opens an isolated match with bots. The driver has owner permissions for all room commands there. No other driver or observer can join.
 - **Multiplayer → Start public match** looks for the most populated unrestricted public match already in progress with the chosen map, mode and a human seat available. Otherwise it starts a room from the server defaults. Humans replace bots. A target occupancy of eight with a capacity of 12 means two humans get six bots, then more humans can join until all 12 seats are human.

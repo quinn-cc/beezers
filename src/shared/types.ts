@@ -21,6 +21,13 @@ export const SHOT_RADIUS = 0.5
 export const ROUND_READY = 3
 export const INTERMISSION = 12
 
+export const botLevels = {
+  rookie: 'Rookie',
+  pilot: 'Pilot',
+  ace: 'Ace',
+  neural: 'Neural',
+} satisfies Record<Rules['difficulty'], string>
+
 export const modeInfo: Record<Mode, { name: string; goal: number; unit: string; description: string }> = {
   capture: {
     name: 'Capture the Flag',

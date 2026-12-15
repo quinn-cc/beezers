@@ -26,6 +26,13 @@
   font-size: 15px;
   color: var(--muted);
 }
+.room-sources {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hosted-lobby {
+  color: var(--yellow);
+}
 .server-input {
   align-items: flex-end;
 }
@@ -50,6 +57,11 @@
   height: 17px;
 }
 @media (max-width: 650px) {
+  .room-sources .hosted-lobby,
+  .server-current .hosted-lobby {
+    order: 1;
+    width: 100%;
+  }
   .server-tabs button svg {
     display: none;
   }

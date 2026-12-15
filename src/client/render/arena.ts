@@ -1,10 +1,10 @@
 import { bedAt, waterline } from '../../shared/wetlands.js'
-import { sceneTeam } from '../../shared/vision.js'
+import { cockpitFov, sceneTeam } from '../../shared/vision.js'
 import { plumeTexture, preparePlume } from './gpu/plume.js'
 import { PhaseGlass } from './gpu/phase.js'
 import { Waves } from './gpu/waves.js'
 import * as THREE from 'three'
-import { clamp, dist, support, cast } from '../../shared/geometry.js'
+import { dist, support, cast } from '../../shared/geometry.js'
 import { Flares } from './gpu/flares.js'
 import { shotTint } from '../../shared/shots.js'
 import { extents } from '../../shared/motion.js'
@@ -139,8 +139,7 @@ export class Field {
     const cam = this.camera
     this.fog.near = sight?.haze ? 4 : 65
     this.fog.far = sight?.haze ? 33 : Math.max(...map.size) * 1.44
-    const view = clamp((2 * Math.atan(Math.tan(Math.PI / 6) / cam.aspect) * 180) / Math.PI, 32, 86)
-    cam.fov = sight?.fov ?? view
+    cam.fov = cockpitFov(cam.aspect, sight)
     cam.zoom = this.roam?.zoom ?? (alive(p) ? this.zoom : 1)
     cam.updateProjectionMatrix()
     const { from, yaw, pitch, bank } = this.knockout.sample(p, this.arena, dt, animate && !this.roam)

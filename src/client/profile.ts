@@ -1,7 +1,7 @@
 import type { Pacing } from './frame-rate.js'
 import { defaultBindings, parseBindings, type Bindings } from './bindings.js'
 import type { Catalog, Mode } from '../shared/content.js'
-import { modeInfo } from '../shared/types.js'
+import { botLevels, modeInfo } from '../shared/types.js'
 
 export const keysRevision = 3
 export type Prefs = {
@@ -11,6 +11,7 @@ export type Prefs = {
   previewFlag: string
   attachments: boolean
   mode: Mode
+  difficulty: keyof typeof botLevels
   map: string
   quality: 'auto' | 'high' | 'low' | 'ultra'
   tracing: 'auto' | 'on' | 'off'
@@ -65,6 +66,7 @@ export function defaultPrefs(catalog: Catalog): Prefs {
     attachments: true,
     map: defaults.map,
     mode: defaults.mode,
+    difficulty: defaults.difficulty,
     quality: 'auto',
     tracing: 'auto',
     antialias: 'auto',
@@ -149,6 +151,7 @@ export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>):
       p.previewFlag = ''
     if (!Object.hasOwn(catalog.maps, p.map)) p.map = defaults.map
     if (!Object.hasOwn(modeInfo, p.mode)) p.mode = defaults.mode
+    if (!Object.hasOwn(botLevels, p.difficulty)) p.difficulty = defaults.difficulty
     if (!['auto', 'native', 'half'].includes(p.pacing)) p.pacing = 'auto'
     if (!['auto', 'high', 'low', 'ultra'].includes(p.quality)) p.quality = 'auto'
     if (!['auto', 'msaa', 'fxaa', 'off'].includes(p.antialias)) p.antialias = 'auto'

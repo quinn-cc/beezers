@@ -12,7 +12,7 @@ import { Audio } from './audio.js'
 import { Controls } from './controls.js'
 import { Hud } from './hud.js'
 import { Profile } from './preferences.js'
-import { modeInfo } from '../../src/shared/types.js'
+import { botLevels, modeInfo } from '../../src/shared/types.js'
 import { clamp } from '../../src/shared/geometry.js'
 
 const str = { type: 'string' } as const,
@@ -31,6 +31,7 @@ const { values: o } = parseArgs({
     quick: yes,
     practice: str,
     bots: str,
+    difficulty: str,
     quality: str,
     tracing: str,
     width: str,
@@ -54,6 +55,7 @@ const { values: o } = parseArgs({
 const usage = `Beezers  /  Vulkan · ${process.platform} ${process.arch}
   Run without options to open the main menu and garage.
   --quick                      Quick Play
+  --difficulty LEVEL           rookie, pilot, ace or neural (Quick Play or Create)
   --create [--bots 0]          Create a private room, print the invite code
   --join CODE | --watch CODE   Join or observe the same host as a browser
   --server http://127.0.0.1:4173   Use a running server (auto-start locally if omitted)
@@ -122,6 +124,7 @@ async function run() {
       ['model', 'model', cat.models],
       ['map', 'map', cat.maps],
       ['mode', 'mode', modeInfo],
+      ['difficulty', 'difficulty', botLevels],
     ] as const) {
       const requested = o[arg]
       if (!requested) continue

@@ -2,13 +2,15 @@
 
 An original multiplayer arcade tank game set among mountain forts, spring gardens, snowfields and red-rock mesas. Three.js renders the browser game and Vulkan renders the desktop game. Both connect to the same authoritative Node.js host.
 
-[Browser practice](https://skytreads.sarevok222.chatgpt.site/) · [Local game](http://127.0.0.1:4173/) · [Local downloads](http://127.0.0.1:4173/downloads/) · [Installers and releases](docs/RELEASES.md) · [Host a server](deploy/README.md)
+[Play Beezers](https://beezers.io/) · [Public lobby](https://beezers.io/?multiplayer) · [Download](https://beezers.io/downloads/) · [Bots](docs/BOTS.md) · [Installers and releases](docs/RELEASES.md) · [Host a server](deploy/README.md)
 
 ![The gold Quick Play button beside the new Comet on its stone terrace](docs/images/home.png)
 
-**First drive** · Open [the game](http://127.0.0.1:4173/) while the host is running. Choose the gold **Quick Play** button on the left. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Choose **Controls** to reassign the keys.
+**First drive** · Open [the game](https://beezers.io/). Choose the gold **Quick Play** button on the left. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Choose **Controls** to reassign the keys.
 
-**Reserve a pilot name** · Choose **Sign in** and **Create account** on the game menu in either build. Open [Community](http://127.0.0.1:4173/community/) in a browser for forums, groups and host sharing. A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
+**Choose a bot** · Open the mode and map strip under **Flag Guide**, choose **Bot difficulty** and press **Play now** or **Save choice**. Pilot is the default. Ace uses the improved scripted driver. Neural uses a trained model in duels. [How the bots see, train and play](docs/BOTS.md).
+
+**Reserve a pilot name** · On a host with email delivery, choose **Sign in** and **Create account** on the game menu in either build. Open [Community](http://127.0.0.1:4173/community/) in a browser for forums, groups and host sharing. A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
 
 **What ships** · Four models with independent team paint, seven maps, four team colors, five modes, 33 power flags, bot fill, spectators, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
@@ -30,7 +32,9 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 ## Start playing
 
-You can [play the public browser edition](https://skytreads.sarevok222.chatgpt.site) without installing anything. Its matches run on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. You can import a local WAV folder. Registration, forums and groups require a dedicated host. For play across computers or with the [native Vulkan client](native/README.md), run the dedicated host below.
+[Play online](https://beezers.io/) in a browser or open **Multiplayer → Play online at beezers.io** in the desktop client. Both use the same [public lobby](https://beezers.io/?multiplayer). If the list is empty, choose **Start public match**. Use **Create** to choose bot difficulty or host a private lobby. The service supports guest play. [Single-host deployment](deploy/lightsail/README.md).
+
+The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. You can import a local WAV folder. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
 
 Use Node.js 22.13 or newer and a current browser with WebGL 2 enabled. Hardware acceleration is recommended.
 

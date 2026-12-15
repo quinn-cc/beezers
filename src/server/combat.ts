@@ -520,12 +520,12 @@ export class Combat {
     if (flag.shot.seek) {
       const { target, locked } = sightSelection(p, this.s.frame, this.s, true)
       p.lock = locked && target ? target.id : ''
-      this.s.emit('identify', p, p.id, { other: target?.id, info: p.lock ? 'lock' : undefined })
+      return this.s.emit('identify', p, p.id, { other: target?.id, info: p.lock ? 'lock' : undefined })
     }
   }
   identify(p: Pilot) {
     const { target } = sightSelection(p, this.s.frame, this.s, false)
-    this.s.emit('identify', p, p.id, { other: target?.id })
+    return this.s.emit('identify', p, p.id, { other: target?.id })
   }
   private guide(q: Shot, owner: Pilot, m: ShotMod) {
     if (!m.seek || !owner.lock) return

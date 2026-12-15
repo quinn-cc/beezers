@@ -1,0 +1,114 @@
+import { mkdirSync, readFileSync, writeFileSync, openSync, closeSync, writeSync } from 'node:fs'
+import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { channels, type Policy } from '../../src/server/policy.js'
+import { policies } from '../../src/server/network.js'
+import { catalog, demonstration, duel, heldOut, run, seedFor } from './episodes.js'
+import { arg, integer, parallel, shard, workers } from './workers.js'
+
+const dir = arg('out')
+if (!dir) throw Error('Specify --out <new directory>')
+const matches = integer('matches', 120),
+  duels = integer('duels', 4000),
+  seconds = integer('seconds', 100, 1, 300)
+const start = integer('start', 1000000),
+  path = arg('model')
+const model = path ? readFileSync(path) : null
+const actions = ['drive', 'turn', 'fire', 'jump']
+const stem = (id: number) => join(dir, 'part-' + id)
+const stride = channels.length + actions.length
+
+if (shard < 0) {
+  const begin = performance.now()
+  // Never mix new and stale shards, even if an earlier run was interrupted.
+  mkdirSync(dir)
+  await parallel()
+  const pieces = Array.from({ length: workers }, (_, i) =>
+    JSON.parse(readFileSync(stem(i) + '.json', 'utf-8')),
+  )
+  const sum = (k: string) => pieces.reduce((a, b) => a + b[k], 0)
+  const info = {
+    version: 1,
+    revision: catalog.revision,
+    channels,
+    actions,
+    workers,
+    start,
+    end: start + matches + duels,
+    duels,
+    matches,
+    seconds,
+    heldOut,
+    student: model ? createHash('sha256').update(model).digest('hex') : null,
+    rows: sum('rows'),
+    fire: sum('fire'),
+    jump: sum('jump'),
+    recognized: sum('recognized'),
+    airborne: sum('airborne'),
+    ticks: sum('ticks'),
+  }
+  writeFileSync(join(dir, 'index.json'), JSON.stringify(info, null, 2) + '\n')
+  console.log(
+    dir,
+    info.rows,
+    'frames',
+    info.fire,
+    'fire',
+    info.jump,
+    'jump',
+    info.recognized,
+    'identified',
+    info.airborne,
+    'vertical motion',
+    info.ticks,
+    'ticks',
+    Math.round((performance.now() - begin) / 1000) + 's',
+  )
+} else {
+  const learner = model ? policies(JSON.parse(model.toString())) : undefined
+  const fd = openSync(stem(shard) + '.f32', 'wx')
+  const buffer = new Float32Array(stride * 2048)
+  let off = 0
+  const summary = { rows: 0, fire: 0, jump: 0, recognized: 0, airborne: 0, ticks: 0 }
+  const identified = channels.indexOf('identified'),
+    rise = channels.indexOf('rise')
+  function flush() {
+    if (!off) return
+    if (writeSync(fd, Buffer.from(buffer.buffer, 0, off * 4)) !== off * 4) throw Error('Short write')
+    off = 0
+  }
+  const observe: NonNullable<Policy['observe']> = (input, label) => {
+    if (
+      input.length !== channels.length ||
+      !input.every(Number.isFinite) ||
+      !Number.isFinite(label.drive + label.turn)
+    )
+      throw Error('Invalid example')
+    buffer.set(input, off)
+    off += input.length
+    buffer[off++] = label.drive
+    buffer[off++] = label.turn
+    buffer[off++] = Number(label.fire)
+    buffer[off++] = Number(label.jump)
+    if (off === buffer.length) flush()
+    summary.rows++
+    summary.fire += Number(label.fire)
+    summary.jump += Number(label.jump)
+    summary.recognized += input[identified]
+    summary.airborne += Number(Math.abs(input[rise]) > 0.1)
+  }
+  for (let i = shard; i < matches + duels; i += workers) {
+    const id = start + i
+    const g = i < duels ? duel(seedFor(id)) : demonstration(i - duels, id)
+    // DAgger. Roll out the learner against a mixture of scripted and
+    // learned rivals. Query the same expert on each learner's observation.
+    for (const [j, p] of g.frame.pilots.entries()) {
+      if (!learner || (j + i) % 3 !== 0) g.bots.setPolicy(p.id, { observe, act: learner?.(g.rules.mode).act })
+    }
+    summary.ticks += run(g, i < duels ? 6 : seconds)
+  }
+  flush()
+  closeSync(fd)
+  writeFileSync(stem(shard) + '.json', JSON.stringify(summary) + '\n')
+  console.log('part', shard, summary.rows)
+}

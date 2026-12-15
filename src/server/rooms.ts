@@ -263,7 +263,7 @@ export class Rooms {
       const goal = mode === this.catalog.defaults.mode ? this.catalog.defaults.goal : modeInfo[mode].goal
       const defaults = quickRules(this.catalog, map, mode, goal)
       if (action === 'quick') {
-        room = this.create(defaults, true, true)
+        room = this.create({ ...defaults, difficulty: rules?.difficulty ?? defaults.difficulty }, true, true)
       } else {
         const match = this.list()
           .filter(

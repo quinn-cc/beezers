@@ -371,8 +371,9 @@ export class Match extends State {
     if (cmd.pass || (cmd.drop && p.banner)) this.goals.release(p, cmd.pass)
     this.flags.update(p, cmd.drop, e.pad === 'wash')
     this.combat.ram(p)
-    if (cmd.use) this.combat.use(p)
-    if (cmd.identify) this.combat.identify(p)
+    const use = cmd.use ? this.combat.use(p) : undefined
+    const report = cmd.identify ? this.combat.identify(p) : use
+    if (p.bot && report?.kind === 'identify') this.bots.announcement(p, report.other)
     const shot = this.catalog.flags[p.flag]?.shot
     if (
       !resting &&

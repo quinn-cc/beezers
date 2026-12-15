@@ -46,7 +46,10 @@ export class State implements Arena {
     return this.map.bases[this.rules.teams.indexOf(p.team)]
   }
   emit(kind: GameEvent['kind'], p: Position, who: string, more: Partial<GameEvent> = {}) {
-    if (this.frame.events.length < 256) this.frame.events.push({ kind, ...position(p), who, ...more })
+    if (this.frame.events.length >= 256) return
+    const event = { kind, ...position(p), who, ...more }
+    this.frame.events.push(event)
+    return event
   }
   heal(p: Pilot, amount = 1) {
     if (p.hp <= 0 || p.hp >= this.catalog.physics.health) return

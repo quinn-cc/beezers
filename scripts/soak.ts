@@ -10,7 +10,7 @@ import { alive, HZ, BROADCAST_EVERY } from '../src/shared/types.js'
 import { encode, decode } from '../src/shared/wire.js'
 
 // Six simulated minutes per island, with 24 seats, join/leave churn, round
-// transitions, ricochets and alternating Pilot and Ace AI. Kept separate from the
+// transitions, ricochets and alternating Pilot, Ace and Neural AI. Kept separate from the
 // loopback benchmark, which exercises real connections at wall-clock speed.
 const { catalog } = loadCatalog()
 let maxShots = 0,
@@ -34,7 +34,7 @@ for (const [i, map] of Object.keys(catalog.maps).entries()) {
       teams: lineupFor(catalog, catalog.maps[map]),
       ricochet: true,
       goal: 2,
-      difficulty: i % 2 ? 'ace' : 'pilot',
+      difficulty: (['neural', 'ace', 'pilot'] as const)[i % 3],
       friendlyFire: i === 3,
     },
     i + seed,

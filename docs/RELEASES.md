@@ -35,7 +35,7 @@ tar -xzf artifacts/candidate/Beezers-Downloads.tar.gz -C artifacts/candidate/sit
 python3 -m http.server 8081 --bind 127.0.0.1 --directory artifacts/candidate/site
 ```
 
-Visit [the preview](http://127.0.0.1:8081/). The default play link opens [browser practice](https://skytreads.sarevok222.chatgpt.site/). To use a live multiplayer game instead, set the GitHub Actions repository variable `BEEZERS_PLAY_URL` to its public HTTPS address before building.
+Visit [the preview](http://127.0.0.1:8081/). The production repository sets `BEEZERS_PLAY_URL` to [the public game](https://beezers.io/). See the [promotion runbook](../deploy/lightsail/README.md) for installing a matching host and download page. A standalone build with no play URL opens [browser practice](https://skytreads.sarevok222.chatgpt.site/). To use a live multiplayer game instead, set the GitHub Actions repository variable `BEEZERS_PLAY_URL` to its public HTTPS address before building.
 
 ## Test the actual downloads together
 

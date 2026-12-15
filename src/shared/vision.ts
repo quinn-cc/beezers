@@ -1,3 +1,5 @@
+import type { Flag } from './content.js'
+import { clamp, DEG } from './geometry.js'
 import { extents } from './motion.js'
 import {
   allied,
@@ -96,7 +98,14 @@ export function sceneTeam(viewer: Pilot, other: Pilot, catalog: Arena['catalog']
 export function radarTeam(viewer: Pilot, other: Pilot, catalog: Arena['catalog']) {
   return apparentTeam(viewer, other, catalog, 'radarDisguise')
 }
-export function aimPoint(p: Pilot, arena: Arena): Position {
+// The cockpit and simulated driver instruments share the same optics.
+export function cockpitFov(aspect: number, sight?: Flag['sight']) {
+  return sight?.fov ?? clamp((2 * Math.atan(Math.tan(Math.PI / 6) / aspect)) / DEG, 32, 86)
+}
+export function radarRange(span: number, zoom: number, sight?: Flag['sight']) {
+  return sight?.radar === 'fog' ? 35 : sight?.radar === 'long' ? span : span * 2 ** (zoom - 2)
+}
+export function aimPoint(p: Position & Pick<Pilot, 'flag' | 'buried'>, arena: Arena): Position {
   return {
     x: p.x,
     y: p.y - p.buried + EYE_HEIGHT * extents(arena.catalog.flags[p.flag]?.motion).height,

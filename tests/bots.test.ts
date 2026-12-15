@@ -96,9 +96,16 @@ test('intercepts account for travel time and do not shoot straight through teamm
   const { a, b, g } = game({ friendlyFire: true })
   const c = g.add('c', 'Cas', a.team, a.model)
   place(c, 0, 1)
+  // The front tank hides the far tank's silhouette. Move just far
+  // enough to see the rival, still inside the friendly-fire margin.
+  assert.equal(observe(g, a).contacts.find((v) => v.team === b.team)?.seen, false)
+  place(c, 1.7, 1)
   const contacts = observe(g, a).contacts
-  const foe = contacts.find((v) => v.id === b.id)!,
-    friend = contacts.find((v) => v.id === c.id)!
+  const foe = contacts.find((v) => v.team === b.team)!,
+    friend = contacts.find((v) => v.team === c.team)!
+  assert.ok(foe.seen)
+  assert.notEqual(foe.id, b.id)
+  assert.notEqual(friend.id, c.id)
   const fire = neutral()
   lineUp(a, foe, [friend], 0.2, ability.pilot, g, fire, true)
   assert.ok(!fire.fire)

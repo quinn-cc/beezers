@@ -685,6 +685,12 @@ button.link svg {
   flex-grow: 1;
 }
 @media (min-width: 796px) {
+  .quick .option-row {
+    padding-top: 2px;
+  }
+  .quick .option-row p {
+    max-width: 64ch;
+  }
   .quick .map-cards {
     grid-template-columns: repeat(auto-fit, minmax(clamp(92px, 11.45vw, 131px), 1fr));
   }
@@ -692,6 +698,16 @@ button.link svg {
     padding: 8px;
     font-size: clamp(15px, 1.62vw, 19px);
     min-height: 2.9em;
+  }
+}
+@media (min-width: 796px) and (max-height: 850px) {
+  .popup.quick .stack {
+    gap: 12px;
+    padding-top: 16px;
+  }
+  .quick .mode-hint {
+    min-height: 1.35em;
+    margin-bottom: 0;
   }
 }
 @media (max-height: 760px) {

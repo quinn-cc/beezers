@@ -17,3 +17,6 @@ sites/
 *.sqlite
 *.sqlite-*
 *.eml
+__pycache__/
+*.pyc
+.venv/

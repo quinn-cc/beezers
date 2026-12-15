@@ -1,6 +1,6 @@
 import { practiceSite } from '../transport.js'
 import { useState, useEffect } from 'preact/hooks'
-import { ArrowRight, Check, Network, Radio, Search, Server, WifiOff } from 'lucide-preact'
+import { ArrowRight, Check, Globe2, Network, Radio, Search, Server, WifiOff } from 'lucide-preact'
 import {
   gameAddress,
   lanPath,
@@ -58,6 +58,25 @@ export function useInviteAddress() {
     }
   }, [])
 }
+// Opt in to the hosted lobby. Launching the installed game or browsing a
+// local game does not contact the public service or send it a session.
+const hosted = 'https://beezers.io'
+export const onPublicHost = () => current() === hosted
+export const onLocalHost = () => localHost(new URL(current()).hostname)
+export function HostedLobby({ switchServer }: { switchServer: MenuProps['switchServer'] }) {
+  if (practiceSite() || onPublicHost() || !canSearch()) return null
+  return (
+    <button
+      class="secondary compact hosted-lobby"
+      onClick={() => {
+        if (switchServer) switchServer(hosted, '')
+        else location.assign(hosted + '/?multiplayer')
+      }}
+    >
+      <Globe2 /> Play online at beezers.io <ArrowRight />
+    </button>
+  )
+}
 export function Servers({ switchServer }: { switchServer: MenuProps['switchServer'] }) {
   const [status, set] = useState<LanStatus>()
   const [results, list] = useState<LanEntry[]>()
@@ -96,7 +115,7 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
       warn(e instanceof Error ? e.message : 'Invalid game address.')
     }
   }
-  const remote = !localHost(new URL(current()).hostname)
+  const remote = !onLocalHost()
   return (
     <div class="stack server-panel">
       <div class="server-current">
@@ -105,6 +124,7 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
           <b>Current server</b>
           <p>{current()}</p>
         </div>
+        <HostedLobby switchServer={switchServer} />
         {nativeMenu() && remote && (
           <button class="link" onClick={() => open('127.0.0.1:4173')}>
             Local server

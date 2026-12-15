@@ -3,9 +3,10 @@ import { useState } from 'preact/hooks'
 import { Check, Crown, Flag, Play, Route, Shield, Swords, type LucideIcon } from 'lucide-preact'
 import type { Catalog, Layout, Mode, Point } from '../../shared/content.js'
 import { DEG, rotate, world } from '../../shared/geometry.js'
-import { modeInfo, paletteFor } from '../../shared/types.js'
+import { botLevels, modeInfo, paletteFor } from '../../shared/types.js'
 import { ordered } from '../profile.js'
-import { Popup, type PopupProps } from './common.js'
+import { Row } from './options.js'
+import { Picker, Popup, type PopupProps } from './common.js'
 import { joinPrefs, newRules, type MenuProps } from './home.js'
 
 const symbols: Record<Mode, LucideIcon> = {
@@ -187,13 +188,29 @@ export function MapArt({
     </svg>
   )
 }
+type Level = keyof typeof botLevels
+const levels = (Object.keys(botLevels) as Level[]).map((key) => [key, botLevels[key]] as const)
+const description: Record<Level, string> = {
+  rookie: 'Slower reactions and fewer dodges.',
+  pilot: 'Balanced steering, aim and jump timing.',
+  ace: 'Faster reactions and more accurate tracking.',
+  neural: 'A trained model controls driving, shots and jumps in duels.',
+}
+export function BotPicker({ value, change }: { value: Level; change: (level: Level) => void }) {
+  return (
+    <Row title="Bot difficulty" description={description[value]}>
+      <Picker label="Bot difficulty" options={levels} value={value} change={change} />
+    </Row>
+  )
+}
 export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps & PopupProps) {
   const [mode, setMode] = useState(p.mode)
   const [map, select] = useState(p.map)
+  const [difficulty, setDifficulty] = useState(p.difficulty)
   const layout = c.maps[map]
-  const next = { ...p, mode, map }
+  const next = { ...p, mode, map, difficulty }
   const apply = () => {
-    update({ mode, map })
+    update({ mode, map, difficulty })
     close()
   }
   return (
@@ -225,6 +242,7 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
           ))}
         </div>
         <p class="mode-hint">{layout.description}</p>
+        <BotPicker value={difficulty} change={setDifficulty} />
       </div>
       <div class="actions">
         <button class="secondary" onClick={apply}>

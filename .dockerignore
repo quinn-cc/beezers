@@ -17,6 +17,10 @@ native/panel-runtime/node_modules/
 !deploy/.env.example
 !deploy/Caddyfile
 !deploy/README.md
+!deploy/lightsail/
+!training/bots/*.py
+!training/bots/requirements.txt
+!training/bots/README.md
 !.vscode/settings.json
 !Dockerfile
 !artifacts/Beezers-garage.html

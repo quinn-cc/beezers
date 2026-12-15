@@ -17,7 +17,8 @@ import './ui/lobby.css'
 function App({ engine }: { engine: Engine }) {
   const catalog = engine.catalog
   const [prefs, change] = useState(engine.prefs)
-  const [screen, show] = useState<Screen>(new URLSearchParams(location.search).get('room') ? 'rooms' : 'home')
+  const entry = new URLSearchParams(location.search)
+  const [screen, show] = useState<Screen>(entry.get('room') || entry.has('multiplayer') ? 'rooms' : 'home')
   const [playing, setPlaying] = useState<Session>()
   const [error, setError] = useState('')
   const [waiting, queue] = useState<WaitingRoom>()

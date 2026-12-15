@@ -51,6 +51,7 @@ export function requestFor(
     msg.rules = {
       ...c.defaults,
       map: p.map,
+      difficulty: p.difficulty,
       mode,
       ...lineupRules(c, c.maps[p.map]),
       goal: mode === c.defaults.mode ? c.defaults.goal : modeInfo[mode].goal,

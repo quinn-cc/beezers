@@ -1,11 +1,12 @@
-import { angleTo, cast, clamp, dist, travelGate, wrap } from '../shared/geometry.js'
+import { angleTo, cast, clamp, dist, support, travelGate, wrap } from '../shared/geometry.js'
 import { aimPoint, launchDistance } from '../shared/vision.js'
-import { areaRadius } from '../shared/shots.js'
-import { type Arena, type Pilot, type XZ, type Commands } from '../shared/types.js'
+import { areaRadius, armingDelay } from '../shared/shots.js'
+import { extents, insideCover } from '../shared/motion.js'
+import { HZ, type Arena, type XZ, type Commands } from '../shared/types.js'
 import type { Contact, Observation, Skill } from './perception.js'
+import type { Driver } from './sensors.js'
 
-// Time for a simulated shot to reach a moving contact. The first segment
-// to the end of the hull is swept immediately by the game.
+// The first segment to the end of the hull is swept immediately by the game.
 export function interceptTime(x: number, z: number, vx: number, vz: number, speed: number, start: number) {
   const c = x * x + z * z - start * start
   if (c <= 0) return 0
@@ -17,11 +18,41 @@ export function interceptTime(x: number, z: number, vx: number, vz: number, spee
 }
 
 function future(c: Contact, seconds: number) {
-  const dt = clamp(seconds, 0, 1.48)
+  const dt = clamp(seconds, 0, 1.8)
   return { x: c.x + c.vx * dt, z: c.z + c.vz * dt, ...(c.seen ? { y: c.y } : {}) }
 }
+
+export function recognized(c: Contact, arena: Arena) {
+  return c.identified ? arena.catalog.flags[c.identified] : undefined
+}
+
+// Infer flight from two visible poses and the known floor. A tank parked
+// on a deck, rolling down a ramp and crossing the apex all look different.
+// Never query the other driver's grounded bit, jump count or jump button.
+export function elevationAt(c: Contact, seconds: number, arena: Arena, samplePeriod: number) {
+  if (!c.seen) return 0
+  const { map } = arena
+  const dt = clamp(seconds, 0, 2)
+  const start = support(map, { x: c.x, y: c.y + 0.27, z: c.z })
+  const estimate = future(c, dt)
+  const floor = support(map, { ...estimate, y: c.y + 0.25 })
+  const rising = c.y - start > 0.36 || Math.abs(c.vy) > 10
+  if (!rising) {
+    const step = clamp(c.vy * dt, -6, 6)
+    const deck = support(map, { ...estimate, y: c.y + Math.max(0, step) + 0.42 })
+    if (Math.abs(deck - c.y - step) < 0.68) return deck
+    if (Math.abs(start - floor) < 0.36) return floor
+    return Math.max(floor, c.y + step - map.gravity * dt * dt * 0.5)
+  }
+  if (c.samples < 2) return c.y
+  const g = map.gravity * (recognized(c, arena)?.motion.gravity ?? 1)
+  // A difference of two samples estimates speed half a sample ago.
+  const vy = c.vy - g * samplePeriod * 0.5
+  return Math.max(floor, c.y + vy * dt - 0.5 * g * dt * dt)
+}
+
 export function trackTarget(
-  me: Pilot,
+  me: Driver,
   rivals: Contact[],
   focus: string,
   age: number,
@@ -33,17 +64,36 @@ export function trackTarget(
   let best = Infinity,
     chosen: Contact | undefined
   for (const c of rivals) {
-    if (c.shielded || (c.zoned !== undefined && me.zoned !== c.zoned && !m?.crossZone)) continue
+    if (c.shielded) continue
     if (m?.effect === 'steal' && c.seen && !c.banner && !c.carrying) continue
     const bearing = future(c, age * skill.aim)
     const r = dist(me, bearing)
-    if (!c.seen && (!wave || r > areaRadius(m))) continue
     if (r > skill.range + 12) continue
     const delta = Math.abs(wrap(angleTo(me, bearing) - me.yaw))
-    let value = r + delta * 48
+    if (!c.seen && !wave) {
+      // A forward radar return is enough to start a turn. Don't assume
+      // the altitude of a high/low arrow or see through an opaque wall.
+      if (skill.aim < 0.65 || delta > 0.92 || r > 102 || c.elevation !== 0 || m?.effect === 'steal') continue
+      const eye = aimPoint(me, arena)
+      if (!m?.through && cast(arena.map, eye, { ...bearing, y: eye.y }, 0.04, 'solid')) continue
+    }
+    if (!c.seen && wave && r > areaRadius(m)) continue
+    let value = r + delta * 39 + (c.seen || wave ? 0 : 18)
     if (c.id === focus) value -= 14
     if (c.marked) value -= c.banner === me.team ? 95 : 39
-    if (c.y > me.y + 4 && !m?.seek) value += 19
+    const threat = recognized(c, arena)
+    if (threat?.shot.kind === 'wave' && r < areaRadius(threat.shot) + 18) value -= 33
+    if (threat?.chassis.ram && r < 35) value -= 24
+    if (threat?.shot.seek || threat?.shot.pierce) value -= 11
+    if (threat?.chassis.shield) value += 6
+    if (
+      !m?.seek &&
+      !wave &&
+      c.seen &&
+      Math.abs(elevationAt(c, age + r / arena.catalog.physics.shotSpeed, arena, skill.cadence / HZ) - me.y) >
+        3
+    )
+      value += 27
     if (value < best) {
       chosen = c
       best = value
@@ -51,8 +101,9 @@ export function trackTarget(
   }
   return chosen
 }
+
 function clearFriends(
-  me: Pilot,
+  me: Driver,
   allies: Contact[],
   range: number,
   flight: number,
@@ -66,23 +117,25 @@ function clearFriends(
     if (run < -0.3 || run > range + 3) continue
     const t = age + clamp(run / range, 0, 1) * flight
     const point = future(f, t)
-    if (Math.abs((point.x - me.x) * cos + (point.z - me.z) * sin) < 2.35 && Math.abs(f.y - me.y) < 2.7)
+    if (
+      Math.abs((point.x - me.x) * cos + (point.z - me.z) * sin) < 2.55 &&
+      (!f.seen || Math.abs(f.y - me.y) < 2.7)
+    )
       return false
   }
   return true
 }
 
-// Only emit regular input buttons. Shot speed, steering, flight, reload and
-// every hit remain under the same authoritative world rules as human play.
-export function lineUp(
-  me: Pilot,
+// The learned and scripted policies can both reason about angular error,
+// travel time and vertical overlap. Only the scripted one uses the firing
+// thresholds below. A permissive geometry check is shared for ally safety.
+export function estimateAim(
+  me: Driver,
   foe: Contact,
   allies: Contact[],
   age: number,
   skill: Skill,
   arena: Arena,
-  cmd: Commands,
-  canFire: boolean,
 ) {
   const { catalog, rules, map } = arena
   const mod = catalog.flags[me.flag]?.shot ?? {}
@@ -91,72 +144,116 @@ export function lineUp(
   const range = Math.max(0.1, dist(near, me))
   const toward = angleTo(me, near)
   const hard = rules.friendlyFire
-  if (mod.kind === 'wave') {
-    const radius = areaRadius(mod)
-    cmd.fire =
-      canFire &&
-      Math.hypot(range, eye.y - foe.y - 1) < radius * 0.91 &&
-      (!hard || !allies.some((a) => dist(me, future(a, age)) < radius + 3))
-    return toward
-  }
-  if (mod.kind === 'pod') {
-    cmd.fire = canFire && range < 21 && (!hard || !allies.some((a) => dist(me, a) < areaRadius(mod) + 2))
-    return toward
-  }
-  const straight = mod.kind === 'beam'
+  const area = mod.kind === 'wave' || mod.kind === 'pod'
   const guided = !!mod.seek
-  const own = me.vx * Math.sin(me.yaw) - me.vz * Math.cos(me.yaw)
-  const speed = Math.max(5, catalog.physics.shotSpeed * (mod.speed ?? 1) + (straight ? 0 : own))
-  const horizon = straight
-    ? 0
-    : interceptTime(near.x - me.x, near.z - me.z, foe.vx, foe.vz, speed, launchDistance(catalog, me.flag))
-  const runtime =
-    (catalog.physics.shotRange * (mod.range ?? 1)) / (catalog.physics.shotSpeed * (mod.speed ?? 1))
-  const t = Math.min(horizon, 1.45)
+  const straight = mod.kind === 'beam'
+  const sin = Math.sin(me.yaw),
+    cos = Math.cos(me.yaw)
+  const own = me.vx * sin - me.vz * cos
+  const cross = me.vx * cos + me.vz * sin
+  const baseSpeed = catalog.physics.shotSpeed * (mod.speed ?? 1)
+  const speed = Math.max(5, baseSpeed * Math.cos(me.pitch) + (straight ? 0 : own))
+  const start = launchDistance(catalog, me.flag)
+  const horizon =
+    straight || area ? 0 : interceptTime(near.x - me.x, near.z - me.z, foe.vx, foe.vz, speed, start)
+  const reach = catalog.physics.shotRange * (mod.range ?? 1)
+  const t = Math.min(horizon, 1.5)
   const predicted = future(foe, age * skill.aim + t * skill.aim * (guided ? 0.14 : 1))
-  const heading = angleTo(me, predicted)
-  const error = Math.abs(wrap(heading - me.yaw))
-  if (guided && me.lock !== foe.id && Math.abs(wrap(toward - me.yaw)) < 0.066 + 1.15 / range) cmd.use = true
-  if (
-    !canFire ||
-    horizon > runtime + 0.02 ||
-    (straight && range > catalog.physics.shotRange * (mod.range ?? 1) + 4)
+  const adjust = guided ? 0 : cross * t
+  const heading = area
+    ? toward
+    : angleTo(me, { x: predicted.x - adjust * cos, z: predicted.z - adjust * sin })
+  const error = wrap(heading - me.yaw)
+  const rate = clamp(
+    ((foe.vx - me.vx) * Math.cos(toward) + (foe.vz - me.vz) * Math.sin(toward)) / range,
+    -1.2,
+    1.2,
   )
-    return heading
-  const tracking = guided && (cmd.use || me.lock === foe.id)
-  const j = age + t
-  const landing =
-    foe.y > 0 && Math.abs(foe.vy) > 0.24 ? Math.max(0, foe.y + foe.vy * j - 0.5 * map.gravity * j * j) : foe.y
-  const at = eye.y + Math.tan(me.pitch) * range + (mod.inheritVertical ? me.vy * t : 0)
-  const aligned = error < Math.atan2(1.46, range) + 0.006
-  if (!((tracking && error < 0.24) || (aligned && at >= landing - 0.19 && at <= landing + foe.height + 0.18)))
-    return heading
-  if (
-    hard &&
-    !clearFriends(
-      me,
-      allies,
-      mod.pierce ? catalog.physics.shotRange * (mod.range ?? 1) : range,
-      t,
-      me.yaw,
-      age,
-    )
+  const lock = guided && !foe.locked && Math.abs(wrap(toward - me.yaw)) < 0.122
+  const tracking = guided && (foe.locked || lock)
+  const bottom = foe.seen ? elevationAt(foe, age + t, arena, skill.cadence / HZ) : me.y
+  const at = eye.y + Math.tan(me.pitch) * dist(me, predicted) + (mod.inheritVertical ? me.vy * t : 0)
+  const vertical = at - (bottom + foe.height * 0.5)
+  const size = extents(recognized(foe, arena)?.motion)
+  const width = clamp(size.r + 0.32, size.blade ? 0.5 : 0.64, 1.72)
+  const point = { x: predicted.x, z: predicted.z, y: Math.max(0.12, at) }
+  const arcRadius = mod.kind === 'pod' ? 21 : areaRadius(mod)
+  const separation = Math.hypot(range, eye.y - bottom - 1)
+  const safe = area
+    ? !hard || !allies.some((a) => dist(me, future(a, age)) < areaRadius(mod) + 3)
+    : horizon <= reach / baseSpeed + 0.02 &&
+      (!straight || range <= reach + start) &&
+      (!guided || horizon >= armingDelay(mod) * 0.9) &&
+      (!(hard || mod.allowFriendlyTransfer) ||
+        clearFriends(me, allies, mod.pierce ? reach : range, t, me.yaw, age)) &&
+      (mod.through || me.zoned || !cast(map, eye, point, 0.09, 'shot')) &&
+      !travelGate(map, eye, point, 0)
+  return {
+    range,
+    heading,
+    error,
+    rate,
+    t,
+    tracking,
+    lock,
+    vertical,
+    width,
+    safe,
+    area,
+    separation,
+    arcRadius,
+  }
+}
+export type Aim = ReturnType<typeof estimateAim>
+
+export function wantsShot(a: Aim, foe: Contact) {
+  if (a.area) return a.separation < a.arcRadius * 0.91
+  if (a.tracking && Math.abs(a.error) < 0.23) return true
+  if (!foe.seen && (foe.samples < 2 || a.range > 66)) return false
+  // Waiting for a second look is worth it for a distant crossing tank.
+  if (foe.samples < 2 && a.t > 0.52) return false
+  return (
+    Math.abs(a.error) < Math.atan2(a.width, a.range) + 0.006 && Math.abs(a.vertical) < foe.height * 0.5 + 0.17
   )
-    return heading
-  const point = { ...predicted, y: Math.max(0.12, at) }
-  if (!mod.through && !me.zoned && cast(map, eye, point, 0.09, 'shot')) return heading
-  if (travelGate(map, eye, point, 0)) return heading
-  cmd.fire = true
-  cmd.held = !!mod.repeat
-  return heading
 }
 
-// A dodge is based on projected closest approach to a previously seen
-// trajectory. Reflections can threaten the original driver as well.
-export function threatened(me: Pilot, observation: Observation, age: number, arena: Arena) {
+export function lineUp(
+  me: Driver,
+  foe: Contact,
+  allies: Contact[],
+  age: number,
+  skill: Skill,
+  arena: Arena,
+  cmd: Commands,
+  canFire: boolean,
+) {
+  const a = estimateAim(me, foe, allies, age, skill, arena)
+  if (a.lock) cmd.use = true
+  cmd.fire = canFire && a.safe && wantsShot(a, foe)
+  cmd.held = cmd.fire && !!arena.catalog.flags[me.flag]?.shot.repeat
+  return a.heading
+}
+
+export function canLeap(me: Driver, arena: Arena) {
   const m = arena.catalog.flags[me.flag]?.motion
-  if (!me.grounded || !(arena.rules.jump || m?.lift) || m?.lift === 0 || me.shield > 0 || me.protected > 0.35)
+  if (!(arena.rules.jump || m?.lift !== undefined || m?.bounce) || m?.lift === 0 || insideCover(me, arena))
     return false
+  if (!me.grounded && (me.jumps >= (m?.jumps ?? 0) || me.vy > 0)) return false
+  const top = me.y + extents(m).h - 0.03
+  // Don't waste a jump under a low ceiling.
+  return !cast(arena.map, { x: me.x, z: me.z, y: top }, { x: me.x, z: me.z, y: top + 2.3 }, 0.02, 'solid')
+}
+
+export interface Danger {
+  eta: number
+  lateral: number
+  elevation: number
+  bearing: number
+  visible: boolean
+}
+export function closestThreat(me: Driver, observation: Observation, age: number, arena: Arena) {
+  let best: Danger | undefined,
+    value = Infinity
   for (const q of observation.incoming) {
     const cos = Math.cos(q.pitch),
       sx = Math.sin(q.yaw) * q.speed * cos,
@@ -167,16 +264,38 @@ export function threatened(me: Pilot, observation: Observation, age: number, are
     const dx = sx - me.vx,
       dz = sz - me.vz
     const t = -(x * dx + z * dz) / Math.max(dx * dx + dz * dz, 1)
-    if (t < 0.081 || t > 0.5 || Math.hypot(x + dx * t, z + dz * t) > 1.9 + q.radius) continue
+    if (t < 0.025 || t > 1) continue
+    const lateral = Math.hypot(x + dx * t, z + dz * t)
+    if (lateral > 8.5) continue
     const y = q.y + sy * (age + t)
-    if (y < me.y - 0.24 || y > me.y + 2.3 - me.buried) continue
+    const height = y - me.y
+    if (height < -2 || height > 5) continue
     const target = { x: q.x + sx * (age + t), z: q.z + sz * (age + t), y }
     if (!q.through && cast(arena.map, q, target, 0.08, 'shot')) continue
     if (travelGate(arena.map, q, target, 0)) continue
-    return true
+    const danger = t + lateral * 0.16 + Math.abs(height - 1.2) * 0.12
+    if (danger < value) {
+      best = { eta: t, lateral, elevation: height, bearing: wrap(q.yaw - me.yaw), visible: q.seen }
+      value = danger
+    }
   }
-  return false
+  return best
 }
+export function evade(me: Driver, d: Danger | undefined, arena: Arena) {
+  if (!d || me.shield > 0 || me.protected > 0) return false
+  const size = extents(arena.catalog.flags[me.flag]?.motion)
+  if (d.elevation < -0.24 || d.elevation > size.h + 0.35 - me.buried) return false
+  const span = Math.abs(Math.sin(d.bearing)) * size.length + Math.abs(Math.cos(d.bearing)) * size.r
+  const impulse = arena.catalog.physics.jump * (arena.catalog.flags[me.flag]?.motion.lift ?? 1)
+  const clearance = me.vy < 0 ? impulse + me.vy : impulse
+  if (clearance < 1) return false
+  const minimum = Math.max(0.075, (d.elevation + 0.25) / clearance)
+  return d.eta >= minimum && d.eta < 0.51 && d.lateral < Math.max(1.1, span + 0.78)
+}
+export function threatened(me: Driver, observation: Observation, age: number, arena: Arena) {
+  return canLeap(me, arena) && evade(me, closestThreat(me, observation, age, arena), arena)
+}
+
 export function leadGoal(c: Contact, from: XZ): XZ {
   return future(c, Math.min(0.85, dist(c, from) * 0.022))
 }

@@ -1,6 +1,6 @@
 import { apertureTick } from '../presentation.js'
 import { aperture } from '../../shared/door.js'
-import { sceneTeam, radarTeam } from '../../shared/vision.js'
+import { radarRange, sceneTeam, radarTeam } from '../../shared/vision.js'
 import { onRadar, shotTint } from '../../shared/shots.js'
 import { cast, clamp, DEG, TAU } from '../../shared/geometry.js'
 import { alive, BASE_RADIUS, paletteFor, type Frame, type Pilot } from '../../shared/types.js'
@@ -151,7 +151,7 @@ export class Instruments {
       cy = this.h - layout.bottom - r
     const sight = catalog.flags[me.flag]?.sight
     const span = Math.max(...map.size)
-    const range = sight?.radar === 'fog' ? 35 : sight?.radar === 'long' ? span : span * 2 ** (prefs.radar - 2)
+    const range = radarRange(span, prefs.radar, sight)
     const k = r / range
     const color = (team: string) => paletteFor(catalog, team).hud
     const cos = Math.cos(me.yaw),

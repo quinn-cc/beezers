@@ -8,6 +8,12 @@ Run the **Beezers** file. It opens the main menu on Wayland or X11. Choose the g
 
 The Linux x86-64 executable includes the game, server, HUD, shaders, blueprints and art. You can move this file by itself. If a browser download stripped its execute permission, run `chmod +x Beezers`. The archive includes the software notices and file checksums. Run `sha256sum -c SHA256SUMS` in the extracted directory to check the bundle.
 
+## Public multiplayer and bots
+
+Select **Multiplayer → Play online at beezers.io** to use the same [lobby](https://beezers.io/?multiplayer) as web players. **Multiplayer → Servers** also accepts an invite URL or a server address. Connecting to the public host is optional.
+
+For a local Neural match, open the strip below **Flag Guide**, select **Neural** and choose **Play now**. From the command line, use `./Beezers --quick --difficulty neural`. The [server-side bot](../docs/BOTS.md) works without Python or a GPU for inference.
+
 ## Driving
 
 I and K drive forward and back. J and L steer. F or E fires, Space jumps, D activates the flag, R identifies, Q drops the current flag and U restarts. S toggles scores and C toggles the console. H toggles flags on radar. Shift + R toggles radar. With D, Guided Missile locks on, Dimension Door sends a portal through buildings or enters it while the countdown runs, and Overthruster drops through the current floor. Shift + E shows flag help. Ready shots are white bars to the right of the aiming box. Green fills each red bar during reload. Escape opens the menu. F1 switches fullscreen and F5 takes a screenshot. Rebind keys under **Settings → Gameplay → Customize controls**.

@@ -1,10 +1,12 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { resolve, extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 
-const dist = resolve('sites/skytreads/dist')
+const dist = resolve(process.argv.includes('--check') ? 'artifacts/practice/dist' : 'sites/skytreads/dist')
 const edge = (await import(pathToFileURL(dist + '/server/index.js'))).default
 const types = {
   '.css': 'text/css',
@@ -56,4 +58,19 @@ const server = createServer(async (req, res) => {
   res.writeHead(r.status, Object.fromEntries(r.headers))
   res.end(new Uint8Array(await r.arrayBuffer()))
 })
-server.listen(0, '127.0.0.1', () => console.log('Local http://127.0.0.1:' + server.address().port))
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+const url = 'http://127.0.0.1:' + server.address().port
+console.log('Local ' + url)
+if (process.argv.includes('--smoke')) {
+  try {
+    const runner = spawn(process.execPath, ['--import', 'tsx', 'scripts/site/smoke.ts', url], {
+      stdio: 'inherit',
+    })
+    const [code] = await once(runner, 'exit')
+    process.exitCode = code ?? 1
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
+}

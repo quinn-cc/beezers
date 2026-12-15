@@ -1,3 +1,4 @@
+import { practiceSite } from '../transport.js'
 import { createContext, type ComponentChildren } from 'preact'
 import { useContext, useEffect, useState, useCallback, useRef } from 'preact/hooks'
 import { ArrowLeft, BadgeCheck, Mail, LogOut, UserPlus, KeyRound, UsersRound } from 'lucide-preact'
@@ -42,7 +43,7 @@ export function AccountProvider({ children }: { children: ComponentChildren }) {
   const [account, set] = useState<AccountState | null>(null)
   const generation = useRef(0)
   const refresh = useCallback(() => {
-    if (document.querySelector('meta[name="beezers-preview"]')) return set(offline)
+    if (practiceSite()) return set(offline)
     const current = ++generation.current
     void request<AccountState>('account/session')
       .then((value) => {

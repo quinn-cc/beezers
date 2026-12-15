@@ -1,3 +1,4 @@
+import { prepareTransport, arenaData } from './transport.js'
 import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../shared/content.js'
@@ -109,8 +110,9 @@ async function main() {
   const ui = document.querySelector<HTMLDivElement>('#ui')!
   const canvas = document.querySelector('canvas')!
   try {
-    const catalog: Catalog = await fetch('/api/catalog', { signal: AbortSignal.timeout(12000) }).then((r) =>
-      r.json(),
+    await prepareTransport()
+    const catalog: Catalog = await arenaData('/api/catalog', { signal: AbortSignal.timeout(12000) }).then(
+      (r) => r.json(),
     )
     await document.fonts.load('700 226px "Barlow Condensed"')
     const engine = new Engine(canvas, catalog, readPrefs(catalog))

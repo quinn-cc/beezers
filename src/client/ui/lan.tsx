@@ -1,3 +1,4 @@
+import { practiceSite } from '../transport.js'
 import { useState, useEffect } from 'preact/hooks'
 import { ArrowRight, Check, Network, Radio, Search, Server, WifiOff } from 'lucide-preact'
 import {
@@ -16,7 +17,6 @@ import './lan.css'
 const meta = () => document.querySelector<HTMLMetaElement>('meta[name="game-server"]')
 const current = () => meta()?.content || location.origin
 const canSearch = () => nativeMenu() || localHost(location.hostname)
-export const practiceSite = () => !!document.querySelector('meta[name="beezers-preview"]')
 async function lan(action: LanRequest): Promise<LanStatus> {
   const reply = await fetch(lanPath, {
     method: 'POST',

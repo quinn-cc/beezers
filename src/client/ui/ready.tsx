@@ -1,3 +1,4 @@
+import { roomVisibility, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { BadgeCheck, Check, Crown, Eye, LogOut, Play, Send, UserMinus } from 'lucide-preact'
 import { roomCatalog } from '../../shared/teams.js'
@@ -32,7 +33,7 @@ export function ReadyRoom({
     <Popup
       title="Match lobby"
       close={close}
-      tag={s.membersOnly ? 'Members only' : s.listed ? 'Public' : 'Private'}
+      tag={s.membersOnly ? 'Members only' : roomVisibility(s.listed)}
       wide
       extra="waiting"
     >
@@ -51,7 +52,7 @@ export function ReadyRoom({
                 : ''}
             </span>
           </div>
-          <RoomLink code={s.code} />
+          {!singleTab() && <RoomLink code={s.code} />}
         </div>
         <div class="wait-grid">
           <div class="wait-box">

@@ -1,3 +1,4 @@
+import { roomVisibility, practiceSite, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   Check,
@@ -61,7 +62,7 @@ export function RoomLink({ code }: { code: string }) {
           ) : (
             <>
               <Copy />
-              Copy invite
+              {practiceSite() ? 'Copy tab link' : 'Copy invite'}
             </>
           )}
         </button>
@@ -87,7 +88,7 @@ function Menu({ session: s, leave }: MatchProps) {
   return (
     <Popup
       title={s.practice ? 'Practice' : map.name}
-      tag={s.practice ? undefined : w.quick ? 'Quick Play' : w.private ? 'Private' : 'Public'}
+      tag={s.practice ? undefined : w.quick ? 'Quick Play' : roomVisibility(!w.private)}
       close={resume}
       extra="match-menu"
     >
@@ -98,7 +99,7 @@ function Menu({ session: s, leave }: MatchProps) {
           {w.quick && <p class="small">Solo match with bots. You have all room commands.</p>}
           <p class="small">The match continues while this menu is open.</p>
         </div>
-        {!s.practice && !w.quick && <RoomLink code={w.code} />}
+        {!s.practice && !w.quick && !singleTab() && <RoomLink code={w.code} />}
         <div class="stack tight">
           <button class="primary" onClick={resume}>
             <Play fill="currentColor" />

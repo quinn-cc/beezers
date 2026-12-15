@@ -28,7 +28,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 ## Start playing
 
-You can [play the public browser edition](https://skytreads.sarevok222.chatgpt.site) without installing anything. Its match host runs in a shared worker. Rooms are available to other tabs in the same browser profile. The browser edition can import a local WAV folder. For play across computers or with the [native Vulkan client](native/README.md), run the dedicated host below.
+You can [play the public browser edition](https://skytreads.sarevok222.chatgpt.site) without installing anything. Its matches run on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. You can import a local WAV folder. Registration, forums and groups require a dedicated host. For play across computers or with the [native Vulkan client](native/README.md), run the dedicated host below.
 
 Use Node.js 22.13 or newer and a current browser with WebGL 2 enabled. Hardware acceleration is recommended.
 
@@ -154,7 +154,13 @@ npm run playtest
 npm run soak
 npm run benchmark
 npx playwright install chromium
+npm run build
 npm run test:browser
+npm run test:practice
+npm run test:accounts
+npm run test:lan
+npm run test:ramps
+GPU=1 npm run test:terrain
 GPU=1 npm run test:duel
 GPU=1 npm run test:steering
 npm run test:pacing
@@ -174,7 +180,7 @@ npm run package
 npm run check:package
 ```
 
-The simulation and network tests use the bundled pack. The playtest runs eight bots through 25 map and mode combinations. The soak test uses 24 seats on each map for six simulated minutes with join and leave cycles, checks geometry and verifies compressed snapshots. Use `npm run soak -- 42` to change the seed. The loopback benchmark creates a disposable local host. Browser testing exercises the live UI with separate player and spectator sessions, then runs phone controls. Browser screenshots go to `artifacts/checks/`. The browser and model tests default to software rendering. Use `GPU=1` on a compatible Linux graphics host to run them with hardware acceleration.
+The simulation and network tests use the bundled pack. The playtest runs eight bots through 35 map and mode combinations. The soak test uses 24 seats on each map for six simulated minutes with join and leave cycles, checks geometry and verifies compressed snapshots. Use `npm run soak -- 42` to change the seed. The loopback benchmark creates a disposable local host. Browser testing exercises the live UI with separate player and spectator sessions, then runs phone controls. Browser screenshots go to `artifacts/checks/`. The browser and model tests default to software rendering. Use `GPU=1` on a compatible Linux graphics host to run them with hardware acceleration.
 
 The [steering check](scripts/steering.ts) measures a real browser driven by key events. The [camera test](scripts/cadence.ts) records height changes during pickup and drop, parked behavior and motion between snapshots. The [HUD check](scripts/hud.ts) includes a full room on laptop, desktop, ultrawide and touch layouts. The [audio check](scripts/audio.ts) identifies playback by decoded sample and tests silence with automatic loading disabled. Use `REQUIRE_ALL=1 GPU=1 npm run test:audio` where a complete installation is available. The [graphics checks](docs/GRAPHICS.md#reproducing-the-checks) include context restoration, changing quality while driving, visual comparisons and frame timing. The optional comparison and motion reel use FFmpeg with WebP, drawtext and H.264 support.
 

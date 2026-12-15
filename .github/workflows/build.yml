@@ -42,6 +42,8 @@ jobs:
       - run: npm ci --prefix native --no-audit --no-fund
       - run: npm run build
       - run: npm run validate
+      - name: Check the standalone browser practice build
+        run: node scripts/site/build.mjs --check
       - run: npm test
       - run: npm run test:ramps
       - run: npx --no-install tsc -p native --noEmit

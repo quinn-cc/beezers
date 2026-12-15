@@ -99,7 +99,7 @@ The first guide open took 136 and 139 ms before the change, then 95 and 103 ms i
 
 [The native test](../native/test.ts) launched a packaged Vulkan client and a browser against a private host. Each player scored and restarted. The native driver pressed Use on a roof, descended into the building and retained Overthruster. With Dimension Door the driver fired a portal, waited for it to reach the far side of the map, then warped there with all shot slots intact. The menu check selected Green Team, scrolled the guide, audio list and bindings, changed a key and reopened the menu. The [Vulkan visual tests](../native/visuals.ts) checked the portal glow against a reference frame with no portal, the soft ray with and without its lens effect, the cloud, booster hardware, reflections, alternate deaths, and phase filters on an RTX 5080 Laptop GPU.
 
-The [public site smoke test](../scripts/site/smoke.ts) checked the four color choices, a solo match, the Dimension Door practice timer, then two tabs in one profile sharing a room. The public browser edition has a separate room directory from the dedicated host.
+The [public site smoke test](../scripts/site/smoke.ts) checked the four color choices, a solo match, the Dimension Door practice timer, then two tabs in one profile sharing a room. A separate run disables shared workers and verifies single-tab bot play. After a web build, run `npm run test:practice` to exercise this edition locally without a Site account. The public browser edition has a separate room directory from the dedicated host.
 
 ## Browser, controls and sound
 

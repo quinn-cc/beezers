@@ -6,11 +6,12 @@ import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 const here = dirname(fileURLToPath(import.meta.url))
 const origin = resolve(here, '../..')
-const stage = resolve(process.argv[2] ?? 'dist')
+const dry = process.argv.includes('--check')
+const stage = resolve(process.argv.slice(2).find((arg) => arg !== '--check') ?? 'dist')
 const host = join(stage, 'host'),
   web = join(stage, 'web')
 const content = existsSync(join(stage, 'content')) ? join(stage, 'content') : resolve('content')
-const site = resolve(origin, 'sites/skytreads'),
+const site = resolve(origin, dry ? 'artifacts/practice' : 'sites/skytreads'),
   root = join(site, 'dist'),
   client = join(root, 'client')
 const read = (file) => readFileSync(file, 'utf8')
@@ -40,7 +41,7 @@ const virtual = (name, value) => ({
 })
 const sha = (data) => createHash('sha256').update(data).digest('hex').slice(0, 12)
 const base = { bundle: true, minify: true, platform: 'browser', target: 'es2022', legalComments: 'none' }
-if (!existsSync(join(site, '.openai/hosting.json'))) throw Error('Missing Site project')
+if (!dry && !existsSync(join(site, '.openai/hosting.json'))) throw Error('Missing Site project')
 if (existsSync(root)) rmSync(root, { recursive: true })
 mkdirSync(client, { recursive: true })
 const room = await build({
@@ -84,45 +85,17 @@ let home = read(join(web, 'index.html'))
 for (const file of readdirSync(join(web, 'assets'))) {
   if (!/\.(woff2?|css|js)$/.test(file)) continue
   const input = join(web, 'assets', file)
-  if (!/^index-.+\.js$/.test(file)) {
-    cpSync(input, join(assets, file))
-    continue
-  }
-  const src = read(input)
-  assert.equal(src.split('new WebSocket(').length, 2)
-  // Adapt the stable browser release without changing the default LAN client.
-  const mod =
-    'import {ArenaSocket as SkySocket,arenaData as apiRequest} from "/' +
-    adapter +
-    '";\n' +
-    src
-      .replace('new WebSocket(', 'new SkySocket(')
-      .replace(/fetch\((?=`\/(api\/|health)|\w+,\{headers:\{"X-SkyTreads")/g, 'apiRequest(')
-      .replace('`Online`', '`Local host`')
-      .replace('`Public rooms`', '`Rooms in this browser`')
-      .replace('`Start public match`', '`Start shared match`')
-      .replace(
-        'Start a public match. Bots fill empty seats as players join.',
-        'Play with bots or join from another tab in this browser.',
-      )
-      .replace(
-        'Private rooms are unlisted. Share the code from the match menu to invite friends.',
-        'Use the room code in another tab of this browser. Bots fill open seats.',
-      )
-      .replace(
-        'Enter the six characters from your host’s match menu.',
-        'Use a room code from another tab of this browser.',
-      )
-      .replace('`Copy invite`', '`Copy tab link`')
-  assert.ok(mod.includes('apiRequest(`/api/catalog`') && mod.includes('apiRequest(`/api/rooms`'))
-  const name = 'game-' + sha(mod) + '.js'
-  write(join(assets, name), mod)
-  home = home.replace(file, name)
+  if (!/^community-/.test(file)) cpSync(input, join(assets, file))
 }
+assert.match(home, /<head>/)
 home = home
-  .replace('<head>', '<head><meta name="beezers-preview" content="solo">')
+  .replace('<head>', '<head><meta name="beezers-preview" content="/' + adapter + '">')
   .replace('Play Beezers online with friends or bots.', 'Play Beezers with bots in your browser.')
   .replace('</head>', '<link rel="license" href="/licenses"></head>')
+for (const [, asset] of home.matchAll(/(?:href|src)="\/(assets\/[^"]+)"/g)) {
+  assert.ok(existsSync(join(client, asset)), 'Missing entry point asset ' + asset)
+}
+assert.match(home, /name="beezers-preview" content="\/link-[a-f0-9]{12}\.js"/)
 write(join(client, 'index.html'), home)
 for (const file of ['library.css', 'library.js']) cpSync(join(here, file), join(client, file))
 const manifest = JSON.parse(read(join(here, 'wav-manifest.json')))

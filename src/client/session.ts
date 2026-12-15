@@ -1,3 +1,4 @@
+import { arenaSocket } from './transport.js'
 import { roomCatalog } from '../shared/teams.js'
 import { listeningSpace } from './acoustics.js'
 import { ClientCommands } from './commands.js'
@@ -55,9 +56,7 @@ export function connect(
   waiting?: (room: WaitingRoom) => void,
 ): Promise<[WebSocket, Welcome]> {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(
-      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/arena',
-    )
+    const socket = arenaSocket()
     socket.binaryType = 'arraybuffer'
     let done = false
     const fail = (reason: string) => {

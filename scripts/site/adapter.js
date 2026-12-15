@@ -1,12 +1,14 @@
 // Each socket gets a separate message channel. Only game API requests are
 // routed to the worker. All artwork remains ordinary cacheable Site assets.
 const pool = new Set()
+export let shared = false
 let worker
 function channel(path) {
   if (!worker) {
     try {
       worker = new SharedWorker(HOST_SCRIPT, { name: HOST_SCRIPT }).port
       worker.start()
+      shared = true
     } catch {
       worker = new Worker(HOST_SCRIPT)
     }

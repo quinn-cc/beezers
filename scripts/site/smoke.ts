@@ -10,6 +10,12 @@ try {
   const context = await browser.newContext({ viewport: { width: 960, height: 540 }, serviceWorkers: 'block' })
   const p = await context.newPage()
   p.setDefaultTimeout(40000)
+  const accidental: string[] = []
+  context.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (/^\/(?:api\/(?:account|community|catalog|rooms|lan)|health|arena)(?:\/|$)/.test(path))
+      accidental.push(path)
+  })
   p.on('pageerror', (e) => {
     errors.push(e.message)
     console.log('page', e.message)
@@ -27,6 +33,9 @@ try {
   await p.screenshot({ path: dir + '/intro.png' })
   console.log('Home loaded.')
   await button('Multiplayer').click()
+  assert.equal(await button('Servers').count(), 0)
+  assert.equal(await button('Sign in').count(), 0)
+  assert.equal(await p.locator('a[href="/community/"]').count(), 0)
   await button('Create').click()
   await button('Create team').click()
   const options = p.getByRole('group', { name: 'Team color' }).getByRole('button')
@@ -76,9 +85,7 @@ try {
     .waitFor()
   const result = await peer.evaluate(async () => {
     const mod = await fetch('/').then((r) => r.text())
-    const path = /src="(\/assets\/game-.*?\.js)"/.exec(mod)![1]
-    const js = await fetch(path).then((r) => r.text())
-    const link = /\/link-[a-f0-9]+\.js/.exec(js)![0]
+    const link = /name="beezers-preview" content="(\/link-[a-f0-9]+\.js)"/.exec(mod)![1]
     const api = await import(link)
     const rooms = await (await api.arenaData('/api/rooms')).json()
     const catalog = await (await api.arenaData('/api/catalog')).json()
@@ -86,11 +93,16 @@ try {
     return {
       rooms,
       count: flags.length,
+      maps: Object.keys(catalog.maps),
       door: catalog.flags['dimension-door'].use,
       revision: catalog.revision,
     }
   })
   assert.equal(result.count, 33)
+  assert.ok(
+    result.maps.includes('midnight') && result.maps.includes('estuary'),
+    'Both new maps are available',
+  )
   assert.equal(result.door.speedScale, 2.5)
   assert.equal(result.door.through, true)
   assert.equal(result.door.inheritVertical, true)
@@ -125,6 +137,29 @@ try {
   await button('Settings').click()
   await button('Audio').click()
   await p.screenshot({ path: dir + '/audio.png' })
+  await p.close()
+  const alone = await context.newPage()
+  alone.on('pageerror', (e) => errors.push(e.message))
+  await alone.addInitScript(() => {
+    Object.defineProperty(window, 'SharedWorker', { value: undefined })
+    localStorage.setItem(
+      'skytreads.profile.v3',
+      JSON.stringify({ name: 'Single', quality: 'low', muted: true }),
+    )
+  })
+  await alone.goto(base + '/', { waitUntil: 'domcontentloaded' })
+  const single = (name: string) => alone.getByRole('button', { name, exact: true })
+  await single('Multiplayer').click()
+  assert.equal(await single('Join by code').count(), 0)
+  await single('Start bot match').click()
+  await alone.locator('.hud').waitFor()
+  await alone.keyboard.press('Escape')
+  await single('Leave match').waitFor()
+  assert.equal(await single('Copy tab link').count(), 0)
+  await single('Leave match').click()
+  await single('Quick Play').waitFor()
+  console.log('Single-tab fallback joined a match without advertising unavailable multiplayer services.')
+  assert.deepEqual(accidental, [])
   assert.equal(errors.length, 0)
   console.log('Browser smoke test passed.')
 } finally {

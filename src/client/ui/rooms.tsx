@@ -1,4 +1,5 @@
-import { Servers, practiceSite } from './lan.js'
+import { practiceSite, arenaData, singleTab } from '../transport.js'
+import { Servers } from './lan.js'
 import { Network } from 'lucide-preact'
 import { designRules, roomCatalog } from '../../shared/teams.js'
 import { TeamEditor, TeamList, MatchChoices } from './teams.js'
@@ -94,7 +95,7 @@ function Browse(props: MenuProps) {
     const ctrl = new AbortController()
     const load = async () => {
       try {
-        const r = await fetch('/api/rooms', { signal: ctrl.signal })
+        const r = await arenaData('/api/rooms', { signal: ctrl.signal })
         if (!r.ok) throw new Error()
         const result = await r.json()
         if (!ctrl.signal.aborted) {
@@ -115,7 +116,7 @@ function Browse(props: MenuProps) {
   return (
     <div class="stack">
       <div class="subhead">
-        <h3>Public rooms</h3>
+        <h3>{practiceSite() ? 'Rooms in this browser' : 'Public rooms'}</h3>
         <button class="link" onClick={() => reload((n) => n + 1)}>
           <RotateCw />
           Refresh
@@ -131,13 +132,19 @@ function Browse(props: MenuProps) {
         <div class="empty-state">
           <UsersRound />
           <h3>No open matches yet</h3>
-          <p>Start a public match. Bots fill empty seats as players join.</p>
+          <p>
+            {singleTab()
+              ? 'This browser can run a match with bots in this tab. Shared rooms need a browser with SharedWorker support.'
+              : practiceSite()
+                ? 'Play with bots or join from another tab in this browser.'
+                : 'Start a public match. Bots fill empty seats as players join.'}
+          </p>
           <button
             class="primary"
             onClick={() => launch({ ...joinPrefs(p, c), action: 'public', rules: newRules(p, c) })}
           >
             <Play fill="currentColor" />
-            Start public match
+            {singleTab() ? 'Start bot match' : practiceSite() ? 'Start shared match' : 'Start public match'}
           </button>
         </div>
       ) : (
@@ -165,7 +172,7 @@ function Code(props: MenuProps & { initial: string }) {
     const ctrl = new AbortController()
     const query = async () => {
       try {
-        const rx = await fetch('/api/rooms/' + code, { signal: ctrl.signal })
+        const rx = await arenaData(`/api/rooms/${code}`, { signal: ctrl.signal })
         if (rx.status === 404) throw new Error('Room not found. Check the code with your host.')
         if (!rx.ok) throw new Error('Could not check the room. Try again.')
         const result = await rx.json()
@@ -193,7 +200,11 @@ function Code(props: MenuProps & { initial: string }) {
     <div class="stack">
       <div class="code-entry">
         <h3>Room code</h3>
-        <p>Enter the six characters from your host’s match menu.</p>
+        <p>
+          {practiceSite()
+            ? 'Use a room code from another tab of this browser.'
+            : 'Enter the six characters from your host’s match menu.'}
+        </p>
         <input
           type="text"
           placeholder="ABC234"
@@ -321,9 +332,15 @@ function Host({ catalog: c, prefs: p, launch }: MenuProps) {
     >
       <div class="tip">
         <LockKeyhole />
-        {listed
-          ? 'This room will appear in the public list.'
-          : 'Share the six-character room code with people you want to invite.'}
+        {singleTab()
+          ? 'Play against bots in this tab.'
+          : practiceSite()
+            ? listed
+              ? 'Other tabs in this browser can find this room in Browse.'
+              : 'Use the room code in another tab of this browser.'
+            : listed
+              ? 'This room will appear in the public list.'
+              : 'Share the six-character room code with people you want to invite.'}
       </div>
       <div class="host-grid">
         <div class="map-config">
@@ -464,23 +481,40 @@ function Host({ catalog: c, prefs: p, launch }: MenuProps) {
         )}
       </div>
       <div class="stack tight room-access">
-        <Row title="Public listing" description="Let other players find the room in Browse.">
-          <Switch label="Public listing" on={listed} toggle={list} />
-        </Row>
+        {!singleTab() && (
+          <Row
+            title={practiceSite() ? 'Show in Browse' : 'Public listing'}
+            description={
+              practiceSite()
+                ? 'List the room for other tabs in this browser.'
+                : 'Let other players find the room in Browse.'
+            }
+          >
+            <Switch label={practiceSite() ? 'Show in Browse' : 'Public listing'} on={listed} toggle={list} />
+          </Row>
+        )}
         <Row title="Wait in lobby" description="Chat and check who’s ready before the match begins.">
           <Switch label="Wait in lobby" on={lobby} toggle={wait} />
         </Row>
       </div>
       <button class="primary" type="submit" disabled={!eligible}>
         <Plus />
-        {listed ? 'Create public room' : 'Create private room'}
+        {singleTab()
+          ? 'Create bot match'
+          : practiceSite()
+            ? listed
+              ? 'Create shared room'
+              : 'Create code-only room'
+            : listed
+              ? 'Create public room'
+              : 'Create private room'}
       </button>
     </form>
   )
 }
 export function Rooms(props: MenuProps & PopupProps) {
   const initial = props.inviteCode ?? new URLSearchParams(location.search).get('room') ?? ''
-  const [tab, select] = useState<RoomTab>(initial ? 'code' : 'browse')
+  const [tab, select] = useState<RoomTab>(initial && !singleTab() ? 'code' : 'browse')
   return (
     <Popup title="Multiplayer" close={props.close} wide extra="room-popup">
       <div class="stack">
@@ -493,7 +527,7 @@ export function Rooms(props: MenuProps & PopupProps) {
               ['servers', Network, 'Servers'],
             ] as const
           )
-            .filter(([tab]) => tab !== 'servers' || !practiceSite())
+            .filter(([tab]) => (tab !== 'servers' || !practiceSite()) && (tab !== 'code' || !singleTab()))
             .map(([id, Icon, label]) => (
               <button
                 key={id}

@@ -182,7 +182,7 @@ void Renderer::createPasses() {
 
 VkShaderModule Renderer::module(const char* file) {
   std::string path = opts.shaders + "/" + file + ".spv";
-  std::ifstream in(std::filesystem::u8path(path), std::ios::ate | std::ios::binary);
+  std::ifstream in(std::filesystem::path(std::u8string(path.begin(), path.end())), std::ios::ate | std::ios::binary);
   if (!in) throw std::runtime_error("Missing shader " + path);
   const auto bytes = in.tellg();
   require(bytes > 0 && bytes < 4 * 1024 * 1024 && bytes % 4 == 0, "Invalid shader size");

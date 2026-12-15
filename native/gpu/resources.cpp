@@ -58,8 +58,8 @@ VkImageView Renderer::view(VkImage handle, VkFormat format, uint32_t levels, uin
   vi.image = handle;
   vi.viewType = slices > 1 ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D;
   vi.format = format;
-  vi.subresourceRange = {format == depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, levels,
-                         0, 1};
+  const VkImageAspectFlags aspects = format == depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
+  vi.subresourceRange = {aspects, 0, levels, 0, 1};
   VkImageView out{};
   check(vkCreateImageView(device, &vi, nullptr, &out), "Create image view");
   return out;

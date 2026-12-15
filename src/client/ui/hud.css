@@ -79,11 +79,23 @@
 }
 .field-log .command-box {
   width: min(574px, 100%);
-  max-height: calc(100dvh - var(--safe) - 4em);
+  max-height: calc(100dvh - var(--safe) - max(var(--log-height), 8em) - 12px);
   position: absolute;
-  bottom: calc(100% + 2px);
+  bottom: calc(100% + 5px);
   left: 0;
+  display: flex;
+  flex-direction: column;
   overflow: auto;
+}
+.field-log.composing {
+  min-height: min(8em, 34dvh);
+}
+.field-log .chat.command-line {
+  position: static;
+}
+.field-log .command-items {
+  min-height: 3em;
+  flex: 1 1 auto;
 }
 .field-log[aria-hidden='true'],
 .field-log[aria-hidden='true'] * {
@@ -1152,4 +1164,120 @@
   text-shadow:
     0 1px 2px #031828,
     0 0 4px #063664;
+}
+/* The gap separates people at the controls from those observing. */
+.observer-list {
+  margin-top: 0.78em;
+  padding-top: 0.32em;
+  border-top: 1px solid #d1e5e84d;
+}
+.observer-line,
+.score-observers td {
+  color: white;
+}
+.observer-line > span:first-child {
+  grid-column: span 3;
+  font-weight: 500;
+}
+.observer .field-roster {
+  pointer-events: auto;
+  max-height: max(
+    9em,
+    calc(100dvh - var(--board-top) - max(var(--size), var(--log-height)) - var(--gap) * 2)
+  );
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.hud .field-roster button.roster-line {
+  display: grid;
+  width: 100%;
+  text-align: left;
+  padding: 0.17em 0;
+  min-height: 1.58em;
+  justify-content: stretch;
+  font-variant-numeric: tabular-nums;
+}
+.hud .field-roster button.roster-line:hover,
+.hud .field-roster button.roster-line:focus-visible,
+.score-popup .observer-pick:hover,
+.score-popup .observer-pick:focus-within {
+  background: #cdeaff30;
+  opacity: 1;
+}
+.hud .field-roster button.roster-line:active {
+  transform: none;
+}
+.score-popup .observer-pick {
+  cursor: pointer;
+}
+.score-popup .pick-pilot {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+.score-popup .pick-pilot[aria-pressed='true'] {
+  color: #ffe1a4;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.score-popup .score-observers th {
+  padding-top: 1.12em;
+  text-align: left;
+  color: white;
+}
+.hud .leader-switch {
+  padding: 0.1em 0.3em;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.hud .leader-switch[aria-pressed='true'] {
+  color: #a9e3ca;
+  text-decoration: none;
+}
+.observer .spectate {
+  padding: 0.3em 0.5em;
+  gap: 0.45em;
+}
+.observer .spectate b {
+  max-width: 18vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.compact-hud.observer .live-scores {
+  left: var(--gap);
+}
+.compact-hud.observer .field-roster {
+  max-height: 34vh;
+  width: min(53vw, 18em);
+}
+.compact-hud.observer .roster-line {
+  grid-template-columns: 2.6em 1em minmax(0, 1fr);
+  gap: 0.28em;
+}
+.compact-hud.observer .roster-line:not(.observer-line) > :nth-child(2),
+.compact-hud.observer .roster-line:not(.observer-line) > :nth-child(3) {
+  display: none;
+}
+.compact-hud.observer .observer-line > span:first-child {
+  grid-column: span 1;
+  font-size: 0;
+}
+.compact-hud.observer .observer-list::before {
+  content: 'Observers';
+  color: white;
+}
+.compact-hud.observer .roster-line:is(button) {
+  min-height: 2.45em;
+}
+@media (max-width: 520px) {
+  .compact-hud.observer .spectate {
+    top: 49%;
+    bottom: auto;
+  }
+  .compact-hud.observer .spectate b {
+    max-width: 44vw;
+  }
+  .score-popup .score-observers td {
+    overflow-wrap: anywhere;
+  }
 }

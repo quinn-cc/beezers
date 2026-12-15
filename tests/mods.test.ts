@@ -78,16 +78,43 @@ test('only configured public rooms show up, and the required digests apply equal
   const bank = (await (await fetch(base + '/api/mods')).json()) as ModRef[]
   assert.deepEqual(bank, [moon.info])
   const path = base + '/api/mods/' + hash
-  const reply = await fetch(path)
-  assert.match(reply.headers.get('Cache-Control') ?? '', /immutable/)
+  const headers = { 'X-Beezers-Client': 'desktop' }
+  const webHeaders: Record<string, string>[] = [
+    {},
+    { ...headers, Origin: base },
+    { ...headers, 'Sec-Fetch-Site': 'same-origin' },
+    { 'Sec-Fetch-Dest': 'document' },
+  ]
+  for (const attempted of webHeaders) {
+    const blocked = await fetch(path, { headers: attempted })
+    assert.equal(blocked.status, 403)
+    assert.match(await blocked.text(), /Download Beezers/)
+  }
+  const reply = await fetch(path, { headers })
+  assert.match(reply.headers.get('Cache-Control') ?? '', /no-store/)
   assert.equal(await reply.text(), moon.payload)
   assert.equal((await fetch(path, { method: 'POST', body: moon.payload })).status, 405)
-  assert.equal((await fetch(base + '/api/mods/' + '0'.repeat(64))).status, 404)
+  assert.equal((await fetch(base + '/api/mods/' + '0'.repeat(64), { headers })).status, 404)
   for (const action of ['watch', 'join'] as const)
     for (const mods of [[], ['1'.repeat(64)]]) {
       const guest = await join({ ...pilot, action, code: slot.code, mods })
       assert.match((await guest.next('error')).message, /mods changed/)
     }
+  assert.equal(host.rooms.rooms.size, 0)
+  for (const action of ['join', 'watch', 'public', 'create'] as const) {
+    const blocked = await join(
+      {
+        ...pilot,
+        action,
+        code: action === 'create' ? undefined : slot.code,
+        rules: slot.rules,
+        mods: [hash],
+      },
+      '',
+      base,
+    )
+    assert.match((await blocked.next('error')).message, /Download Beezers/)
+  }
   assert.equal(host.rooms.rooms.size, 0)
   const conn = await join({ ...pilot, action: 'join', code: slot.code, mods: [hash] })
   const welcome = await conn.next('welcome')
@@ -110,6 +137,13 @@ test('only installed phone origins can read game metadata across origins on the 
   function cors(path: string, origin: string, domain = 'beezers.io') {
     return new Promise<string | undefined>((accept, reject) => {
       request(base + path, { headers: { Origin: origin, Host: domain } }, (r) => {
+        if (path.startsWith('/api/mods/'))
+          assert.equal(
+            r.statusCode,
+            domain === 'beezers.io' && ['https://app.beezers.io', 'beezers://app.beezers.io'].includes(origin)
+              ? 200
+              : 403,
+          )
         r.resume()
         accept(r.headers['access-control-allow-origin'])
       })

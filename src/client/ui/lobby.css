@@ -692,12 +692,18 @@ button.link svg {
     max-width: 64ch;
   }
   .quick .map-cards {
-    grid-template-columns: repeat(auto-fit, minmax(clamp(92px, 11.45vw, 131px), 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
   }
   .quick .map-cards button span {
-    padding: 8px;
-    font-size: clamp(15px, 1.62vw, 19px);
+    padding: 6px;
+    font-size: clamp(14px, 1.22vw, 16px);
     min-height: 2.9em;
+  }
+}
+@media (min-width: 1010px) {
+  .quick .map-cards {
+    grid-template-columns: repeat(auto-fit, minmax(83px, 1fr));
   }
 }
 @media (min-width: 796px) and (max-height: 850px) {

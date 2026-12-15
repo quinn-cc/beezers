@@ -16,6 +16,7 @@ import {
 import { membershipEnded } from '../../shared/community.js'
 import { nativeMenu } from './account.js'
 import { goalLabel, individual, modeInfo, paletteFor } from '../../shared/types.js'
+import { byScore, pilotScore } from '../../shared/pilots.js'
 import { standings } from '../../shared/vision.js'
 import { invite } from '../profile.js'
 import type { MatchView as Session } from './contract.js'
@@ -139,9 +140,13 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
   const { catalog: c, rules: r } = a
   const sorted = standings(f, a)
   const winner = sorted.find((t) => t.id === f.winner)
-  const pilots = f.pilots
-    .slice()
-    .sort((a, b) => b.points - a.points || b.kills - a.kills || a.losses - b.losses || b.assists - a.assists)
+  const pilots = f.pilots.slice().sort(byScore)
+  const selecting = s.watching && !over
+  const observe = (id: string) => {
+    if (!selecting) return
+    s.observe(id)
+    s.show('race')
+  }
   const close = () => s.show(over ? 'menu' : 'race')
   return (
     <Popup
@@ -177,6 +182,9 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
               <th class="status-col" aria-label="Account status" />
               <th>Pilot</th>
               <th class="held-col">Power</th>
+              <th aria-sort="descending" title="Knockouts minus losses and team kills">
+                Score
+              </th>
               <th>Pts</th>
               <th title="Knockouts">KOs</th>
               <th title="Times knocked out">Out</th>
@@ -185,14 +193,29 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
           </thead>
           <tbody>
             {pilots.map((p) => (
-              <tr key={p.id} class={p.id === w.id ? 'me' : ''}>
+              <tr
+                key={p.id}
+                class={selecting ? 'observer-pick' : p.id === w.id ? 'me' : ''}
+                onClick={selecting ? () => observe(p.id) : undefined}
+              >
                 <td class="status-col">
                   <PilotMark badge={p.badge} />
                 </td>
                 <td>
                   <div class="roster-name">
                     <Emblem team={c.teams[p.team]} catalog={c} />
-                    <strong>{p.name}</strong>
+                    {selecting ? (
+                      <button
+                        type="button"
+                        class="pick-pilot"
+                        aria-pressed={p.id === s.viewer?.id}
+                        aria-label={'Observe ' + p.name}
+                      >
+                        {p.name}
+                      </button>
+                    ) : (
+                      <strong>{p.name}</strong>
+                    )}
                     {p.id === w.id && <i>You</i>}
                     {p.bot && <i>Bot</i>}
                     {p.banner === '*' ? (
@@ -210,14 +233,37 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
                   {p.flag ? <b style={{ color: c.flags[p.flag].color }}>{c.flags[p.flag].code}</b> : '–'}
                 </td>
                 <td>
-                  <b>{p.points}</b>
+                  <b>{pilotScore(p)}</b>
                 </td>
+                <td>{p.points}</td>
                 <td>{p.kills}</td>
                 <td>{p.losses}</td>
                 <td class="assist-col">{p.assists}</td>
               </tr>
             ))}
           </tbody>
+          {!!s.observers.length && (
+            <tbody class="score-observers">
+              <tr>
+                <th scope="rowgroup" colSpan={8}>
+                  Observers
+                </th>
+              </tr>
+              {s.observers.map((o) => (
+                <tr key={o.id}>
+                  <td class="status-col">
+                    <PilotMark badge={o.badge} />
+                  </td>
+                  <td colSpan={7}>
+                    <div class="roster-name">
+                      <strong>{o.name}</strong>
+                      {o.id === w.id && <i>You</i>}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          )}
         </table>
         <div class="result-foot">
           <span>

@@ -8,13 +8,17 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **[Download for desktop](https://beezers.io/downloads/)** for smoother play and richer graphics. The Vulkan client supports hardware ray tracing on compatible GPUs and shares matches with the browser game.
 
-**First drive** · Open [the game](https://beezers.io/). Choose the gold **Quick Play** button on the left. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Choose **Controls** to reassign the keys.
+**First drive** · Open [the game](https://beezers.io/). Choose the gold **Quick Play** button on the left. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Radar arrows point toward distant objectives. A diamond points up or down for tanks above or below you. Adjust **Radar size** independently of zoom in Settings. Choose **Controls** to reassign the keys.
 
 **Choose a bot** · Open the mode and map strip under **Flag Guide**, choose **Bot difficulty** and press **Play now** or **Save choice**. Pilot is the default. Ace uses the improved scripted driver. Neural uses a trained model in duels. [How the bots see, train and play](docs/BOTS.md).
 
 **Reserve a pilot name** · On a host with email delivery, choose **Sign in** and **Create account** on the game menu in either build. Open [Community](https://beezers.io/community/) in a browser for forums, groups and host sharing. For a local host, use [its community page](http://127.0.0.1:4173/community/). A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
 
-**What ships** · Four models with independent team paint, seven maps, four team colors, five modes, 36 power flags, bot fill, spectators, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
+**What ships** · Four models with independent team paint, ten maps, four team colors, five modes, 36 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
+
+**Try the new maps** · Open the map strip above Controls. Highcross has four hilltop bases, a high viaduct, a lower circuit and portals in the corners. Ashfall Abbey has two keeps, lanterns, stained glass and dark passages.
+
+**Share feedback** · Browse [player feedback](https://beezers.io/feedback), [suggest a feature](https://beezers.io/suggest) or [report a bug](https://beezers.io/bugs). Verified pilots can post and reply.
 
 **Wade through Tidal Basin** · Pick Tidal Basin in the arena selector to drive through water and mud. The bridges preserve full speed. The radar marks water in teal and mud in ochre.
 
@@ -36,7 +40,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 Starting with version 2.4.2, the desktop game checks for [updates](docs/UPDATES.md) on launch. Select **Update now** or **Later**. Earlier versions need a one-time install from [Downloads](https://beezers.io/downloads/).
 
-[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** uses the base game. **Night Shift** offers the optional Moonrise pack. Both run in Northern Virginia with human players only and no time limit. Select **Join** to see who is on each team. Pick any listed side to spawn immediately. Harbor League plays to five captures and Night Shift plays to 25 knockouts. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
+[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** seats one player on each of four teams on Windward Isle XL. **Night Shift** is a red versus green duel that requires the Moonrise pack. Install the game to play or observe rooms that use mods. Both run in Northern Virginia with human players only and no time limit. Select **Join** to see who is on each team. Pick an open side to spawn immediately. Harbor League plays to five captures and Night Shift plays to 25 knockouts. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
 
 The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. Sound works without a local library. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
 
@@ -73,8 +77,8 @@ Stop the host with Ctrl+C. The production server binds to `127.0.0.1:4173` by de
 Choose **Multiplayer → LAN & hosts** in the browser or Vulkan client to connect to a server or paste an invite. For devices on your network, start **Share on LAN** on one computer, use `node Beezers.mjs --lan` from the archive or run `npm run lan` from a built source checkout.
 
 1. Use **Find servers** or enter the host’s **Network** address on every device.
-2. Choose **Multiplayer → Private server**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall has two bases. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Choose **Create private room**, then select a team.
-3. Use the lobby or match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** to pick a team or **Watch** to spectate.
+2. Choose **Multiplayer → Private server**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall and Ashfall Abbey have two bases each. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Choose **Create private room**, then select a team.
+3. Use the lobby or match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** to pick a team or **Join as observer** to follow the leading driver. Select a driver on either scoreboard to stay with them. Choose **Follow leader** to return to automatic switching.
 4. With **Wait in lobby** on, drivers chat and choose **Ready up**. The host presses **Start match**. Turn this option off to start immediately. Only operator-configured servers appear in the public lobby.
 
 Private rooms are unlisted. Guests can join with the code unless the host restricts access to groups. A [deployment with HTTPS](deploy/README.md) supports internet play, accounts and community pages. See [hosting and networking](docs/HOSTING.md) for the Docker build, reverse proxy requirements, limits and measurements.
@@ -116,9 +120,10 @@ The only driving view is the cockpit. It tilts with the slope and returns to lev
 | Room, team, direct message, nemesis | N, M, period, comma | Use on-screen chat |
 | Type or browse commands | / or O, Tab completes, arrow keys recall commands or choose a player | Match menu → Commands |
 | Console history and tabs | Wheel, Page Up, Page Down, End. Shift + F1 through F4 selects a tab | — |
-| Spectator target | F6 and F7 | Use the on-screen arrows |
+| Observer target | F6 and F7 | Select a driver on the scoreboard or use the arrows |
 | Practice refill | G | Use the on-screen button |
-| Sound, full screen, scene snapshot | Z, F1, F5 | Use the interface for sound and full screen |
+| Headlights | Z for manual on or off | Choose Auto or a manual setting in Controls |
+| Sound, full screen, scene snapshot | Shift + Z, F1, F5 | Use the interface for sound and full screen |
 
 A browser or operating system may reserve some function keys. **Controls** on the home screen has an in-game reference. Touch devices get a virtual stick and action buttons in either orientation. Settings include pointer lock, keyboard-only driving, sensitivity, display scale, panel opacity, detail, reduced motion and audio. The profile stays in browser storage.
 
@@ -191,7 +196,7 @@ npm run package
 npm run check:package
 ```
 
-The simulation and network tests use the bundled pack. The playtest runs eight bots through 35 map and mode combinations. The soak test uses 24 seats on each map for six simulated minutes with join and leave cycles, checks geometry and verifies compressed snapshots. Use `npm run soak -- 42` to change the seed. The loopback benchmark creates a disposable local host. Browser testing exercises the live UI with separate player and spectator sessions, then runs phone controls. Browser screenshots go to `artifacts/checks/`. The browser and model tests default to software rendering. Use `GPU=1` on a compatible Linux graphics host to run them with hardware acceleration.
+The simulation and network tests use the bundled pack. The playtest runs eight bots through 50 map and mode combinations. The soak test uses 24 seats on each map for six simulated minutes with join and leave cycles, checks geometry and verifies compressed snapshots. Use `npm run soak -- 42` to change the seed. The loopback benchmark creates a disposable local host. Browser testing exercises the live UI with separate player and spectator sessions, then runs phone controls. Browser screenshots go to `artifacts/checks/`. The browser and model tests default to software rendering. Use `GPU=1` on a compatible Linux graphics host to run them with hardware acceleration.
 
 The [steering check](scripts/steering.ts) measures a real browser driven by key events. The [camera test](scripts/cadence.ts) records height changes during pickup and drop, parked behavior and motion between snapshots. The [HUD check](scripts/hud.ts) includes a full room on laptop, desktop, ultrawide and touch layouts. The [audio check](scripts/audio.ts) identifies playback by decoded sample and tests silence with automatic loading disabled. Use `REQUIRE_ALL=1 GPU=1 npm run test:audio` where a complete installation is available. The [graphics checks](docs/GRAPHICS.md#reproducing-the-checks) include context restoration, changing quality while driving, visual comparisons and frame timing. The optional comparison and motion reel use FFmpeg with WebP, drawtext and H.264 support.
 

@@ -1,7 +1,14 @@
 import * as T from 'three'
 import type { Layout, Model } from '../../../shared/content.js'
 import { DEG, signPose } from '../../../shared/geometry.js'
-import { alive, type Arena, type Frame, type Pilot } from '../../../shared/types.js'
+import {
+  alive,
+  type Arena,
+  type ClientPacket,
+  type HeadlightMode,
+  type Frame,
+  type Pilot,
+} from '../../../shared/types.js'
 import { extents } from '../../../shared/motion.js'
 import type { Tank } from '../tank.js'
 import type { Flares } from './flares.js'
@@ -209,9 +216,41 @@ export class Underpasses {
   }
 }
 
-type Rig = Pick<Tank, 'root' | 'chassis' | 'model'>
+type Rig = Pick<Tank, 'root' | 'model'> & {
+  attachments?: Pick<Tank['attachments'], 'current' | 'deployment'>
+}
 type Driver = { unit: Pilot; tank: Rig; energy: number; rank: number }
 export class Headlights {
+  private localMode?: HeadlightMode
+  private lastMode: HeadlightMode = 'auto'
+  private engaged?: boolean
+  private click?: boolean
+  // Apply immediately to the local driver. Everyone else, including a
+  // cockpit observer, sees the lamp setting from the authoritative frame.
+  configure(mode: HeadlightMode | undefined, send: (packet: ClientPacket) => void) {
+    this.localMode = mode
+    if (mode && mode !== this.lastMode) {
+      send({ op: 'headlights', mode })
+      this.lastMode = mode
+    }
+  }
+  takeClick() {
+    const click = this.click
+    this.click = undefined
+    return click
+  }
+  private switchSound(driver: Pilot) {
+    if (!this.localMode || !alive(driver)) {
+      this.engaged = undefined
+      this.click = undefined
+      return
+    }
+    const strength = this.driverActive ? this.candidates[0].energy : 0
+    // Different on/off thresholds prevent chatter when stopped at an entrance.
+    const on = strength > (this.engaged ? 0.002 : 0.045)
+    if (this.engaged !== undefined && on !== this.engaged) this.click = on
+    this.engaged = on
+  }
   readonly cover: Underpasses
   private readonly shadows: BeamProfile
   private readonly offsets = new Map<string, ReturnType<typeof mount>>()
@@ -252,6 +291,11 @@ export class Headlights {
     low: boolean,
   ) {
     this.candidates.length = this.blockers.length = 0
+    if (!this.cover.count && this.localMode !== 'on' && !frame.pilots.some((p) => p.headlights === 'on')) {
+      this.state.x = 0
+      this.switchSound(viewer)
+      return
+    }
     for (const unit of frame.pilots) {
       const tank = tanks.get(unit.id)
       if (!alive(unit) || !tank || (!tank.root.visible && unit.id !== viewer.id)) continue
@@ -259,27 +303,34 @@ export class Headlights {
       if (distance > 190 * 190) continue
       const s = extents(this.arena.catalog.flags[unit.flag]?.motion)
       this.blockers.push(bounds(unit.x, unit.z, unit.yaw, s.r, s.length, unit.y, unit.y + s.h, unit.id))
-      const energy = this.cover.strength(unit)
+      const mode = unit.id === viewer.id && this.localMode ? this.localMode : unit.headlights
+      const energy = mode === 'on' ? 1 : mode === 'off' ? 0 : this.cover.strength(unit)
       if (energy <= 0.001) continue
       this.candidates.push({ unit, tank, energy, rank: unit.id === viewer.id ? -1 : distance })
     }
     this.candidates.sort((a, b) => a.rank - b.rank)
+    this.switchSound(viewer)
     const limit = low ? 3 : headPairs
     this.state.x = Math.min(limit, this.candidates.length)
     for (let i = 0; i < this.candidates.length; i++) {
       const { unit, tank, energy } = this.candidates[i]
-      const [x, y, z] = this.offsets.get(tank.model.id) ?? idleMount
-      tank.chassis.updateWorldMatrix(true, false)
-      const world = tank.chassis.matrixWorld
+      const stock = this.offsets.get(tank.model.id) ?? idleMount
+      const kit = tank.attachments
+      const mount = kit?.current?.style.headlights
+      const fit = mount && kit ? kit.deployment : 0
+      const x = mount ? T.MathUtils.lerp(stock[0], mount[0], fit) : stock[0]
+      const y = mount ? T.MathUtils.lerp(stock[1], mount[1], fit) : stock[1]
+      const z = mount ? T.MathUtils.lerp(stock[2], mount[2], fit) : stock[2]
+      // The animated hull retracts into the replacement kit. Use the
+      // vehicle pose, independent of the hull's scale, recoil and roll.
+      tank.root.updateWorldMatrix(true, false)
+      const world = tank.root.matrixWorld
       src.set(0, y, z - 0.052).applyMatrix4(world)
       forward.set(0, 0, -1).transformDirection(world)
-      arm
-        .set(x, y, z - 0.052)
-        .applyMatrix4(world)
-        .sub(src)
-      const span = Math.max(0.001, arm.length())
-      if (span <= 0.001) arm.set(1, 0, 0).transformDirection(world)
-      else arm.multiplyScalar(1 / span)
+      // Never subtract two nearly coincident world positions for Narrow.
+      arm.setFromMatrixColumn(world, 0)
+      const span = Math.abs(x) * arm.length()
+      arm.normalize()
       if (i < limit) {
         this.lamps[i].set(src.x, src.y, src.z, energy)
         this.axes[i].set(forward.x, forward.y, forward.z, 0)

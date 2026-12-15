@@ -19,7 +19,15 @@ import {
   Volume2,
 } from 'lucide-preact'
 import type { Catalog } from '../../shared/content.js'
-import { ordered, silenced, toggleAudio, type Prefs, type Update } from '../profile.js'
+import {
+  ordered,
+  silenced,
+  toggleAudio,
+  defaultRadarSize,
+  maxRadarSize,
+  type Prefs,
+  type Update,
+} from '../profile.js'
 import { Picker, Popup, Switch, TeamPick, type PopupProps } from './common.js'
 
 export function Row({
@@ -46,9 +54,11 @@ function Slider({
   value,
   max,
   min = 0,
+  whole = false,
   change,
 }: {
   label: string
+  whole?: boolean
   value: number
   max: number
   min?: number
@@ -59,13 +69,13 @@ function Slider({
       <input
         type="range"
         aria-label={label}
-        step={0.01}
+        step={whole ? 1 : 0.01}
         min={min}
         max={max}
         value={value}
         onInput={(e) => change(+e.currentTarget.value)}
       />
-      <output>{Math.round(value * 100)}%</output>
+      <output>{whole ? value : Math.round(value * 100) + '%'}</output>
     </div>
   )
 }
@@ -519,6 +529,21 @@ export function Settings({
                 />
               </Row>
             )}
+            <Row
+              title="Headlights"
+              description={`Auto responds to dark tunnels. ${keyName(p.bindings, 'headlights')} switches to manual and toggles your lights.`}
+            >
+              <Picker
+                label="Headlights"
+                options={[
+                  ['auto', 'Auto'],
+                  ['on', 'Manual on'],
+                  ['off', 'Manual off'],
+                ]}
+                value={p.headlights}
+                change={(headlights) => update({ headlights })}
+              />
+            </Row>
             <Row title="Radar range">
               <Picker
                 label="Radar range"
@@ -746,11 +771,23 @@ export function Settings({
         )}
         {tab === 'hud' && (
           <div class="form-list">
-            <Row title="Radar and console size">
+            <Row
+              title="Radar size"
+              description={`0–${maxRadarSize} · Default ${defaultRadarSize}. Zoom changes the range separately.`}
+            >
+              <Slider
+                label="Radar size"
+                whole
+                max={maxRadarSize}
+                value={p.radarSize}
+                change={(radarSize) => update({ radarSize })}
+              />
+            </Row>
+            <Row title="Console size">
               <Slider
                 min={0.6}
                 max={1.35}
-                label="Radar and console size"
+                label="Console size"
                 value={p.panelScale}
                 change={(panelScale) => update({ panelScale })}
               />

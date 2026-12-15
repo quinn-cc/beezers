@@ -17,7 +17,19 @@ function openGround(s: State, others: Pilot[], random: () => number) {
     const z = (random() - 0.5) * (h - 2 * radius)
     const point = { x, z, y: 0 }
     point.y = support(map, { ...point, y: Infinity })
-    if (map.bases.some((base) => distanceTo(point, base) < BASE_RADIUS + radius)) continue
+    // A platform can extend well past a standard circular base. Leave the
+    // whole capture zone clear, including its corners, on every level.
+    if (
+      map.bases.some((base, i) => {
+        const deck = map.basePlatforms?.[i]
+        if (!deck) return distanceTo(point, base) < BASE_RADIUS + radius
+        return (
+          Math.abs(x - base[0]) < deck.size[0] * 0.5 + radius &&
+          Math.abs(z - base[1]) < deck.size[1] * 0.5 + radius
+        )
+      })
+    )
+      continue
     if (map.gates.some((pair) => pair.some((g) => distanceTo(point, g.at) < (g.halfWidth ?? 4) + radius)))
       continue
     if (frame.pickups.some((q) => Math.abs(q.y - point.y) < 1 && dist(q, point) < FLAG_RADIUS + radius + 1))

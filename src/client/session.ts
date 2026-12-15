@@ -1,3 +1,4 @@
+import { ObserverCamera } from './observer.js'
 import { arenaSocket, phoneApp } from './transport.js'
 import { roomCatalog } from '../shared/teams.js'
 import { listeningSpace } from './acoustics.js'
@@ -17,6 +18,7 @@ import {
   type GameEvent,
   type JoinRequest,
   type Pilot,
+  type Observer,
   type ServerPacket,
   type WaitingRoom,
 } from '../shared/types.js'
@@ -146,7 +148,20 @@ export class Session implements ActiveView {
   chat: Message[] = []
   feed: Feed[] = []
   notice?: Feed
-  selected = ''
+  private readonly observer = new ObserverCamera()
+  observers: Observer[]
+  get followingLeader() {
+    return this.observer.followingLeader
+  }
+  observe(id?: string) {
+    if (!this.watching) return
+    this.field.roam = undefined
+    this.observer.select(id)
+    this.change()
+  }
+  get selected() {
+    return this.watching ? (this.observer.target(this.frame.pilots)?.id ?? '') : this.welcome.id
+  }
   group: Group = 'all'
   teamChat = false
   to = ''
@@ -190,11 +205,12 @@ export class Session implements ActiveView {
     this.field = new Field(this.arena, !engine.renderer.shadowMap.enabled, engine.gpu.maxTexture)
     this.instruments = new Instruments(this.field)
     this.live = new Prediction(this.arena, id, frame, (p) => this.send(p), welcome.paced)
-    this.selected = welcome.watch ? frame.pilots[0]?.id : id
+    this.observers = welcome.observers ?? []
     this.controls = new Controls(
       engine.canvas,
       () => engine.prefs,
       (key) => this.shortcut(key),
+      () => this.watching,
     )
     this.heartbeat = window.setInterval(() => this.send({ op: 'ping', time: performance.now() }), 1800)
     socket.onmessage = (e) => this.receive(decode(e.data))
@@ -288,7 +304,8 @@ export class Session implements ActiveView {
     return this.prediction.latest
   }
   get viewer() {
-    return this.frame.pilots.find((p) => p.id === this.selected) ?? this.frame.pilots[0]
+    const selected = this.selected
+    return this.frame.pilots.find((p) => p.id === selected) ?? this.frame.pilots[0]
   }
   get delayed() {
     return !this.review && performance.now() - this.lastFrame > 1600
@@ -345,11 +362,16 @@ export class Session implements ActiveView {
       this.show('menu')
       return
     }
+    if (p.op === 'observers') {
+      this.observers = p.observers
+      this.change()
+      return
+    }
     if (p.op === 'review') {
       if (p.status === 'stop' || p.status === 'load') {
         this.playback = undefined
         this.field.roam = undefined
-        this.selected = this.welcome.watch ? (this.live.latest.pilots[0]?.id ?? '') : this.welcome.id
+        this.observer.select()
         this.events.length = 0
       }
       this.lastFrame = now
@@ -370,7 +392,6 @@ export class Session implements ActiveView {
       }
       if (this.review && (!this.playback || p.frame.tick < this.playback.latest.tick)) {
         this.playback = new Prediction(this.arena, '', p.frame, () => {})
-        if (!p.frame.pilots.some((q) => q.id === this.selected)) this.selected = p.frame.pilots[0]?.id ?? ''
       } else this.prediction.receive(p.frame, now)
       this.events.push(...p.frame.events)
       if (this.events.length > 144) this.events.splice(0, this.events.length - 144)
@@ -513,13 +534,18 @@ export class Session implements ActiveView {
     // on this resize, without waiting for the periodic status refresh.
     if (this.instruments.resize(w, h)) this.change()
   }
+  private sendLights = (packet: ClientPacket) => this.send(packet)
   private sceneTime = 0
   draw(renderer: THREE.WebGLRenderer, t: number, dt: number, drawScene = true) {
     const f: Frame =
       this.review && (!this.playback || this.review.status === 'load' || this.review.status === 'pause')
         ? this.prediction.latest
         : this.prediction.sample(t * 1000, dt, (until) => this.controls.read(this.viewer?.hp === 0, until))
-    const viewer = f.pilots.find((p) => p.id === this.selected) ?? f.pilots[0]
+    const selected = this.selected
+    const viewer =
+      f.pilots.find((p) => p.id === selected) ??
+      f.pilots[0] ??
+      (this.watching ? this.observer.overview(this.arena) : undefined)
     const now = performance.now()
     if (!viewer) {
       if (now - this.lastUpdate > 120) {
@@ -543,6 +569,7 @@ export class Session implements ActiveView {
     const prefs = this.engine.prefs
     this.sceneTime = Math.min(0.3, this.sceneTime + dt)
     if (drawScene) {
+      this.field.headlights.configure(this.watching ? undefined : prefs.headlights, this.sendLights)
       this.field.zoom = this.zoom
       if (this.timings && (!prefs.showFrameTime || !prefs.showFps)) this.diagnostics(0)
       const metrics = this.timings
@@ -562,6 +589,8 @@ export class Session implements ActiveView {
           this.engine.pacing.divisor,
         )
       } else this.field.draw(renderer, f, viewer, prefs, this.sceneTime)
+      const click = this.field.headlights.takeClick()
+      if (click !== undefined) this.engine.sound.headlight(click)
       this.sceneTime = 0
       this.instruments.draw(
         viewer,

@@ -1,11 +1,11 @@
-import { practiceSite, arenaData, singleTab, phoneApp } from '../transport.js'
+import { practiceSite, arenaData, singleTab, phoneApp, supportsMods } from '../transport.js'
 import { communityOrigin } from '../../shared/lan.js'
 import { HostedLobby, onLocalHost, onPublicHost, Servers } from './lan.js'
 import { Check, ChevronDown, Globe2, Network, PackageOpen, Download } from 'lucide-preact'
 import { applyMods, type ModRecord } from '../../shared/mods.js'
 import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
-import { useMods, ModBank, PrivateMods, ModLabel } from './mods.js'
+import { useMods, ModBank, PrivateMods, ModLabel, DownloadGame } from './mods.js'
 import { designRules, roomCatalog } from '../../shared/teams.js'
 import { TeamEditor, TeamList } from './teams.js'
 import { useEffect, useState, useRef } from 'preact/hooks'
@@ -157,14 +157,18 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
   const [intent, confirm] = useState<'join' | 'watch'>()
   const [issue, warn] = useState('')
   const prompt = useRef<HTMLDivElement>(null)
+  const needsApp = room.mods.length > 0 && !supportsMods()
   const library = useMods(room.mods)
   const missing = room.mods.filter((m) => !library.saved.has(m.sha256))
   const total = missing.reduce((n, m) => n + m.bytes, 0)
   useEffect(() => {
-    if (intent) prompt.current?.scrollIntoView({ block: 'nearest' })
+    if (!intent) return
+    prompt.current?.focus({ preventScroll: true })
+    prompt.current?.scrollIntoView({ block: 'nearest' })
   }, [intent])
   function enter(action: 'join' | 'watch', cache = library.saved) {
     warn('')
+    if (needsApp) return confirm(action)
     if (room.remote) return
     if (room.mods.some((m) => !cache.has(m.sha256))) {
       confirm(action)
@@ -193,7 +197,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
     }
   }
   async function accept() {
-    if (!intent) return
+    if (!intent || needsApp) return
     const next = await library.acquire(missing)
     if (next) {
       confirm(undefined)
@@ -223,6 +227,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
           </div>
           <h3>{room.world.name}</h3>
           <b>
+            {r.maxPerTeam === 1 ? r.teams.map(() => '1').join('v') + ' · ' : ''}
             {modeInfo[r.mode].name} · {roundDuration(r.minutes)}
           </b>
           {room.membersOnly && <span class="small">Members only</span>}
@@ -239,7 +244,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
                 {room.bots}
               </span>
             )}
-            <span title="Spectators">
+            <span title="Observers">
               <Eye />
               {room.viewers}
             </span>
@@ -265,7 +270,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
             {room.mods.length ? (
               <>
                 <PackageOpen />
-                Required · {version}
+                {needsApp ? 'App required' : 'Required'} · {version}
                 {!missing.length ? ' · Installed' : ''}
               </>
             ) : (
@@ -276,7 +281,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
             )}
           </button>
         </div>
-        {room.remote ? (
+        {room.remote && !needsApp ? (
           <div class="join-pair">
             <button
               class="secondary compact"
@@ -296,7 +301,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
               onClick={() => enter('watch')}
             >
               <Eye />
-              Watch
+              Join as observer
             </button>
             <button
               class="primary compact join-server"
@@ -333,15 +338,49 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
           </div>
         </div>
       )}
-      {intent ? (
-        <div class="room-detail stack" ref={prompt} role="dialog" aria-label="Download required mods">
+      {intent && needsApp ? (
+        <div
+          class="room-detail stack app-required"
+          ref={prompt}
+          role="dialog"
+          tabIndex={-1}
+          aria-label="Beezers app required"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation()
+              confirm(undefined)
+            }
+          }}
+        >
+          <h3>
+            {room.world.name} requires {version}
+          </h3>
+          <p>
+            Mods are only available in the installed game. Download Beezers for the full experience and{' '}
+            {intent === 'watch' ? 'to join this world as an observer' : 'to join this world'}.
+          </p>
+          <div class="mod-actions">
+            <button class="secondary compact" onClick={() => confirm(undefined)}>
+              Cancel
+            </button>
+            <DownloadGame />
+          </div>
+        </div>
+      ) : intent ? (
+        <div
+          class="room-detail stack"
+          ref={prompt}
+          tabIndex={-1}
+          role="dialog"
+          aria-label="Download required mods"
+        >
           <h3>
             {'Download ' +
               missing.length +
               ' ' +
               (missing.length === 1 ? 'mod' : 'mods') +
               ' to ' +
-              (intent === 'join' ? 'join' : 'watch') +
+              (intent === 'join' ? 'join' : 'observe') +
               ' ' +
               room.world.name +
               '?'}
@@ -367,7 +406,9 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
               onClick={() => void accept()}
             >
               <Download />
-              {library.busy ? 'Checking files…' : 'Download & ' + intent + ' · ' + modSize(total)}
+              {library.busy
+                ? 'Checking files…'
+                : 'Download & ' + (intent === 'join' ? 'join' : 'observe') + ' · ' + modSize(total)}
             </button>
           </div>
         </div>
@@ -640,21 +681,23 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
             ? 'Use the room code in another tab of this browser.'
             : 'Private server · Invite friends with your six-character code.'}
       </div>
-      <PrivateMods
-        catalog={base}
-        picked={mods}
-        change={(next) => {
-          const catalog = applyMods(
-            base,
-            next.map((m) => m.pack),
-          )
-          const teams = (r.teamDesigns ?? []).filter((d) => Object.hasOwn(catalog.palettes, d.palette))
-          const mapId = Object.hasOwn(catalog.maps, r.map) ? r.map : base.defaults.map
-          set(adjust(catalog, r, { map: mapId, ...designRules(catalog, teams) }))
-          load(next)
-          select(catalog)
-        }}
-      />
+      {supportsMods() && (
+        <PrivateMods
+          catalog={base}
+          picked={mods}
+          change={(next) => {
+            const catalog = applyMods(
+              base,
+              next.map((m) => m.pack),
+            )
+            const teams = (r.teamDesigns ?? []).filter((d) => Object.hasOwn(catalog.palettes, d.palette))
+            const mapId = Object.hasOwn(catalog.maps, r.map) ? r.map : base.defaults.map
+            set(adjust(catalog, r, { map: mapId, ...designRules(catalog, teams) }))
+            load(next)
+            select(catalog)
+          }}
+        />
+      )}
       <div class="host-grid">
         <div class="map-config">
           <MapArt map={map} catalog={roomTeams} teams={r.teams} />

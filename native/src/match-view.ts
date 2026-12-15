@@ -65,7 +65,9 @@ export class MatchView {
       return true
     }
     if (controls.locked && ('x' in e || e.type === 'wheel')) return false
-    return this.desktop.panel.event(e, menu)
+    // Observers use the pointer exclusively for the HUD. In particular,
+    // clicking the field must not capture it in mouse-lock mode.
+    return this.desktop.panel.event(e, menu) || (s.watching && ('x' in e || e.type === 'wheel'))
   }
   poll() {
     const { desktop, hud } = this,
@@ -79,6 +81,9 @@ export class MatchView {
       switch (msg.type) {
         case 'leave':
           this.leave = true
+          break
+        case 'observe':
+          s.observe(msg.id)
           break
         case 'shortcut':
           this.action(msg.key)
@@ -125,6 +130,8 @@ export class MatchView {
     const live: Live = {
       frame: { ...frame, shots: [], echoes: [], events: [] },
       selected: viewer.id,
+      observers: room.observers,
+      followingLeader: room.observer.followingLeader,
       ping: s.ping,
       group: s.group,
       notice: hud.getNotice(now),

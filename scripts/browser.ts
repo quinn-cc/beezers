@@ -378,10 +378,49 @@ async function multi(p: Page) {
   await press(viewer, 'Multiplayer')
   await press(viewer, 'Join by code')
   await viewer.getByLabel('Room code').fill(code.toLowerCase())
-  await press(viewer, 'Watch')
+  await press(viewer, 'Join as observer')
   await play(viewer)
   assert.equal(room.info().humans, 2)
   assert.equal(room.info().viewers, 1)
+  const [left, right] = m.humans
+  const watching = (name: string) => viewer.locator('.spectate b').filter({ hasText: name }).waitFor()
+  const hud = viewer.getByRole('region', { name: 'Live scoreboard' })
+  const rowFor = (name: string) => hud.getByRole('button', { name: 'Observe ' + name, exact: true })
+  left.kills = 2
+  right.kills = 8
+  await watching(right.name)
+  assert.equal(await button(viewer, 'Follow leader').getAttribute('aria-pressed'), 'true')
+  assert.equal(
+    await hud.locator('button.roster-line').first().getAttribute('aria-label'),
+    'Observe ' + right.name,
+  )
+  const observer = hud.locator('.observer-line .callsign')
+  await observer.waitFor()
+  assert.equal(await observer.innerText(), room.observers()[0].name)
+  assert.equal(await observer.evaluate((el) => getComputedStyle(el).color), 'rgb(255, 255, 255)')
+  await rowFor(right.name).click()
+  left.kills = 11
+  await viewer.waitForFunction(
+    (name) =>
+      document.querySelector('.field-roster button.roster-line')?.getAttribute('aria-label') ===
+      'Observe ' + name,
+    left.name,
+  )
+  assert.equal(await viewer.locator('.spectate b').innerText(), right.name)
+  await snap(viewer, 'observer-pinned')
+  await press(viewer, 'Follow leader')
+  await watching(left.name)
+  await rowFor(right.name).click()
+  await watching(right.name)
+  await press(viewer, 'Scoreboard')
+  await panel(viewer, 'Scoreboard')
+  const sheet = viewer.getByRole('dialog', { name: 'Scoreboard' })
+  await sheet.locator('.score-observers').getByText(room.observers()[0].name, { exact: true }).waitFor()
+  await snap(viewer, 'observer-table')
+  await sheet.getByRole('button', { name: 'Observe ' + left.name, exact: true }).click()
+  await watching(left.name)
+  await sheet.waitFor({ state: 'hidden' })
+  await press(viewer, 'Follow leader')
   const first = await viewer.locator('.spectate b').innerText()
   await press(viewer, 'Next driver')
   assert.notEqual(await viewer.locator('.spectate b').innerText(), first)
@@ -404,7 +443,11 @@ async function multi(p: Page) {
   assert.equal(await viewer.locator('.console-lines b b').count(), 0)
   await friend.keyboard.press('.')
   await friend.getByLabel('Message recipient').waitFor()
-  await friend.getByLabel('Chat message').fill('Private reply')
+  const chat = friend.getByLabel('Chat message')
+  await chat.fill('/msg Clo')
+  await chat.press('Tab')
+  assert.equal(await chat.inputValue(), '/msg "Cloud Nine" ')
+  await chat.fill('Private reply')
   await friend.getByLabel('Chat message').press('Enter')
   await p
     .locator('.console-lines')
@@ -491,7 +534,7 @@ async function multi(p: Page) {
   await leave(viewer)
   await Promise.all([friend.close(), viewer.close()])
   await noRooms()
-  console.log('Private relay, invited driver, room code, public chat, spectator switch and cleanup passed.')
+  console.log('Private relay, invited driver, room code, public chat, observer controls and cleanup passed.')
 }
 async function practice(p: Page) {
   await press(p, 'Flag Guide')

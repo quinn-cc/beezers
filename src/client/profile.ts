@@ -2,9 +2,11 @@ import { phoneApp, publicArena } from './transport.js'
 import type { Pacing } from './frame-rate.js'
 import { defaultBindings, parseBindings, type Bindings } from './bindings.js'
 import type { Catalog, Mode } from '../shared/content.js'
-import { botLevels, modeInfo } from '../shared/types.js'
+import { botLevels, modeInfo, type HeadlightMode } from '../shared/types.js'
 
-export const keysRevision = 3
+export const defaultRadarSize = 8
+export const maxRadarSize = 30
+export const keysRevision = 4
 export type Prefs = {
   name: string
   team: string
@@ -29,6 +31,7 @@ export type Prefs = {
   keyEdges: Record<string, 'up' | 'both'>
   response: 'smooth' | 'direct'
   steering: 'classic' | 'lock' | 'keys'
+  headlights: HeadlightMode
   volume: number
   muted: boolean
   reflections: boolean
@@ -38,6 +41,7 @@ export type Prefs = {
   touch: 'auto' | 'always' | 'never'
   chat: boolean
   radar: number
+  radarSize: number
   showRadar: boolean
   showConsole: boolean
   showFps: boolean
@@ -91,7 +95,9 @@ export function defaultPrefs(catalog: Catalog): Prefs {
     sensitivity: 1,
     touch: phoneApp() ? 'always' : 'auto',
     chat: true,
+    headlights: 'auto',
     radar: 1,
+    radarSize: defaultRadarSize,
     showRadar: true,
     showConsole: true,
     showFps: true,
@@ -160,6 +166,19 @@ export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>):
     if (!(p.clarity >= 0 && p.clarity <= 1)) p.clarity = 0.28
     if (!['auto', 'on', 'off'].includes(p.tracing)) p.tracing = 'auto'
     if (!(p.exposure >= 0.7 && p.exposure <= 1.35)) p.exposure = 1
+    if (!['auto', 'on', 'off'].includes(p.headlights)) p.headlights = 'auto'
+    // Old default mute occupied Z. Preserve custom keys and release triggers.
+    if (
+      (saved.keysRevision ?? 0) < 4 &&
+      saved.bindings &&
+      !Object.hasOwn(saved.bindings, 'headlights') &&
+      saved.bindings.mute?.[0] === 'KeyZ' &&
+      !saved.bindings.mute[1] &&
+      !saved.keyEdges?.KeyZ &&
+      !saved.keyEdges?.['Shift+KeyZ'] &&
+      !Object.values(saved.bindings).some((pair) => Array.isArray(pair) && pair.includes('Shift+KeyZ'))
+    )
+      saved.bindings.mute[0] = 'Shift+KeyZ'
     p.bindings = parseBindings(saved.bindings)
     // Only migrate the untouched legacy pair. Explicit key-up bindings
     // or a secondary key indicate a custom layout.
@@ -213,6 +232,12 @@ export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>):
     if (p.radar < -2 || p.radar > 2) p.radar = 1
     if (p.opacity < 0.15 || p.opacity > 1) p.opacity = 0.47
     if (p.panelScale < 0.6 || p.panelScale > 1.35) p.panelScale = 1
+    if (saved.radarSize === undefined) {
+      // Preserve the apparent size from the old combined radar/console control.
+      p.radarSize = Math.max(0, Math.round((14 + defaultRadarSize) * p.panelScale - 14))
+    }
+    if (!Number.isInteger(p.radarSize) || p.radarSize < 0 || p.radarSize > maxRadarSize)
+      p.radarSize = defaultRadarSize
     if (p.hudScale < 0.75 || p.hudScale > 1.35) p.hudScale = 1
     if (p.sensitivity < 0.25 || p.sensitivity > 2) p.sensitivity = 1
     if (p.volume < 0 || p.volume > 1) p.volume = 0.62

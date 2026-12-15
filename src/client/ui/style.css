@@ -1061,3 +1061,8 @@ a.download-client {
     height: 1px;
   }
 }
+@media (max-width: 1080px), (max-height: 595px) {
+  .connection-actions .feedback-link span {
+    display: none;
+  }
+}

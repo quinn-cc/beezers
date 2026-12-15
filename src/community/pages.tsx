@@ -57,6 +57,14 @@ export function About() {
         </p>
       </section>
       <section>
+        <h3>Feedback</h3>
+        <p>
+          <a href="#feedback/feature">Suggest a feature</a> or <a href="#feedback/bug">report a bug</a>.
+          Browse <a href="#feedback">existing feedback</a> to see what other players have found. Sign in to
+          post or reply.
+        </p>
+      </section>
+      <section>
         <h3>Credits</h3>
         <p>
           Beezers is an independent game inspired by BZFlag. The original sound effects are credited in the{' '}
@@ -74,14 +82,47 @@ export function Updates() {
         <p class="section-label">Beezers 2.4.2</p>
         <h2>Pick your team</h2>
         <p>
-          Jump straight into Harbor League for Capture the Flag on Windward Isle, or try a lower-gravity team
-          battle on Moonrise Pass in Night Shift. See who’s playing on each team and choose your side. Both
-          rooms are human-only, with no time limit or opening countdown.
+          Harbor League has four teams of one on Windward Isle XL. Night Shift is a red versus green duel on
+          Moonrise Pass. See who’s playing and pick an open side. Both rooms are human-only, with no time
+          limit or opening countdown.
         </p>
         <a class="primary" href="/?multiplayer=1">
           Browse arenas <ArrowUpRight />
         </a>
       </div>
+      <section>
+        <h3>Highcross and Ashfall Abbey</h3>
+        <p>
+          Try both maps in Quick Play or a private match. Race over the meadow on Highcross’s elevated
+          crossings. On Ashfall Abbey, take the high gallery between two keeps or drive through a dark crypt.
+        </p>
+      </section>
+      <section>
+        <h3>Watch a match</h3>
+        <p>
+          Choose Join as observer to follow the highest-scoring driver. Click any player on the scoreboard to
+          stay with their cockpit. Choose Follow leader to switch automatically again.
+        </p>
+      </section>
+      <section>
+        <h3>Radar and controls</h3>
+        <p>
+          Adjust Radar size in Settings. Arrows show distant objectives. A marker points up or down for tanks
+          at a different height. Headlights switch on automatically in dark passages. Z gives you manual
+          control and Shift + Z toggles sound.
+        </p>
+        <p>
+          Press Tab or Shift + Tab to cycle through matching slash commands and player names. Chat stays at
+          the bottom of the console.
+        </p>
+      </section>
+      <section>
+        <h3>Player feedback</h3>
+        <p>
+          <a href="#feedback">Search feedback</a> to see what’s in progress, suggest a feature or report a
+          bug.
+        </p>
+      </section>
       <section>
         <h3>Desktop updates</h3>
         <p>
@@ -94,7 +135,8 @@ export function Updates() {
         <h3>Private matches and mods</h3>
         <p>
           Pick the map and rules for a private match, then invite friends by code. The lobby shows a map
-          preview and required mods before you join. You decide whether to download a missing mod.
+          preview and required mods before you join. Rooms with mods, including Night Shift, require the
+          installed game. It asks before downloading any missing packs.
         </p>
       </section>
       <section>
@@ -174,9 +216,9 @@ export function Privacy() {
           Sign-in sessions can last up to 30 days. Sign out on shared devices.
         </p>
         <p>
-          Forum posts and pilot names are public. Members and invited hosts can see group details. Keep
-          personal information out of posts. Signing out leaves account information, group records and posts
-          on the server.
+          Forum posts, feedback and pilot names are public. Members and invited hosts can see group details.
+          Keep personal information out of posts. Signing out leaves account information, group records and
+          posts on the server.
         </p>
       </section>
       <section>

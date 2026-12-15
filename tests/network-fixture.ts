@@ -18,8 +18,8 @@ export async function setup(options?: Parameters<typeof createHost>[0]) {
   const host = await createHost(options)
   const port = await host.listen(0)
   const base = 'http://127.0.0.1:' + port
-  async function join(data: JoinRequest, cookie = '') {
-    const socket = new WebSocket('ws://127.0.0.1:' + port + '/arena', { headers: { cookie } })
+  async function join(data: JoinRequest, cookie = '', origin?: string) {
+    const socket = new WebSocket('ws://127.0.0.1:' + port + '/arena', { headers: { cookie }, origin })
     const messages: ServerPacket[] = []
     const send = (packet: ClientPacket) => socket.send(JSON.stringify(packet))
     socket.on('message', (raw, binary) => messages.push(decode(binary ? (raw as Buffer) : raw.toString())))

@@ -46,7 +46,7 @@ export class Field {
   private waves: Waves
   private markers: Markers
   private sun: Cascades
-  readonly headlights?: Headlights
+  readonly headlights: Headlights
   private pipeline: Pipeline
   private world: ReturnType<typeof terrain>
   get traceWorld() {
@@ -85,7 +85,7 @@ export class Field {
       this.sky.root,
       new THREE.Color(map.style.tile).multiplyScalar(map.style.night ? 0.024 : 0.49),
     )
-    if (map.style.night || map.blocks.some((b) => b.blackout)) this.headlights = new Headlights(arena)
+    this.headlights = new Headlights(arena)
     this.sun = new Cascades(scene, map, this.headlights)
   }
   resize(w: number, h: number) {
@@ -144,7 +144,7 @@ export class Field {
     cam.updateProjectionMatrix()
     const { from, yaw, pitch, bank } = this.knockout.sample(p, this.arena, dt, animate && !this.roam)
     cam.position.set(from.x, from.y, from.z)
-    cam.rotation.set(pitch, -yaw, bank, 'YXZ')
+    cam.rotation.set(p.id ? pitch : -0.3, -yaw, bank, 'YXZ')
     if (this.roam) {
       const { x, y, z, yaw, pitch } = this.roam
       cam.position.set(x, y, z)
@@ -233,7 +233,7 @@ export class Field {
     this.world.tide?.update(f, viewer, this.camera.position, this.wind, dt, prefs.reduced, plan.low)
     this.fx.update(f, viewer, this.camera.position, dt, prefs.reduced, prefs.attachments, plan.volumes)
     if (!prefs.reduced) this.fx.wreckage.glow(this.flares, this.camera.position)
-    this.headlights?.update(f, viewer, this.tanks, this.camera.position, this.flares, plan.low)
+    this.headlights.update(f, viewer, this.tanks, this.camera.position, this.flares, plan.low)
     this.flares.end()
     this.fleet.removeDeparted(active)
     this.markers.update(f, this.camera, this.time, viewer, prefs.worldFlags, prefs.reduced)
@@ -295,15 +295,10 @@ export class Field {
     if (data.staticLights !== lampCount) data.staticLights = lampCount
     const cellPeak = String(plan.lights ? fixtures.population : 0)
     if (data.lightsPerCell !== cellPeak) data.lightsPerCell = cellPeak
-    if (this.headlights) {
-      const count = String(this.headlights.count)
-      if (data.headlights !== count) data.headlights = count
-      const driverLights = this.headlights.driverActive ? 'on' : 'off'
-      if (data.driverLights !== driverLights) data.driverLights = driverLights
-    } else if (data.headlights) {
-      delete data.headlights
-      delete data.driverLights
-    }
+    const beamCount = String(this.headlights.count)
+    if (data.headlights !== beamCount) data.headlights = beamCount
+    const driverLights = this.headlights.driverActive ? 'on' : 'off'
+    if (data.driverLights !== driverLights) data.driverLights = driverLights
     this.sky.prepare(renderer, f.stage === 'play')
     this.probe.prepare(renderer)
     if (!plan.low) prepareSurfaces(renderer)
@@ -357,14 +352,14 @@ export class Field {
     this.world.openings.views.dispose()
     this.world.openings.sconces.dispose()
     release(this.scene, true)
-    this.headlights?.dispose()
+    this.headlights.dispose()
     this.probe.dispose()
     this.pipeline.dispose()
     this.pipeline = new Pipeline(this.arena.map)
   }
   dispose() {
     this.pipeline.dispose()
-    this.headlights?.dispose()
+    this.headlights.dispose()
     this.probe.dispose()
     this.motes?.dispose()
     this.gateways.dispose()

@@ -7,6 +7,7 @@ import { SupportPage } from './support.js'
 import { Admins } from './admins.js'
 import { About, Updates, Privacy } from './pages.js'
 import { Heart, ShieldCheck } from 'lucide-preact'
+import { Feedback, NewFeedback } from './feedback.js'
 import { Forum } from './forum.js'
 import './community.css'
 
@@ -14,12 +15,16 @@ function Home() {
   const { account } = useAccount()
   const me = account?.player?.name
   const [route, go] = useState(location.hash)
-  const [page, key, offset] = route.slice(1).split('/')
+  const [path] = route.slice(1).split('?')
+  const [page, key, offset] = path.split('/')
+  const query = route.slice(path.length + 1)
+  const feedback = page === 'feedback'
   const groups = page === 'groups'
   const signing = page === 'account' || page === 'register'
   const owner = account?.player?.role === 'owner'
-  const info =
-    page === 'updates'
+  const info = feedback
+    ? 'Feedback'
+    : page === 'updates'
       ? 'Updates'
       : page === 'about'
         ? 'About'
@@ -75,6 +80,9 @@ function Home() {
           <a href="#forum" aria-current={title === 'Forums' ? 'page' : undefined}>
             <MessageSquare />
             Forums
+          </a>
+          <a href="#feedback" aria-current={feedback ? 'page' : undefined}>
+            Feedback
           </a>
           <a href="#groups" aria-current={groups ? 'page' : undefined}>
             <Users />
@@ -158,6 +166,12 @@ function Home() {
               <AccountForm key={page} start={page === 'register' ? 'register' : 'login'} />
             </section>
           </div>
+        ) : feedback && !valid ? (
+          key === 'bug' || key === 'feature' ? (
+            <NewFeedback key={key} user={me} kind={key} />
+          ) : (
+            <Feedback key={query} user={me} query={query} />
+          )
         ) : groups && me ? (
           <Groups user={me} selected={valid} create={key === 'new'} />
         ) : (
@@ -165,6 +179,8 @@ function Home() {
             key={route}
             user={me}
             topic={valid}
+            feedback={feedback}
+            query={feedback ? query : ''}
             page={Number.isInteger(index) && index >= 0 && index <= 10000 ? index : 0}
             create={key === 'new'}
           />
@@ -172,6 +188,7 @@ function Home() {
       </main>
       <footer class="wrap">
         <span>Beezers</span>
+        <a href="#feedback">Feedback</a>
         <a href="#privacy">Privacy</a>
         <a href="#support">Support me</a>
         <a href="/downloads/">Downloads</a>

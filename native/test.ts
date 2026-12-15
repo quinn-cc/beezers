@@ -1,3 +1,4 @@
+import { installedPhone } from '../scripts/installed-phone.js'
 import { sharedAdminRoom } from './lobby-fixture.js'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { spawn, execFileSync } from 'node:child_process'
@@ -61,7 +62,9 @@ const host = deployed
 const url = deployed?.origin ?? 'http://127.0.0.1:' + (await host!.listen(0))
 const originalHost = env.SWITCH ? await createHost({ root, lan: { links: () => [] } }) : undefined
 const launchUrl = originalHost ? 'http://127.0.0.1:' + (await originalHost.listen(0)) : url
-const browser = env.MENU === '1' ? undefined : await launchBrowser(deployed?.key)
+const observerRoom = env.OBSERVE ? host?.rooms.list().find((r) => !r.mods.length) : undefined
+if (env.OBSERVE) assert.ok(observerRoom && host && !originalHost, 'Need an isolated, unmodded public room')
+const browser = env.MENU === '1' || observerRoom ? undefined : await launchBrowser(deployed?.key)
 const nativeEnv = {
   ...env,
   LIBGL_ALWAYS_SOFTWARE: '1',
@@ -105,7 +108,7 @@ try {
     [
       '--server',
       launchUrl,
-      ...(browser && !env.LOBBY ? ['--create'] : []),
+      ...(observerRoom ? ['--watch', observerRoom.code] : browser && !env.LOBBY ? ['--create'] : []),
       '--name',
       'Ember',
       '--team',
@@ -243,12 +246,14 @@ try {
     await capture('account-relogin')
     if (host) await until(() => !!session() && original !== session(), 'new native session')
   }
-  if (!browser && env.DRIVE) {
+  if (observerRoom) {
+    await until(() => !!log('READY'), 'observer entry')
+  } else if (!browser && env.DRIVE) {
     await until(() => !!log('LOBBY'), 'terrain menu')
     await delay(650)
     await click(216, 570)
-    await click(env.DRIVE === 'midnight' ? 1080 : 936, 430)
-    await click(1120, 558)
+    await click(env.DRIVE === 'midnight' ? 795 : 691, 418)
+    await click(1120, 536)
     await capture('picker-' + env.DRIVE)
     await click(917, 630)
   } else if (browser && env.LOBBY) {
@@ -260,7 +265,8 @@ try {
     }
     p.setDefaultTimeout(12500)
     const press = (name: string) => p.getByRole('button', { name, exact: true }).click()
-    await p.goto(url, { waitUntil: 'networkidle' })
+    if (env.MODDED) await installedPhone(p, url)
+    else await p.goto(url, { waitUntil: 'networkidle' })
     await press('Multiplayer')
     await press('Private server')
     if (env.MODDED) {
@@ -421,7 +427,52 @@ try {
     assert.equal(code, room.code)
   }
   const g = room?.match
-  if (browser && env.LOBBY) {
+  if (observerRoom && g && room) {
+    assert.equal(room.observers().length, 1)
+    assert.equal(g.frame.pilots.length, 0)
+    await delay(600)
+    await capture('observer-empty')
+    const a = g.add('alice', 'Albatross', g.rules.teams[0], 'comet')
+    const b = g.add('jay', 'Jay', g.rules.teams[1], 'osprey')
+    Object.assign(a, initialMotion(pos(0, 120), 0), { kills: 6 })
+    Object.assign(b, initialMotion(pos(15, 120), Math.PI), { kills: 4 })
+    await delay(830)
+    await capture('observer-leader')
+    await click(191, 115)
+    await capture('observer-selected')
+    a.kills += 4
+    await delay(450)
+    await capture('observer-pinned')
+    await click(640, 57)
+    await capture('observer-return')
+    const ctx = createCanvas(1280, 720).getContext('2d')
+    const cockpit = async (label: string) => {
+      ctx.drawImage(await loadImage(join(out, 'observer-' + label + '.png')), 0, 0)
+      return ctx.getImageData(408, 212, 455, 222).data
+    }
+    const difference = (a: Uint8ClampedArray, b: Uint8ClampedArray) => {
+      let sum = 0
+      for (let i = 0; i < a.length; i += 4) sum += Math.abs(a[i + 1] - b[i + 1])
+      return (sum * 4) / a.length
+    }
+    const leader = await cockpit('leader'),
+      chosen = await cockpit('selected')
+    assert.ok(difference(leader, chosen) > 12, 'Click should change the view')
+    assert.ok(difference(chosen, await cockpit('pinned')) < 8, 'View stays on the pinned tank')
+    assert.ok(difference(leader, await cockpit('return')) < 8, 'Follow leader restores the top tank')
+    g.remove(a.id)
+    await delay(540)
+    await capture('observer-alone')
+    g.remove(b.id)
+    await delay(540)
+    await capture('observer-removed')
+    const closed = once(client, 'close')
+    client.kill('SIGINT')
+    assert.equal((await closed)[0], 0)
+    assert.equal(JSON.parse(log('RESULT')!).errors, 0)
+    assert.deepEqual(errors, [])
+    console.log('Vulkan observer survived an empty room, live roster changes and driver selection.')
+  } else if (browser && env.LOBBY) {
     if (room) {
       await until(() => room.match.frame.stage === 'play', 'both clients in play')
       if (env.MODDED) assert.equal(room.match.map.id, 'moonrise-pass')

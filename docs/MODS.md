@@ -2,11 +2,13 @@
 
 Quick Play runs a private bot match with local match commands. Multiplayer opens the configured public lobby. Private server lets a player pick a map, teams, rules and packs. Send friends the six-character code or the invite URL. A code works on the host that issued it. A private match stays out of the public list and ends when its last player leaves.
 
+Rooms with mods require an installed client to play or observe. Browser players can inspect the required packs, build a draft and export their own work. A room card or invitation that requires a mod links to [desktop downloads](https://beezers.io/downloads/). The browser cannot install a server pack, even if old pack data is cached locally.
+
 ## Build a pack
 
 1. In the browser, choose **Multiplayer → Mod bank → Create mod**. Edit the sample, inspect the map preview and save a local draft. Export the validated JSON. Saving a draft and exporting a pack both stay on the device.
 2. A host operator reviews the pack and places it in `content/mods/`. Choose a unique ID and a three-part version. In a source checkout run `npm run validate`. In the server ZIP, startup validates the catalog before opening the listener.
-3. Restart the host. In **Private server**, open **Server mods**, enable the pack and choose a world. Players can inspect the same pack in the mod bank and uninstall it later.
+3. Restart the host. In the installed game, go to **Private server** and open **Server mods**, enable the pack and choose a world. Players can inspect the same pack in the mod bank and uninstall it later.
 4. For an operator-run room, reference the pack by ID in `content/lobby.json`. The unmodified game includes the Moonrise variant and two official presets.
 
 ```json
@@ -87,7 +89,7 @@ The server sends signed presence to `POST /api/directory/presence` every 30 seco
 | `GET /api/rooms` | Public rooms, including idle slots and active partner invitations |
 | `GET /api/rooms/{code}` | One room on this host, including private rooms with a valid code |
 | `GET /api/mods` | Approved pack names, versions, authors, byte counts and hashes |
-| `GET /api/mods/{sha256}` | Immutable normalized pack bytes |
+| `GET /api/mods/{sha256}` | Immutable normalized pack bytes for installed clients |
 | `POST /api/directory/presence` | Short-lived signed status updates, disabled until an operator approves a partner |
 
-The WebSocket join request includes the current protocol, catalog revision and ordered `mods` hashes. This applies to watchers too. Each simulation owns its rules and physics. Modded rooms never write to the base catalog or the private Quick Play instance.
+The WebSocket join request includes the current protocol, catalog revision and ordered `mods` hashes. This applies to observers too. Each simulation owns its rules and physics. Modded rooms never write to the base catalog or the private Quick Play instance.

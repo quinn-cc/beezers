@@ -248,6 +248,8 @@ export class Portal {
         .min(0)
         .max(10000)
         .parse(u.searchParams.get('page') ?? 0)
+      if (path === '/api/community/feedback')
+        return send(res, 200, this.forum.feedback(me, page, Object.fromEntries(u.searchParams)))
       if (path === '/api/community/forum') {
         const topic = u.searchParams.get('topic')
         return send(res, 200, topic ? this.forum.read(topic, page, me) : this.forum.list(me, page))

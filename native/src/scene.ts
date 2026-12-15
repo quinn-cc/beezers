@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { turfTint } from '../../src/client/render/ground.js'
 import { writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -88,7 +89,7 @@ export class Scene {
     w[135] = Number(!!style.night)
     w.set(map.size, 38 * 4)
     w[38 * 4 + 2] = style.wetness ?? { coast: 0.21, blossom: 0.75, alpine: 0.61, mesa: 0 }[style.biome]
-    new T.Color(style.grass).lerp(new T.Color('#fff6ec'), 0.87).toArray(w, 39 * 4)
+    turfTint(style).toArray(w, 39 * 4)
     new T.Color(style.lane).lerp(new T.Color('#fffae8'), 0.55).toArray(w, 40 * 4)
   }
   async ready() {
@@ -118,7 +119,7 @@ export class Scene {
     field.advance(frame, viewer, prefs, dt, plan, height)
     scene.updateMatrixWorld()
     const { sky, waves, shutter, fixtures, wind, visor, lamps, tide } = field.lighting
-    field.headlights?.write(w, lightOffset)
+    field.headlights.write(w, lightOffset)
     if (tide) {
       const { uWakeCount, uWakeMotion, uWakeShape } = tide.uniforms
       w[155] = 1 + uWakeCount.value

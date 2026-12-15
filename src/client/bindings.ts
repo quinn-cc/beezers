@@ -45,7 +45,8 @@ export const actions = {
   gameLog: ['Match messages', 'Shift+F4'],
   previous: ['Previous driver', 'F6'],
   next: ['Next driver', 'F7'],
-  mute: ['Sound', 'KeyZ'],
+  headlights: ['Toggle headlights', 'KeyZ'],
+  mute: ['Sound', 'Shift+KeyZ'],
   fullscreen: ['Full screen', 'F1'],
   snapshot: ['Save snapshot', 'F5'],
   menu: ['Match menu', 'KeyP', 'Pause'],
@@ -74,7 +75,7 @@ export function parseBindings(raw: unknown) {
   const out = defaultBindings()
   const migrate: Action[] = []
   for (const a of allActions) {
-    if ((a === 'use' || a === 'slash' || a === 'commands') && !Object.hasOwn(raw, a)) {
+    if ((a === 'headlights' || a === 'use' || a === 'slash' || a === 'commands') && !Object.hasOwn(raw, a)) {
       migrate.push(a)
       continue
     }

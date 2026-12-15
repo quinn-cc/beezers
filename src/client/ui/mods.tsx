@@ -11,8 +11,7 @@ import {
   type ModRecord,
 } from '../../shared/mods.js'
 import { download, installed, modSize, readBank, uninstall } from '../mod-bank.js'
-import { phoneApp } from '../transport.js'
-import { nativeMenu } from './account.js'
+import { supportsMods, downloadPage } from '../transport.js'
 import { MapArt } from './quick.js'
 import './mods.css'
 
@@ -60,7 +59,7 @@ export function useMods(required?: ModRef[]) {
     }
   }, [key])
   async function acquire(refs: ModRef[]) {
-    if (busy) return
+    if (busy || !supportsMods()) return
     const ctrl = new AbortController()
     job.current = ctrl
     pending(true)
@@ -87,7 +86,7 @@ export function useMods(required?: ModRef[]) {
     warn('')
   }
   async function remove(ref: ModRef) {
-    if (busy) return
+    if (busy || !supportsMods()) return
     pending(true)
     try {
       await uninstall(ref)
@@ -112,7 +111,13 @@ export function ModLabel({ info, ready }: { info: ModRef; ready?: boolean }) {
       <span>{info.description}</span>
       <small title={'SHA-256 ' + info.sha256}>
         {info.author} · {modSize(info.bytes)} ·{' '}
-        {ready === undefined ? 'Local draft' : ready ? 'Installed' : 'Download required'}
+        {ready === undefined
+          ? 'Local draft'
+          : ready
+            ? 'Installed'
+            : supportsMods()
+              ? 'Download required'
+              : 'App required'}
       </small>
     </div>
   )
@@ -303,10 +308,19 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
     </section>
   )
 }
+export function DownloadGame() {
+  return (
+    <a class="primary compact get-beezers" href={downloadPage} rel="noopener noreferrer" target="_blank">
+      <Download />
+      Download Beezers
+    </a>
+  )
+}
+
 export function ModBank({ catalog }: { catalog: Catalog }) {
   const { items, saved, busy, error, acquire, remove } = useMods()
   const [writing, show] = useState(false)
-  const web = !nativeMenu() && !phoneApp()
+  const web = !supportsMods()
   if (writing) return <Studio catalog={catalog} close={() => show(false)} />
   return (
     <div class="stack mod-bank">
@@ -319,10 +333,17 @@ export function ModBank({ catalog }: { catalog: Catalog }) {
           </button>
         )}
       </div>
-      <p class="small">
-        These packs come from this server. You choose what to install. Mods only apply in rooms that require
-        them.
-      </p>
+      {web ? (
+        <div class="mod-app-note">
+          <p>Browse mods here. Download Beezers to install them and play in modded worlds.</p>
+          <DownloadGame />
+        </div>
+      ) : (
+        <p class="small">
+          These packs come from this server. You choose what to install. Mods only apply in rooms that require
+          them.
+        </p>
+      )}
       {error ? (
         <p class="error-text" role="alert">
           {error}
@@ -349,23 +370,25 @@ export function ModBank({ catalog }: { catalog: Catalog }) {
                 </code>
               </details>
             </div>
-            <button
-              class="secondary compact"
-              disabled={busy}
-              onClick={() => void (ready ? remove(info) : acquire([info]))}
-            >
-              {ready ? (
-                <>
-                  <Trash2 />
-                  Uninstall
-                </>
-              ) : (
-                <>
-                  <Download />
-                  Download
-                </>
-              )}
-            </button>
+            {!web && (
+              <button
+                class="secondary compact"
+                disabled={busy}
+                onClick={() => void (ready ? remove(info) : acquire([info]))}
+              >
+                {ready ? (
+                  <>
+                    <Trash2 />
+                    Uninstall
+                  </>
+                ) : (
+                  <>
+                    <Download />
+                    Download
+                  </>
+                )}
+              </button>
+            )}
           </section>
         )
       })}

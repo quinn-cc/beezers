@@ -1,6 +1,7 @@
-import { arenaData } from './transport.js'
+import { arenaData, desktopApp as native, supportsMods } from './transport.js'
 import {
   MAX_MOD_BYTES,
+  modsRequireApp,
   bankSchema,
   modRefSchema,
   verifyMod,
@@ -10,7 +11,6 @@ import {
 
 // Cache keys are full content hashes. A recycled mod ID or version cannot select old bytes.
 const temporary = new Map<string, Uint8Array>()
-const native = () => !!document.querySelector('meta[name="game-server"]')
 const view = () => (native() ? { 'X-Beezers-View': location.pathname } : undefined)
 const path = (info: ModRef) => `/api/mods/${modRefSchema.parse(info).sha256}` as const
 export function modSize(bytes: number) {
@@ -41,6 +41,7 @@ async function store(key: string, data?: Uint8Array | null) {
   })
 }
 export async function uninstall(info: ModRef) {
+  if (!supportsMods()) return
   temporary.delete(info.sha256)
   if (native()) {
     const r = await fetch(path(info), { method: 'DELETE', headers: view(), redirect: 'error' })
@@ -48,6 +49,8 @@ export async function uninstall(info: ModRef) {
   } else await store(info.sha256, null).catch(() => {})
 }
 export async function installed(info: ModRef): Promise<ModRecord | undefined> {
+  // Ignore packs cached by older browsers. Only installed apps can mount them.
+  if (!supportsMods()) return
   const key = info.sha256
   try {
     const data = native()
@@ -68,6 +71,7 @@ export async function installed(info: ModRef): Promise<ModRecord | undefined> {
   }
 }
 export async function download(info: ModRef, signal: AbortSignal): Promise<ModRecord> {
+  if (!supportsMods()) throw Error(modsRequireApp)
   const response = await arenaData(path(info), {
     signal,
     headers: view(),

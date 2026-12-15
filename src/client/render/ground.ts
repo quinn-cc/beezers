@@ -53,12 +53,13 @@ function groundMask(m: Layout, resolution: number) {
     // the nearest route to the center of the map cuts across it.
     c.fillStyle = '#ffff00'
     for (const b of m.blocks) {
-      if (!b.blackout) continue
+      if (!b.blackout && !(m.style.architecture === 'gothic' && !b.floor && b.kind !== 'ramp')) continue
       c.save()
       c.translate(...b.at)
       c.rotate(DEG * b.yaw)
       const [bw, bd] = b.size
-      c.fillRect(-bw / 2, -bd / 2, bw, bd)
+      const apron = m.style.architecture === 'gothic' ? 5 : 0
+      c.fillRect(-bw / 2 - apron, -bd / 2 - apron, bw + apron * 2, bd + apron * 2)
       c.restore()
     }
     c.fillStyle = 'black'
@@ -113,6 +114,12 @@ function riverPlane(map: Layout, low: boolean) {
   // underlying dry surface or create a second, coplanar water draw.
   return plane
 }
+export function turfTint(style: Layout['style']) {
+  if (style.architecture === 'gothic')
+    return new THREE.Color(style.grass).lerp(new THREE.Color('#9991cf'), 0.55)
+  return new THREE.Color(style.grass).lerp(new THREE.Color('#fff6ec'), 0.87)
+}
+
 export function ground(map: Layout, low: boolean, tide?: Tide) {
   const mask = groundMask(map, low ? 512 : 1536)
   const material =
@@ -131,7 +138,7 @@ export function ground(map: Layout, low: boolean, tide?: Tide) {
   const pavingDetail = low ? undefined : relief('courtyard'),
     wildDetail = low ? undefined : relief(type)
   const lane = new THREE.Color(map.style.lane).lerp(new THREE.Color('#fffae8'), 0.55)
-  const tint = new THREE.Color(map.style.grass).lerp(new THREE.Color('#fff6ec'), 0.87)
+  const tint = turfTint(map.style)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       uPaving: { value: stone },

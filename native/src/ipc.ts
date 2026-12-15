@@ -2,7 +2,7 @@ import type { Catalog, Rules } from '../../src/shared/content.js'
 import type { UpgradeState } from './updates.js'
 export type { UpgradeState } from './updates.js'
 import type { CommandInfo, Rank } from '../../src/shared/commands.js'
-import type { ClientPacket, Frame, JoinRequest, WaitingRoom } from '../../src/shared/types.js'
+import type { ClientPacket, Frame, JoinRequest, Observer, WaitingRoom } from '../../src/shared/types.js'
 import type { Cue } from '../../src/shared/samples.js'
 import type { Adapter } from '../../src/client/render/gpu/profile.js'
 import type { FrameHistory } from '../../src/client/frame-rate.js'
@@ -22,6 +22,8 @@ export interface Library {
 export interface Live {
   frame: Frame
   selected: string
+  observers: Observer[]
+  followingLeader: boolean
   ping: number
   group: Group
   feed?: Feed[]
@@ -80,6 +82,7 @@ export type FromView =
   | { type: 'tap'; key: string }
   | { type: 'touch'; drive: number; turn: number; fire: boolean }
   | { type: 'shortcut'; key: Shortcut }
+  | { type: 'observe'; id?: string }
   | { type: 'preview'; cue: Cue }
   | { type: 'library'; id: number; cue?: Cue; data?: string; name?: string }
   | { type: 'health' }

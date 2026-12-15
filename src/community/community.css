@@ -942,3 +942,251 @@ footer.wrap {
     gap: 12px;
   }
 }
+/* Feedback shares accounts and threads with the forums. */
+.report-actions,
+.report-system {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.report-actions {
+  margin-bottom: clamp(26px, 4vw, 44px);
+}
+.report-actions a {
+  gap: 18px;
+  padding: clamp(18px, 2.5vw, 30px);
+  line-height: 1.26;
+}
+.report-actions a:first-child {
+  background: linear-gradient(105deg, #3c36277a, transparent), #16282e;
+}
+.report-actions a:last-child {
+  background: linear-gradient(105deg, #2a465080, transparent), #16282e;
+}
+.report-actions a:hover {
+  border-color: var(--gold);
+}
+.report-actions strong {
+  font-size: clamp(20px, 2.5vw, 25px);
+}
+.report-actions small,
+.report-caption small {
+  margin-top: 4px;
+}
+.report-actions svg:first-child {
+  width: 32px;
+  height: 32px;
+  color: var(--gold);
+}
+.report-actions svg:last-child,
+.report-row > svg {
+  color: var(--muted);
+  margin-left: auto;
+}
+.report-actions a:last-child svg:first-child,
+.report-kind.bug {
+  color: #9fd7fa;
+}
+.report-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 145px 164px auto;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.report-search > * {
+  min-width: 0;
+}
+.report-row {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 100px minmax(0, 1fr) 110px 100px 20px;
+  grid-template-areas: 'kind subject status replies next';
+  padding: 19px clamp(16px, 2.5vw, 30px);
+  gap: 14px;
+  line-height: 1.32;
+}
+.report-row:hover {
+  background: #1a3339;
+}
+.report-row + .report-row {
+  border-top: 1px solid var(--line);
+}
+.report-caption {
+  grid-area: subject;
+  min-width: 0;
+}
+.report-caption strong {
+  font-size: 19px;
+}
+.report-kind,
+.report-count,
+.report-meta label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.report-kind {
+  grid-area: kind;
+  color: var(--gold);
+  font-weight: 600;
+}
+.report-count {
+  grid-area: replies;
+  color: var(--muted);
+  font-size: 15px;
+}
+.report-row > svg {
+  grid-area: next;
+}
+.report-state {
+  grid-area: status;
+  justify-self: start;
+  padding: 3px 11px;
+  font-weight: 600;
+  font-size: 15px;
+  border: 1px solid #647a80;
+  color: #d8e3e3;
+  border-radius: 100px;
+}
+.report-state:is([data-status='Resolved'], [data-status='Planned']) {
+  border-color: #467d70;
+  color: var(--mint);
+}
+.report-state:is([data-status='In progress'], [data-status='Reviewing']) {
+  border-color: #8e764d;
+  color: var(--gold);
+}
+.report-meta {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+.report-meta label {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.report-meta select {
+  width: auto;
+}
+.report-form small {
+  border-left: 2px solid #58727b;
+  padding-left: 14px;
+}
+@media (max-width: 740px) {
+  .report-actions {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .report-actions a {
+    padding: 15px;
+    gap: 12px;
+  }
+  .report-actions a svg:first-child {
+    width: 24px;
+    height: 24px;
+  }
+  .report-row {
+    grid-template-areas: 'kind status replies' 'subject subject subject';
+    grid-template-columns: auto auto 1fr;
+    gap: 10px;
+  }
+  .report-row > svg,
+  .report-search button span {
+    display: none;
+  }
+  .report-count {
+    justify-self: end;
+  }
+  .report-search {
+    grid-template-columns: 1fr 1fr 46px;
+  }
+  .report-search input {
+    grid-column: 1/3;
+  }
+  .report-search button {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .report-search select[name='status'] {
+    grid-column: 2/4;
+  }
+  .report-meta label {
+    margin-left: 0;
+  }
+}
+@media (max-width: 570px) {
+  .report-system {
+    grid-template-columns: 1fr;
+  }
+  .sections .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 16px;
+  }
+  .sections .wrap > a {
+    font-size: 15px;
+    min-height: 42px;
+  }
+  .sections .wrap .account {
+    margin-left: auto;
+    max-width: 40vw;
+  }
+  .report-row {
+    padding: 16px;
+  }
+  .report-caption small,
+  .report-caption time {
+    font-size: 14px;
+  }
+  .report-count {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .report-state {
+    padding: 2px 7px;
+    font-size: 14px;
+  }
+  .report-kind {
+    font-size: 15px;
+  }
+}
+@media (max-width: 420px) {
+  .sections .wrap {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 6px;
+  }
+  .sections .wrap > a,
+  .sections .wrap .account {
+    justify-content: center;
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sections .wrap .account span,
+  .sections .wrap:has(a[href='#admins']) .account span {
+    display: block;
+  }
+  .sections .wrap:has(a[href='#admins']) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0 3vw;
+  }
+  .sections .wrap:has(a[href='#admins']) .account {
+    max-width: 34vw;
+  }
+  .sections .wrap:has(a[href='#admins']) a {
+    font-size: 14px;
+  }
+}
+@media (max-width: 355px) {
+  .report-row {
+    grid-template-columns: auto 1fr;
+    grid-template-areas: 'kind status' 'subject subject' 'replies replies';
+  }
+  .report-count {
+    justify-self: start;
+  }
+}

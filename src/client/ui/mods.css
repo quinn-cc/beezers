@@ -299,19 +299,69 @@
   }
 }
 @media (max-width: 500px) {
-  .server-card .room-card {
-    flex-wrap: wrap;
-    padding: 0 0 10px;
-  }
-  .server-card .join-pair {
-    padding: 0 11px;
-    flex-direction: row;
-    width: 100%;
-  }
   .server-card .room-preview {
     flex-basis: 35%;
   }
   .room-settings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.server-card .join-pair {
+  flex-direction: column-reverse;
+  flex: none;
+  align-items: stretch;
+  gap: 7px;
+}
+.server-card .join-pair button {
+  font-size: 1rem;
+  padding: 8px 12px;
+}
+.get-beezers {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-decoration: none;
+  gap: 8px;
+  flex: none;
+}
+.get-beezers svg {
+  width: 18px;
+  height: 18px;
+}
+.mod-app-note {
+  background: #182e32;
+  border-radius: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+}
+.mod-app-note p {
+  flex: 1 1 270px;
+}
+.app-required {
+  overflow-wrap: anywhere;
+  border-top: 1px solid #cbb675;
+}
+.app-required:focus {
+  outline: none;
+}
+@media (max-width: 560px) {
+  .server-card .room-card {
+    flex-wrap: wrap;
+    padding: 0 0 10px;
+  }
+  .server-card .join-pair {
+    flex-direction: row;
+    padding: 0 11px;
+    width: 100%;
+  }
+  .server-card .join-pair button {
+    width: auto;
+    flex: 1 0 auto;
+  }
+  .app-required .mod-actions {
+    flex-wrap: wrap-reverse;
   }
 }

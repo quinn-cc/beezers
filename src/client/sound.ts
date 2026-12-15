@@ -174,6 +174,10 @@ export class Sound {
     if (this.ctx && this.out)
       this.out.gain.setTargetAtTime(this.enabled ? this.master : 0, this.ctx.currentTime, 0.015)
   }
+  headlight(on: boolean) {
+    // A short mechanical transient from the existing landing clip.
+    this.play('land', 0.74, 0, false, -1, on ? 1.95 : 1.55)
+  }
   private play(key: Cue, volume = 1, pan = 0, wait = true, space = -1, rate = 1, rays?: Arrival[]) {
     const ctx = this.ctx
     if (!ctx || !this.enabled || !this.master || !this.out || document.hidden || volume < 0.027) return
@@ -194,7 +198,7 @@ export class Sound {
     const when = ctx.currentTime
     // Suppress barely separated copies of a distant sound, e.g. a beam
     // reflecting several times, while leaving the driver's own cues intact.
-    const stamp = rate === 1 ? key : 'burn'
+    const stamp = rate === 1 || key === 'land' ? key : 'burn'
     if (volume < 0.7 && when - (this.last.get(stamp) ?? -1) < (rate === 1 ? 0.035 : 0.115)) return
     if (this.voices.size >= 36) {
       if (volume < 0.85) return

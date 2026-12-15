@@ -210,6 +210,7 @@ function banks(map: Layout, root: THREE.Group, garden: Planting, low: boolean) {
 
 export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUniform<number> = { value: 0 }) {
   const { map } = arena
+  const gothic = map.style.architecture === 'gothic'
   const region = map.style.biome
   const root = new THREE.Group()
   const tide = map.wetlands?.length ? new Tide(arena) : undefined
@@ -233,7 +234,7 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
         0.8 + rng() * 0.73,
         low ? 8 : 32,
         0.46 + rng() * 0.34,
-        region === 'blossom' ? '#ff99a1' : '#ffd73e',
+        gothic ? '#b48c9c' : region === 'blossom' ? '#ff99a1' : '#ffd73e',
       )
     }
   }
@@ -243,7 +244,15 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
         z = (rng() - 0.5) * map.size[1]
       if (Math.min(Math.abs(x), Math.abs(z)) < 9.8) continue
       if (map.wetlands && bedAt(map, x, z).water > 0.03) continue
-      garden.patch(x, 0, z, 0.78 + rng() * 1.2, 10, 0.18 + rng() * 0.295, j % 3 ? '#ffeeac' : '#ed9c6d')
+      garden.patch(
+        x,
+        0,
+        z,
+        0.78 + rng() * 1.2,
+        10,
+        0.18 + rng() * 0.295,
+        gothic ? '#b7adc7' : j % 3 ? '#ffeeac' : '#ed9c6d',
+      )
     }
   }
   for (let i = 0; i < 4; i++)

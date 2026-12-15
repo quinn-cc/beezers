@@ -47,6 +47,9 @@ export type MatchView = Pick<
   | 'to'
   | 'update'
   | 'watching'
+  | 'observers'
+  | 'observe'
+  | 'followingLeader'
   | 'viewer'
   | 'welcome'
 > & {

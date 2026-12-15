@@ -11,13 +11,13 @@ import {
   Send,
   Trash2,
 } from 'lucide-preact'
-import type { ForumFeed, TopicView } from '../shared/community.js'
+import { FeedbackTag } from './feedback.js'
+import { feedbackStatus, type ForumFeed, type TopicView } from '../shared/community.js'
 import { request } from '../client/ui/account.js'
 import { useCommunity } from './api.js'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 const stamp = (time: number) => <time dateTime={new Date(time).toISOString()}>{dateFormat.format(time)}</time>
-const path = (topic: string, page = 0) => '#forum/' + topic + '/' + page
 type Change = { topic: string; page?: number }
 function SignIn() {
   return (
@@ -32,12 +32,18 @@ export function Forum({
   topic,
   page,
   create,
+  feedback = false,
+  query = '',
 }: {
+  feedback?: boolean
+  query?: string
   user?: string
   topic: string
   page: number
   create: boolean
 }) {
+  const section = feedback ? '#feedback' : '#forum'
+  const path = (topic: string, page = 0) => section + '/' + topic + '/' + page + query
   const route = 'community/forum'
   const { data, run, busy, state, refresh, set } = useCommunity<TopicView | ForumFeed>(
     'forum?page=' + page + (topic ? '&topic=' + topic : ''),
@@ -45,7 +51,7 @@ export function Forum({
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [warning, warn] = useState('')
-  const write = (action: object) =>
+  const write = (action: { action: string; [name: string]: unknown }) =>
     void run(
       async () => {
         const result = await request<Change>(route, action)
@@ -60,7 +66,7 @@ export function Forum({
           return
         }
         if (result.view) set(result.view)
-        if (body) {
+        if (body && action.action === 'reply') {
           setBody('')
           requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight))
         }
@@ -124,9 +130,9 @@ export function Forum({
   return (
     <>
       {(create || topic) && (
-        <a class="line-link" href="#forum">
+        <a class="line-link" href={section + query}>
           <ArrowLeft />
-          All topics
+          {feedback ? 'All feedback' : 'All topics'}
         </a>
       )}
       <div class="title">
@@ -149,6 +155,35 @@ export function Forum({
           </button>
         )}
       </div>
+      {details?.kind && (
+        <div class="row report-meta">
+          <FeedbackTag topic={details} />
+          {details.platform && (
+            <span>
+              {details.platform}
+              {details.version && ' · ' + details.version}
+            </span>
+          )}
+          {main?.moderator && (
+            <label>
+              Set status
+              <select
+                value={details.status || 'Open'}
+                disabled={busy}
+                onChange={(e) => {
+                  const status = e.currentTarget.value
+                  e.currentTarget.value = details.status!
+                  write({ action: 'status', topic, status })
+                }}
+              >
+                {feedbackStatus.map((status) => (
+                  <option key={status}>{status}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
       {state}
       {create ? (
         editor

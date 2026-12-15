@@ -8,12 +8,22 @@ export const nightViews = [
   'moon',
   'pass',
   'tunnel',
+  'tunnel-narrow',
+  'tunnel-tiny',
   'mouth',
   'bend',
   'lamps',
   'turn',
   'roof',
   'exitLane',
+] as const
+export const abbeyViews = ['abbey', 'nave', 'rose', 'crypt', 'abbey-vista', 'galleries'] as const
+export const crossingViews = [
+  'cross-meadow',
+  'cross-gate',
+  'cross-deck',
+  'cross-vista',
+  'cross-base',
 ] as const
 export const wetViews = ['ford', 'basin', 'river', 'ripples', 'mud', 'viaduct'] as const
 
@@ -26,13 +36,39 @@ export function terrainView(scene: string, frame: Frame, t = 0) {
   }
   frame.stage = 'play'
   frame.pickups.length = 0
+  if (abbeyViews.some((s) => s === scene)) {
+    put(driver, -14, 150, Math.PI - 0.19, 0, 0.072)
+    put(other, 20, 176, -0.4)
+    put(third, -8, 172, -0.2)
+    put(far, 42, 250, 1.62)
+    if (scene === 'nave') put(driver, 0, 94, 0.26, 0, 0.08)
+    if (scene === 'rose') put(driver, 75, 78, 0.24, 0, 0.29)
+    if (scene === 'crypt') put(driver, 219, 138, 0.014)
+    if (scene === 'abbey-vista') put(driver, -183, 290, 0.51, 119, -0.41)
+    if (scene === 'galleries') put(driver, 118, 188, -0.34, 20, -0.11)
+    return
+  }
+  if (crossingViews.some((s) => s === scene)) {
+    put(driver, -47, 16, 1.42, 0, 0.084)
+    put(other, 11, 48, -0.4)
+    put(third, -26, 14, 1.23)
+    put(far, 37, 49, 1.62)
+    if (scene === 'cross-gate') put(driver, 267, 282, 2.19)
+    if (scene === 'cross-deck') put(driver, 51, 51, -Math.PI / 4, 28, 0.025)
+    if (scene === 'cross-vista') put(driver, -209, 368, 0.56, 188, -0.45)
+    if (scene === 'cross-base') put(driver, 0, 164, Math.PI - 0.04, 0, 0.1)
+    return
+  }
   if (nightViews.some((s) => s === scene)) {
     put(driver, 0, 158, 0)
     put(other, 40, 135, -0.55)
     put(third, -12, 145, 1.15)
     put(far, 35, 37, -1.7)
     if (scene === 'pass') put(driver, -43, 179, 0.26, 52, -0.495)
-    if (scene === 'tunnel') put(driver, 0, 111, 0.024)
+    if (scene.startsWith('tunnel')) {
+      put(driver, 0, 111, 0.024)
+      driver.flag = scene.split('-')[1] ?? ''
+    }
     if (scene === 'mouth') put(driver, 0, 137, 0.021)
     if (scene === 'bend') put(driver, -2, 73, 1.44)
     if (scene === 'turn') put(driver, -2, 81, 0.62)

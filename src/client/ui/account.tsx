@@ -1,4 +1,4 @@
-import { practiceSite, phoneApp } from '../transport.js'
+import { practiceSite, phoneApp, desktopApp as nativeMenu } from '../transport.js'
 import { createContext, type ComponentChildren } from 'preact'
 import { useContext, useEffect, useState, useCallback, useRef } from 'preact/hooks'
 import { ArrowLeft, BadgeCheck, Mail, LogOut, UserPlus, KeyRound, UsersRound } from 'lucide-preact'
@@ -12,7 +12,7 @@ import {
   type PlayerAccount,
 } from '../../shared/community.js'
 import './account.css'
-export const nativeMenu = () => !!document.querySelector('meta[name="game-server"]')
+export { nativeMenu }
 export async function request<T>(action: string, body?: unknown): Promise<T> {
   const response = await fetch('/api/' + action, {
     method: body === undefined ? 'GET' : 'POST',

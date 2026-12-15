@@ -1,3 +1,4 @@
+import { byScore, pilotScore } from '../../shared/pilots.js'
 import { keyName, type Action } from '../bindings.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import {
@@ -43,12 +44,12 @@ function Scores({ s }: { s: Session }) {
     innerHeight,
     prefs,
     s.watching,
-    s.frame.pilots.length,
+    s.frame.pilots.length + (s.observers.length ? s.observers.length + 1 : 0),
     !!s.timings,
   )
   return (
     <div class="live-scores" style={{ '--board-font': font + 'px', '--board-top': top + 'px' }}>
-      {!compact && <Roster s={s} slots={slots} />}
+      {(!compact || s.watching) && <Roster s={s} slots={slots} />}
       <Teams s={s} />
     </div>
   )
@@ -60,14 +61,13 @@ function Roster({ s, slots }: Props & { slots: number }) {
     viewer: p,
     arena: { catalog: c },
   } = s
-  const stats = (v: Pilot) => v.kills - v.losses - v.teamKills
-  const rows = f.pilots
-    .slice()
-    .sort((a, b) => stats(b) - stats(a) || b.kills - a.kills || a.name.localeCompare(b.name))
-  if (p && !rows.slice(0, slots).some((v) => v.id === p.id)) {
-    const replacement = rows.find((v) => v.id === p.id)
-    if (replacement) rows[slots - 1] = replacement
-  }
+  const rows = f.pilots.slice().sort(byScore)
+  const observers = s.observers
+  const capacity = s.watching
+    ? rows.length
+    : Math.max(1, slots - (observers.length ? observers.length + 1 : 0))
+  const visible = rows.slice(0, capacity)
+  if (p && !s.watching && !visible.includes(p)) visible[capacity - 1] = p
   return (
     <section class="field-roster" aria-label="Live scoreboard">
       <div class="roster-line heading">
@@ -77,15 +77,13 @@ function Roster({ s, slots }: Props & { slots: number }) {
         <span aria-label="Account status" />
         <span>Callsign</span>
       </div>
-      {rows.slice(0, slots).map((v) => {
+      {visible.map((v) => {
         const same = v.id === p?.id
-        return (
-          <div
-            key={v.id}
-            class={'roster-line' + (same ? ' mine' : '') + (!v.hp ? ' out' : '')}
-            style={{ color: paletteFor(c, v.team).hud }}
-          >
-            <b>{stats(v)}</b>
+        const style = { color: paletteFor(c, v.team).hud }
+        const line = 'roster-line' + (same ? ' mine' : '') + (!v.hp ? ' out' : '')
+        const cells = (
+          <>
+            <b>{pilotScore(v)}</b>
             <span>
               {v.kills}/{v.losses}
               {v.teamKills > 0 ? ' [' + v.teamKills + ']' : ''}
@@ -98,10 +96,40 @@ function Roster({ s, slots }: Props & { slots: number }) {
               <span>{v.name}</span>
               {held(s, v) && <em>/{held(s, v)}</em>}
             </span>
+          </>
+        )
+        return s.watching ? (
+          <button
+            key={v.id}
+            class={line}
+            style={style}
+            aria-label={'Observe ' + v.name}
+            aria-pressed={same}
+            title={'Observe ' + v.name + ' from their cockpit'}
+            onClick={() => s.observe(v.id)}
+          >
+            {cells}
+          </button>
+        ) : (
+          <div key={v.id} class={line} style={style}>
+            {cells}
           </div>
         )
       })}
-      {slots < rows.length && <div class="roster-more">+{rows.length - slots} more</div>}
+      {visible.length < rows.length && <div class="roster-more">+{rows.length - visible.length} more</div>}
+      {!!observers.length && (
+        <section class="observer-list" aria-label="Observers">
+          {observers.map((o, i) => (
+            <div class="roster-line observer-line" key={o.id}>
+              <span>{i === 0 ? 'Observers' : ''}</span>
+              <PilotMark badge={o.badge} />
+              <span class="callsign">
+                <span>{o.name}</span>
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
     </section>
   )
 }
@@ -269,7 +297,7 @@ function Tools({ s }: Props) {
       <div class="hud-title">
         <span class="field-name" style={{ color: p ? paletteFor(c, p.team).hud : '#ffffff' }}>
           <span>{p?.name ?? 'Observer'}</span>
-          {p && <b>{p.kills - p.losses - p.teamKills}</b>}
+          {p && <b>{pilotScore(p)}</b>}
         </span>
         <span
           class="flag-status"
@@ -354,7 +382,7 @@ function Console({ s, retained }: Props & { retained: boolean }) {
   } = s
   const key = (a: Action) => keyName(s.engine.prefs.bindings, a)
   const composing = s.panel === 'chat'
-  const group = composing && s.group !== 'all' && !s.chatStart ? 'chat' : s.group
+  const group = s.group
   const touch = wantsTouch(s.engine.prefs)
   const docked = !panelLayout(innerWidth, innerHeight, s.engine.prefs, s.watching).compact
   const entries = s.feed.filter(
@@ -388,7 +416,8 @@ function Console({ s, retained }: Props & { retained: boolean }) {
   const nearby = p && nearestFlag(p, s.frame, s.arena)
   const hint = () => {
     if (!p) return 'Waiting for players'
-    if (s.watching) return 'Spectator   /   ' + key('previous') + ' and ' + key('next') + ' change driver'
+    if (s.watching)
+      return 'Observer   /   Click a player or use ' + key('previous') + ' and ' + key('next') + ' to switch'
     if (!p.hp)
       return p.queued
         ? 'Restart queued'
@@ -430,7 +459,12 @@ function Console({ s, retained }: Props & { retained: boolean }) {
       : modeInfo[r.mode].name + '   /   ' + goalLabel(r)
   }
   return (
-    <section class="field-log" aria-label="Console" aria-hidden={retained || undefined} inert={retained}>
+    <section
+      class={'field-log' + (composing ? ' composing' : '')}
+      aria-label="Console"
+      aria-hidden={retained || undefined}
+      inert={retained}
+    >
       <div class="console-tabs">
         {sections.map(([g, label]) => (
           <button
@@ -512,14 +546,22 @@ function Intro({ s }: Props) {
     )
   return null
 }
-function Spectate({ s }: Props) {
+function ObserverControls({ s }: Props) {
   return (
     <div class="spectate">
       <button onClick={() => s.shortcut('previous')} aria-label="Previous driver">
         <ChevronLeft />
       </button>
       <div>
-        <span>Spectating</span>
+        <button
+          class="leader-switch"
+          aria-pressed={s.followingLeader}
+          aria-label="Follow leader"
+          title="Automatically follow the highest score"
+          onClick={() => s.observe()}
+        >
+          {s.followingLeader ? 'Following leader' : 'Follow leader'}
+        </button>
         <b>
           {s.review
             ? 'Replay · ' + s.review.name + ' · ' + s.review.status
@@ -599,7 +641,7 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
             )}
           </>
         )}
-        {watch && <Spectate s={s} />}
+        {watch && <ObserverControls s={s} />}
       </main>
       <MatchPanels {...props} />
     </>

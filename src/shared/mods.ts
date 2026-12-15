@@ -16,6 +16,7 @@ import { validateDefinitions } from './validate.js'
 
 // Mods are limited to the same declarative building blocks used by the base game.
 // Neither scripts nor external assets are part of the download protocol.
+export const modsRequireApp = 'Download Beezers to join worlds that require mods.'
 export const MAX_MOD_BYTES = 512 * 1024
 export const MAX_ROOM_MODS = 6
 export const MAX_BANK_MODS = 64

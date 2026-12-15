@@ -7,7 +7,7 @@ import { loadCatalog } from '../src/server/catalog.js'
 import { Match } from '../src/server/match.js'
 import { launchBrowser } from './chromium.js'
 import type { Sample } from './graphics/view.js'
-import { wetViews, nightViews, terrainView } from './graphics/terrain.js'
+import { wetViews, nightViews, abbeyViews, crossingViews, terrainView } from './graphics/terrain.js'
 import { initialMotion } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 import type { Prefs } from '../src/client/profile.js'
@@ -81,29 +81,35 @@ try {
   for (const scene of scenes) {
     const tidal = wetViews.some((s) => s === scene)
     const dark = nightViews.some((s) => s === scene)
-    const map = dark
-      ? 'midnight'
-      : tidal
-        ? 'estuary'
-        : scene.startsWith('scar')
-          ? 'scarwall'
-          : scene === 'frost' || scene === 'snowflags' || scene === 'ice' || scene === 'snowtracks'
-            ? 'frostfall'
-            : scene === 'petal' || scene === 'patio'
-              ? 'petal'
-              : scene === 'dune' ||
-                  scene === 'sandtracks' ||
-                  scene.startsWith('rays') ||
-                  scene.startsWith('arch')
-                ? 'red-rock'
-                : 'windward'
+    const abbey = abbeyViews.some((s) => s === scene)
+    const crossing = crossingViews.some((s) => s === scene)
+    const map = abbey
+      ? 'ashfall'
+      : crossing
+        ? 'highcross'
+        : dark
+          ? 'midnight'
+          : tidal
+            ? 'estuary'
+            : scene.startsWith('scar')
+              ? 'scarwall'
+              : scene === 'frost' || scene === 'snowflags' || scene === 'ice' || scene === 'snowtracks'
+                ? 'frostfall'
+                : scene === 'petal' || scene === 'patio'
+                  ? 'petal'
+                  : scene === 'dune' ||
+                      scene === 'sandtracks' ||
+                      scene.startsWith('rays') ||
+                      scene.startsWith('arch')
+                    ? 'red-rock'
+                    : 'windward'
     const g = new Match(
       catalog,
       { ...catalog.defaults, map, teams: lineupFor(catalog, catalog.maps[map]), fill: 0, capacity: 24 },
       253,
     )
     const me = g.add('me', 'Test', 'kites', 'comet')
-    const rival = g.add('rival', 'Rival', 'rays', 'osprey')
+    const rival = g.add('rival', 'Rival', g.rules.teams[1], 'osprey')
     const pal = g.add('friend', 'Friend', 'kites', 'badger')
     const far = g.add('other', 'Rook', 'finches', 'bubble')
     const [, base] = g.map.bases[0]
@@ -112,7 +118,7 @@ try {
     Object.assign(pal, initialMotion(pos(6.8, base - 16), -0.46))
     Object.assign(far, initialMotion(pos(9.8, base - 46), 0.67))
     for (const p of g.frame.pilots) p.protected = 0
-    if (tidal || dark) terrainView(scene, g.frame)
+    if (tidal || dark || abbey || crossing) terrainView(scene, g.frame)
     else if (scene.startsWith('plate-') || scene === 'teamcolors') {
       g.frame.pilots = scene === 'teamcolors' ? [me] : [me, rival]
       g.frame.stage = 'play'

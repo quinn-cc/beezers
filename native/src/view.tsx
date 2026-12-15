@@ -81,6 +81,8 @@ function live(data: Live) {
   return {
     frame: data.frame,
     viewer: me,
+    observers: data.observers,
+    followingLeader: data.followingLeader,
     ping: data.ping,
     delayed: data.delayed,
     lastKnockout: data.lastKnockout,
@@ -146,6 +148,7 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
     welcome,
     practice,
     watching: welcome.watch,
+    observe: (id) => tell({ type: 'observe', id }),
     left: leave,
     change: () => {},
     menuCommands: false,
@@ -352,6 +355,7 @@ window.onNativePacket = (msg) => {
         if (data.feed) session.feed = data.feed
         if (data.chat) session.chat = data.chat
         session.change()
+        if (session.watching) scheduleLayout()
         scheduleLayout()
       }
       break

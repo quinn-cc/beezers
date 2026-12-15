@@ -9,7 +9,7 @@ import { Match } from '../src/server/match.js'
 import { defaultPrefs } from '../src/client/profile.js'
 import { lineupFor } from '../src/shared/layout.js'
 import { randomSeed } from '../src/shared/geometry.js'
-import { terrainView, wetViews, nightViews } from '../scripts/graphics/terrain.js'
+import { terrainView, wetViews, nightViews, abbeyViews, crossingViews } from '../scripts/graphics/terrain.js'
 
 const env = process.env
 const width = Number(env.WIDTH ?? 1366),
@@ -24,7 +24,7 @@ const game = new Match(
   253,
 )
 const me = game.add('me', 'Test', 'kites', 'comet')
-game.add('rival', 'Rival', 'rays', 'osprey')
+game.add('rival', 'Rival', game.rules.teams[1], 'osprey')
 game.add('friend', 'Friend', 'kites', 'badger')
 game.add('other', 'Rook', 'finches', 'bubble')
 const prefs = defaultPrefs(catalog)
@@ -49,7 +49,15 @@ console.log('Vulkan', JSON.stringify(info))
 try {
   if (env.RAYS === '1') assert.ok(info.rayQuery)
   const blank = { width: 1, height: 1, pixels: new Uint8Array(4), serial: 1 }
-  const scenes = env.SCENES?.split(',') ?? (map === 'midnight' ? nightViews : wetViews)
+  const scenes =
+    env.SCENES?.split(',') ??
+    (map === 'midnight'
+      ? nightViews
+      : map === 'ashfall'
+        ? abbeyViews
+        : map === 'highcross'
+          ? crossingViews
+          : wetViews)
   const costs: number[] = []
   for (const name of scenes) {
     Math.random = randomSeed(1937)

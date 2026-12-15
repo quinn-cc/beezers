@@ -7,7 +7,7 @@ import { preparePlume } from '../../src/client/render/gpu/plume.js'
 import { verifyParts } from './parts.js'
 import { rayProof } from './proof.js'
 import * as THREE from 'three'
-import { wetViews, nightViews, terrainView } from './terrain.js'
+import { wetViews, nightViews, abbeyViews, crossingViews, terrainView } from './terrain.js'
 import { Field } from '../../src/client/render/arena.js'
 import { Garage } from '../../src/client/render/garage.js'
 import { readPrefs, type Prefs } from '../../src/client/profile.js'
@@ -90,7 +90,7 @@ async function sample({ scene, frame, map, settings, frames, clip, passes, measu
     draw(0.09)
     await tick()
   }
-  if (field && [...wetViews, ...nightViews].some((s) => s === scene)) {
+  if (field && [...wetViews, ...nightViews, ...abbeyViews, ...crossingViews].some((s) => s === scene)) {
     for (let i = -30; i <= 0; i++) {
       terrainView(scene, frame, i / 60)
       field.advance(frame, me, prefs, 1 / 60, renderPlan(device(renderer), prefs), innerHeight)

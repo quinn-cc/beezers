@@ -1,4 +1,5 @@
 import type { Sky } from './sky.js'
+import { Tracery } from './tracery.js'
 import { TunnelSigns } from './tunnel-signs.js'
 import { Openings } from './openings.js'
 import { hardware } from './gpu/finishes.js'
@@ -63,6 +64,7 @@ export class Masonry {
   readonly trim = new Batch()
   private walls = new TileBatch()
   private ivy = new Vines()
+  private tracery?: Tracery
   private rng = randomSeed(2268)
   private green: boolean
   private decks = new TileBatch()
@@ -71,13 +73,22 @@ export class Masonry {
   private signs = new TunnelSigns()
   private colors
   constructor(private map: Layout) {
-    this.green = map.style.biome === 'coast' || map.style.biome === 'blossom'
-    this.colors = {
-      limestone: new THREE.Color(map.style.tile).lerp(new THREE.Color('#fff5e5'), 0.43),
-      moulding: new THREE.Color(map.style.tile).lerp(new THREE.Color('#e5cf9f'), 0.54),
-      footing: new THREE.Color(map.style.lane).lerp(new THREE.Color('#99825f'), 0.46),
-      upper: new THREE.Color(map.style.trim).lerp(new THREE.Color('#685a46'), 0.56),
-    }
+    const gothic = map.style.architecture === 'gothic'
+    if (gothic) this.tracery = new Tracery(this.trim)
+    this.green = !gothic && (map.style.biome === 'coast' || map.style.biome === 'blossom')
+    this.colors = gothic
+      ? {
+          limestone: new THREE.Color(map.style.tile),
+          moulding: new THREE.Color('#a89e94'),
+          footing: new THREE.Color('#555361'),
+          upper: new THREE.Color(map.style.trim),
+        }
+      : {
+          limestone: new THREE.Color(map.style.tile).lerp(new THREE.Color('#fff5e5'), 0.43),
+          moulding: new THREE.Color(map.style.tile).lerp(new THREE.Color('#e5cf9f'), 0.54),
+          footing: new THREE.Color(map.style.lane).lerp(new THREE.Color('#99825f'), 0.46),
+          upper: new THREE.Color(map.style.trim).lerp(new THREE.Color('#685a46'), 0.56),
+        }
   }
 
   private ramp(base: THREE.Matrix4, b: Block) {
@@ -125,6 +136,26 @@ export class Masonry {
       h = b.height
     const base = transform([b.at[0], b.floor, b.at[1]], [1, 1, 1], [0, -b.yaw * DEG, 0])
     if (b.kind === 'ramp') return this.ramp(base, b)
+    if (b.finish === 'slate') {
+      // Each course has its own matching solid footprint. Neither shots nor
+      // vehicles see a solid box around the tapered part of the steeple.
+      const band = Math.min(h / 5, 0.22)
+      this.walls.cuboid(base, [0, (h - band) / 2, 0], [w, h - band, d], '#323e52', 5.4)
+      this.decks.cuboid(base, [0, h - band * 0.5, 0], [w + 0.22, band, d + 0.22], '#697184', 5.1)
+      this.trim.add(
+        box(),
+        '#bd8859',
+        base.clone().multiply(transform([0, h - band * 1.4, 0], [w + 0.12, band * 0.63, d + 0.12])),
+      )
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1])
+          this.trim.add(
+            box(),
+            '#65747b',
+            base.clone().multiply(transform([sx * w * 0.5, h * 0.5, sz * d * 0.5], [0.19, h, 0.19])),
+          )
+      return
+    }
     if (b.finish === 'crystal') {
       const wide = w >= d,
         span = Math.max(w, d),
@@ -183,6 +214,33 @@ export class Masonry {
     const roof = Math.min(h * 0.08, 0.32)
     this.walls.cuboid(base, [0, (h - roof) / 2, 0], [w, h - roof, d], facing, rock ? 16 : 8.15)
     this.decks.cuboid(base, [0, h - roof / 2, 0], [w + 0.1, roof, d + 0.1], limestone, 9.3)
+    if (this.map.style.architecture === 'viaduct' && b.kind === 'bridge') {
+      // Set-in strips mark the two long edges of a high crossing.
+      const wide = w > d
+      const span = wide ? w : d
+      if (span > Math.min(w, d) * 1.7)
+        for (const s of [-1, 1]) {
+          const edge = wide ? d * 0.5 : w * 0.5
+          for (const [offset, strip, color] of [
+            [0.54, 0.34, this.map.style.trim],
+            [0.91, 0.13, this.map.style.paint],
+          ] as const) {
+            const coord = s * (edge - offset)
+            this.trim.add(
+              box(),
+              color,
+              base
+                .clone()
+                .multiply(
+                  transform(
+                    [wide ? 0 : coord, h + 0.008, wide ? coord : 0],
+                    wide ? [span, 0.016, strip] : [strip, 0.016, span],
+                  ),
+                ),
+            )
+          }
+        }
+    }
     if (h < 1.4) return
     for (let side = 0; side < 4; side++) {
       const length = side % 2 ? d : w,
@@ -211,6 +269,34 @@ export class Masonry {
       part(cap, 0, foot + 0.054, length + 0.31, 0.142, 0.17)
       part(upper, 0, h - roof - 0.06, length + 0.14, 0.123, 0.074)
       part(cap, 0, h - roof - 0.26, length + 0.32, 0.265, 0.17)
+      if (b.kind === 'bridge' && this.map.style.architecture && length >= 6 && h > 2) {
+        // Stone and bronze diagonals are shallow relief within the deck
+        // height. They never hang into a driveable space.
+        const n = Math.max(2, Math.ceil(length / 6.5) * 2)
+        const run = length / n,
+          rise = h - foot - roof - 0.64,
+          mid = foot + rise * 0.5 + 0.14
+        const paint = this.tracery ? '#a68b67' : this.map.style.trim
+        part(upper, 0, mid, length, rise, 0.043)
+        for (let i = 0; i < n; i++) {
+          const x = (i + 0.5) * run - length * 0.5
+          this.trim.add(
+            box(),
+            paint,
+            mount
+              .clone()
+              .multiply(
+                transform(
+                  [x, mid, depth + 0.084],
+                  [Math.hypot(run, rise), 0.143, 0.11],
+                  [0, 0, (i % 2 ? -1 : 1) * Math.atan2(rise, run)],
+                ),
+              ),
+          )
+          if (i % 2 === 0) part(cap, x - run * 0.5, mid, 0.33, rise + 0.05, 0.18)
+        }
+        continue
+      }
       if (length < 3.9 || h < 3) continue
       if (rock) {
         for (let j = 0; j < 3; j++) part(footing, 0, (0.22 + j * 0.265) * h, length + 0.014, 0.173, 0.013)
@@ -237,7 +323,38 @@ export class Masonry {
         part(footing, px, foot * 0.5, width + 0.21, foot + 0.1, 0.306)
         part(moulding, px, foot + 0.094, width + 0.25, 0.23, 0.335)
         part(moulding, px, sill - 0.104, width + 0.23, 0.335, 0.305)
+        if (this.tracery && tower && h > 12) {
+          part(footing, px, sill * 0.5, width * 0.5, sill - 0.48, 0.32)
+          part('#b3986c', px, sill * 0.56, width * 1.12, 0.25, 0.355)
+        }
         if (j === columns) continue
+        if (this.tracery && tower && h > 7) {
+          const middle = j === (columns - 1) / 2
+          const x0 = x + bay * 0.5
+          const doorWidth = Math.min(bay * 0.63, h * 0.165, 3.64)
+          let bottom = Math.min(foot + 1.31, h * 0.23)
+          if (middle && doorWidth > 1.7) {
+            this.openings.place(mount, [x0, 0.713 * doorWidth + 0.043, depth + 0.195], doorWidth, true)
+            bottom = doorWidth * 1.45 + 1.16
+          }
+          // The embroidered banner is centered in the middle bay.
+          const room =
+            (middle ? h * 0.858 - Math.min(bay * 0.79, h * 0.402, 6.18) * 1.5 : sill) - bottom - 1.35
+          if (room > 3.4) {
+            const pane = Math.min(bay * 0.59, room * 0.49, 5.2)
+            const n = Math.min(3, Math.max(1, Math.floor(room / (pane * 2.48))))
+            const height = Math.min(pane * 2.59, room / n - (n > 1 ? 0.96 : 0))
+            for (let k = 0; k < n; k++) {
+              const y = bottom + (room / n) * (k + 0.5) - height * 0.5
+              const phase = (k + 3 * j + side + Math.round(Math.abs(b.at[0]))) % 7
+              const lit = phase === 1 ? 0.17 : phase === 4 ? 0.46 : 1.28
+              if ((height < pane * 1.55 || (k === n - 1 && n > 1 && j % 2 === 0)) && height > pane * 0.98)
+                this.tracery.rose(mount, x0, y + height * 0.5, depth, pane * 0.54, lit)
+              else this.tracery.place(mount, x0, y, depth, pane, height, lit)
+            }
+          }
+          continue
+        }
         if (glass && h > 4.6) {
           const width = Math.min(bay * 0.65, h * 0.33, 3.34)
           this.openings.place(mount, [x + bay * 0.5, h * 0.502, depth + 0.016], width)
@@ -304,6 +421,7 @@ export class Masonry {
       glass.receiveShadow = true
       root.add(glass)
     }
+    this.tracery?.add(root)
     this.openings.add(root, sky, low)
   }
 }

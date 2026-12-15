@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   Download,
   Heart,
+  MessageSquarePlus,
   ChevronRight,
   ChevronsRight,
   Flag,
@@ -112,6 +113,17 @@ function Connection() {
           <a class="quiet community-link" href="/community/" aria-label="Community" title="Groups and forums">
             <UsersRound size={18} />
             <span>Community</span>
+          </a>
+        )}
+        {account?.enabled && account.secure && !nativeMenu() && !phoneApp() && (
+          <a
+            class="quiet community-link feedback-link"
+            href="/community/#feedback"
+            aria-label="Feedback"
+            title="Suggest a feature or report a bug"
+          >
+            <MessageSquarePlus size={18} />
+            <span>Feedback</span>
           </a>
         )}
         {!phoneApp() &&

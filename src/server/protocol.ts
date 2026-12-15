@@ -47,6 +47,7 @@ export const packetSchema: z.ZodType<ClientPacket> = z.discriminatedUnion('op', 
     to: id.optional(),
   }),
   z.strictObject({ op: z.literal('refill') }),
+  z.strictObject({ op: z.literal('headlights'), mode: z.enum(['auto', 'on', 'off']) }),
   z.strictObject({
     op: z.literal('input'),
     seq: z.int().min(1).max(2147483647),

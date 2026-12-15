@@ -452,3 +452,77 @@ test('a site without Stripe keys never opens a checkout and rejects native reque
   assert.equal((await call('community/support', { op: 'checkout', amount: 10 })).status, 503)
   assert.equal((await call('community/support', undefined, '', { 'X-Beezers-Native': '1' })).status, 403)
 })
+test('feedback distinguishes public bug reports and feature requests and reserves status changes for site admins', async (t) => {
+  const { host, base, call, register } = await fixture(':memory:', {
+    name: 'Robin',
+    email: 'robin@beezers.test',
+  })
+  t.after(() => host.close())
+  for (const [path, page] of [
+    ['feedback', 'feedback'],
+    ['bugs', 'feedback/bug'],
+    ['suggest', 'feedback/feature'],
+  ]) {
+    const r = await fetch(base + '/' + path, { redirect: 'manual' })
+    assert.equal(r.headers.get('location'), '/community/#' + page)
+  }
+  const admin = await register('Robin')
+  const pilot = await register('Wren')
+  const write = (body: object, cookie = pilot) => call('community/forum', body, cookie)
+  const report = {
+    action: 'new',
+    title: 'Treads flicker at 100% zoom',
+    body: 'Look down while turning <left>.',
+    feedback: { kind: 'bug', platform: 'Linux', version: '2.4.1' },
+  }
+  assert.equal((await write(report, '')).status, 401)
+  for (const feedback of [
+    { kind: 'bug' },
+    { ...report.feedback, status: 'Closed' },
+    { kind: 'test' },
+    { kind: 'feature', version: '5' },
+    { ...report.feedback, platform: 'Unknown' },
+  ]) {
+    assert.equal((await write({ ...report, feedback })).status, 400)
+  }
+  const ticket = (await write(report)).data.topic
+  const idea = (
+    await write({
+      action: 'new',
+      title: 'Share team routes',
+      body: 'Draw on the map',
+      feedback: { kind: 'feature' },
+    })
+  ).data.topic
+  const regular = (await write({ action: 'new', title: 'Normal topic', body: 'Message' })).data.topic
+  assert.deepEqual(
+    (await call('community/forum')).data.topics.map((t: { id: string }) => t.id),
+    [regular],
+  )
+  const publicList = (await call('community/feedback')).data
+  assert.equal(publicList.topics.length, 2)
+  assert.equal(publicList.topics[0].id, idea)
+  assert.equal(publicList.topics[1].status, 'Open')
+  assert.equal(publicList.topics[1].platform, 'Linux')
+  assert.doesNotMatch(JSON.stringify(publicList), /beezers.test|private|password/)
+  assert.equal((await call('community/feedback?kind=bug&q=100%25%20ZOOM')).data.topics[0].id, ticket)
+  assert.equal((await call('community/feedback?q=%25')).data.topics.length, 1)
+  assert.equal((await call('community/feedback?kind=feature&q=treads')).data.topics.length, 0)
+  assert.equal((await call('community/feedback?status=fake')).status, 400)
+  assert.equal((await call('community/feedback?q=' + 'a'.repeat(91))).status, 400)
+  assert.equal((await call('community/feedback?page=1')).data.topics.length, 0)
+  const status = { action: 'status', topic: ticket, status: 'In progress' }
+  assert.equal((await write(status)).status, 403)
+  assert.equal((await write({ ...status, topic: regular }, admin)).status, 404)
+  assert.equal((await write({ ...status, status: 'Invalid' }, admin)).status, 400)
+  assert.equal((await write(status, admin)).status, 200)
+  assert.equal((await write({ action: 'reply', topic: ticket, body: 'Same here.' })).status, 200)
+  const thread = (await call('community/forum?topic=' + ticket)).data
+  assert.equal(thread.topic.status, 'In progress')
+  assert.equal(thread.topic.version, '2.4.1')
+  assert.equal(thread.topic.replies, 1)
+  assert.equal(thread.posts[0].body, report.body)
+  assert.equal(thread.posts[1].body, 'Same here.')
+  assert.equal((await call('community/feedback?status=Open')).data.topics.length, 1)
+  assert.equal((await call('community/feedback?status=In%20progress')).data.topics[0].id, ticket)
+})

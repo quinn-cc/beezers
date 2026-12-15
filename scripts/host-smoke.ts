@@ -13,7 +13,10 @@ import type { Catalog } from '../src/shared/content.js'
 const origin = new URL(process.argv[2]).origin
 assert.ok(origin.startsWith('https://'))
 const get = async (path: string) => {
-  const r = await fetch(origin + path, { signal: AbortSignal.timeout(10_000) })
+  const r = await fetch(origin + path, {
+    headers: path.startsWith('/api/mods/') ? { 'X-Beezers-Client': 'desktop' } : undefined,
+    signal: AbortSignal.timeout(10_000),
+  })
   assert.ok(r.ok, path + ' returned ' + r.status)
   return r
 }

@@ -1,7 +1,7 @@
 import { roomVisibility, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ArrowRight, Check, Crown, Eye, LogOut, Play, Send, UserMinus, UsersRound } from 'lucide-preact'
-import { roomCatalog } from '../../shared/teams.js'
+import { roomCatalog, teamFull } from '../../shared/teams.js'
 import {
   modeInfo,
   paletteFor,
@@ -66,6 +66,7 @@ function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
             const team = c.teams[id]
             const paint = paletteFor(c, id)
             const members = players.filter((p) => p.team === id)
+            const taken = teamFull(rules, players, id)
             return (
               <button
                 type="button"
@@ -75,7 +76,7 @@ function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
                 style={{ '--paint': paint.body, '--ink': paint.hud }}
                 aria-label={'Join ' + team.name}
                 aria-describedby={'lineup-' + id}
-                disabled={!!pending || full}
+                disabled={!!pending || full || taken}
                 onClick={() => {
                   if (pending) return
                   select(id)
@@ -85,8 +86,8 @@ function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
                 <span class="choice-title">
                   <Emblem catalog={c} team={team} />
                   <b>{team.name}</b>
-                  <small>{members.length}</small>
-                  <ArrowRight />
+                  <small>{taken ? 'Full' : members.length}</small>
+                  {!taken && <ArrowRight />}
                 </span>
                 <span class="choice-players" id={'lineup-' + id}>
                   {members.length ? (
@@ -167,7 +168,7 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
                       {p.id === s.id && <small> (you)</small>}
                     </strong>
                     <p class="small">
-                      {p.watch ? 'Spectator' : c.teams[p.team].name + ' · ' + c.models[p.model].name}
+                      {p.watch ? 'Observer' : c.teams[p.team].name + ' · ' + c.models[p.model].name}
                     </p>
                   </div>
                   {!p.watch &&

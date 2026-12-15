@@ -91,6 +91,7 @@ export class RoomConsole {
   refreshMenu(c: Client) {
     const pilot = this.room.match.player(c.id)
     if (pilot) pilot.badge = this.badge(c)
+    else if (c.watch) this.room.publishObservers()
     this.room.waiting?.update()
     c.send({ op: 'commands', ...this.index(c) })
   }

@@ -188,6 +188,7 @@ export const appearanceSchema = z
     hideNose: z.boolean().default(false),
     hideTurret: z.boolean().default(false),
     hideHull: z.boolean().default(false),
+    headlights: vec.optional(),
     emitter: vec.optional(),
     height: z.number().min(0.25).max(1.6).optional(),
     transition: z.number().min(0).max(1.2).default(0),
@@ -200,8 +201,17 @@ export const appearanceSchema = z
       .optional(),
     modules: z.array(moduleSchema).max(8).default([]),
   })
-  .superRefine(({ model, modules, hideNose, hideTurret, hideHull, height, treads }, ctx) => {
-    if (!model && !modules.length && !hideNose && !hideHull && !hideTurret && !height && !treads)
+  .superRefine(({ model, modules, hideNose, hideTurret, hideHull, height, treads, headlights }, ctx) => {
+    if (
+      !model &&
+      !modules.length &&
+      !hideNose &&
+      !hideHull &&
+      !hideTurret &&
+      !height &&
+      !treads &&
+      !headlights
+    )
       ctx.addIssue({ code: 'custom', message: 'Choose a visible change to the model or add an attachment.' })
     for (const [index, m] of modules.entries()) {
       if (m.jets?.length && m.anchor !== 'tread')
@@ -451,6 +461,7 @@ export const flagSchema = z
   })
 export const styleSchema = z.strictObject({
   biome: z.enum(['coast', 'mesa', 'alpine', 'blossom']),
+  architecture: z.enum(['viaduct', 'gothic']).optional(),
   night: z.boolean().optional(),
   panorama: z
     .strictObject({
@@ -505,7 +516,7 @@ export const blockSchema = z.strictObject({
   yaw: z.number().min(-360).max(360).default(0),
   reflect: z.boolean().default(false),
   shootThrough: z.boolean().default(false),
-  finish: z.literal('crystal').optional(),
+  finish: z.enum(['crystal', 'slate']).optional(),
   blackout: z.boolean().optional(),
   signs: z.array(sign).max(8).optional(),
 })
@@ -574,6 +585,7 @@ export const rulesSchema = z.strictObject({
   teams: z.array(id).min(2).max(6),
   teamDesigns: z.array(teamDesignSchema).min(2).max(6).optional(),
   capacity: z.int().min(2).max(24),
+  maxPerTeam: z.int().min(1).max(24).optional(),
   fill: z.int().min(0).max(24),
   minutes: z.int().min(0).max(30).describe('Round length in minutes. Zero disables the time limit.'),
   goal: z.int().min(1).max(200),

@@ -179,9 +179,13 @@ test('public servers forbid arbitrary maps and modes, ignore rule edits and reje
   const { host, join } = await setup()
   t.after(() => host.close())
   const defaults = host.rooms.catalog.defaults
-  const a = await join({ ...pilot, rules: { ...defaults, fill: 10, goal: 94, minutes: 1 } })
+  const publicRules = host.rooms.lookup('WINDCT')!.rules
+  const a = await join({
+    ...pilot,
+    rules: { ...defaults, map: publicRules.map, fill: 10, goal: 94, minutes: 1 },
+  })
   const room = await a.next('welcome')
-  assert.deepEqual(room.rules, { ...defaults, fill: 0, minutes: 0 })
+  assert.deepEqual(room.rules, JSON.parse(JSON.stringify(publicRules)))
   const b = await join({ ...pilot, rules: { ...defaults, map: 'petal' } })
   const d = await join({ ...pilot, rules: { ...defaults, mode: 'relay' } })
   for (const peer of [b, d]) assert.match((await peer.next('error')).message, /matching public server/)

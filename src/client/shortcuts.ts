@@ -1,3 +1,4 @@
+import { byScore } from '../shared/pilots.js'
 import { cockpitZoom } from '../shared/vision.js'
 import { individual } from '../shared/types.js'
 import { clamp } from '../shared/geometry.js'
@@ -28,11 +29,12 @@ type Target = Pick<
   | 'teamChat'
   | 'send'
   | 'selected'
+  | 'observe'
   | 'fullscreen'
   | 'takeSnapshot'
 > & {
   engine: { prefs: Prefs }
-  field: Pick<Session['field'], 'roam'>
+  field: Pick<Session['field'], 'roam' | 'headlights'>
 }
 export function executeShortcut(s: Target, key: Shortcut) {
   const prefs = s.engine.prefs
@@ -46,6 +48,13 @@ export function executeShortcut(s: Target, key: Shortcut) {
     case 'roster':
       s.update({ scores: !prefs.scores })
       break
+    case 'headlights': {
+      if (s.watching) break
+      const lit = prefs.headlights === 'auto' ? s.field.headlights.driverActive : prefs.headlights === 'on'
+      s.update({ headlights: lit ? 'off' : 'on' })
+      s.log('Headlights ' + (lit ? 'off' : 'on') + ' · Manual', '#f2e2b4', 'game')
+      break
+    }
     case 'radar':
       s.update({ showRadar: !prefs.showRadar })
       break
@@ -139,13 +148,11 @@ export function executeShortcut(s: Target, key: Shortcut) {
     case 'previous':
     case 'next': {
       if (!s.watching) break
-      s.field.roam = undefined
-      const list = s.frame.pilots
-      s.selected =
-        list[
-          (list.findIndex((p) => p.id === s.selected) + (key === 'next' ? 1 : -1) + list.length) % list.length
-        ]?.id ?? ''
-      s.change()
+      const list = s.frame.pilots.slice().sort(byScore)
+      if (!list.length) break
+      const selected = s.selected
+      const index = list.findIndex((p) => p.id === selected)
+      s.observe(list[(index + (key === 'next' ? 1 : -1) + list.length) % list.length].id)
       break
     }
     case 'mute':

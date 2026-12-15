@@ -1,4 +1,5 @@
-import { roomCatalog } from '../shared/teams.js'
+import { newPilot } from '../shared/pilots.js'
+import { roomCatalog, teamFull } from '../shared/teams.js'
 import type { Catalog, Rules } from '../shared/content.js'
 import { spawnPoint } from './spawn.js'
 import { randomSeed } from '../shared/geometry.js'
@@ -175,6 +176,7 @@ export class Match extends State {
     if (!Object.hasOwn(this.catalog.models, model)) throw new Error('Select a valid model.')
     if (selection === 'exact' && !this.rules.teams.includes(team)) throw Error('Choose a team in this room.')
     const selected = selection === 'exact' ? team : this.selectTeam(team, bot)
+    if (teamFull(this.rules, this.frame.pilots, selected)) throw Error('That team is full.')
     if (
       !bot &&
       this.frame.pilots.length >= Math.min(this.rules.fill || this.rules.capacity, this.rules.capacity)
@@ -189,39 +191,7 @@ export class Match extends State {
       dup = 2
     while (this.frame.pilots.some((p) => p.name.toLowerCase() === unique.toLowerCase()))
       unique = label.slice(0, 13) + ' ' + dup++
-    const p: Pilot = {
-      ...initialMotion(at(this.map.relay)),
-      id,
-      name: unique,
-      team: selected,
-      model,
-      bot,
-      hp: 0,
-      respawn: 0,
-      protected: 0,
-      cooldown: 0,
-      reload: 0,
-      slots: [],
-      lock: '',
-      queued: false,
-      flag: '',
-      duration: 0,
-      charges: 0,
-      shield: 0,
-      repair: 0,
-      banner: '',
-      handoff: 0,
-      ramCd: 0,
-      fired: 0,
-      kills: 0,
-      losses: 0,
-      teamKills: 0,
-      versus: {},
-      points: 0,
-      assists: 0,
-      seq: 0,
-      age: 0,
-    }
+    const p = newPilot(at(this.map.relay), id, unique, selected, model, bot)
     this.spawn(p)
     this.frame.pilots.push(p)
     this.emit('join', p, p.id, { info: p.name, team: p.team })

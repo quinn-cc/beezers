@@ -64,6 +64,11 @@ export class Store {
       title TEXT NOT NULL, locked INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS topic_order ON topics(updated DESC);
+    CREATE TABLE IF NOT EXISTS feedback(
+      topic TEXT PRIMARY KEY REFERENCES topics(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('bug','feature')), status TEXT NOT NULL DEFAULT 'Open',
+      platform TEXT, version TEXT
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS posts(
       id TEXT PRIMARY KEY, topic TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
       author TEXT NOT NULL REFERENCES accounts(id), body TEXT NOT NULL, created INTEGER NOT NULL,

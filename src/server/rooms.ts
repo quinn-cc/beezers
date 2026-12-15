@@ -1,6 +1,6 @@
 import type { Lobby, PublicServer } from './lobby.js'
-import { applyMods, type ModRef } from '../shared/mods.js'
-import { roomCatalog } from '../shared/teams.js'
+import { applyMods, modsRequireApp, type ModRef } from '../shared/mods.js'
+import { roomCatalog, teamFull } from '../shared/teams.js'
 import type { Portal } from './community/portal.js'
 import type { Actor } from './community/identity.js'
 import {
@@ -55,6 +55,7 @@ export interface Client {
   id: string
   name: string
   watch: boolean
+  allowMods: boolean
   room?: Room
   heartbeat: number
   nextChat: number
@@ -95,6 +96,25 @@ export function describeWorld(base: Catalog, catalog: Catalog, rules: Rules): Wo
   }
 }
 
+export function previewRoom(base: Catalog, slot: PublicServer): RoomInfo {
+  const { code, title, rules, catalog, mods } = slot
+  return {
+    code,
+    title,
+    rules,
+    mods,
+    revision: base.revision,
+    private: false,
+    world: describeWorld(base, catalog, rules),
+    idle: true,
+    stage: 'ready',
+    humans: 0,
+    bots: 0,
+    viewers: 0,
+    remaining: rules.minutes * 60,
+  }
+}
+
 export class Room {
   waiting?: Waiting
   // Only the phone's own offline worker can set this. A public socket never
@@ -122,6 +142,22 @@ export class Room {
   }
   get connected() {
     return this.selecting.size ? [...this.clients, ...this.selecting.keys()] : this.clients
+  }
+  observers() {
+    return [...this.clients]
+      .filter((c) => c.watch)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        badge: this.control.badge(c),
+      }))
+  }
+  // Send presence changes separately. Observers have no tank, score,
+  // team, collision body or effect on a match's driver capacity.
+  publishObservers(except?: Client) {
+    if (this.waiting) return
+    const observers = this.observers()
+    for (const c of this.clients) if (c !== except) c.send({ op: 'observers', observers })
   }
   roster(peer?: Client, error?: string) {
     if (!this.selecting.size) return
@@ -301,24 +337,10 @@ export class Rooms {
     if (room) return room.joinable ? room.info() : undefined
     const slot = this.lobby.servers.get(code)
     if (!slot) return
-    const { title, rules, catalog, mods } = slot
+    const info = previewRoom(this.catalog, slot)
     const owner = this.community?.owner
-    return {
-      code,
-      title,
-      rules,
-      mods,
-      revision: this.catalog.revision,
-      private: false,
-      ...(owner && this.community!.groups.restricted(owner) ? { membersOnly: true } : {}),
-      world: describeWorld(this.catalog, catalog, rules),
-      idle: true,
-      stage: 'ready',
-      humans: 0,
-      bots: 0,
-      viewers: 0,
-      remaining: rules.minutes * 60,
-    }
+    if (owner && this.community!.groups.restricted(owner)) info.membersOnly = true
+    return info
   }
   private create(
     rules: Rules,
@@ -370,6 +392,8 @@ export class Rooms {
     if (request.listed) throw Error('Only the server operator can publish public rooms.')
     if (request.lobby && action !== 'create') throw Error('Waiting rooms are private.')
     const hashes = request.mods ?? []
+    if (!c.allowMods && (hashes.length || (request.code && this.lookup(request.code)?.mods.length)))
+      throw Error(modsRequireApp)
     if (hashes.length && (action === 'quick' || action === 'practice'))
       throw Error('Quick Play and practice use the base game.')
     let room: Room
@@ -491,7 +515,7 @@ export class Rooms {
       }
     }
     if (c.watch) {
-      if (room.info().viewers >= this.limits.observers) throw new Error('No spectator slots left.')
+      if (room.info().viewers >= this.limits.observers) throw new Error('No observer slots left.')
       const names = new Set(
         [...room.clients]
           .map((p) => p.name.toLowerCase())
@@ -513,7 +537,10 @@ export class Rooms {
     if (room.waiting) {
       room.match.drainEvents()
       room.waiting.update()
-    } else this.welcome(room, c)
+    } else {
+      this.welcome(room, c)
+      if (c.watch) room.publishObservers(c)
+    }
   }
   private welcome(room: Room, c: Client) {
     send(c, {
@@ -524,6 +551,7 @@ export class Rooms {
       code: room.code,
       id: c.id,
       watch: c.watch,
+      observers: room.observers(),
       private: room.unlisted,
       quick: room.quick,
       rules: room.match.rules,
@@ -543,12 +571,13 @@ export class Rooms {
       },
     })
   }
-  connect(socket: WebSocket, identity: ReturnType<CommandPack['peer']>, player?: Actor) {
+  connect(socket: WebSocket, identity: ReturnType<CommandPack['peer']>, player?: Actor, allowMods = false) {
     const c: Client = {
       id: 'p' + randomBytes(6).toString('hex'),
       socket,
       name: '',
       watch: false,
+      allowMods,
       ...identity,
       ...(player ? { player, account: 'u' + player.id, secure: true } : {}),
       metrics: new Measurements(),
@@ -582,6 +611,7 @@ export class Rooms {
       if (!selecting) {
         r.clients.delete(c)
         r.control.leave(c)
+        if (c.watch) r.publishObservers()
       }
       if (!r.occupied) {
         this.rooms.delete(r.code)
@@ -648,6 +678,10 @@ export class Rooms {
           c.room.roster(c, 'Choose a team in this room.')
           return
         }
+        if (teamFull(c.room.match.rules, c.room.match.frame.pilots, team)) {
+          c.room.roster(c, 'That team is full. Choose another team.')
+          return
+        }
         try {
           c.metrics.activity()
           this.seat(c.room, c, team, choice)
@@ -671,6 +705,14 @@ export class Rooms {
       }
       if (packet.op === 'command') {
         c.room.control.execute(c, packet.line, !!packet.team, packet.to)
+        return
+      }
+      if (packet.op === 'headlights') {
+        const pilot = c.room.match.player(c.id)
+        if (pilot && !c.room.control.tapes.reviewing(c)) {
+          if (packet.mode === 'auto') delete pilot.headlights
+          else pilot.headlights = packet.mode
+        }
         return
       }
       if (packet.op === 'refill') {

@@ -45,10 +45,12 @@ test('a live team roster precedes spawning, respects an exact side and never exp
   const c = await join({ ...choose, name: 'Lee' })
   assert.equal((await c.next('teams')).state.players.length, 1)
   a.send(pick('rays'))
+  assert.match((await a.next('teams')).state.error ?? '', /team is full/)
+  a.send(pick('kites'))
   const first = await a.next('welcome')
   assert.deepEqual(
     first.frame.pilots.map((p) => p.team),
-    ['rays', 'rays'],
+    ['rays', 'kites'],
   )
   assert.equal(first.frame.stage, 'play')
   assert.equal(first.frame.remaining, 0)
@@ -57,7 +59,7 @@ test('a live team roster precedes spawning, respects an exact side and never exp
   b.socket.close()
   const after = await c.next('teams', (p) => p.state.players.length === 1)
   assert.equal(after.state.players[0].id, first.id)
-  assert.equal(after.state.players[0].team, 'rays')
+  assert.equal(after.state.players[0].team, 'kites')
   c.socket.close()
   await once(c.socket, 'close')
   await delay(30)

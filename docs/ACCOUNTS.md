@@ -9,7 +9,7 @@
 
 An account belongs to the service that verified it. You can join different hosts’ matches on the same service. A separately deployed server has its own directory. To use the same account on desktop, connect to the same address, for example with `Beezers --server https://play.example.org`. The desktop game keeps the token in memory until you quit or sign out. The website uses an HttpOnly cookie. Sessions last up to 30 days. **Forgot password?** sends a new one-time code. Setting a new password ends existing sessions.
 
-## Groups and forums in a browser
+## Groups, forums and feedback in a browser
 
 Open `/community/` on the game website. The native game menu only includes the account actions. The public static practice preview does not run an account or messaging service.
 
@@ -17,6 +17,7 @@ Open `/community/` on the game website. The native game menu only includes the a
 * In **Invite a pilot** enter a registered name. **Join as a member** offers membership. **Share with a host** allows another host to use the roster in their own matches. Sharing leaves you in charge of membership. Each invitation needs the recipient’s consent.
 * A host who accepts a shared group must also turn on **Enable group**. Enabling an admin group trusts its owner to choose future admins. Check current members first. You can enable multiple groups. **Restrict access** admits the host, server operator, group admins and members of any enabled restricted group. If no enabled group is restricted, the room admits guests. Changes apply to running rooms. Revoking a person’s last grant removes them from a restricted room.
 * **Forums** is readable without signing in. Signed-in pilots can start topics, post replies, remove their own posts and lock their own topics. Site admins and the owner can moderate all topics. Only site moderators can reverse a moderator lock. Posts are plain text. Email addresses stay out of the roster and forum.
+* **Feedback** is public at `/feedback`. Use `/suggest` or `/bugs` to open the two submission forms. A verified pilot can post, reply, remove their own posts or lock a discussion. Bug reports include a platform and optional version. Search by title, type and status. Site admins and the owner can change a report’s status. Feedback uses the same database, rate limits and moderation rules as the forums.
 * Quick Play and practice have separate local owner rights. The service operator can also allow groups on automatically created public matches. Room admin status never grants forum moderation or access to the server computer.
 
 The design uses the distinction between shared membership and host permissions described in [BZFlag’s group file guide](https://wiki.bzflag.org/Setting_up_a_group_file) and [permission reference](https://wiki.bzflag.org/Server_Permissions). All accounts and permissions here are issued by Beezers.

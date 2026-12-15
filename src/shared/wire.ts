@@ -68,6 +68,7 @@ const pilots = columns<Pilot>()([
   'door',
   'passingFloor',
   'badge',
+  'headlights',
 ] as const)
 const shots = columns<Shot>()([
   'id',

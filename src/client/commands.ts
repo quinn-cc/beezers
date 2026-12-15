@@ -14,7 +14,7 @@ import {
 import { blockTop, DEG, world } from '../shared/geometry.js'
 import type { CommandIndex } from '../shared/types.js'
 import { actions, allActions, changeBinding, labelKey } from './bindings.js'
-import { defaultPrefs, type Prefs } from './profile.js'
+import { defaultPrefs, maxRadarSize, type Prefs } from './profile.js'
 import type { Session } from './session.js'
 
 export type CommandSurface = Pick<
@@ -71,6 +71,7 @@ const sliders = {
   sensitivity: [0.25, 2],
   volume: [0, 1],
   radar: [-2, 2],
+  radarSize: [0, maxRadarSize],
   opacity: [0.15, 1],
   hudScale: [0.75, 1.35],
   panelScale: [0.6, 1.35],
@@ -85,6 +86,7 @@ const choices = {
   antialias: ['auto', 'msaa', 'fxaa', 'off'],
   response: ['smooth', 'direct'],
   steering: ['classic', 'keys', 'lock'],
+  headlights: ['auto', 'on', 'off'],
   touch: ['auto', 'always', 'never'],
 }
 const tunable = [...switches, ...Object.keys(sliders), ...Object.keys(choices)] as (keyof Prefs)[]
@@ -92,6 +94,7 @@ function setting(name: keyof Prefs, value: string) {
   if (Object.hasOwn(sliders, name)) {
     const [lo, hi] = sliders[name as keyof typeof sliders]
     const n = Number(value)
+    if (name === 'radarSize') requireValue(Number.isInteger(n), 'Use a whole number for radar size.')
     requireValue(
       value && Number.isFinite(n) && n >= lo && n <= hi,
       'Use a value from ' + lo + ' to ' + hi + '.',

@@ -18,7 +18,7 @@ const partner = {
   publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'),
   title: 'Independent',
   code: 'WINDCT',
-  rules: { minutes: 0 },
+  rules: { map: 'windward-xl', minutes: 0, capacity: 4, maxPerTeam: 1 },
 }
 function draft() {
   const folder = mkdtempSync(join(tmpdir(), 'bee-listing-'))
@@ -159,7 +159,7 @@ test('operator-approved publishing goes over HTTP without a player session and n
   assert.equal(cards.length, 1)
   assert.equal(cards[0].remote, origin)
   assert.equal(cards[0].humans, 1)
-  assert.equal(cards[0].world.name, 'Windward Isle')
+  assert.equal(cards[0].world.name, 'Windward Isle XL')
   assert.equal((await fetch(a.base + '/api/rooms/WINDCT')).status, 404)
   assert.equal(a.host.rooms.rooms.size, 0)
 })

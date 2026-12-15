@@ -34,8 +34,11 @@ export class ConsolePort implements CommandSurface {
   get selected() {
     return this.room.selected
   }
-  set selected(v: string) {
-    this.room.selected = v
+  observe(id?: string) {
+    if (!this.watching) return
+    this.field.roam = undefined
+    this.room.observer.select(id)
+    this.change()
   }
   get frame() {
     return this.room.prediction.latest

@@ -3,6 +3,9 @@
 export const publicArena = 'https://beezers.io'
 let phone = false
 export const phoneApp = () => phone
+export const desktopApp = () => !!document.querySelector('meta[name="game-server"]')
+export const supportsMods = () => phoneApp() || desktopApp()
+export const downloadPage = publicArena + '/downloads/'
 type MatchTransport = {
   shared: boolean
   arenaData(path: string, options?: RequestInit): Promise<Response>

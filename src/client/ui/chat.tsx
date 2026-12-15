@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, useRef } from 'preact/hooks'
 import { Send, X, Terminal } from 'lucide-preact'
 import { individual } from '../../shared/types.js'
 import { syntax, type CommandInfo } from '../../shared/commands.js'
+import { TabCycle, quoteName } from '../completion.js'
 import { suggestions } from '../commands.js'
 import type { MatchView as Session } from './contract.js'
 
@@ -16,6 +17,7 @@ function Composer({ s }: { s: Session }) {
   const [browsing, browse] = useState(s.menuCommands)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const completion = useRef(new TabCycle())
   const line = text.trimStart()
   const slash = line.startsWith('/') && !line.startsWith('//')
   const definition = slash ? s.commands.lookup(line) : undefined
@@ -47,7 +49,8 @@ function Composer({ s }: { s: Session }) {
       panel.scrollTop += delta + button.offsetHeight - panel.clientHeight
   }, [index, line])
   const fill = (d: CommandInfo) => {
-    const slot = d.target === 0 && targetName ? '"' + targetName.replace(/(["\\])/g, '\\$1') + '" ' : ''
+    const slot = d.target === 0 && targetName ? quoteName(targetName) : ''
+    completion.current.reset()
     setText('/' + d.name + ' ' + slot)
     browse(false)
     select(0)
@@ -108,7 +111,9 @@ function Composer({ s }: { s: Session }) {
               <span>Unknown command. Use /? to list commands.</span>
             )}
           </div>
-          {entries.length > 0 && <footer>↑ ↓ Browse　 Tab Complete　 Enter Select　 Esc Close</footer>}
+          {entries.length > 0 && (
+            <footer>↑ ↓ Browse　 Tab / Shift+Tab Cycle　 Enter Select　 Esc Close</footer>
+          )}
         </div>
       ) : null}
       <form
@@ -190,6 +195,7 @@ function Composer({ s }: { s: Session }) {
           autoCapitalize="off"
           spellcheck={false}
           onInput={(e) => {
+            completion.current.reset()
             setText(e.currentTarget.value.replace(/[\p{Cc}\p{Cf}]/gu, ''))
             select(0)
             setTarget(-1)
@@ -211,11 +217,23 @@ function Composer({ s }: { s: Session }) {
               cycle(e.key === 'ArrowLeft' ? -1 : 1)
               return
             }
-            if (e.key === 'Tab' && selected) {
+            if (e.key === 'Tab' && slash && !e.altKey && !e.ctrlKey && !e.metaKey) {
               e.preventDefault()
-              fill(selected)
+              if (selected?.target === 0 && targetName) {
+                fill(selected)
+                return
+              }
+              const names = [...people, ...s.observers].map((p) => p.name)
+              const value = completion.current.next(text, s.commands.visible(), names, e.shiftKey, index)
+              if (value) {
+                setText(value)
+                select(0)
+                setTarget(-1)
+                browse(false)
+              }
               return
             }
+            if (e.key !== 'Shift') completion.current.reset()
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
               e.preventDefault()
               const dir = e.key === 'ArrowUp' ? -1 : 1

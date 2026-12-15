@@ -50,6 +50,13 @@
             "blossom"
           ]
         },
+        "architecture": {
+          "type": "string",
+          "enum": [
+            "viaduct",
+            "gothic"
+          ]
+        },
         "night": {
           "type": "boolean"
         },
@@ -425,7 +432,10 @@
         },
         "finish": {
           "type": "string",
-          "const": "crystal"
+          "enum": [
+            "crystal",
+            "slate"
+          ]
         },
         "blackout": {
           "type": "boolean"

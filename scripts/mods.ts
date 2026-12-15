@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
+import { installedPhone } from './installed-phone.js'
 import { launchBrowser } from './chromium.js'
 import { addTeams, chooseTeam } from './host-teams.js'
 import { createHost } from '../src/server/host.js'
@@ -13,14 +14,15 @@ const browser = await launchBrowser()
 const errors: string[] = []
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const click = (p: Page, name: string) => button(p, name).click()
-async function page() {
+async function page(mobile = false, pack?: (body: Buffer, url: string) => void) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   p.setDefaultTimeout(12000)
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() =>
     localStorage.setItem('skytreads.profile.v3', JSON.stringify({ quality: 'low', muted: true })),
   )
-  await p.goto(base, { waitUntil: 'networkidle' })
+  if (mobile) await installedPhone(p, base, pack)
+  else await p.goto(base, { waitUntil: 'networkidle' })
   await click(p, 'Multiplayer')
   return p
 }
@@ -37,16 +39,77 @@ async function verifySize(p: Page, key: string) {
   assert.deepEqual(excess, [], key + ' overflow ' + JSON.stringify(excess))
 }
 try {
-  const p = await page()
+  const web = await page()
+  const attempts: string[] = []
+  web.on('request', (r) => {
+    if (r.url().includes('/api/mods/')) attempts.push(r.url())
+  })
+  web.on('websocket', (s) => attempts.push(s.url()))
+  // Seed an older browser's pack cache. It must not make a room playable.
+  const cached = [...host.rooms.lobby.mods.values()][0]
+  await web.evaluate(
+    ({ key, raw }) =>
+      new Promise<void>((ok, fail) => {
+        const req = indexedDB.open('beezers-mods', 1)
+        req.onupgradeneeded = () => req.result.createObjectStore('packs')
+        req.onerror = () => fail(req.error)
+        req.onsuccess = () => {
+          const tx = req.result.transaction('packs', 'readwrite')
+          tx.objectStore('packs').put(new TextEncoder().encode(raw), key)
+          tx.oncomplete = () => {
+            req.result.close()
+            ok()
+          }
+        }
+      }),
+    { key: cached.info.sha256, raw: cached.payload },
+  )
+  await web.reload({ waitUntil: 'networkidle' })
+  await click(web, 'Multiplayer')
+  const webNight = web.locator('.server-card').filter({ hasText: 'Night Shift' })
+  await webNight.getByText(/App required/).waitFor()
+  await snap(web, 'browser-lobby')
+  const prompt = web.getByRole('dialog', { name: 'Beezers app required' })
+  const checkPrompt = async () => {
+    await prompt.getByText(/full experience/).waitFor()
+    const link = prompt.getByRole('link', { name: 'Download Beezers' })
+    assert.equal(await link.getAttribute('href'), 'https://beezers.io/downloads/')
+    assert.equal(await link.getAttribute('target'), '_blank')
+    assert.equal(await web.getByRole('dialog', { name: 'Download required mods' }).count(), 0)
+    assert.deepEqual(attempts, [])
+    await prompt.getByRole('button', { name: 'Cancel' }).click()
+  }
+  for (const [width, height] of [
+    [1280, 720],
+    [390, 844],
+    [320, 640],
+    [820, 375],
+  ]) {
+    await web.setViewportSize({ width, height })
+    await webNight.getByRole('button', { name: 'Join', exact: true }).click()
+    await prompt.scrollIntoViewIfNeeded()
+    await snap(web, 'browser-required-' + width)
+    await verifySize(web, 'browser-required-' + width)
+    await checkPrompt()
+  }
+  await web.setViewportSize({ width: 1280, height: 720 })
+  await webNight.getByRole('button', { name: 'Join as observer' }).click()
+  await checkPrompt()
+  await click(web, 'Join by code')
+  await web.getByLabel('Room code').fill('LUNAR2')
+  await click(web, 'Join')
+  await checkPrompt()
+  await click(web, 'Private server')
+  assert.equal(await web.locator('.select-mods').count(), 0)
+  await click(web, 'Mod bank')
+  await web.locator('.mod-entry').first().waitFor()
+  assert.equal(await web.locator('.mod-entry button').count(), 0)
+  await snap(web, 'browser-bank')
   const requests: string[] = []
   let bad = true
-  await p.route('**/api/mods/*', async (route) => {
-    requests.push(route.request().url())
-    if (!bad) return route.continue()
-    const incoming = await route.fetch()
-    const bytes = await incoming.body()
-    bytes[bytes.length - 2] ^= 1
-    await route.fulfill({ response: incoming, body: bytes })
+  const p = await page(true, (bytes, url) => {
+    requests.push(url)
+    if (bad) bytes[bytes.length - 2] ^= 1
   })
   const night = p.locator('.server-card').filter({ hasText: 'Night Shift' })
   await night.waitFor()
@@ -87,7 +150,13 @@ try {
   await confirm.click()
   const chooser = p.getByRole('dialog', { name: 'Choose a team' })
   await chooser.waitFor()
-  assert.equal(await chooser.locator('.choice-team').count(), 4)
+  assert.equal(await chooser.locator('.choice-team').count(), 2)
+  assert.deepEqual(
+    await chooser
+      .locator('.choice-team')
+      .evaluateAll((buttons) => buttons.map((b) => b.getAttribute('data-team'))),
+    ['kites', 'finches'],
+  )
   assert.equal(host.rooms.rooms.get('LUNAR2')!.match.frame.pilots.length, 0)
   await snap(p, 'teams')
   await chooseTeam(p, 'finches')
@@ -111,18 +180,18 @@ try {
   assert.equal(requests.length, 2)
   await click(p, 'Uninstall')
   await button(p, 'Download').waitFor()
-  await click(p, 'Create mod')
-  const src = p.getByLabel('Mod blueprint')
+  await click(web, 'Create mod')
+  const src = web.getByLabel('Mod blueprint')
   const value = JSON.parse(await src.inputValue())
   await src.fill(JSON.stringify({ ...value, script: 'not supported' }))
-  assert.equal(await button(p, 'Export JSON').isDisabled(), true)
+  assert.equal(await button(web, 'Export JSON').isDisabled(), true)
   await src.fill(JSON.stringify(value, null, 2))
-  await click(p, 'Save draft')
-  await p.getByText(/Draft saved/).waitFor()
-  const downloaded = p.waitForEvent('download')
-  await click(p, 'Export JSON')
+  await click(web, 'Save draft')
+  await web.getByText(/Draft saved/).waitFor()
+  const downloaded = web.waitForEvent('download')
+  await click(web, 'Export JSON')
   assert.match((await downloaded).suggestedFilename(), /skyline.*\.json$/i)
-  await snap(p, 'studio')
+  await snap(web, 'studio')
   await click(p, 'Private server')
   await p.locator('.select-mods summary').click()
   await click(p, 'Download & enable')
@@ -135,7 +204,13 @@ try {
   await chooseTeam(p)
   await button(p, 'Start match').waitFor()
   const code = await p.locator('.share .copy-row b').innerText()
-  const friend = await page()
+  await web.goto(base + '/?room=' + code, { waitUntil: 'networkidle' })
+  await click(web, 'Join as observer')
+  await checkPrompt()
+  await click(web, 'Join')
+  await checkPrompt()
+  assert.deepEqual(attempts, [])
+  const friend = await page(true)
   await friend.locator('.server-card').first().waitFor()
   assert.ok(!(await friend.locator('.server-card').allInnerTexts()).some((s) => s.includes(code)))
   await click(friend, 'Join by code')
@@ -185,7 +260,7 @@ try {
   assert.deepEqual(visits, [remote + '/?room=DEMX22'])
   assert.deepEqual(errors, [])
   console.log(
-    'Two operator rooms, opt-in download, cancellation, bad hash, reuse, uninstall, creator, code-only multiplayer and mod agreement passed.',
+    'Browser app gate, code invites, observers, installed phone consent, hash rejection, reuse, uninstall, creator and private mod agreement passed.',
   )
 } catch (e) {
   for (const [i, context] of browser.contexts().entries())

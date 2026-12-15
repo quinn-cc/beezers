@@ -13,6 +13,7 @@
     "sink": "burrow"
   },
   "appearance": {
+    "headlights": [1.291, 0.657, -2.626],
     "hideHull": true,
     "transition": 0.295,
     "modules": [

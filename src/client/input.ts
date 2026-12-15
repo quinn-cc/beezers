@@ -96,6 +96,7 @@ export class Controls {
     private readonly canvas: HTMLCanvasElement,
     private prefs: () => Prefs,
     private shortcut: (key: Shortcut) => void,
+    private observing: () => boolean = () => false,
   ) {
     const opt = { signal: this.events.signal }
     window.addEventListener(
@@ -153,7 +154,7 @@ export class Controls {
     canvas.addEventListener(
       'pointerdown',
       (e) => {
-        if (this.suspended || e.pointerType === 'touch') return
+        if (this.suspended || this.observing() || e.pointerType === 'touch') return
         if (e.button === 0) this.pressed = this.haveTap = true
         if (e.button === 1) this.tap('drop')
         if (e.button === 2) this.tap('context')
@@ -185,7 +186,13 @@ export class Controls {
     window.addEventListener(
       'pointermove',
       (e) => {
-        if (this.suspended || e.pointerType === 'touch' || this.prefs().steering === 'keys') return
+        if (
+          this.suspended ||
+          this.observing() ||
+          e.pointerType === 'touch' ||
+          this.prefs().steering === 'keys'
+        )
+          return
         const locked = document.pointerLockElement === this.canvas
         const distance = locked
           ? Math.hypot(e.movementX, e.movementY)
@@ -217,7 +224,7 @@ export class Controls {
     window.addEventListener(
       'wheel',
       (e) => {
-        if (this.suspended || e.deltaY === 0) return
+        if (this.suspended || this.observing() || e.deltaY === 0) return
         e.preventDefault()
         const up = e.deltaY < 0
         this.shortcut(

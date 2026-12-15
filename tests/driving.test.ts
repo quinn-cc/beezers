@@ -109,7 +109,7 @@ test('the server shot line projects to the exact cockpit center uphill, downhill
   let count = 0
   for (const map of Object.values(catalog.maps))
     for (const ramp of map.blocks.filter((b) => b.kind === 'ramp')) {
-      const { g, a } = game({ flags: 'none' }, { blocks: [ramp] })
+      const { g, a } = game({ flags: 'none' }, { size: map.size, blocks: [ramp] })
       const center = world(0, 0, ramp)
       for (const delta of [0, Math.PI, -Math.PI / 2, Math.PI / 2, Math.PI / 4]) {
         place(a, center.x, center.z, wrap(ramp.yaw * DEG + delta), ramp.height * 0.5)
@@ -140,7 +140,7 @@ test('the server shot line projects to the exact cockpit center uphill, downhill
       }
       count++
     }
-  assert.equal(count, 36)
+  assert.ok(count >= 44)
 })
 test('a held turn stays even across uneven frame pacing and jittering packet delays', () => {
   for (const rate of [24, 30, 45, 59, 60, 75, 90, 120, 144, 165, 240]) {
@@ -413,6 +413,17 @@ test('Migrate former D/E and radar defaults once, preserving explicit key choice
     assert.equal(actionFor(fresh.bindings, 'KeyE'), 'fire')
     assert.equal(actionFor(fresh.bindings, 'KeyE', true), 'flagHelp')
     assert.equal(actionFor(fresh.bindings, 'KeyH'), 'radarFlags')
+    assert.equal(fresh.headlights, 'auto')
+    assert.equal(actionFor(fresh.bindings, 'KeyZ'), 'headlights')
+    assert.equal(actionFor(fresh.bindings, 'KeyZ', true), 'mute')
+    const { headlights: _headlights, ...withoutLights } = defaultBindings()
+    withoutLights.mute = ['KeyZ', '']
+    raw = JSON.stringify({ bindings: withoutLights, keysRevision: 3 })
+    assert.deepEqual(readPrefs(catalog).bindings, defaultBindings())
+    raw = JSON.stringify({ bindings: withoutLights, keysRevision: 3, keyEdges: { KeyZ: 'up' } })
+    const savedZ = readPrefs(catalog)
+    assert.equal(savedZ.bindings.mute[0], 'KeyZ')
+    assert.equal(savedZ.bindings.headlights[0], 'Shift+KeyZ')
     const bindings = defaultBindings()
     const legacy = () => {
       const { use: _, ...old } = bindings

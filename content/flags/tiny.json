@@ -10,6 +10,7 @@
     "height": 1
   },
   "appearance": {
+    "headlights": [1.018, 1.254, -2.575],
     "hideNose": true,
     "hideTurret": true,
     "hideHull": true,

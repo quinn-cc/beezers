@@ -199,6 +199,7 @@ async function run() {
       hud = new Hud(room, scene, controls, profile, info, practice)
       const port = hud.console
       const ui = new MatchView(desktop, hud)
+      const sendLights = room.send.bind(room)
       if (e.alternate) hud.log('Local match server ' + e.url + ' · Port 4173 is busy.', '#ffdc97')
       if (!loaded && !o.muted)
         hud.log('Sound unavailable. Check your local WAV library and system output.', '#ffc381')
@@ -259,7 +260,10 @@ async function run() {
           hud.event(event, f, viewer)
           audio.event(event, f, viewer)
         }
+        scene.field.headlights.configure(port.watching ? undefined : p.headlights, sendLights)
         const batch = scene.advance(f, viewer, dt, height)
+        const click = scene.field.headlights.takeClick()
+        if (click !== undefined) audio.play('land', 0.74, 0, -1, click ? 1.95 : 1.55)
         ui.update(time, f, viewer)
         const waitForUi = o.capture && target && rendered === target - 1 && !ui.settled(time)
         const shot = ui.snapshot || (!waitForUi && rendered === target - 1 ? o.capture : '')

@@ -64,7 +64,7 @@ export class Audio {
   play(cue: Cue, volume = 1, pan = 0, space = -1, rate = 1, rays?: Arrival[]) {
     if (!this.ready || this.gain <= 0 || volume < 0.027) return
     const now = performance.now()
-    const stamp = rate === 1 ? cue : 'burn'
+    const stamp = rate === 1 || cue === 'land' ? cue : 'burn'
     if (volume < 0.7 && now - (this.last.get(stamp) ?? -Infinity) < (rate === 1 ? 35 : 115)) return
     this.last.set(stamp, now)
     const index = cueIds.indexOf(cue)

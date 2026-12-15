@@ -124,8 +124,11 @@ export function neutral(): Commands {
   return { drive: 0, turn: 0, fire: false, jump: false, dash: false, drop: false, pass: false }
 }
 export type Badge = '@' | '+'
+export type HeadlightMode = 'auto' | 'on' | 'off'
+export type Observer = { id: string; name: string; badge?: Badge }
 export interface Pilot extends Motion {
   badge?: Badge
+  headlights?: HeadlightMode
   id: string
   name: string
   team: string
@@ -372,12 +375,14 @@ export type ClientPacket =
   | { op: 'lobby'; action: LobbyInput }
   | { op: 'command'; line: string; team?: boolean; to?: string }
   | { op: 'refill' }
+  | { op: 'headlights'; mode: HeadlightMode }
   | { op: 'ping'; time: number }
   | { op: 'chat'; to?: string; text: string; team: boolean }
 export type RoomSettings = { physics: Catalog['physics']; gravity: number; rules: Rules }
 export type CommandIndex = { commands: CommandInfo[]; level: Rank }
 export type ServerPacket =
   | { op: 'teams'; state: TeamRoster }
+  | { op: 'observers'; observers: Observer[] }
   | { op: 'lobby'; state: LobbyState }
   | ({ op: 'commands' } & CommandIndex)
   | ({ op: 'settings' } & RoomSettings)
@@ -401,6 +406,7 @@ export type ServerPacket =
       private: boolean
       quick?: boolean
       watch: boolean
+      observers?: Observer[]
       frame: Frame
     }
   | { op: 'frame'; frame: Frame }

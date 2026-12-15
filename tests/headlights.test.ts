@@ -150,7 +150,52 @@ test('only live visible rigs illuminate the road, using blueprint coordinates an
     assert.equal(buf[5 + lightFloats], -42)
     return buf.subarray(5 + lightFloats - 12 * profileSize)
   }
+  const sent: unknown[] = []
+  const configure = (mode: Parameters<typeof lights.configure>[0]) =>
+    lights.configure(mode, (packet) => sent.push(packet))
+  configure('auto')
+  a.z = 155
+  render()
+  assert.equal(lights.takeClick(), undefined)
+  a.z = 115
   let row = render()
+  assert.equal(lights.takeClick(), true)
+  render()
+  assert.equal(lights.takeClick(), undefined)
+  a.z = 155
+  render()
+  assert.equal(lights.takeClick(), false)
+  configure('on')
+  configure('on')
+  render()
+  assert.ok(lights.driverActive)
+  assert.equal(lights.takeClick(), true)
+  a.z = 115
+  configure('off')
+  render()
+  assert.equal(lights.takeClick(), false)
+  assert.ok(!lights.driverActive)
+  configure('auto')
+  render()
+  assert.equal(lights.takeClick(), true)
+  assert.deepEqual(
+    sent,
+    ['on', 'off', 'auto'].map((mode) => ({ op: 'headlights', mode })),
+  )
+  // A retracting hull and a paper-thin root must not rotate or raise the lamps.
+  const live = rigs.get(a.id)!
+  live.chassis.scale.setScalar(0.001)
+  live.chassis.rotation.set(0.5, 0.6, 0.7)
+  live.root.scale.x = 0.001
+  render()
+  const slim = lights.uniforms.uLensSpan.value[0]
+  assert.ok(Math.abs(slim.w - 0.00087) < 1e-8)
+  assert.ok(slim.x > 0.99999 && Math.abs(slim.z) < 1e-6)
+  assert.equal(lights.uniforms.uLamps.value[0].y, 1.48)
+  live.root.scale.x = 1
+  live.chassis.scale.setScalar(1)
+  live.chassis.rotation.set(0, 0, 0)
+  row = render()
   assert.equal(lights.count, 1)
   assert.ok(lights.driverActive)
   assert.equal(flares.mesh.count, 0)
@@ -166,10 +211,13 @@ test('only live visible rigs illuminate the road, using blueprint coordinates an
   assert.notDeepEqual(row.slice(0, 96), row.slice(96, 192))
   a.hp = 0
   render()
+  assert.equal(lights.takeClick(), undefined)
   assert.equal(lights.count, 1)
   assert.ok(!lights.driverActive)
   b.hp = 0
+  configure(undefined)
   render()
+  assert.equal(lights.takeClick(), undefined)
   assert.equal(lights.count, 0)
   assert.equal(flares.mesh.count, 0)
   lights.dispose()

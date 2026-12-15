@@ -1,3 +1,4 @@
+import { ObserverCamera } from '../../src/client/observer.js'
 import { roomCatalog } from '../../src/shared/teams.js'
 import { lineupRules } from '../../src/shared/layout.js'
 import { WebSocket } from 'ws'
@@ -16,6 +17,7 @@ import {
   type ClientPacket,
   type GameEvent,
   type Frame,
+  type Observer,
   type Commands,
   type CommandIndex,
 } from '../../src/shared/types.js'
@@ -72,7 +74,11 @@ export class Room {
   ended = ''
   lastFrame = performance.now()
   ping = 0
-  selected: string
+  readonly observer = new ObserverCamera()
+  observers: Observer[]
+  get selected() {
+    return this.hello.watch ? (this.observer.target(this.prediction.latest.pilots)?.id ?? '') : this.hello.id
+  }
   commands?: CommandIndex
   constructor(
     private socket: WebSocket,
@@ -92,7 +98,7 @@ export class Room {
       },
     }
     this.commands = hello.console
-    this.selected = hello.watch ? (frame.pilots[0]?.id ?? '') : hello.id
+    this.observers = hello.observers ?? []
     this.prediction = new Prediction(this.arena, hello.id, frame, (p) => this.send(p), hello.paced)
   }
   send(p: ClientPacket) {
@@ -105,6 +111,9 @@ export class Room {
         this.prediction.receive(p.frame, (this.lastFrame = performance.now()))
         this.events.push(...p.frame.events)
         if (this.events.length > 144) this.events.splice(0, this.events.length - 144)
+        break
+      case 'observers':
+        this.observers = p.observers
         break
       case 'commands':
         this.commands = p
@@ -125,12 +134,6 @@ export class Room {
         this.notices.push(p)
     }
   }
-  cycle(sign: number) {
-    const players = this.prediction.latest.pilots
-    if (!this.hello.watch || !players.length) return
-    const i = players.findIndex((p) => p.id === this.selected)
-    this.selected = players[(i + players.length + sign) % players.length].id
-  }
   pingNow() {
     const time = performance.now()
     if (time - this.lastPing > 1800) {
@@ -139,9 +142,13 @@ export class Room {
     }
   }
   sample(time: number, dt: number, read: (until: number, dead: boolean) => Commands) {
-    const dead = this.prediction.latest.pilots.find((p) => p.id === this.selected)?.hp === 0
+    const selected = this.selected
+    const dead = this.prediction.latest.pilots.find((p) => p.id === selected)?.hp === 0
     const f: Frame = this.prediction.sample(time, dt, (until) => read(until, dead))
-    const viewer = f.pilots.find((p) => p.id === this.selected) ?? f.pilots[0]
+    const viewer =
+      f.pilots.find((p) => p.id === selected) ??
+      f.pilots[0] ??
+      (this.hello.watch ? this.observer.overview(this.arena) : undefined)
     return { f, viewer }
   }
   leave() {

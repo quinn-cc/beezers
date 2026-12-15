@@ -40,6 +40,7 @@
     "fire": "thief"
   },
   "appearance": {
+    "headlights": [0.856, 1.106, -2.613],
     "hideNose": true,
     "hideTurret": true,
     "hideHull": true,

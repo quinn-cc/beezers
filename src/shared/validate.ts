@@ -11,6 +11,8 @@ export function validateRules(c: Catalog, input: unknown) {
     throw new Error('Each team needs a separate base.')
   if (rules.teamDesigns) roomCatalog(c, rules)
   else if (!rules.teams.every((id) => Object.hasOwn(c.teams, id))) throw new Error('Unknown team.')
+  if (rules.maxPerTeam && rules.capacity > rules.maxPerTeam * rules.teams.length)
+    throw new Error('The player limit exceeds the available team seats.')
   if (rules.fill > rules.capacity || rules.teams.length > rules.capacity)
     throw new Error('Choose a larger player limit.')
   return rules

@@ -1,0 +1,901 @@
+{
+  "id": "windward-xl",
+  "name": "Windward Isle XL",
+  "order": 7,
+  "description": "Wide coastal avenues lead to four hilltop bases. Corner gates link opposite shores across the open harbor.",
+  "size": [
+    864,
+    864
+  ],
+  "gravity": 9.8,
+  "style": {
+    "biome": "coast",
+    "panorama": {
+      "texture": "coast",
+      "heading": 5,
+      "horizon": 0.322,
+      "verticalScale": 1.37
+    },
+    "sky": "#218ceb",
+    "horizon": "#c0f8ff",
+    "mist": "#b5e9fd",
+    "cloud": "#fff9eb",
+    "cloudShade": "#aed8ff",
+    "cliff": "#779bb5",
+    "grass": "#79c94e",
+    "tile": "#e1d8c7",
+    "lane": "#97aeb5",
+    "trim": "#417398",
+    "paint": "#ffc02f",
+    "sun": "#ffefc3",
+    "sunAzimuth": -23,
+    "sunElevation": 23,
+    "sunIntensity": 4.4,
+    "atmosphere": 1
+  },
+  "bases": [
+    [
+      0,
+      360
+    ],
+    [
+      0,
+      -360
+    ],
+    [
+      -360,
+      0
+    ],
+    [
+      360,
+      0
+    ]
+  ],
+  "relay": [
+    0,
+    0
+  ],
+  "beacons": [
+    [
+      144,
+      246
+    ],
+    [
+      -246,
+      144
+    ],
+    [
+      -144,
+      -246
+    ],
+    [
+      246,
+      -144
+    ]
+  ],
+  "blocks": [
+    {
+      "at": [
+        102,
+        318
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": 0
+    },
+    {
+      "at": [
+        -102,
+        318
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": 0
+    },
+    {
+      "at": [
+        66,
+        180
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": 0
+    },
+    {
+      "at": [
+        -66,
+        180
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": 0
+    },
+    {
+      "at": [
+        66,
+        246
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": 0
+    },
+    {
+      "at": [
+        -66,
+        246
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": 0
+    },
+    {
+      "at": [
+        90,
+        90
+      ],
+      "size": [
+        96,
+        36
+      ],
+      "height": 12,
+      "kind": "barrier",
+      "yaw": -45,
+      "reflect": true
+    },
+    {
+      "at": [
+        228,
+        228
+      ],
+      "size": [
+        84,
+        84
+      ],
+      "height": 21.6,
+      "kind": "tower",
+      "yaw": 45
+    },
+    {
+      "at": [
+        342,
+        222
+      ],
+      "size": [
+        78,
+        30
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": 0,
+      "shootThrough": true
+    },
+    {
+      "at": [
+        222,
+        342
+      ],
+      "size": [
+        30,
+        78
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": 0,
+      "shootThrough": true
+    },
+    {
+      "at": [
+        -318,
+        102
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -318,
+        -102
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -180,
+        66
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -180,
+        -66
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -246,
+        66
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -246,
+        -66
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -90,
+        90
+      ],
+      "size": [
+        96,
+        36
+      ],
+      "height": 12,
+      "kind": "barrier",
+      "yaw": 45,
+      "reflect": true
+    },
+    {
+      "at": [
+        -228,
+        228
+      ],
+      "size": [
+        84,
+        84
+      ],
+      "height": 21.6,
+      "kind": "tower",
+      "yaw": 135
+    },
+    {
+      "at": [
+        -222,
+        342
+      ],
+      "size": [
+        78,
+        30
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": 90,
+      "shootThrough": true
+    },
+    {
+      "at": [
+        -342,
+        222
+      ],
+      "size": [
+        30,
+        78
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": 90,
+      "shootThrough": true
+    },
+    {
+      "at": [
+        -102,
+        -318
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": -180
+    },
+    {
+      "at": [
+        102,
+        -318
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -66,
+        -180
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": -180
+    },
+    {
+      "at": [
+        66,
+        -180
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -66,
+        -246
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": -180
+    },
+    {
+      "at": [
+        66,
+        -246
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -90,
+        -90
+      ],
+      "size": [
+        96,
+        36
+      ],
+      "height": 12,
+      "kind": "barrier",
+      "yaw": 135,
+      "reflect": true
+    },
+    {
+      "at": [
+        -228,
+        -228
+      ],
+      "size": [
+        84,
+        84
+      ],
+      "height": 21.6,
+      "kind": "tower",
+      "yaw": -135
+    },
+    {
+      "at": [
+        -342,
+        -222
+      ],
+      "size": [
+        78,
+        30
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": -180,
+      "shootThrough": true
+    },
+    {
+      "at": [
+        -222,
+        -342
+      ],
+      "size": [
+        30,
+        78
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": -180,
+      "shootThrough": true
+    },
+    {
+      "at": [
+        318,
+        -102
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": -90
+    },
+    {
+      "at": [
+        318,
+        102
+      ],
+      "size": [
+        72,
+        96
+      ],
+      "height": 16.8,
+      "kind": "hangar",
+      "yaw": -90
+    },
+    {
+      "at": [
+        180,
+        -66
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": -90
+    },
+    {
+      "at": [
+        180,
+        66
+      ],
+      "size": [
+        60,
+        72
+      ],
+      "height": 7.68,
+      "kind": "crate",
+      "yaw": -90
+    },
+    {
+      "at": [
+        246,
+        -66
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": -90
+    },
+    {
+      "at": [
+        246,
+        66
+      ],
+      "size": [
+        60,
+        60
+      ],
+      "height": 7.68,
+      "kind": "ramp",
+      "yaw": -90
+    },
+    {
+      "at": [
+        90,
+        -90
+      ],
+      "size": [
+        96,
+        36
+      ],
+      "height": 12,
+      "kind": "barrier",
+      "yaw": -135,
+      "reflect": true
+    },
+    {
+      "at": [
+        228,
+        -228
+      ],
+      "size": [
+        84,
+        84
+      ],
+      "height": 21.6,
+      "kind": "tower",
+      "yaw": -45
+    },
+    {
+      "at": [
+        222,
+        -342
+      ],
+      "size": [
+        78,
+        30
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": -90,
+      "shootThrough": true
+    },
+    {
+      "at": [
+        342,
+        -222
+      ],
+      "size": [
+        30,
+        78
+      ],
+      "height": 8.16,
+      "kind": "glass",
+      "yaw": -90,
+      "shootThrough": true
+    }
+  ],
+  "pickups": [
+    {
+      "at": [
+        24,
+        168
+      ]
+    },
+    {
+      "at": [
+        -24,
+        168
+      ]
+    },
+    {
+      "at": [
+        -24,
+        -168
+      ]
+    },
+    {
+      "at": [
+        24,
+        -168
+      ]
+    },
+    {
+      "at": [
+        0,
+        258
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        78
+      ]
+    },
+    {
+      "at": [
+        156,
+        156
+      ]
+    },
+    {
+      "at": [
+        174,
+        288
+      ]
+    },
+    {
+      "at": [
+        288,
+        174
+      ]
+    },
+    {
+      "at": [
+        -258,
+        0
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        -78,
+        0
+      ]
+    },
+    {
+      "at": [
+        -156,
+        156
+      ]
+    },
+    {
+      "at": [
+        -288,
+        174
+      ]
+    },
+    {
+      "at": [
+        -174,
+        288
+      ]
+    },
+    {
+      "at": [
+        0,
+        -258
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        -78
+      ]
+    },
+    {
+      "at": [
+        -156,
+        -156
+      ]
+    },
+    {
+      "at": [
+        -174,
+        -288
+      ]
+    },
+    {
+      "at": [
+        -288,
+        -174
+      ]
+    },
+    {
+      "at": [
+        258,
+        0
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        78,
+        0
+      ]
+    },
+    {
+      "at": [
+        156,
+        -156
+      ]
+    },
+    {
+      "at": [
+        288,
+        -174
+      ]
+    },
+    {
+      "at": [
+        174,
+        -288
+      ]
+    },
+    {
+      "at": [
+        300,
+        300
+      ]
+    },
+    {
+      "at": [
+        -300,
+        300
+      ]
+    },
+    {
+      "at": [
+        -300,
+        -300
+      ]
+    },
+    {
+      "at": [
+        300,
+        -300
+      ]
+    },
+    {
+      "at": [
+        36,
+        36
+      ]
+    },
+    {
+      "at": [
+        -36,
+        36
+      ]
+    },
+    {
+      "at": [
+        -36,
+        -36
+      ]
+    },
+    {
+      "at": [
+        36,
+        -36
+      ]
+    },
+    {
+      "at": [
+        212,
+        132
+      ]
+    },
+    {
+      "at": [
+        -132,
+        212
+      ]
+    },
+    {
+      "at": [
+        -212,
+        -132
+      ]
+    },
+    {
+      "at": [
+        132,
+        -212
+      ]
+    }
+  ],
+  "pads": [],
+  "gates": [
+    [
+      {
+        "at": [
+          378,
+          378
+        ],
+        "yaw": -45
+      },
+      {
+        "at": [
+          -378,
+          -378
+        ],
+        "yaw": 135
+      }
+    ],
+    [
+      {
+        "at": [
+          -378,
+          378
+        ],
+        "yaw": 45
+      },
+      {
+        "at": [
+          378,
+          -378
+        ],
+        "yaw": -135
+      }
+    ]
+  ],
+  "respawnSpread": 23,
+  "balancedPickups": true
+}

@@ -1,5 +1,5 @@
 import { Rooms } from 'sky:rooms'
-import { compileMod, applyMods } from 'sky:mods'
+import { modsRequireApp } from 'sky:mods'
 import { catalog, limits, commands, policy, version, slots, mods } from 'sky:content'
 import { randomBytes } from './port.js'
 
@@ -11,25 +11,14 @@ const library = {
   definitions: commands,
   policy: () => structuredClone(policy),
 }
-const bank = new Map(
-  mods.map((payload) => {
-    const m = compileMod(JSON.parse(payload))
-    return [m.info.sha256, m]
-  }),
-)
+// Modded worlds can be previewed here. The worker contains no pack
+// payloads and can only start base-game rooms.
 const servers = new Map(
-  slots.map((slot) => [
-    slot.code,
-    {
-      ...slot,
-      catalog: applyMods(
-        catalog,
-        slot.mods.map((m) => bank.get(m.sha256).pack),
-      ),
-    },
-  ]),
+  slots
+    .filter((s) => !s.mods.length)
+    .map(({ code, title, rules, mods }) => [code, { code, title, rules, mods, catalog }]),
 )
-const rooms = new Rooms(catalog, limits, library, undefined, { servers, mods: bank })
+const rooms = new Rooms(catalog, limits, library, undefined, { servers, mods: new Map() })
 const publicData = {
   ...catalog,
   maps: Object.fromEntries(
@@ -131,11 +120,15 @@ function attach(parent) {
         rooms: rooms.rooms.size,
         clients: rooms.clients.size,
       }
-    else if (data === '/api/mods') value = [...bank.values()].map((m) => m.info)
-    else if (data.startsWith('/api/mods/')) value = bank.get(data.slice(10))?.pack
-    else if (data === '/api/rooms') value = rooms.list()
+    else if (data === '/api/mods') value = mods
+    else if (data.startsWith('/api/mods/')) {
+      status = 403
+      value = { message: modsRequireApp }
+    } else if (data === '/api/rooms')
+      value = slots.map((slot) => (slot.mods.length ? slot : rooms.lookup(slot.code)))
     else if (data.startsWith('/api/rooms/')) {
-      value = rooms.lookup(data.slice(11).toUpperCase())
+      const code = data.slice(11).toUpperCase()
+      value = slots.find((slot) => slot.mods.length && slot.code === code) ?? rooms.lookup(code)
     }
     if (!value) {
       value = { message: 'Room not found' }

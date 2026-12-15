@@ -1,0 +1,2430 @@
+{
+  "id": "ashfall",
+  "name": "Ashfall Abbey",
+  "order": 9,
+  "description": "Two rival keeps in a moonlit valley. Take the high gallery past stained glass or slip through the unlit crypts.",
+  "size": [560, 680],
+  "gravity": 9.8,
+  "style": {
+    "biome": "coast",
+    "architecture": "gothic",
+    "panorama": {
+      "texture": "alpine",
+      "heading": 35,
+      "horizon": 0.393,
+      "verticalScale": 1.45
+    },
+    "sky": "#080e21",
+    "horizon": "#554660",
+    "mist": "#24314d",
+    "cloud": "#55495d",
+    "cloudShade": "#272436",
+    "cliff": "#344350",
+    "grass": "#455453",
+    "tile": "#868795",
+    "lane": "#676279",
+    "trim": "#603445",
+    "paint": "#dfaa67",
+    "sun": "#bccdff",
+    "sunAzimuth": -36,
+    "sunElevation": 19,
+    "sunIntensity": 0.94,
+    "atmosphere": 0.24,
+    "wetness": 0.62,
+    "night": true
+  },
+  "lineup": [
+    "kites",
+    "finches"
+  ],
+  "bases": [
+    [0, 291],
+    [0, -291]
+  ],
+  "basePlatforms": [
+    {
+      "floor": 12,
+      "size": [30, 30]
+    },
+    {
+      "floor": 12,
+      "size": [30, 30]
+    }
+  ],
+  "relay": [0, 0],
+  "beacons": [
+    [0, 148],
+    [0, -148],
+    [203, 0],
+    [-203, 0]
+  ],
+  "blocks": [
+    {
+      "kind": "bridge",
+      "at": [0, 291],
+      "size": [94, 58],
+      "height": 4,
+      "floor": 8,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "back",
+          "width": 45
+        }
+      ]
+    },
+    {
+      "kind": "ramp",
+      "at": [0, 224],
+      "size": [28, 76],
+      "height": 12,
+      "yaw": 180
+    },
+    {
+      "kind": "tower",
+      "at": [0, 326],
+      "size": [38, 12],
+      "height": 46
+    },
+    {
+      "kind": "barrier",
+      "at": [0, 326],
+      "size": [11, 11],
+      "height": 3.5,
+      "floor": 46,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, 326],
+      "size": [9.167, 9.167],
+      "height": 3.5,
+      "floor": 49.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, 326],
+      "size": [7.333, 7.333],
+      "height": 3.5,
+      "floor": 53,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, 326],
+      "size": [5.5, 5.5],
+      "height": 3.5,
+      "floor": 56.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, 326],
+      "size": [3.667, 3.667],
+      "height": 3.5,
+      "floor": 60,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, 326],
+      "size": [1.833, 1.833],
+      "height": 3.5,
+      "floor": 63.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "tower",
+      "at": [-62, 288],
+      "size": [30, 50],
+      "height": 45
+    },
+    {
+      "kind": "rock",
+      "at": [-62, 288],
+      "size": [22, 34],
+      "height": 11,
+      "floor": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, 288],
+      "size": [18, 18],
+      "height": 4.5,
+      "floor": 56,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, 288],
+      "size": [15, 15],
+      "height": 4.5,
+      "floor": 60.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, 288],
+      "size": [12, 12],
+      "height": 4.5,
+      "floor": 65,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, 288],
+      "size": [9, 9],
+      "height": 4.5,
+      "floor": 69.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, 288],
+      "size": [6, 6],
+      "height": 4.5,
+      "floor": 74,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, 288],
+      "size": [3, 3],
+      "height": 4.5,
+      "floor": 78.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-74, 267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-74, 309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-50, 267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-50, 309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-27, 288],
+      "size": [9, 38],
+      "height": 8
+    },
+    {
+      "kind": "hangar",
+      "at": [-101, 298],
+      "size": [40, 34],
+      "height": 16
+    },
+    {
+      "kind": "rock",
+      "at": [-164, 305],
+      "size": [42, 18],
+      "height": 8,
+      "yaw": -18
+    },
+    {
+      "kind": "barrier",
+      "at": [-31, 200],
+      "size": [12, 30],
+      "height": 7,
+      "yaw": -19
+    },
+    {
+      "kind": "bridge",
+      "at": [-118, 213],
+      "size": [34, 70],
+      "height": 3,
+      "floor": 17,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "left",
+          "width": 38
+        },
+        {
+          "kind": "entrance",
+          "side": "right",
+          "width": 38
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [-104, 186],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "barrier",
+      "at": [-104, 240],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "barrier",
+      "at": [-132, 186],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "barrier",
+      "at": [-132, 240],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "tower",
+      "at": [-118, 263],
+      "size": [34, 30],
+      "height": 20
+    },
+    {
+      "kind": "ramp",
+      "at": [-118, 134],
+      "size": [22, 88],
+      "height": 20,
+      "yaw": 180
+    },
+    {
+      "kind": "tower",
+      "at": [-213, 218],
+      "size": [29, 43],
+      "height": 26,
+      "yaw": 22
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, 218],
+      "size": [13, 13],
+      "height": 3,
+      "floor": 26,
+      "yaw": 22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, 218],
+      "size": [10.833, 10.833],
+      "height": 3,
+      "floor": 29,
+      "yaw": 22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, 218],
+      "size": [8.667, 8.667],
+      "height": 3,
+      "floor": 32,
+      "yaw": 22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, 218],
+      "size": [6.5, 6.5],
+      "height": 3,
+      "floor": 35,
+      "yaw": 22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, 218],
+      "size": [4.333, 4.333],
+      "height": 3,
+      "floor": 38,
+      "yaw": 22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, 218],
+      "size": [2.167, 2.167],
+      "height": 3,
+      "floor": 41,
+      "yaw": 22,
+      "finish": "slate"
+    },
+    {
+      "kind": "bridge",
+      "at": [-220, 120],
+      "size": [44, 90],
+      "height": 4,
+      "floor": 10,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "width": 24
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "width": 24
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [-203, 120],
+      "size": [10, 90],
+      "height": 10
+    },
+    {
+      "kind": "barrier",
+      "at": [-237, 120],
+      "size": [10, 90],
+      "height": 10
+    },
+    {
+      "kind": "hangar",
+      "at": [-65, 116],
+      "size": [26, 48],
+      "height": 15,
+      "yaw": -28
+    },
+    {
+      "kind": "rock",
+      "at": [-28, 68],
+      "size": [30, 14],
+      "height": 12,
+      "yaw": 25
+    },
+    {
+      "kind": "tower",
+      "at": [-86, 43],
+      "size": [26, 26],
+      "height": 37,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 43],
+      "size": [16, 16],
+      "height": 10,
+      "floor": 37,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 43],
+      "size": [15, 15],
+      "height": 4,
+      "floor": 47,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 43],
+      "size": [12.5, 12.5],
+      "height": 4,
+      "floor": 51,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 43],
+      "size": [10, 10],
+      "height": 4,
+      "floor": 55,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 43],
+      "size": [7.5, 7.5],
+      "height": 4,
+      "floor": 59,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 43],
+      "size": [5, 5],
+      "height": 4,
+      "floor": 63,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 43],
+      "size": [2.5, 2.5],
+      "height": 4,
+      "floor": 67,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-101, 43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 28],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-71, 43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, 58],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "rock",
+      "at": [-161, 90],
+      "size": [12, 48],
+      "height": 9,
+      "yaw": -18
+    },
+    {
+      "kind": "hangar",
+      "at": [-151, 29],
+      "size": [30, 30],
+      "height": 16
+    },
+    {
+      "kind": "bridge",
+      "at": [-151, 7],
+      "size": [26, 14],
+      "height": 3,
+      "floor": 13
+    },
+    {
+      "kind": "barrier",
+      "at": [-240, 29],
+      "size": [21, 22],
+      "height": 9,
+      "yaw": 45
+    },
+    {
+      "kind": "ramp",
+      "at": [-161, 218],
+      "size": [20, 82],
+      "height": 14,
+      "yaw": 180
+    },
+    {
+      "kind": "bridge",
+      "at": [-161, 269],
+      "size": [28, 20],
+      "height": 2,
+      "floor": 12
+    },
+    {
+      "kind": "barrier",
+      "at": [-161, 269],
+      "size": [16, 15],
+      "height": 12
+    },
+    {
+      "kind": "tower",
+      "at": [62, 288],
+      "size": [30, 50],
+      "height": 45
+    },
+    {
+      "kind": "rock",
+      "at": [62, 288],
+      "size": [22, 34],
+      "height": 11,
+      "floor": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [62, 288],
+      "size": [18, 18],
+      "height": 4.5,
+      "floor": 56,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, 288],
+      "size": [15, 15],
+      "height": 4.5,
+      "floor": 60.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, 288],
+      "size": [12, 12],
+      "height": 4.5,
+      "floor": 65,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, 288],
+      "size": [9, 9],
+      "height": 4.5,
+      "floor": 69.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, 288],
+      "size": [6, 6],
+      "height": 4.5,
+      "floor": 74,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, 288],
+      "size": [3, 3],
+      "height": 4.5,
+      "floor": 78.5,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [50, 267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [50, 309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [74, 267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [74, 309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [27, 288],
+      "size": [9, 38],
+      "height": 8
+    },
+    {
+      "kind": "hangar",
+      "at": [101, 298],
+      "size": [40, 34],
+      "height": 16
+    },
+    {
+      "kind": "rock",
+      "at": [164, 305],
+      "size": [42, 18],
+      "height": 8,
+      "yaw": 18
+    },
+    {
+      "kind": "barrier",
+      "at": [31, 200],
+      "size": [12, 30],
+      "height": 7,
+      "yaw": 19
+    },
+    {
+      "kind": "bridge",
+      "at": [118, 213],
+      "size": [34, 70],
+      "height": 3,
+      "floor": 17,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "left",
+          "width": 38
+        },
+        {
+          "kind": "entrance",
+          "side": "right",
+          "width": 38
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [104, 186],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "barrier",
+      "at": [104, 240],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "barrier",
+      "at": [132, 186],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "barrier",
+      "at": [132, 240],
+      "size": [6, 16],
+      "height": 17
+    },
+    {
+      "kind": "tower",
+      "at": [118, 263],
+      "size": [34, 30],
+      "height": 20
+    },
+    {
+      "kind": "ramp",
+      "at": [118, 134],
+      "size": [22, 88],
+      "height": 20,
+      "yaw": 180
+    },
+    {
+      "kind": "tower",
+      "at": [213, 218],
+      "size": [29, 43],
+      "height": 26,
+      "yaw": -22
+    },
+    {
+      "kind": "barrier",
+      "at": [213, 218],
+      "size": [13, 13],
+      "height": 3,
+      "floor": 26,
+      "yaw": -22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, 218],
+      "size": [10.833, 10.833],
+      "height": 3,
+      "floor": 29,
+      "yaw": -22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, 218],
+      "size": [8.667, 8.667],
+      "height": 3,
+      "floor": 32,
+      "yaw": -22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, 218],
+      "size": [6.5, 6.5],
+      "height": 3,
+      "floor": 35,
+      "yaw": -22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, 218],
+      "size": [4.333, 4.333],
+      "height": 3,
+      "floor": 38,
+      "yaw": -22,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, 218],
+      "size": [2.167, 2.167],
+      "height": 3,
+      "floor": 41,
+      "yaw": -22,
+      "finish": "slate"
+    },
+    {
+      "kind": "bridge",
+      "at": [220, 120],
+      "size": [44, 90],
+      "height": 4,
+      "floor": 10,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "width": 24
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "width": 24
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [203, 120],
+      "size": [10, 90],
+      "height": 10
+    },
+    {
+      "kind": "barrier",
+      "at": [237, 120],
+      "size": [10, 90],
+      "height": 10
+    },
+    {
+      "kind": "hangar",
+      "at": [65, 116],
+      "size": [26, 48],
+      "height": 15,
+      "yaw": 28
+    },
+    {
+      "kind": "rock",
+      "at": [28, 68],
+      "size": [30, 14],
+      "height": 12,
+      "yaw": -25
+    },
+    {
+      "kind": "tower",
+      "at": [86, 43],
+      "size": [26, 26],
+      "height": 37,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 43],
+      "size": [16, 16],
+      "height": 10,
+      "floor": 37,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 43],
+      "size": [15, 15],
+      "height": 4,
+      "floor": 47,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 43],
+      "size": [12.5, 12.5],
+      "height": 4,
+      "floor": 51,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 43],
+      "size": [10, 10],
+      "height": 4,
+      "floor": 55,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 43],
+      "size": [7.5, 7.5],
+      "height": 4,
+      "floor": 59,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 43],
+      "size": [5, 5],
+      "height": 4,
+      "floor": 63,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 43],
+      "size": [2.5, 2.5],
+      "height": 4,
+      "floor": 67,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [71, 43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 28],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [101, 43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, 58],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": 45,
+      "finish": "slate"
+    },
+    {
+      "kind": "rock",
+      "at": [161, 90],
+      "size": [12, 48],
+      "height": 9,
+      "yaw": 18
+    },
+    {
+      "kind": "hangar",
+      "at": [151, 29],
+      "size": [30, 30],
+      "height": 16
+    },
+    {
+      "kind": "bridge",
+      "at": [151, 7],
+      "size": [26, 14],
+      "height": 3,
+      "floor": 13
+    },
+    {
+      "kind": "barrier",
+      "at": [240, 29],
+      "size": [21, 22],
+      "height": 9,
+      "yaw": 45
+    },
+    {
+      "kind": "ramp",
+      "at": [161, 218],
+      "size": [20, 82],
+      "height": 14,
+      "yaw": 180
+    },
+    {
+      "kind": "bridge",
+      "at": [161, 269],
+      "size": [28, 20],
+      "height": 2,
+      "floor": 12
+    },
+    {
+      "kind": "barrier",
+      "at": [161, 269],
+      "size": [16, 15],
+      "height": 12
+    },
+    {
+      "kind": "bridge",
+      "at": [0, 7],
+      "size": [92, 14],
+      "height": 3,
+      "floor": 13
+    },
+    {
+      "kind": "barrier",
+      "at": [-38, 7],
+      "size": [13, 14],
+      "height": 13
+    },
+    {
+      "kind": "barrier",
+      "at": [38, 7],
+      "size": [13, 14],
+      "height": 13
+    },
+    {
+      "kind": "bridge",
+      "at": [0, -291],
+      "size": [94, 58],
+      "height": 4,
+      "floor": 8,
+      "yaw": 180,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "back",
+          "width": 45
+        }
+      ]
+    },
+    {
+      "kind": "ramp",
+      "at": [0, -224],
+      "size": [28, 76],
+      "height": 12
+    },
+    {
+      "kind": "tower",
+      "at": [0, -326],
+      "size": [38, 12],
+      "height": 46,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [0, -326],
+      "size": [11, 11],
+      "height": 3.5,
+      "floor": 46,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, -326],
+      "size": [9.167, 9.167],
+      "height": 3.5,
+      "floor": 49.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, -326],
+      "size": [7.333, 7.333],
+      "height": 3.5,
+      "floor": 53,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, -326],
+      "size": [5.5, 5.5],
+      "height": 3.5,
+      "floor": 56.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, -326],
+      "size": [3.667, 3.667],
+      "height": 3.5,
+      "floor": 60,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [0, -326],
+      "size": [1.833, 1.833],
+      "height": 3.5,
+      "floor": 63.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "tower",
+      "at": [62, -288],
+      "size": [30, 50],
+      "height": 45,
+      "yaw": 180
+    },
+    {
+      "kind": "rock",
+      "at": [62, -288],
+      "size": [22, 34],
+      "height": 11,
+      "floor": 45,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [62, -288],
+      "size": [18, 18],
+      "height": 4.5,
+      "floor": 56,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, -288],
+      "size": [15, 15],
+      "height": 4.5,
+      "floor": 60.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, -288],
+      "size": [12, 12],
+      "height": 4.5,
+      "floor": 65,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, -288],
+      "size": [9, 9],
+      "height": 4.5,
+      "floor": 69.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, -288],
+      "size": [6, 6],
+      "height": 4.5,
+      "floor": 74,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [62, -288],
+      "size": [3, 3],
+      "height": 4.5,
+      "floor": 78.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [74, -267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [74, -309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [50, -267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [50, -309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [27, -288],
+      "size": [9, 38],
+      "height": 8,
+      "yaw": 180
+    },
+    {
+      "kind": "hangar",
+      "at": [101, -298],
+      "size": [40, 34],
+      "height": 16,
+      "yaw": 180
+    },
+    {
+      "kind": "rock",
+      "at": [164, -305],
+      "size": [42, 18],
+      "height": 8,
+      "yaw": 162
+    },
+    {
+      "kind": "barrier",
+      "at": [31, -200],
+      "size": [12, 30],
+      "height": 7,
+      "yaw": 161
+    },
+    {
+      "kind": "bridge",
+      "at": [118, -213],
+      "size": [34, 70],
+      "height": 3,
+      "floor": 17,
+      "yaw": 180,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "left",
+          "width": 38
+        },
+        {
+          "kind": "entrance",
+          "side": "right",
+          "width": 38
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [104, -186],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [104, -240],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [132, -186],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [132, -240],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "tower",
+      "at": [118, -263],
+      "size": [34, 30],
+      "height": 20,
+      "yaw": 180
+    },
+    {
+      "kind": "ramp",
+      "at": [118, -134],
+      "size": [22, 88],
+      "height": 20
+    },
+    {
+      "kind": "tower",
+      "at": [213, -218],
+      "size": [29, 43],
+      "height": 26,
+      "yaw": -158
+    },
+    {
+      "kind": "barrier",
+      "at": [213, -218],
+      "size": [13, 13],
+      "height": 3,
+      "floor": 26,
+      "yaw": -158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, -218],
+      "size": [10.833, 10.833],
+      "height": 3,
+      "floor": 29,
+      "yaw": -158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, -218],
+      "size": [8.667, 8.667],
+      "height": 3,
+      "floor": 32,
+      "yaw": -158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, -218],
+      "size": [6.5, 6.5],
+      "height": 3,
+      "floor": 35,
+      "yaw": -158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, -218],
+      "size": [4.333, 4.333],
+      "height": 3,
+      "floor": 38,
+      "yaw": -158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [213, -218],
+      "size": [2.167, 2.167],
+      "height": 3,
+      "floor": 41,
+      "yaw": -158,
+      "finish": "slate"
+    },
+    {
+      "kind": "bridge",
+      "at": [220, -120],
+      "size": [44, 90],
+      "height": 4,
+      "floor": 10,
+      "yaw": 180,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "width": 24
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "width": 24
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [203, -120],
+      "size": [10, 90],
+      "height": 10,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [237, -120],
+      "size": [10, 90],
+      "height": 10,
+      "yaw": 180
+    },
+    {
+      "kind": "hangar",
+      "at": [65, -116],
+      "size": [26, 48],
+      "height": 15,
+      "yaw": 152
+    },
+    {
+      "kind": "rock",
+      "at": [28, -68],
+      "size": [30, 14],
+      "height": 12,
+      "yaw": -155
+    },
+    {
+      "kind": "tower",
+      "at": [86, -43],
+      "size": [26, 26],
+      "height": 37,
+      "yaw": -135
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -43],
+      "size": [16, 16],
+      "height": 10,
+      "floor": 37,
+      "yaw": -135
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -43],
+      "size": [15, 15],
+      "height": 4,
+      "floor": 47,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -43],
+      "size": [12.5, 12.5],
+      "height": 4,
+      "floor": 51,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -43],
+      "size": [10, 10],
+      "height": 4,
+      "floor": 55,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -43],
+      "size": [7.5, 7.5],
+      "height": 4,
+      "floor": 59,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -43],
+      "size": [5, 5],
+      "height": 4,
+      "floor": 63,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -43],
+      "size": [2.5, 2.5],
+      "height": 4,
+      "floor": 67,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [101, -43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -28],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [71, -43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [86, -58],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "rock",
+      "at": [161, -90],
+      "size": [12, 48],
+      "height": 9,
+      "yaw": 162
+    },
+    {
+      "kind": "hangar",
+      "at": [151, -29],
+      "size": [30, 30],
+      "height": 16,
+      "yaw": 180
+    },
+    {
+      "kind": "bridge",
+      "at": [151, -7],
+      "size": [26, 14],
+      "height": 3,
+      "floor": 13,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [240, -29],
+      "size": [21, 22],
+      "height": 9,
+      "yaw": -135
+    },
+    {
+      "kind": "ramp",
+      "at": [161, -218],
+      "size": [20, 82],
+      "height": 14
+    },
+    {
+      "kind": "bridge",
+      "at": [161, -269],
+      "size": [28, 20],
+      "height": 2,
+      "floor": 12,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [161, -269],
+      "size": [16, 15],
+      "height": 12,
+      "yaw": 180
+    },
+    {
+      "kind": "tower",
+      "at": [-62, -288],
+      "size": [30, 50],
+      "height": 45,
+      "yaw": 180
+    },
+    {
+      "kind": "rock",
+      "at": [-62, -288],
+      "size": [22, 34],
+      "height": 11,
+      "floor": 45,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, -288],
+      "size": [18, 18],
+      "height": 4.5,
+      "floor": 56,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, -288],
+      "size": [15, 15],
+      "height": 4.5,
+      "floor": 60.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, -288],
+      "size": [12, 12],
+      "height": 4.5,
+      "floor": 65,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, -288],
+      "size": [9, 9],
+      "height": 4.5,
+      "floor": 69.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, -288],
+      "size": [6, 6],
+      "height": 4.5,
+      "floor": 74,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-62, -288],
+      "size": [3, 3],
+      "height": 4.5,
+      "floor": 78.5,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-50, -267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-50, -309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-74, -267],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-74, -309],
+      "size": [3, 3],
+      "height": 15,
+      "floor": 45,
+      "yaw": 180,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-27, -288],
+      "size": [9, 38],
+      "height": 8,
+      "yaw": 180
+    },
+    {
+      "kind": "hangar",
+      "at": [-101, -298],
+      "size": [40, 34],
+      "height": 16,
+      "yaw": 180
+    },
+    {
+      "kind": "rock",
+      "at": [-164, -305],
+      "size": [42, 18],
+      "height": 8,
+      "yaw": -162
+    },
+    {
+      "kind": "barrier",
+      "at": [-31, -200],
+      "size": [12, 30],
+      "height": 7,
+      "yaw": -161
+    },
+    {
+      "kind": "bridge",
+      "at": [-118, -213],
+      "size": [34, 70],
+      "height": 3,
+      "floor": 17,
+      "yaw": 180,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "left",
+          "width": 38
+        },
+        {
+          "kind": "entrance",
+          "side": "right",
+          "width": 38
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [-104, -186],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-104, -240],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-132, -186],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-132, -240],
+      "size": [6, 16],
+      "height": 17,
+      "yaw": 180
+    },
+    {
+      "kind": "tower",
+      "at": [-118, -263],
+      "size": [34, 30],
+      "height": 20,
+      "yaw": 180
+    },
+    {
+      "kind": "ramp",
+      "at": [-118, -134],
+      "size": [22, 88],
+      "height": 20
+    },
+    {
+      "kind": "tower",
+      "at": [-213, -218],
+      "size": [29, 43],
+      "height": 26,
+      "yaw": 158
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, -218],
+      "size": [13, 13],
+      "height": 3,
+      "floor": 26,
+      "yaw": 158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, -218],
+      "size": [10.833, 10.833],
+      "height": 3,
+      "floor": 29,
+      "yaw": 158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, -218],
+      "size": [8.667, 8.667],
+      "height": 3,
+      "floor": 32,
+      "yaw": 158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, -218],
+      "size": [6.5, 6.5],
+      "height": 3,
+      "floor": 35,
+      "yaw": 158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, -218],
+      "size": [4.333, 4.333],
+      "height": 3,
+      "floor": 38,
+      "yaw": 158,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-213, -218],
+      "size": [2.167, 2.167],
+      "height": 3,
+      "floor": 41,
+      "yaw": 158,
+      "finish": "slate"
+    },
+    {
+      "kind": "bridge",
+      "at": [-220, -120],
+      "size": [44, 90],
+      "height": 4,
+      "floor": 10,
+      "yaw": 180,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "width": 24
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "width": 24
+        }
+      ]
+    },
+    {
+      "kind": "barrier",
+      "at": [-203, -120],
+      "size": [10, 90],
+      "height": 10,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-237, -120],
+      "size": [10, 90],
+      "height": 10,
+      "yaw": 180
+    },
+    {
+      "kind": "hangar",
+      "at": [-65, -116],
+      "size": [26, 48],
+      "height": 15,
+      "yaw": -152
+    },
+    {
+      "kind": "rock",
+      "at": [-28, -68],
+      "size": [30, 14],
+      "height": 12,
+      "yaw": 155
+    },
+    {
+      "kind": "tower",
+      "at": [-86, -43],
+      "size": [26, 26],
+      "height": 37,
+      "yaw": -135
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -43],
+      "size": [16, 16],
+      "height": 10,
+      "floor": 37,
+      "yaw": -135
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -43],
+      "size": [15, 15],
+      "height": 4,
+      "floor": 47,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -43],
+      "size": [12.5, 12.5],
+      "height": 4,
+      "floor": 51,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -43],
+      "size": [10, 10],
+      "height": 4,
+      "floor": 55,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -43],
+      "size": [7.5, 7.5],
+      "height": 4,
+      "floor": 59,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -43],
+      "size": [5, 5],
+      "height": 4,
+      "floor": 63,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -43],
+      "size": [2.5, 2.5],
+      "height": 4,
+      "floor": 67,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-71, -43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -28],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-101, -43],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "barrier",
+      "at": [-86, -58],
+      "size": [4, 4],
+      "height": 11,
+      "floor": 37,
+      "yaw": -135,
+      "finish": "slate"
+    },
+    {
+      "kind": "rock",
+      "at": [-161, -90],
+      "size": [12, 48],
+      "height": 9,
+      "yaw": -162
+    },
+    {
+      "kind": "hangar",
+      "at": [-151, -29],
+      "size": [30, 30],
+      "height": 16,
+      "yaw": 180
+    },
+    {
+      "kind": "bridge",
+      "at": [-151, -7],
+      "size": [26, 14],
+      "height": 3,
+      "floor": 13,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-240, -29],
+      "size": [21, 22],
+      "height": 9,
+      "yaw": -135
+    },
+    {
+      "kind": "ramp",
+      "at": [-161, -218],
+      "size": [20, 82],
+      "height": 14
+    },
+    {
+      "kind": "bridge",
+      "at": [-161, -269],
+      "size": [28, 20],
+      "height": 2,
+      "floor": 12,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-161, -269],
+      "size": [16, 15],
+      "height": 12,
+      "yaw": 180
+    },
+    {
+      "kind": "bridge",
+      "at": [0, -7],
+      "size": [92, 14],
+      "height": 3,
+      "floor": 13,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [38, -7],
+      "size": [13, 14],
+      "height": 13,
+      "yaw": 180
+    },
+    {
+      "kind": "barrier",
+      "at": [-38, -7],
+      "size": [13, 14],
+      "height": 13,
+      "yaw": 180
+    }
+  ],
+  "gates": [
+    [
+      {
+        "at": [-238, 285],
+        "yaw": -159,
+        "height": 8,
+        "halfWidth": 5
+      },
+      {
+        "at": [-118, 252],
+        "yaw": 180,
+        "floor": 20,
+        "height": 8,
+        "halfWidth": 5
+      }
+    ],
+    [
+      {
+        "at": [238, 285],
+        "yaw": 159,
+        "height": 8,
+        "halfWidth": 5
+      },
+      {
+        "at": [118, 252],
+        "yaw": 180,
+        "floor": 20,
+        "height": 8,
+        "halfWidth": 5
+      }
+    ],
+    [
+      {
+        "at": [-220, 125],
+        "yaw": 0,
+        "height": 8,
+        "halfWidth": 5
+      },
+      {
+        "at": [151, 33],
+        "yaw": 90,
+        "floor": 16,
+        "height": 8,
+        "halfWidth": 5
+      }
+    ],
+    [
+      {
+        "at": [238, -285],
+        "yaw": 21,
+        "height": 8,
+        "halfWidth": 5
+      },
+      {
+        "at": [118, -252],
+        "yaw": 0,
+        "floor": 20,
+        "height": 8,
+        "halfWidth": 5
+      }
+    ],
+    [
+      {
+        "at": [-238, -285],
+        "yaw": -21,
+        "height": 8,
+        "halfWidth": 5
+      },
+      {
+        "at": [-118, -252],
+        "yaw": 0,
+        "floor": 20,
+        "height": 8,
+        "halfWidth": 5
+      }
+    ],
+    [
+      {
+        "at": [220, -125],
+        "yaw": 180,
+        "height": 8,
+        "halfWidth": 5
+      },
+      {
+        "at": [-151, -33],
+        "yaw": -90,
+        "floor": 16,
+        "height": 8,
+        "halfWidth": 5
+      }
+    ]
+  ],
+  "pickups": [
+    {
+      "at": [-35, 294],
+      "floor": 12,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [-84, 238]},
+    {
+      "at": [-118, 201],
+      "floor": 20,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [-118, 217]},
+    {"at": [-163, 148]},
+    {"at": [-116, 69]},
+    {"at": [-31, 117]},
+    {"at": [-62, 157]},
+    {"at": [-206, 182]},
+    {"at": [-251, 235]},
+    {"at": [-212, 49]},
+    {"at": [-23, 25]},
+    {"at": [-83, 11]},
+    {
+      "at": [-151, 24],
+      "floor": 16,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [-174, 327]},
+    {"at": [-43, 248]},
+    {
+      "at": [35, 294],
+      "floor": 12,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [84, 238]},
+    {
+      "at": [118, 201],
+      "floor": 20,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [118, 217]},
+    {"at": [163, 148]},
+    {"at": [116, 69]},
+    {"at": [31, 117]},
+    {"at": [62, 157]},
+    {"at": [206, 182]},
+    {"at": [251, 235]},
+    {"at": [212, 49]},
+    {"at": [23, 25]},
+    {"at": [83, 11]},
+    {
+      "at": [151, 24],
+      "floor": 16,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [174, 327]},
+    {"at": [43, 248]},
+    {"at": [0, 148]},
+    {"at": [0, 46]},
+    {
+      "at": [0, 7],
+      "floor": 16,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {
+      "at": [219, 108],
+      "floor": 14,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {
+      "at": [35, -294],
+      "floor": 12,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [84, -238]},
+    {
+      "at": [118, -201],
+      "floor": 20,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [118, -217]},
+    {"at": [163, -148]},
+    {"at": [116, -69]},
+    {"at": [31, -117]},
+    {"at": [62, -157]},
+    {"at": [206, -182]},
+    {"at": [251, -235]},
+    {"at": [212, -49]},
+    {"at": [23, -25]},
+    {"at": [83, -11]},
+    {
+      "at": [151, -24],
+      "floor": 16,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [174, -327]},
+    {"at": [43, -248]},
+    {
+      "at": [-35, -294],
+      "floor": 12,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [-84, -238]},
+    {
+      "at": [-118, -201],
+      "floor": 20,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [-118, -217]},
+    {"at": [-163, -148]},
+    {"at": [-116, -69]},
+    {"at": [-31, -117]},
+    {"at": [-62, -157]},
+    {"at": [-206, -182]},
+    {"at": [-251, -235]},
+    {"at": [-212, -49]},
+    {"at": [-23, -25]},
+    {"at": [-83, -11]},
+    {
+      "at": [-151, -24],
+      "floor": 16,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {"at": [-174, -327]},
+    {"at": [-43, -248]},
+    {"at": [0, -148]},
+    {"at": [0, -46]},
+    {
+      "at": [0, -7],
+      "floor": 16,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    },
+    {
+      "at": [-219, -108],
+      "floor": 14,
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "wings",
+        "ricochet",
+        "high-gravity",
+        "low-gravity",
+        "shield",
+        "quick-turn"
+      ]
+    }
+  ],
+  "balancedPickups": true,
+  "pads": [],
+  "respawnSpread": 52
+}

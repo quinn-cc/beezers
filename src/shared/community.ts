@@ -29,7 +29,26 @@ export type GroupItem = {
   players: { name: string; accepted: boolean; link: GroupLink }[]
   invitations: GroupLink[]
 }
+export const feedbackKinds = ['feature', 'bug'] as const
+export type FeedbackKind = (typeof feedbackKinds)[number]
+export const feedbackStatus = ['Open', 'Reviewing', 'Planned', 'In progress', 'Resolved', 'Closed'] as const
+export type FeedbackStatus = (typeof feedbackStatus)[number]
+export const feedbackPlatforms = [
+  'Browser',
+  'Windows',
+  'macOS',
+  'Linux',
+  'Android',
+  'iOS',
+  'Server',
+  'Website',
+  'Other',
+] as const
 export type ForumTopic = {
+  kind: FeedbackKind | null
+  status: FeedbackStatus | null
+  platform: string | null
+  version: string | null
   id: string
   title: string
   author: string

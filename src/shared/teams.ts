@@ -16,6 +16,10 @@ export function designRules(c: Catalog, choices: TeamDesign[]) {
   return { teams: choices.map((choice) => teamId(c, choice)), teamDesigns: choices }
 }
 
+export function teamFull(rules: Rules, pilots: readonly { team: string; bot: boolean }[], team: string) {
+  return !!rules.maxPerTeam && pilots.filter((p) => !p.bot && p.team === team).length >= rules.maxPerTeam
+}
+
 export function roomCatalog(c: Catalog, rules: Pick<Rules, 'teams' | 'teamDesigns'>): Catalog {
   const { teamDesigns: choices, teams: ids } = rules
   if (!choices) return c

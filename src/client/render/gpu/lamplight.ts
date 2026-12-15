@@ -39,8 +39,8 @@ export const lampFunctions = `
     return mix(lit.x,lit.y,fract(sampleAt));
   }
 
-  // Each lens has an independent shadow profile and a broad low beam.
-  // The pitched and banked model basis steers the spill, hot spot and hood.
+  // Offset the axes slightly on full-width hulls. Co-located lenses
+  // converge into a single spotlight with compensated brightness.
   float headRadiance(int i,int side,vec3 p,out vec3 lightDir){
     float handed=side==0?-1.:1.;
     vec3 axis=uBeamDir[i].xyz;
@@ -50,20 +50,21 @@ export const lampFunctions = `
     float f=dot(d,axis);
     if(f<=.045||f>=58.)return 0.;
     float x=dot(d,lateral),y=dot(d,cross(lateral,axis));
-    if(abs(x)>.42+.87*f||y>.68+.21*f||y<-1.3-.55*f)return 0.;
+    float separation=smoothstep(.04,.92,uLensSpan[i].w);
+    vec2 fromAxis=vec2(x-handed*.045*separation*f,y+.105*f);
+    // Finite aperture, a bright central cone and a feathered penumbra.
+    vec2 projected=fromAxis/(vec2(.23,.18)+vec2(.294,.237)*f);
+    float radius2=dot(projected,projected);
+    if(radius2>3.24)return 0.;
     float d2=dot(d,d);
     lightDir=-d*inversesqrt(max(.001,d2));
-    float away=x-handed*.059*f;
-    float h=y+.087*f;
-    vec2 uv=vec2(away/(.41+.352*f),h/(.32+.174*f));
-    float cutoff=1.-smoothstep(.095+.014*f,.53+.119*f,y+.045*f);
-    float radius=dot(uv,uv);
-    float spill=exp(-.41*radius)*.36;
-    float hot=exp(-1.46*radius);
-    float flux=(spill+hot)*cutoff+.092*exp(-.17*radius);
-    float horizon=1.-smoothstep(31.,58.,f);
+    float cone=1.-smoothstep(.38,1.2,radius2);
+    float core=1.-smoothstep(.025,.57,radius2);
+    float spill=.112*(1.-smoothstep(.18,3.24,radius2));
+    float flux=(.92*cone+.68*core+spill)*mix(.71,1.,separation);
+    float horizon=1.-smoothstep(34.,58.,f);
     float shade=beamTransmission(2*i+side,x,f);
-    return 31.*uLamps[i].w*flux*horizon*shade/(1.+.016*d2);
+    return 36.*uLamps[i].w*flux*horizon*shade/(1.+.016*d2);
   }
   const vec3 beamTint=vec3(1.,.858,.626);
 `

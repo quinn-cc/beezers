@@ -97,7 +97,11 @@ export async function serveMods(
       }
       return
     }
-    const response = await fetch(server + path, { redirect: 'error', signal: AbortSignal.timeout(8500) })
+    const response = await fetch(server + path, {
+      headers: { 'X-Beezers-Client': 'desktop' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(8500),
+    })
     if (!response.ok) {
       res.writeHead(response.status).end()
       return

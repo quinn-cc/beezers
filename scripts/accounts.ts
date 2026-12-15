@@ -9,6 +9,7 @@ const browser = await launchBrowser()
 const host = await createHost({
   community: {
     database: ':memory:',
+    ownerRegistration: { name: 'Cinder', email: 'cinder@example.test' },
     delivery: {
       kind: 'smtp',
       send: async (to, _subject, text) => {
@@ -196,7 +197,71 @@ async function community(p: Page, friend: Page) {
   await guest.getByText('Count me in.').waitFor()
   assert.equal(await button(guest, 'Remove post').count(), 0)
   await shot(guest, 'mobile')
-  for (const [i, hash] of ['forum', 'groups', 'account'].entries()) {
+  await go(friend, 'feedback')
+  await friend.getByText('Suggest a feature', { exact: true }).click()
+  await friend.getByLabel('Title', { exact: true }).fill('Save custom radar presets')
+  await friend.getByLabel('How would it work?').fill('Switch between two radar sizes when the map changes.')
+  await button(friend, 'Post suggestion').click()
+  await friend.getByRole('heading', { name: 'Save custom radar presets' }).waitFor()
+  assert.equal(await friend.getByLabel('Set status').count(), 0)
+  await link(friend, 'All feedback').click()
+  await friend.getByText('Report a bug', { exact: true }).click()
+  await friend.getByLabel('Title', { exact: true }).fill('Flickering tracks near a portal')
+  await friend.getByLabel('Platform').selectOption('Linux')
+  await friend.getByLabel('Version (optional)').fill('2.4.1')
+  await friend.getByLabel('What happened?').fill('Tracks show <test> for a moment.')
+  await friend.getByLabel('Steps to reproduce').fill('Drive through a portal.')
+  await friend.getByLabel('Expected result').fill('Tracks remain visible.')
+  await button(friend, 'Post bug report').click()
+  await friend.getByText('Linux · 2.4.1').waitFor()
+  await p.goto(friend.url())
+  await p.getByLabel('Reply to this topic').fill('I can reproduce this.')
+  await p.getByLabel('Set status').selectOption('In progress')
+  await p.locator('.report-meta .report-state').filter({ hasText: 'In progress' }).waitFor()
+  assert.equal(await p.getByLabel('Reply to this topic').inputValue(), 'I can reproduce this.')
+  await button(p, 'Post reply').click()
+  await p.getByText('I can reproduce this.').waitFor()
+  await shot(p, 'feedback-admin')
+  await link(p, 'All feedback').click()
+  await p.locator('.report-row').nth(1).waitFor()
+  await shot(p, 'feedback')
+  await guest.goto(base + '/feedback')
+  await guest.locator('.report-row').nth(1).waitFor()
+  await shot(guest, 'feedback-phone')
+  await guest.getByLabel('Search titles').fill('tracks')
+  await Promise.all([
+    guest.waitForResponse((r) => r.url().endsWith('/api/community/feedback?q=tracks') && r.ok()),
+    button(guest, 'Search feedback').click(),
+  ])
+  await guest.locator('.report-row').first().waitFor()
+  assert.equal(await guest.locator('.report-row').count(), 1)
+  await guest.getByLabel('Feedback type').selectOption('feature')
+  await guest.getByText('No matches').waitFor()
+  await link(guest, 'Show all feedback').click()
+  await Promise.all([
+    guest.waitForResponse((r) => r.url().endsWith('/api/community/feedback?status=In+progress') && r.ok()),
+    guest.getByLabel('Filter by status').selectOption('In progress'),
+  ])
+  await guest.getByText('Flickering tracks near a portal').click()
+  await guest.getByText('I can reproduce this.').waitFor()
+  assert.match(
+    await guest.locator('article p').first().innerText(),
+    /Tracks show <test>.*Steps to reproduce.*Drive through.*Expected result.*Tracks remain visible/s,
+  )
+  assert.equal(await guest.getByLabel('Set status').count(), 0)
+  await link(guest, 'All feedback').click()
+  await guest.locator('.report-row').first().waitFor()
+  assert.equal(await guest.getByLabel('Filter by status').inputValue(), 'In progress')
+  await guest.getByText('Report a bug', { exact: true }).click()
+  await guest.getByLabel('Pilot name or email').waitFor()
+  for (const [i, hash] of [
+    'forum',
+    'groups',
+    'account',
+    'feedback',
+    'feedback/feature',
+    'feedback/bug',
+  ].entries()) {
     for (const view of [p, guest]) {
       await view.setViewportSize({ width: 320, height: 620 })
       await go(view, hash)

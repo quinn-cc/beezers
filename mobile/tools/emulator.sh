@@ -85,20 +85,31 @@ adb logcat -s BeezersTest:I AndroidRuntime:E chromium:W WebViewFactory:I >"$out/
 logger_pid=$!
 echo "Launching offline Quick Play"
 timeout -k 5 65 adb shell am start -W -n io.beezers.game.debug/io.beezers.game.MainActivity --ez smoke true
-deadline=$((SECONDS + 255))
+# Nested software rendering on the hosted VM can take several minutes to
+# draw the first WebGL frames. Record slow launches at the old cutoff. A
+# loading screen never counts as success, even if the app stays responsive.
+started=$SECONDS
+deadline=$((started + 420))
 while (( SECONDS < deadline )); do
   kill -0 "$pid" && kill -0 "$logger_pid" || { echo "Lost emulator or log stream" >&2; exit 1; }
   if grep -q ARENA_READY "$out/device.log"; then
     timeout -k 3 15 adb exec-out screencap -p > "$out/android.png"
     test -s "$out/android.png"
-    echo "Android entered Quick Play"
+    echo "Android entered Quick Play in $((SECONDS - started))s"
     exit 0
   fi
-  if grep -q BOOT_FAILED "$out/device.log"; then break; fi
-  if (( SECONDS + 180 > deadline )) && [[ ! -e "$out/startup.png" ]]; then
+  if grep -q BOOT_FAILED "$out/device.log"; then
+    echo "WebView reported a failed game startup" >&2
+    exit 1
+  fi
+  if (( SECONDS - started >= 75 )) && [[ ! -e "$out/startup.png" ]]; then
     timeout -k 3 15 adb exec-out screencap -p > "$out/startup.png" || true
+  fi
+  if (( SECONDS - started >= 255 )) && [[ ! -e "$out/slow-launch.png" ]]; then
+    echo "Still waiting for the game HUD after 255s. Capturing the emulator screen."
+    timeout -k 3 15 adb exec-out screencap -p > "$out/slow-launch.png" || true
   fi
   sleep 2
 done
-echo "No game HUD detected" >&2
+echo "No game HUD detected after $((SECONDS - started))s" >&2
 exit 1

@@ -5,6 +5,15 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDR
 image='system-images;android-35;google_apis;x86_64'
 out="$PWD/artifacts/smoke"
 mkdir -p "$out"
+# This job runs on a fresh VM, separate from Gradle. A Google APIs image
+# can reserve more than 7 GiB even with a smaller requested partition.
+# Reclaim only the preinstalled native Android compilers on that disposable
+# runner. Never touch a local SDK or a self-hosted build machine.
+if [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted &&
+      ${ANDROID_HOME:-} == /usr/local/lib/android/sdk && -d "$ANDROID_HOME/ndk" ]]; then
+  du -sh "$ANDROID_HOME/ndk"
+  sudo rm -rf -- "$ANDROID_HOME/ndk"
+fi
 if ! test -w /dev/kvm; then
   sudo setfacl -m "u:$USER:rw" /dev/kvm
 fi
@@ -66,7 +75,7 @@ adb logcat -s BeezersTest:I AndroidRuntime:E chromium:W WebViewFactory:I >"$out/
 logger_pid=$!
 echo "Launching offline Quick Play"
 timeout -k 5 65 adb shell am start -W -n io.beezers.game.debug/io.beezers.game.MainActivity --ez smoke true
-deadline=$((SECONDS + 170))
+deadline=$((SECONDS + 255))
 while (( SECONDS < deadline )); do
   kill -0 "$pid" && kill -0 "$logger_pid" || exit 1
   if grep -q ARENA_READY "$out/device.log"; then

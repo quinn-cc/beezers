@@ -138,14 +138,21 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
           // Wait for compositing. The HUD can mount while WebKit is still
           // presenting the last menu frame on a cold simulator.
           const pad = document.querySelector('.touch-play .stick')
-          if (!b && pad?.getBoundingClientRect().width && document.querySelector('#world')?.width > 1) {
-            if (!window.__inArena) {
-              window.__inArena = true
-              requestAnimationFrame(() => requestAnimationFrame(() => { window.__painted = true }))
-            }
-            if (window.__painted) return 'ARENA_READY'
+          const time = document.querySelector('.field-timer strong')?.textContent
+          if (!window.__entered && pad?.getBoundingClientRect().width && document.querySelector('#world')?.width > 1) {
+            window.__entered = performance.now()
+            window.__time = time
+            requestAnimationFrame(() => requestAnimationFrame(() => { window.__painted = true }))
           }
-          return [location.origin, ...(window.__issues || []), document.body.innerText.replace(/\\s+/g,' ')]
+          // Confirm that the input channel reached the worker. A mounted
+          // HUD alone is insufficient if the clock never started moving.
+          if (window.__painted && time && window.__time !== time &&
+              !document.querySelector('[role=dialog]') && !document.querySelector('.field-timer .late')) {
+            window.__progress = window.__progress || time
+            if (performance.now() - window.__entered > 33000 && window.__progress !== time) return 'ARENA_READY'
+          }
+          const flags = [!!pad, !!window.__painted, time, window.__progress].join('/')
+          return [location.origin, flags, ...(window.__issues || []), document.body.innerText.replace(/\\s+/g,' ')]
             .join(' ').slice(0,480)
         })()
         """

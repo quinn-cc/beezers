@@ -176,10 +176,12 @@ public final class MainActivity extends ComponentActivity {
         web.evaluateJavascript("(() => { const b=document.querySelector('.home .go');"
             + "if(b&&!window.__started){window.__started=true;b.click()}"
             + "const pad=document.querySelector('.touch-play .stick');"
-            + "if(!b&&pad?.getBoundingClientRect().width&&document.querySelector('#world')?.width>1){"
-            + "if(!window.__inArena){window.__inArena=true;"
+            + "const time=document.querySelector('.field-timer strong')?.textContent;"
+            + "if(!window.__entered&&pad?.getBoundingClientRect().width&&document.querySelector('#world')?.width>1){"
+            + "window.__entered=performance.now();window.__time=time;"
             + "requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__painted=true}))}"
-            + "if(window.__painted) return 'ARENA'}"
+            + "if(window.__painted&&time&&time!==window.__time&&!document.querySelector('[role=dialog]')"
+            + "&&!document.querySelector('.field-timer .late')) return 'ARENA';"
             + "return document.body.innerText.slice(-300) })()", value -> {
             if ("\"ARENA\"".equals(value)) Log.i("BeezersTest", "ARENA_READY");
             else if (attempt < 120) {

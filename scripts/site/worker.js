@@ -44,13 +44,18 @@ class Peer {
   readyState = 1
   bufferedAmount = 0
   listeners = {}
-  constructor(port) {
+  constructor(port, release) {
     this.port = port
-    port.onmessage = (e) => this.receive(e.data)
+    this.release = release
     port.onmessageerror = () => this.close()
   }
   receive(packet) {
     if (packet == null) return this.close()
+    if (packet.painted === true) {
+      if (this.starting) this.starting.paused = false
+      this.starting = undefined
+      return
+    }
     if (packet.pong !== undefined) {
       this.listeners.pong?.(packet.pong)
       return
@@ -76,6 +81,7 @@ class Peer {
   close(_code, reason) {
     if (this.readyState === 3) return
     this.readyState = 3
+    this.release()
     this.port.postMessage({ closed: true, reason })
     this.port.close()
     this.listeners.close?.()
@@ -83,13 +89,20 @@ class Peer {
 }
 let serial = 0
 function attach(parent) {
+  // Use the original worker channel for joins, controls and heartbeats.
+  // Replies use the transferred port only in the worker-to-page direction.
+  // A separate table per parent prevents another tab addressing this seat.
+  const sockets = new Map()
   parent.onmessage = ({ data, ports }) => {
     const port = ports[0]
-    if (!port) return
+    if (!port) return sockets.get(data?.id)?.receive(data.packet)
     if (data?.path === '/arena') {
+      const id = data.id
+      if (!Number.isSafeInteger(id) || sockets.has(id)) return port.close()
       const slot = ++serial
       // IDs are scoped to a single session and expose no network information.
-      const peer = new Peer(port)
+      const peer = new Peer(port, () => sockets.delete(id))
+      sockets.set(id, peer)
       rooms.connect(peer, {
         address: '192.0.2.' + ((slot % 253) + 1),
         hostname: 'seat-' + slot + '.invalid',
@@ -97,6 +110,14 @@ function attach(parent) {
         account: randomBytes(8).toString(),
       })
       peer.receive(data.first)
+      if (data.waitForView) {
+        // Confined to solo games. Other players never wait on a renderer.
+        const room = [...rooms.clients].find((c) => c.socket === peer)?.room
+        if (room?.quick && room.match.frame.stage === 'ready' && !room.match.paused) {
+          peer.starting = room.match
+          peer.starting.paused = true
+        }
+      }
       return
     }
     if (typeof data !== 'string') return port.close()

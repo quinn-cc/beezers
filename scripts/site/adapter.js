@@ -3,6 +3,7 @@
 const pool = new Set()
 export let shared = false
 let worker
+let serial = 0
 function channel(path, port) {
   if (!worker) {
     try {
@@ -49,6 +50,8 @@ export class ArenaSocket {
     const wire = new MessageChannel()
     this.port = wire.port1
     this.peer = wire.port2
+    this.id = ++serial
+    this.waitForView = !!document.querySelector('meta[name="beezers-phone"]')
     pool.add(this)
     // No host slot is needed until the first send. The join travels with
     // its return port so a busy WebView cannot delay it between two tasks.
@@ -60,25 +63,31 @@ export class ArenaSocket {
     this.port.onmessage = ({ data }) => {
       if (data === null || data.closed) return this.close(data?.reason)
       if (data.ping !== undefined) {
-        this.port.postMessage({ pong: data.ping })
+        this.send({ pong: data.ping })
         return
       }
       this.onmessage?.({ data })
+      if (this.waitForView && typeof data === 'string' && JSON.parse(data).op === 'welcome') {
+        this.waitForView = false
+        // A cold mobile WebGL pipeline may need several seconds before
+        // the first cockpit image. Start the countdown after it can paint.
+        requestAnimationFrame(() => requestAnimationFrame(() => this.send({ painted: true })))
+      }
     }
     this.port.onmessageerror = () => this.close()
   }
   send(text) {
     if (this.readyState !== 1) return
     if (this.peer) {
-      channel({ path: '/arena', first: text }, this.peer)
+      channel({ path: '/arena', id: this.id, first: text, waitForView: this.waitForView }, this.peer)
       this.peer = undefined
-    } else this.port.postMessage(text)
+    } else worker.postMessage({ id: this.id, packet: text })
   }
   close(reason) {
     if (this.readyState === 3) return
     this.readyState = 3
     if (this.peer) this.peer.close()
-    else this.port.postMessage(null)
+    else worker.postMessage({ id: this.id, packet: null })
     this.port.close()
     pool.delete(this)
     this.onclose?.({ reason })

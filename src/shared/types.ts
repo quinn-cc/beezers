@@ -5,7 +5,7 @@ import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './con
 export const HZ = 60
 export const DT = 1 / HZ
 export const BROADCAST_EVERY = 3
-export const PROTOCOL = 12
+export const PROTOCOL = 13
 export const BASE_RADIUS = 8
 export const GATE_RADIUS = 3.05
 export const BEACON_RADIUS = 4.25

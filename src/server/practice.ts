@@ -41,62 +41,70 @@ export class TestDrive {
       { r } = size
     const eye = aimPoint(p, g)
     // Only spawn sets an initial heading. Refill never turns or moves the driver.
-    const yaw = spawn ? wrap(p.yaw + DEG * setup.turn) : p.yaw
-    for (const scale of [1, 0.75, 0.5, 0.25]) {
-      const d = setup.distance * scale
-      if (d < 8) break
-      const point = { x: p.x + Math.sin(yaw) * d, z: p.z - Math.cos(yaw) * d, y: p.y }
-      if (
-        !hullClear(map, point, outline(yaw + Math.PI, size)) ||
-        Math.abs(support(map, point) - point.y) > 0.01
-      )
-        continue
-      const end = { ...point, y: eye.y }
-      if (cast(map, eye, end, 0.09, 'shot') || travelGate(map, eye, end, 0.09)) continue
-      if (map.pads.some((pad) => distanceTo(point, pad.at) < pad.radius + r)) continue
-      if (
-        frame.pilots.some(
-          (q) => q !== bot && alive(q) && dist(q, point) < r + extents(g.catalog.flags[q.flag]?.motion).r + 1,
+    // A channel wall, a low ceiling or a randomly chosen roof can block
+    // the authored sight line. Try that line in full before other bearings.
+    const turns = spawn ? [0, -24, 24, -52, 52, -86, 86, 123, -123, 180] : [0]
+    for (const alternate of turns)
+      for (const scale of [1, 0.75, 0.5, 0.25]) {
+        const yaw = spawn ? wrap(p.yaw + DEG * (setup.turn + alternate)) : p.yaw
+        const d = setup.distance * scale
+        if (d < 8) break
+        const point = { x: p.x + Math.sin(yaw) * d, z: p.z - Math.cos(yaw) * d, y: p.y }
+        if (
+          !hullClear(map, point, outline(yaw + Math.PI, size)) ||
+          Math.abs(support(map, point) - point.y) > 0.01
         )
-      )
-        continue
-      p.yaw = yaw
-      g.bots.remove(bot.id)
-      g.flags.clear(bot)
-      Object.assign(bot, initialMotion(point, wrap(yaw + Math.PI)), { protected: 0, lock: '' })
-      if (carry) g.flags.equip(bot, carry)
-      this.partner = bot
-      this.formation.clear()
-      this.formation.add(bot)
-      const gap = (this.power.shot.cascadeRadius ?? 12) * 0.78
-      // Use real bot slots and ordinary collision tests for a chain demo.
-      // A staggered line puts the last target outside the first blast.
-      let previous = point
-      for (const extra of frame.pilots) {
-        if (this.formation.size > (setup.neighbors ?? 0)) break
-        if (!extra.bot || extra === bot || !alive(extra)) continue
-        for (const turn of [1.32, -1.32, 0.79, -0.79, 1.8, -1.8, 0.46, -0.46]) {
-          const spot = {
-            x: previous.x + Math.sin(yaw + turn) * gap,
-            z: previous.z - Math.cos(yaw + turn) * gap,
-            y: point.y,
+          continue
+        const end = { ...point, y: eye.y }
+        if (cast(map, eye, end, 0.09, 'shot') || travelGate(map, eye, end, 0.09)) continue
+        if (map.pads.some((pad) => distanceTo(point, pad.at) < pad.radius + r)) continue
+        if (
+          frame.pilots.some(
+            (q) =>
+              q !== bot && alive(q) && dist(q, point) < r + extents(g.catalog.flags[q.flag]?.motion).r + 1,
+          )
+        )
+          continue
+        p.yaw = yaw
+        g.bots.remove(bot.id)
+        g.flags.clear(bot)
+        Object.assign(bot, initialMotion(point, wrap(yaw + Math.PI)), { protected: 0, lock: '' })
+        if (carry) g.flags.equip(bot, carry)
+        this.partner = bot
+        this.formation.clear()
+        this.formation.add(bot)
+        const gap = (this.power.shot.cascadeRadius ?? 12) * 0.78
+        // Use real bot slots and ordinary collision tests for a chain demo.
+        // A staggered line puts the last target outside the first blast.
+        let previous = point
+        for (const extra of frame.pilots) {
+          if (this.formation.size > (setup.neighbors ?? 0)) break
+          if (!extra.bot || extra === bot || !alive(extra)) continue
+          for (const turn of [1.32, -1.32, 0.79, -0.79, 1.8, -1.8, 0.46, -0.46]) {
+            const spot = {
+              x: previous.x + Math.sin(yaw + turn) * gap,
+              z: previous.z - Math.cos(yaw + turn) * gap,
+              y: point.y,
+            }
+            if (dist(point, spot) < gap * (this.formation.size - 0.25)) continue
+            if (
+              !hullClear(map, spot, outline(yaw, extents())) ||
+              Math.abs(support(map, spot) - spot.y) > 0.01
+            )
+              continue
+            if (frame.pilots.some((q) => q !== extra && alive(q) && dist(q, spot) < 7)) continue
+            if (cast(map, eye, { ...spot, y: eye.y }, 0.085)) continue
+            g.bots.remove(extra.id)
+            g.flags.clear(extra)
+            Object.assign(extra, initialMotion(spot, wrap(yaw + Math.PI)), { protected: 0, lock: '' })
+            this.formation.add(extra)
+            previous = spot
+            break
           }
-          if (dist(point, spot) < gap * (this.formation.size - 0.25)) continue
-          if (!hullClear(map, spot, outline(yaw, extents())) || Math.abs(support(map, spot) - spot.y) > 0.01)
-            continue
-          if (frame.pilots.some((q) => q !== extra && alive(q) && dist(q, spot) < 7)) continue
-          if (cast(map, eye, { ...spot, y: eye.y }, 0.085)) continue
-          g.bots.remove(extra.id)
-          g.flags.clear(extra)
-          Object.assign(extra, initialMotion(spot, wrap(yaw + Math.PI)), { protected: 0, lock: '' })
-          this.formation.add(extra)
-          previous = spot
-          break
         }
+        const ready = frame.stage === 'ready' ? frame.remaining : 0
+        this.until = frame.tick + Math.ceil((ready + setup.hold) * HZ)
+        return
       }
-      const ready = frame.stage === 'ready' ? frame.remaining : 0
-      this.until = frame.tick + Math.ceil((ready + setup.hold) * HZ)
-      return
-    }
   }
 }

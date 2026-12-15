@@ -105,6 +105,19 @@ export function MapArt({
       <g transform={'translate(0 ' + -3 * scale + ') scale(' + scale + ' ' + scale * 0.52 + ') rotate(-25)'}>
         <rect x={-x} y={-d * 0.07} width={w} height={d * 0.14} fill={h.lane} />
         <rect y={-z} x={-w * 0.07} height={d} width={w * 0.14} fill={h.lane} />
+        {map.wetlands?.map((wet, i) => (
+          <polyline
+            key={i}
+            points={(wet.path.length === 1 ? [wet.path[0], wet.path[0]] : wet.path)
+              .map((p) => p.join(','))
+              .join(' ')}
+            fill="none"
+            stroke={wet.kind === 'water' ? '#489ea9' : '#a2825e'}
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            stroke-width={wet.width}
+          />
+        ))}
         <circle cx={map.relay[0]} cy={map.relay[1]} r="10" fill={h.trim} stroke={h.paint} stroke-width="2" />
         {!map.basePlatforms &&
           map.bases
@@ -212,21 +225,21 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
           ))}
         </div>
         <p class="mode-hint">{layout.description}</p>
-        <div class="actions">
-          <button class="secondary" onClick={apply}>
-            Save choice
-          </button>
-          <button
-            class="primary"
-            onClick={() => {
-              apply()
-              launch({ ...joinPrefs(p, c), action: 'quick', rules: newRules(next, c) })
-            }}
-          >
-            <Play fill="currentColor" />
-            Play now
-          </button>
-        </div>
+      </div>
+      <div class="actions">
+        <button class="secondary" onClick={apply}>
+          Save choice
+        </button>
+        <button
+          class="primary"
+          onClick={() => {
+            apply()
+            launch({ ...joinPrefs(p, c), action: 'quick', rules: newRules(next, c) })
+          }}
+        >
+          <Play fill="currentColor" />
+          Play now
+        </button>
       </div>
     </Popup>
   )

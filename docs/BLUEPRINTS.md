@@ -235,10 +235,21 @@ The [map schema](schemas/maps.json) defines a rectangular playable space centere
 
 - **Blocks** use `at` for the horizontal center, `size` for width and depth, `floor` for the bottom elevation and `height` for thickness. The high end of a zero-yaw ramp is at negative Z. A bridge can be driven under with enough floor clearance. `reflect` can bounce an incoming bolt and `shootThrough` lets it cross the block. Both leave the driving surface solid.
 - **Pickups** without a pool draw from all eligible powers. A supplied list narrows the set. If the room rules filter out every listed flag the pad stays empty. `cooldown` defaults to eight seconds. Set `balancedPickups` to true at the map root to place one of each enabled power before duplicates, subject to compatible sites and available space. Beneficial powers get priority. Sites keep the same assignment through cooldown in this mode. The server withholds the assignment and pool from the browser. Every stock map starts with all 33 non-penalty powers across 36 sites, or 68 on Castle Scarwall. Loose power flags are white and anonymous.
+- **Wetlands** are optional. Use a one-point `path` for a pond or several points to shape a river or strip of mud. `width` is the full span including the banks. `bank` controls the distance over which the depth and drive resistance increase. `variation` ranges from 0 for a straight edge to 1 for a more irregular shoreline. Where the two materials overlap, water gradually covers the mud. Ramps, bridge decks and airborne vehicles remain unaffected. See [Tidal Basin](../content/maps/estuary.json).
 - **Lighting** belongs inside `style`. Set `sunAzimuth` in degrees from the negative Z direction and `sunElevation` from 10 to 80 degrees above the ground. `sunIntensity` ranges from 0.1 to 12. `atmosphere` sets shaft density from 0 to 3. Optional `wetness` runs from 0 to 1 and controls the reflective film on stone. Each biome supplies a default. Wetness changes the image only.
 - **Skies** use `style.panorama`. Its optional `texture` is a local ID with the biome as its default. Provide `public/art/sky/<id>-8k.webp` and `public/art/sky/<id>-4k.webp`. Set `heading` to the direction of the first panel center in degrees from −360 to 360. Set `horizon` from 0.22 to 0.57 for the height of the level sightline measured from the bottom. The `verticalScale` range is 0.7 to 2.3 texture heights per radian. The defaults are 5, 0.322 and 1.37. See [the art guide](ART.md#panoramas) for the projection and input files.
 - **Pads** support `lift`, `sprint`, `repair` and `wash`. The default radius is 2.5. **Gates** come in pairs and rotate a crossing tank’s direction and velocity. Keep space open on both sides.
 - **Placement** checks cover the boundary, base separation, rotated block corners, clear spawn space, pickup references and gate openings. Manual driving is still useful for testing sightlines, jump routes and team balance.
+
+A wetland example for a map centered at the origin
+
+```json
+"wetlands": [
+  { "kind": "mud", "width": 14, "path": [[0, 14]] },
+  { "kind": "water", "width": 24, "bank": 4, "variation": 0.7,
+    "path": [[-46, 5], [-10, 2], [16, -4], [46, 6]] }
+]
+```
 
 ## Server rules and verification
 

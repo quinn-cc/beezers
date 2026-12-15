@@ -203,11 +203,18 @@
         "$ref": "#/definitions/__schema7"
       }
     },
+    "wetlands": {
+      "maxItems": 24,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema8"
+      }
+    },
     "pickups": {
       "maxItems": 80,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema8"
+        "$ref": "#/definitions/__schema9"
       }
     },
     "balancedPickups": {
@@ -224,7 +231,7 @@
       "maxItems": 50,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema9"
+        "$ref": "#/definitions/__schema10"
       }
     },
     "gates": {
@@ -232,7 +239,7 @@
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema10"
+        "$ref": "#/definitions/__schema11"
       }
     },
     "gravity": {
@@ -428,6 +435,49 @@
     "__schema8": {
       "type": "object",
       "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "water",
+            "mud"
+          ]
+        },
+        "path": {
+          "minItems": 1,
+          "maxItems": 18,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema2"
+          }
+        },
+        "width": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 180
+        },
+        "bank": {
+          "default": 4,
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 16
+        },
+        "variation": {
+          "default": 0.8,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "width"
+      ],
+      "additionalProperties": false
+    },
+    "__schema9": {
+      "type": "object",
+      "properties": {
         "at": {
           "$ref": "#/definitions/__schema2"
         },
@@ -457,7 +507,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema9": {
+    "__schema10": {
       "type": "object",
       "properties": {
         "at": {
@@ -485,21 +535,21 @@
       ],
       "additionalProperties": false
     },
-    "__schema10": {
+    "__schema11": {
       "type": "array",
       "items": [
         {
-          "$ref": "#/definitions/__schema11"
+          "$ref": "#/definitions/__schema12"
         },
         {
-          "$ref": "#/definitions/__schema11"
+          "$ref": "#/definitions/__schema12"
         }
       ],
       "additionalItems": false,
       "minItems": 2,
       "maxItems": 2
     },
-    "__schema11": {
+    "__schema12": {
       "type": "object",
       "properties": {
         "at": {
@@ -528,14 +578,14 @@
         "entry": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema12"
+              "$ref": "#/definitions/__schema13"
             }
           ]
         },
         "exit": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema12"
+              "$ref": "#/definitions/__schema13"
             }
           ]
         }
@@ -546,7 +596,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema12": {
+    "__schema13": {
       "type": "string",
       "enum": [
         "front",

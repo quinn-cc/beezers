@@ -147,7 +147,7 @@ class Renderer {
  private:
   static constexpr unsigned flight = 2;
   static constexpr unsigned vertexStride = 12, instanceStride = 24, drawStride = 24,
-                            globalFloats = 1064 + 19 * 16 + 64 * 8 + 4 * 8;
+                            globalFloats = 1064 + 19 * 16 + 64 * 8 + 4 * 8 + 8 * 8;
   Options opts;
   VkInstance instance{};
   VkDebugUtilsMessengerEXT reporter{};
@@ -186,7 +186,7 @@ class Renderer {
   VkDescriptorPool descriptors{}, materials{};
   VkDescriptorSetLayout frameLayout{}, materialLayout{};
   VkPipeline sun{}, opaque{}, opaqueDouble{}, translucent{}, additive{}, skyDome{}, finish{};
-  std::array<VkPipeline, 11> effects{};
+  std::array<VkPipeline, 12> effects{};
   VkPipelineCache cache{};
   std::array<Frame, flight> frames{};
   uint64_t number = 0;

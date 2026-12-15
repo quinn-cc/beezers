@@ -1,6 +1,6 @@
 # Beezers art direction
 
-The five arenas share a stone fort architecture and four high-contrast liveries. A cooler shadow against warm stone makes an opening, the top of a ramp and the edge of a roof easier to read while driving. A small number of brass details link the tank trim, direction markings and menu lettering. Cinzel is the display face. Barlow and Barlow Condensed handle controls, instruments and vehicle numbers. The [crest](../public/crest.svg) and [wordmark](../public/beezers.svg) are local SVGs.
+The six arenas share a stone fort architecture and four high-contrast liveries. A cooler shadow against warm stone makes an opening, the top of a ramp and the edge of a roof easier to read while driving. A small number of brass details link the tank trim, direction markings and menu lettering. Cinzel is the display face. Barlow and Barlow Condensed handle controls, instruments and vehicle numbers. The [crest](../public/crest.svg) and [wordmark](../public/beezers.svg) are local SVGs.
 
 ## Models and scene
 

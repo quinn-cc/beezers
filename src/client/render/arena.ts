@@ -1,3 +1,4 @@
+import { bedAt, waterline } from '../../shared/wetlands.js'
 import { sceneTeam } from '../../shared/vision.js'
 import { plumeTexture, preparePlume } from './gpu/plume.js'
 import { PhaseGlass } from './gpu/phase.js'
@@ -200,7 +201,9 @@ export class Field {
       const far = span > 55
       tank.root.position.set(p.x, p.y, p.z)
       tank.root.rotation.set(p.pitch, -p.yaw, p.bank, 'YXZ')
-      tank.shade.position.y = ((p.grounded ? 0 : support(map, p) - p.y) + 0.04) / size.height
+      const groundY = p.grounded ? p.y : support(map, p)
+      const surfaceY = this.world.tide && groundY === 0 ? waterline(bedAt(map, p.x, p.z)) : groundY
+      tank.shade.position.y = (surfaceY - p.y + 0.04) / size.height
       tank.shade.material.opacity =
         Math.max(0.1, 0.72 - 0.08 * Math.abs(tank.shade.position.y)) *
         (1 - THREE.MathUtils.smoothstep(span, 74, 142))
@@ -221,6 +224,7 @@ export class Field {
       )
       this.flares.exhaust(tank, this.time, prefs.reduced, p.vy)
     }
+    this.world.tide?.update(f, viewer, this.camera.position, this.wind, dt, prefs.reduced, plan.low)
     this.fx.update(f, viewer, this.camera.position, dt, prefs.reduced, prefs.attachments, plan.volumes)
     if (!prefs.reduced) this.fx.wreckage.glow(this.flares, this.camera.position)
     this.flares.end()
@@ -259,6 +263,7 @@ export class Field {
       lamps: this.lamps,
       wind: this.wind,
       fixtures: this.world.openings.sconces,
+      tide: this.world.tide,
     }
   }
   draw(renderer: THREE.WebGLRenderer, f: Frame, viewer: Pilot, prefs: Prefs, dt: number) {

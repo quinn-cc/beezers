@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { clamp, dist, mix, rampContact, support, wrap } from '../../../shared/geometry.js'
+import { bedAt } from '../../../shared/wetlands.js'
+import { RingUpload } from './ring-upload.js'
 import { extents } from '../../../shared/motion.js'
 import { visible } from '../../../shared/vision.js'
 import type { Arena, Pilot, Position } from '../../../shared/types.js'
@@ -60,9 +62,11 @@ export const fragment = `
     // At oblique angles the individual marks fall below the pixel size.
     stamp=mix(stamp,.49,smoothstep(.34,1.48,fwidth(pattern.y)));
     float crushed=rim*clamp(.138+.344*stamp+.42*grain,.012,.68);
-    float alpha=amount*crushed*mix(1.,.53,hard);
+    float pavement=max(hard,0.),clay=-min(0.,hard);
+    float wet=clay*(stamp*.21+rim*.19);
+    float alpha=amount*min(.91,crushed+wet)*mix(1.,.53,pavement);
     if(alpha<.003)discard;
-    gl_FragColor=vec4(mix(soil,vec3(.049,.041,.037),hard),alpha);
+    gl_FragColor=vec4(mix(mix(soil,vec3(.049,.041,.037),pavement),vec3(.016,.007,.003),clay),alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -95,8 +99,10 @@ function paved(map: Layout, p: Position) {
 export class TrackPrints {
   private shoes = new Map<string, Shoe[]>()
   private last = new Map<string, Anchor>()
+  private bed = { water: 0, mud: 0 }
   private seconds = { value: 0 }
   private written = { value: 0 }
+  private upload: RingUpload
   private corners = new Float32Array(16)
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
   constructor(private arena: Arena) {
@@ -119,6 +125,7 @@ export class TrackPrints {
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, capacity)
     this.mesh.name = 'Track impressions'
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    this.upload = new RingUpload(this.mesh.instanceMatrix)
     this.mesh.frustumCulled = false
     this.mesh.count = 0
   }
@@ -149,13 +156,13 @@ export class TrackPrints {
     }
     return true
   }
-  private mark(a: Anchor, b: Contact, shoe: Shoe, strides: number, hard: boolean) {
+  private mark(a: Anchor, b: Contact, shoe: Shoe, strides: number, hard: number) {
     if (!this.cross(a, shoe, a.scale, a.width, 0) || !this.cross(b, shoe, a.scale, a.width, 8)) return
     const sequence = this.written.value++
     const data = this.corners
     data[3] = this.seconds.value
     data[7] = sequence
-    data[11] = hard ? 1 : 0
+    data[11] = hard
     data[15] = strides
     this.mesh.instanceMatrix.array.set(data, 16 * (sequence % capacity))
   }
@@ -193,10 +200,20 @@ export class TrackPrints {
         z: mix(a.z, z, t),
         yaw: a.yaw + wrap(yaw - a.yaw) * t,
       }
-      const hard = paved(this.arena.map, b)
+      const { water, mud } = bedAt(this.arena.map, b.x, b.z, this.bed)
+      const flooded = b.y < 0.001 && water > 0.18
+      const clay = b.y < 0.001 && mud > 0.02
+      const hard = !clay && paved(this.arena.map, b)
       for (const shoe of shoes) {
-        this.mark(a, b, shoe, Math.max(1, Math.round(spacing / (shoe.pitch * scale))), hard)
-        if (!reduced && speed > 11 && Math.random() < (hard ? 0.13 : 0.45)) {
+        if (flooded) continue
+        this.mark(
+          a,
+          b,
+          shoe,
+          Math.max(1, Math.round(spacing / (shoe.pitch * scale))),
+          clay ? -mud : Number(hard),
+        )
+        if (!clay && !reduced && speed > 11 && Math.random() < (hard ? 0.13 : 0.45)) {
           const c = Math.cos(b.yaw),
             s = Math.sin(b.yaw)
           const u = shoe.x * scale * width
@@ -226,13 +243,7 @@ export class TrackPrints {
     }
     const added = this.written.value - begin
     if (!added) return
-    const attr = this.mesh.instanceMatrix
-    const start = begin % capacity,
-      first = Math.min(capacity - start, added)
-    attr.clearUpdateRanges()
-    attr.addUpdateRange(start * 16, first * 16)
-    if (first < added) attr.addUpdateRange(0, Math.min(capacity, added - first) * 16)
-    attr.needsUpdate = true
+    this.upload.write(begin, this.written.value)
     this.mesh.count = Math.min(capacity, this.written.value)
   }
 }

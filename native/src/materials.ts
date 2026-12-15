@@ -142,6 +142,7 @@ export class Materials {
     else if (mat.name === 'Liquid metal') kind = 8
     else if (o.name === 'Jet and muzzle light') kind = 18
     else if (o.name === 'Dimensional apertures') kind = 19
+    else if (o.name === 'Bank spray') kind = 20
     else if (o.name === 'Beam rays') kind = 9
     else if (o.name === 'Cooling sparks') kind = 10
     else if (o.name === 'Pickup and jump signals') kind = 11
@@ -196,7 +197,8 @@ export function fillMaterial(out: Float32Array, k: number, mat: Painted, kind: n
   if (kind === 8) {
     u.thermal.value.toArray(out, k)
     u.sheet.value.toArray(out, k + 4)
-  } else if (kind === 10 || kind === 11) out[k + 4] = (u.seconds ?? u.clock).value
+  } else if (kind === 20) out[k + 4] = u.uSprayTime.value
+  else if (kind === 10 || kind === 11) out[k + 4] = (u.seconds ?? u.clock).value
   else if (kind === 12) {
     u.soil.value.toArray(out, k)
     out[k + 4] = u.seconds.value

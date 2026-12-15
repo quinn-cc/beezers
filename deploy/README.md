@@ -47,4 +47,3 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 * The `accounts` volume persists login records, groups and posts. Stop the game before backing up the volume or use SQLite online backup. Protect `certificates` and its private keys. A normal `docker compose down` keeps named volumes. Do not remove volumes during an upgrade.
 * The database is local to this service. Route a given arena and its sessions to one process. A different deployment has its own account and lobby directory.
 * For integrated downloads, mount the extracted release directory as a read-only volume at `/srv/beezers/artifacts/releases` in a Compose override. Copy the manifest, SHA256SUMS and all builds together. Keep secrets and backups outside that folder.
-

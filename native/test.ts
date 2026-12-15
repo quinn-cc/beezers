@@ -408,7 +408,7 @@ try {
     await delay(450)
     await click(216, 570)
     await capture('picker')
-    await click(960, 430)
+    await click(835, 430)
     await click(916, 605)
     await until(() => lines.filter((s) => s.startsWith('READY ')).length === 2, 'change map')
     assert.equal(

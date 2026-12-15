@@ -15,7 +15,7 @@ import type { Prefs } from '../../src/client/profile.js'
 import { gpu, emptySurface, type GraphicsInfo, type Surface } from './gpu.js'
 import { Materials } from './materials.js'
 import { maxBursts } from '../../src/client/render/gpu/lamps.js'
-import { frameFloats, gasOffset, tubeOffset, RayScene } from './rays.js'
+import { frameFloats, gasOffset, tubeOffset, wakeOffset, RayScene } from './rays.js'
 import { Meshes } from './meshes.js'
 import { assetsReady, assets, canvas } from './platform.js'
 
@@ -116,7 +116,15 @@ export class Scene {
     plan.shadowSize = this.shadows
     field.advance(frame, viewer, prefs, dt, plan, height)
     scene.updateMatrixWorld()
-    const { sky, waves, shutter, fixtures, wind, visor, lamps } = field.lighting
+    const { sky, waves, shutter, fixtures, wind, visor, lamps, tide } = field.lighting
+    if (tide) {
+      const { uWakeCount, uWakeMotion, uWakeShape } = tide.uniforms
+      w[155] = 1 + uWakeCount.value
+      for (let i = 0; i < uWakeCount.value; i++) {
+        uWakeShape.value[i].toArray(w, wakeOffset + 4 * i)
+        uWakeMotion.value[i].toArray(w, wakeOffset + 4 * (i + uWakeShape.value.length))
+      }
+    }
     this.marchSteps = this.volumeCount = w[1056] = 0
     if (plan.volumes && lamps.bursts.length) {
       const screen = { height, width: Math.round(height * camera.aspect) }

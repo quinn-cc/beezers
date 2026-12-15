@@ -8,6 +8,7 @@ import {
   hullClear,
   noseHeight,
 } from './hull.js'
+import { resistance } from './wetlands.js'
 import { basePosition } from './layout.js'
 import type { Flight, Layout } from './content.js'
 import {
@@ -277,7 +278,10 @@ export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
   // travels independently of the yaw angle. Only a flight modifier can steer.
   if (grip > 0) {
     const traction = m.traction ?? 1
-    const desired = tune.turn * turn * (m.turn ?? 1) * (dug ? 0.55 : 1)
+    // The wheel brakes still act in a single tick. Only the drive ratio
+    // changes across a bank, never the collision floor or cockpit height.
+    const drag = p.grounded && p.y < 0.001 && !p.zoned ? resistance(map, p.x, p.z) : 0
+    const desired = tune.turn * turn * (m.turn ?? 1) * (dug ? 0.55 : 1) * (1 - 0.45 * drag)
     p.spin =
       m.traction !== undefined
         ? approach(p.spin, desired, DT * 2 * traction * grip)
@@ -289,6 +293,7 @@ export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
     }
     const top =
       tune.speed *
+      (1 - drag) *
       (m.speed ?? 1) *
       (dug ? 0.52 : 1) *
       (p.slow ? 0.52 : 1) *

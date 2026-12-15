@@ -517,6 +517,17 @@ const pickupSchema = z.strictObject({
   cooldown: z.number().min(1).max(60).default(8),
 })
 
+// A single point paints a pool. Consecutive points form a channel with
+// rounded bends. All measurements are in the same units as the arena.
+export const wetlandSchema = z.strictObject({
+  kind: z.enum(['water', 'mud']),
+  path: z.array(point).min(1).max(18),
+  width: z.number().min(2).max(180),
+  bank: z.number().min(0.6).max(16).default(4),
+  variation: z.number().min(0).max(1).default(0.8),
+})
+export type Wetland = z.infer<typeof wetlandSchema>
+
 export const mapSchema = z.strictObject({
   id,
   name: title,
@@ -530,6 +541,7 @@ export const mapSchema = z.strictObject({
   relay: point,
   beacons: z.array(point).min(1).max(6),
   blocks: z.array(blockSchema).max(256),
+  wetlands: z.array(wetlandSchema).max(24).optional(),
   pickups: z.array(pickupSchema).max(80),
   balancedPickups: z.boolean().default(false),
   respawnSpread: z.number().min(0).max(120).optional(),

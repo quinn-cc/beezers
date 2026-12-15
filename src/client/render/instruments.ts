@@ -194,6 +194,23 @@ export class Instruments {
     c.translate(-me.x, -me.z)
     c.lineWidth = 1.3 / k
     c.strokeStyle = '#f9efdbbc'
+    if (map.wetlands?.length) {
+      c.save()
+      c.beginPath()
+      c.rect(-map.size[0] / 2, -map.size[1] / 2, ...map.size)
+      c.clip()
+      c.lineJoin = c.lineCap = 'round'
+      for (const wet of map.wetlands) {
+        c.beginPath()
+        c.moveTo(...wet.path[0])
+        c.strokeStyle = wet.kind === 'water' ? '#4bd2ef29' : '#d39c5c29'
+        c.lineWidth = wet.width
+        if (wet.path.length === 1) c.lineTo(wet.path[0][0] + 0.01, wet.path[0][1])
+        for (let i = 1; i < wet.path.length; i++) c.lineTo(...wet.path[i])
+        c.stroke()
+      }
+      c.restore()
+    }
     c.strokeRect(-map.size[0] / 2, -map.size[1] / 2, ...map.size)
     for (const b of map.blocks) {
       c.save()

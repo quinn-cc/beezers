@@ -1,3 +1,4 @@
+import { river } from '../src/client/render/gpu/river.js'
 import { lightVoxels } from '../src/client/render/gpu/prelight.js'
 import { volume, resolveFire } from '../src/client/render/gpu/fire.js'
 import { effectPrograms } from './effects.js'
@@ -36,6 +37,15 @@ layout(set=0,binding=4) uniform sampler2D sky;
 #define skyMist g.mist.rgb
 #define skyReady true
 ` + removeBindings(panoramaShader),
+)
+write(
+  'river.glsl',
+  `
+#define uTideTime g.eye.w
+#define uWakeCount (int(g.terrain.w)-1)
+#define uWakeShape g.wakeShape
+#define uWakeMotion g.wakeMotion
+` + removeBindings(river),
 )
 write('pour.glsl', moltenVertex)
 write('forge.glsl', moltenFragment)

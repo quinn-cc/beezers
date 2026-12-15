@@ -140,7 +140,7 @@ test('the server shot line projects to the exact cockpit center uphill, downhill
       }
       count++
     }
-  assert.equal(count, 20)
+  assert.equal(count, 28)
 })
 test('a held turn stays even across uneven frame pacing and jittering packet delays', () => {
   for (const rate of [24, 30, 45, 59, 60, 75, 90, 120, 144, 165, 240]) {

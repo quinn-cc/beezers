@@ -65,7 +65,7 @@ export class Lighting {
         pixel: { value: new THREE.Vector2() },
         ...this.index?.uniforms,
       },
-      { TRACE: trace ? 1 : 0 },
+      { TRACE: trace ? 1 : 0, SHALLOWS: this.map.wetlands?.length ? 1 : 0 },
     )
     return this.pass
   }

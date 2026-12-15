@@ -1,12 +1,14 @@
 import { hardware, material } from './gpu/finishes.js'
 import * as THREE from 'three'
 import type { Layout, Point } from '../../shared/content.js'
-import { randomSeed, TAU, world } from '../../shared/geometry.js'
+import { randomSeed, TAU, world, clear } from '../../shared/geometry.js'
 import type { Arena } from '../../shared/types.js'
 import { Batch, stone, texture, transform } from './shapes.js'
 import { crests } from './pennant.js'
 import { wayfinding } from './wayfinding.js'
 import { ground } from './ground.js'
+import { bedAt, waterline } from '../../shared/wetlands.js'
+import { Tide } from './gpu/spray.js'
 import type { Sky } from './sky.js'
 import { Masonry } from './masonry.js'
 import { grove, Planting } from './landscape.js'
@@ -130,11 +132,89 @@ function outskirts(root: THREE.Group, map: Layout, low: boolean) {
   if (tree.count) root.add(hardware(tree, 'leaves', low, false))
 }
 
+function banks(map: Layout, root: THREE.Group, garden: Planting, low: boolean) {
+  const random = randomSeed(85216)
+  const stonework = new Batch(),
+    rushes = new Batch()
+  const stoneColors = ['#8c8170', '#87715b', '#897967', '#bba88a', '#696855', '#565843']
+  const sample = { water: 0, mud: 0 }
+  const limit = low ? 65 : 196
+  let count = 0
+  for (let i = 0; i < 9200 && count < limit; i++) {
+    const x = (random() - 0.5) * map.size[0],
+      z = (random() - 0.5) * map.size[1]
+    if (Math.min(Math.abs(x), Math.abs(z)) < 9.8) continue
+    const bed = bedAt(map, x, z, sample)
+    if (bed.water < 0.018 || bed.water > 0.66 || !clear(map, { x, y: 0, z }, 1.7, 1.3)) continue
+    if (map.pads.some((p) => (p.at[0] - x) ** 2 + (p.at[1] - z) ** 2 < (p.radius + 2) ** 2)) continue
+    count++
+    const y = waterline(bed)
+    const patch = random() > 0.39
+    if (patch) {
+      const h = 0.5 + random() * 0.64
+      garden.patch(x, y - 0.1, z, 1.04 + random() * 1.38, low ? 8 : 21, h * 0.81, '#b0954e')
+      const stems = low ? 1 : 4
+      for (let j = 0; j < stems; j++) {
+        const px = x + random() * 1.1 - 0.55,
+          pz = z + random() * 1.1 - 0.55,
+          ht = h * (0.74 + random() * 0.32)
+        const tilt = 0.33 * (random() - 0.5)
+        rushes.cylinder(
+          '#6a7336',
+          [px, y + ht * 0.5 - 0.086, pz],
+          [0.029, ht + 0.21, 0.029],
+          4,
+          [0, 0, tilt],
+          0.56,
+        )
+        rushes.cylinder(
+          j % 2 ? '#6e431d' : '#ab6929',
+          [px - Math.sin(tilt) * ht * 0.54, y + ht, pz],
+          [0.058, 0.19, 0.058],
+          5,
+          [0, 0, tilt],
+          0.83,
+        )
+      }
+    }
+    const size = 0.14 + random() * 0.43
+    const n = low ? 2 : 5 + Math.floor(random() * 5)
+    for (let j = 0; j < n; j++) {
+      const px = x + (random() - 0.5) * 3.2,
+        pz = z + (random() - 0.5) * 3.2
+      const r = size * (0.17 + random() ** 2 * 1.08)
+      const height = waterline(bedAt(map, px, pz, sample))
+      stonework.add(
+        stone(),
+        stoneColors[Math.floor(random() * stoneColors.length)],
+        transform(
+          [px, height - 0.019, pz],
+          [r * 1.36, r * 0.68, r],
+          [random() * 0.4, random() * TAU, random() * 0.37],
+        ),
+        0.3,
+        true,
+      )
+    }
+  }
+  for (const [batch, kind] of [
+    [stonework, 'sandstone'],
+    [rushes, 'leaves'],
+  ] as const) {
+    if (!batch.count) continue
+    const mesh = hardware(batch, kind, low, false)
+    mesh.receiveShadow = true
+    root.add(mesh)
+  }
+}
+
 export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUniform<number> = { value: 0 }) {
   const { map } = arena
   const region = map.style.biome
   const root = new THREE.Group()
-  root.add(ground(map, low), padSurface(map, arena), wayfinding(arena, low, clock))
+  const tide = map.wetlands?.length ? new Tide(arena) : undefined
+  if (tide) root.add(tide.mesh)
+  root.add(ground(map, low, tide), padSurface(map, arena), wayfinding(arena, low, clock))
   const stonework = new Masonry(map),
     garden = new Planting(12732)
   const rng = randomSeed(618)
@@ -145,6 +225,7 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
     for (let j = 0; j < n; j++) {
       const side = j % 2 ? 1 : -1
       const { x, z } = world(side * (block.size[0] * 0.5 + 0.48), block.size[1] * (rng() - 0.5), block)
+      if (map.wetlands && bedAt(map, x, z).water > 0.17) continue
       garden.patch(
         x,
         0,
@@ -161,13 +242,15 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
       const x = (rng() - 0.5) * map.size[0],
         z = (rng() - 0.5) * map.size[1]
       if (Math.min(Math.abs(x), Math.abs(z)) < 9.8) continue
+      if (map.wetlands && bedAt(map, x, z).water > 0.03) continue
       garden.patch(x, 0, z, 0.78 + rng() * 1.2, 10, 0.18 + rng() * 0.295, j % 3 ? '#ffeeac' : '#ed9c6d')
     }
   }
   for (let i = 0; i < 4; i++)
     stonework.boundary(map.size[i % 2], map.size[1 - (i % 2)] * 0.5, i * Math.PI * 0.5)
   stonework.add(root, low, sky)
+  if (tide) banks(map, root, garden, low)
   garden.add(root, low)
   outskirts(root, map, low)
-  return Object.assign(root, { openings: stonework.openings })
+  return Object.assign(root, { openings: stonework.openings, tide })
 }

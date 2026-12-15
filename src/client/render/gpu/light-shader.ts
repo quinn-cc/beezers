@@ -1,3 +1,4 @@
+import { swell } from './river.js'
 import { rayQueries } from './rays.js'
 
 export const illumination = `
@@ -15,6 +16,9 @@ export const illumination = `
  uniform vec2 pixel;
  #if TRACE
  ${rayQueries}
+ #if SHALLOWS
+ ${swell}
+ #endif
  #endif
  float noise(vec2 p){
    return fract(52.7361*fract(.0671716*p.x+.0057833*p.y));
@@ -171,7 +175,19 @@ export const illumination = `
       if(shafts)result.a*=1.-.138*(1.-opening(p))*smoothstep(.0,.24,dot(n,sunDirection))*(1.-smoothstep(170.,390.,len))*density;
 
       #if TRACE
-      if(tracing && len<rayReach)secondary(p,n,d,len,texture2D(picture,texCoord).a,seed,result);
+      if(tracing && len<rayReach){
+        float gloss=texture2D(picture,texCoord).a;
+        #if SHALLOWS
+        if(gloss<.018&&p.y>.012&&p.y<.28&&n.y>.67){
+          vec4 phase;
+          float detail=1.-smoothstep(9.,34.,len);
+          vec2 slope=waveSlope(p.xz,wind,detail,phase)*(.29+.62*detail);
+          n=normalize(vec3(slope.x,1.,slope.y));
+          gloss=.103;
+        }
+        #endif
+        secondary(p,n,d,len,gloss,seed,result);
+      }
       #endif
    }
    if(shafts)result.rgb+=scatter(origin,d,len,seed);

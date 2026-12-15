@@ -8,6 +8,7 @@ layout(set=0,binding=0,std140) uniform Camera {
   vec4 rayModels[76];
   vec4 bursts[64], phases[64];
   vec4 tubeStart[4], tubeAxis[4];
+  vec4 wakeShape[8], wakeMotion[8];
 } g;
 layout(push_constant) uniform Surface {
   vec4 color, emission, response, tile, pass;

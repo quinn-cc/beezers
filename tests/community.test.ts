@@ -257,7 +257,7 @@ test('verification is sent over real SMTP to a loopback test mailbox', async (t)
     '127.0.0.1',
     'register',
   )
-  const pin = message.match(/\b\d{8}\b/)?.[0]
+  const pin = message.match(/^Use (\d{8}) to /m)?.[1]
   assert(pin)
   assert(!message.includes(password))
   const result = await portal.accounts.finish(

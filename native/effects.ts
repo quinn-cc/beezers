@@ -1,3 +1,4 @@
+import * as spray from '../src/client/render/gpu/spray.js'
 import * as doors from '../src/client/render/gpu/doors.js'
 import * as flares from '../src/client/render/gpu/flares.js'
 import * as beams from '../src/client/render/gpu/beams.js'
@@ -68,6 +69,7 @@ const table: [Source, string?][] = [
   ],
   [flares],
   [doors],
+  [spray, '#define uSprayTime m.emission.x'],
 ]
 export function effectPrograms() {
   const result = new Map<string, string>()

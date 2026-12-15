@@ -6,6 +6,7 @@ import { loadCatalog } from '../src/server/catalog.js'
 import { Match } from '../src/server/match.js'
 import { launchBrowser } from './chromium.js'
 import type { Sample } from './graphics/view.js'
+import { wetViews, terrainView } from './graphics/terrain.js'
 import { initialMotion } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 import type { Prefs } from '../src/client/profile.js'
@@ -77,15 +78,21 @@ try {
   if (process.env.GPU === '1')
     console.log('GPU intersection distances', await page.evaluate(() => window.verifyTracing()))
   for (const scene of scenes) {
-    const map = scene.startsWith('scar')
-      ? 'scarwall'
-      : scene === 'frost' || scene === 'snowflags' || scene === 'ice' || scene === 'snowtracks'
-        ? 'frostfall'
-        : scene === 'petal' || scene === 'patio'
-          ? 'petal'
-          : scene === 'dune' || scene === 'sandtracks' || scene.startsWith('rays') || scene.startsWith('arch')
-            ? 'red-rock'
-            : 'windward'
+    const tidal = wetViews.some((s) => s === scene)
+    const map = tidal
+      ? 'estuary'
+      : scene.startsWith('scar')
+        ? 'scarwall'
+        : scene === 'frost' || scene === 'snowflags' || scene === 'ice' || scene === 'snowtracks'
+          ? 'frostfall'
+          : scene === 'petal' || scene === 'patio'
+            ? 'petal'
+            : scene === 'dune' ||
+                scene === 'sandtracks' ||
+                scene.startsWith('rays') ||
+                scene.startsWith('arch')
+              ? 'red-rock'
+              : 'windward'
     const g = new Match(
       catalog,
       { ...catalog.defaults, map, teams: lineupFor(catalog, catalog.maps[map]), fill: 0, capacity: 24 },
@@ -101,7 +108,8 @@ try {
     Object.assign(pal, initialMotion(pos(6.8, base - 16), -0.46))
     Object.assign(far, initialMotion(pos(9.8, base - 46), 0.67))
     for (const p of g.frame.pilots) p.protected = 0
-    if (scene.startsWith('plate-') || scene === 'teamcolors') {
+    if (tidal) terrainView(scene, g.frame)
+    else if (scene.startsWith('plate-') || scene === 'teamcolors') {
       g.frame.pilots = scene === 'teamcolors' ? [me] : [me, rival]
       g.frame.stage = 'play'
       g.frame.pickups = []

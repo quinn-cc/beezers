@@ -152,7 +152,7 @@ try {
         stream.on('data',d=>text+=d)
         stream.on('end',()=>{
           if(!session.secure||session.envelope.rcptTo[0]?.address!=='rivet@example.test')return done(new Error('Unexpected delivery'))
-          const pin=text.match(/\\b\\d{8}\\b/)?.[0]
+          const pin=text.match(/^Use (\\d{8}) to /m)?.[1]
           if(!pin)return done(new Error('Code missing'))
           fs.writeFileSync('/tmp/pin',pin)
           done()

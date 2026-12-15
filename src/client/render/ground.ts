@@ -3,6 +3,9 @@ import { DEG, TAU } from '../../shared/geometry.js'
 import type { Layout } from '../../shared/content.js'
 import { surface, relief, exportRoughness, outputMaterial, perturb } from './gpu/surfaces.js'
 import { texture } from './shapes.js'
+import { writeWetlands, waterline, bedAt } from '../../shared/wetlands.js'
+import { river } from './gpu/river.js'
+import type { Tide } from './gpu/spray.js'
 
 // Bake a two-channel mask once when the map is opened. Red selects paving,
 // green is contact light. Actual albedo is sampled at ground scale, so a
@@ -68,15 +71,44 @@ function groundMask(m: Layout, resolution: number) {
   })
   result.colorSpace = THREE.NoColorSpace
   result.anisotropy = 2
-  return result
+  if (!m.wetlands?.length) return result
+  // The fourth channel is soil moisture, never opacity. Transfer the
+  // canvas to a data texture to avoid premultiplying the color channels.
+  const c = (result.image as HTMLCanvasElement).getContext('2d')!
+  const data = new Uint8Array(c.getImageData(0, 0, resolution, resolution).data.buffer)
+  writeWetlands(m, data, resolution)
+  result.dispose()
+  const packed = new THREE.DataTexture(data, resolution, resolution)
+  packed.flipY = true
+  packed.anisotropy = 2
+  packed.minFilter = THREE.LinearMipmapLinearFilter
+  packed.magFilter = THREE.LinearFilter
+  packed.generateMipmaps = packed.needsUpdate = true
+  return packed
 }
 
-export function ground(map: Layout, low: boolean) {
+function riverPlane(map: Layout, low: boolean) {
+  if (!map.wetlands?.length) return new THREE.PlaneGeometry(...map.size)
+  const step = low ? 2.75 : 1.24
+  const [nx, nz] = map.size.map((l) => Math.min(394, Math.ceil(l / step)))
+  const plane = new THREE.PlaneGeometry(...map.size, nx, nz)
+  const p = plane.attributes.position
+  const bed = { water: 0, mud: 0 }
+  for (let i = 0; i < p.count; i++) {
+    p.setZ(i, waterline(bedAt(map, p.getX(i), -p.getY(i), bed)))
+  }
+  // The wave normals come from the shader. A bank doesn't tilt the
+  // underlying dry surface or create a second, coplanar water draw.
+  return plane
+}
+export function ground(map: Layout, low: boolean, tide?: Tide) {
   const mask = groundMask(map, low ? 512 : 1536)
-  const material = low
-    ? new THREE.MeshLambertMaterial({ map: mask })
-    : new THREE.MeshStandardMaterial({ map: mask, roughness: 1, metalness: 0 })
+  const material =
+    low && !tide
+      ? new THREE.MeshLambertMaterial({ map: mask })
+      : new THREE.MeshStandardMaterial({ map: mask, roughness: 1, metalness: 0 })
   material.name = 'Terrain'
+  material.customProgramCacheKey = () => 'Ground ' + Number(low) + '/' + Number(!!tide)
   const region = map.style.biome
   // Damp flagstones collect rain below their high spots. Biome defaults can
   // be overridden independently by any map. Grip and collision stay unchanged.
@@ -108,7 +140,8 @@ export function ground(map: Layout, low: boolean) {
         '#include <map_fragment>',
         `
       vec2 p=(vMapUv-.5)*uSpan;
-      vec2 masks=texture2D(map,vMapUv).rg;
+      vec4 terrainMasks=texture2D(map,vMapUv);
+      vec2 masks=terrainMasks.rg;
       float macro=sin(dot(p,vec2(.15,.08)))+.6*sin(dot(p,vec2(-.09,.25)))+.55*cos(.79*p.y+.63*p.x);
       vec3 paving=texture2D(uPaving,p/9.3+vec2(.374,.688),.34).rgb;
       vec3 wild=texture2D(uWild,p/8.7+vec2(.49,.23),.34).rgb;
@@ -167,10 +200,54 @@ export function ground(map: Layout, low: boolean) {
          reflectedLight.indirectSpecular*=surfaceOcclusion;
        `,
           )
-          .replace('#include <dithering_fragment>', outputMaterial)
+          .replace(
+            '#include <dithering_fragment>',
+            outputMaterial +
+              (tide
+                ? `
+          // Reserve the gap below the minimum exported roughness for water.
+          if(uSurfaceAlpha&&terrainMasks.b>.33&&roughnessFactor<.235)gl_FragColor.a=.012;
+          `
+                : ''),
+          )
+    }
+    if (tide) {
+      Object.assign(shader.uniforms, tide.uniforms)
+      const detailed = pavingDetail && wildDetail
+      const normals = detailed
+        ? 'normal=reliefNormal(normal,-vViewPosition,p,nxy);'
+        : '#include <normal_fragment_maps>'
+      if (!detailed)
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <roughnessmap_fragment>',
+          `
+        float roughnessFactor=.83;
+        float surfaceOcclusion=1.;
+        vec2 nxy=(paving.gr-wild.rg)*.48;
+      `,
+        )
+      shader.fragmentShader =
+        river +
+        shader.fragmentShader.replace(
+          normals,
+          `
+         ${normals}
+         vec2 footprint=fwidth(p);
+         if(max(terrainMasks.z,terrainMasks.w)>.0005){
+           float blendAmount=0.;
+           vec3 wetNormal=riverBed(vec2(p.x,-p.y),terrainMasks.zw,wild,paving,nxy,
+              max(footprint.x,footprint.y),diffuseColor.rgb,roughnessFactor,surfaceOcclusion,blendAmount);
+           normal=normalize(mix(normal,mat3(viewMatrix)*wetNormal,blendAmount));
+           #ifndef USE_ENVMAP
+             float grazing=1.-max(0.,dot(normal,normalize(vViewPosition)));
+             totalEmissiveRadiance+=vec3(.23,.42,.52)*(.045+.64*pow(grazing,5.))*terrainMasks.z;
+           #endif
+         }
+      `,
+        )
     }
   }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(...map.size), material)
+  const mesh = new THREE.Mesh(riverPlane(map, low), material)
   mesh.rotation.x = -Math.PI / 2
   mesh.receiveShadow = true
   return mesh

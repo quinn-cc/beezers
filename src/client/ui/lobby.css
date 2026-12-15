@@ -634,3 +634,79 @@ button.link svg {
     margin-top: 0.95vh;
   }
 }
+/* The map catalog is open-ended. Keep the launch controls reachable,
+   including on short displays and the desktop client's offscreen menu. */
+.popup.wide.quick {
+  width: min(1096px, 100%);
+}
+.popup.quick .pop-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+.popup.quick .stack {
+  padding: clamp(15px, 3vh, 30px) var(--pad-card) 13px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.quick .stack > * {
+  flex-shrink: 0;
+}
+.quick .actions {
+  flex-shrink: 0;
+  border-top: 1px solid #bad4c739;
+  background: #112c2f;
+  padding: 14px var(--pad-card) 16px;
+}
+.quick .map-cards button span svg {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  border-radius: 50%;
+  background: #ffe3a4;
+  box-shadow: 0 1px 4px #0e211f77;
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+}
+.quick .map-cards button {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+}
+.quick .map-cards button span {
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  flex-grow: 1;
+}
+@media (min-width: 796px) {
+  .quick .map-cards {
+    grid-template-columns: repeat(auto-fit, minmax(clamp(92px, 11.45vw, 131px), 1fr));
+  }
+  .quick .map-cards button span {
+    padding: 8px;
+    font-size: clamp(15px, 1.62vw, 19px);
+    min-height: 2.9em;
+  }
+}
+@media (max-height: 760px) {
+  .quick .actions {
+    padding: 10px var(--pad-card);
+  }
+  .quick .mode-hint {
+    min-height: 1.47em;
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 520px) {
+  .quick .map-cards button .map-art {
+    max-height: 12vh;
+  }
+  .quick .actions {
+    gap: 8px;
+    padding: 10px 13px;
+  }
+}

@@ -8,6 +8,7 @@
 #include "queries.glsl"
 #endif
 #include "panorama.glsl"
+#include "river.glsl"
 #include "forge.glsl"
 #include "sear-fragment.glsl"
 #include "bolt-fragment.glsl"
@@ -109,6 +110,15 @@ void main(){
     rough=mix(mix(relief.b,stone.b,road),.145,puddle);
     occlusion=mix(relief.a,stone.a,road);
     base.rgb*=1.-.31*puddle;
+    if(g.terrain.w>.5){
+      vec2 footprint=fwidth(p);
+      if(max(raw.z,raw.w)>.0005){
+        float blendAmount=0.;
+        vec3 wetNormal=riverBed(world.xz,raw.zw,grass,paving,s,max(footprint.x,footprint.y),
+                                base.rgb,rough,occlusion,blendAmount);
+        normal=normalize(mix(normal,wetNormal,blendAmount));
+      }
+    }
   }else if(kind==0||kind==3||kind==4||kind==7){
     vec4 info=texture(properties,tex,.35);
     vec4 tilt=texture(normalMap,tex,.39);
@@ -152,7 +162,10 @@ void main(){
       vec3 horizon=mix(g.wild.rgb*.37,g.mist.rgb*.66,smoothstep(-.6,.08,reflected.y));
       env=mix(horizon,env,smoothstep(-.07,.1,reflected.y));
 #ifdef RAY_QUERY
-      env=reflectedLight(origin,reflected,rough,distanceToEye,env,kind==3);
+      // The analytic ripples already spread the lobe. One exact ray
+      // retains tiny silhouettes and avoids triple tracing a full river.
+      bool riverMirror=kind==2&&g.terrain.w>.5&&raw.b>.34&&rough<.24;
+      env=reflectedLight(origin,reflected,riverMirror?.084:rough,distanceToEye,env,kind==3);
 #endif
       float angular=pow(1.-saturate(dot(v,normal)),5.);
       c+=env*mix(f0,vec3(1.),angular)*(1.-rough*.68)*occlusion;

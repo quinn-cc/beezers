@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { unzipSync } from 'fflate'
 import { WebSocket } from 'ws'
+import { loadCatalog } from '../src/server/catalog.js'
 import { PROTOCOL } from '../src/shared/types.js'
 import { decode } from '../src/shared/wire.js'
 import { cueIds } from '../src/shared/samples.js'
@@ -100,7 +101,7 @@ try {
     }
     const c = await get('/api/catalog').then((r) => r.json())
     assert.equal(health.revision, c.revision)
-    assert.equal(Object.keys(c.maps).length, 5)
+    assert.deepEqual(Object.keys(c.maps).sort(), Object.keys(loadCatalog().catalog.maps).sort())
     assert.equal(Object.keys(c.flags).length, 33)
     const ws = new WebSocket('ws://127.0.0.1:' + port + '/arena')
     try {

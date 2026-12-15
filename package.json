@@ -68,6 +68,7 @@
     "schemas": "tsx scripts/schemas.ts",
     "benchmark": "tsx scripts/benchmark.ts",
     "test:public": "tsx scripts/host-smoke.ts",
+    "test:phone:public": "tsx scripts/phone-public.ts",
     "bots:aim": "tsx scripts/bot-lab/aim.ts",
     "bots:returns": "tsx scripts/bot-lab/returns.ts",
     "bots:collect": "tsx scripts/bot-lab/collect.ts",

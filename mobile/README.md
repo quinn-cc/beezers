@@ -10,6 +10,8 @@ From the project root install the root and native lockfiles with `npm ci` and `n
 - **iPhone** uses Xcode 26 and iOS 17 or later. On macOS, run `bash mobile/tools/ios.sh` to create the arm64 device archive and simulator app. Use the simulator ZIP for a local test. An unsigned archive cannot be installed on a physical phone.
 - `mobile/tools/check.py` opens each output and verifies the offline payload, all 34 WAV hashes, licenses and absence of key files. The emulator and simulator scripts launch an offline match and capture the HUD. Test touch, audio after interruptions, memory pressure, app suspension, orientation and online play on physical devices before submitting.
 
+After deploying the matching host, the operator can run `npm run test:phone:public` with Playwright Chromium installed. It reads `artifacts/phone/Game`, checks the hashes and serves those files to a touch browser at the app origin. It checks room and mod access for both phone origins, cancels a mod prompt and opens a temporary private match on beezers.io. An ordinary browser joins and observes the phone player's jump and landing. Both clients disconnect on exit. This check uses the real public network. It runs separately from the offline device tests.
+
 The product identifier is `io.beezers.game`. The Android debug package uses an extra `.debug` suffix. Android and iOS package the same game version from `package.json`.
 
 ## GitHub Actions

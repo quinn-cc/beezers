@@ -20,6 +20,15 @@ Three uncapped runs used one RTX 5080 Laptop GPU with Auto quality on Linux. Eac
 
 These intervals measure the application loops after startup. They exclude physical display latency and do not predict the performance of other devices. Vulkan recorded 4,400 to 4,700 frames per run with its first 60 excluded. Chromium recorded 2,637 to 2,680 callbacks over 10.5 seconds per run. Both clients rendered the same output pixel count. Ultra uses a larger internal resolution in the browser and was excluded from the comparison.
 
+### Public release on December 15, 2026
+
+[Build 49621713381](https://github.com/quinn-cc/bzflag3/actions/runs/49621713381) produced the desktop installers and server from `8ef4823`. The desktop jobs and distribution passed. The phone checks in that run failed and were handled separately. The five [public downloads](https://beezers.io/downloads/) matched the SHA-256 digests in the private release draft and the [published checksums](https://beezers.io/downloads/SHA256SUMS). All 154 files in the server ZIP matched the local build. The installers are unsigned.
+
+* The [public host check](../scripts/host-smoke.ts) used the 2 GB Lightsail server in Northern Virginia. In a 15-second private match, two WebSocket clients and 22 Neural bots averaged 60.00 simulation ticks and 20.00 snapshots per second. The check verified both public rooms, the Moonrise pack, all 34 WAV hashes, the license files and the active SES delivery setting.
+* Chromium and a Vulkan client extracted from the public Debian package joined another private match with four Neural bots. Each player's steering appeared in the server snapshots. Over 22 seconds after warm-up, Chromium received 440 snapshots. The median and p95 round-trip times from this laptop were 11 and 24 ms. Its 1,320 animation intervals had a median of 16.7 ms and a p95 of 16.8 ms. The Vulkan validation layer reported no warnings or errors.
+* The [download test](../scripts/test-downloads.ts) checked layout, installer choice, HTTP range support, sizes and digests. A separate browser check of the live site exercised the download button, the five links, registration, community and disabled checkout on desktop and phone layouts. The [ChatGPT Site](https://skytreads.sarevok222.chatgpt.site/) links to the same installers.
+* The [phone crossplay check](../scripts/phone-public.ts) used the 79 packaged files in Chromium with touch events. It fetched the public room and mod lists, canceled the Night Shift prompt without downloading a pack and created a private match. A second browser joined by code and saw the touch player's jump and landing.
+
 ## Beezers 2.3
 
 The [bot evaluation](BOT-RESULTS.md) reports the paired games, uncertainty and CPU timings. The [test methodology](BOTS.md) covers which player observations a controller may use.

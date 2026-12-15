@@ -135,7 +135,16 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
             addEventListener('unhandledrejection', e => window.__issues.push(String(e.reason)))
             b.click()
           }
-          if (document.querySelector('.touch-play .stick') && document.querySelector('#world')?.width>1) return 'ARENA_READY'
+          // Wait for compositing. The HUD can mount while WebKit is still
+          // presenting the last menu frame on a cold simulator.
+          const pad = document.querySelector('.touch-play .stick')
+          if (!b && pad?.getBoundingClientRect().width && document.querySelector('#world')?.width > 1) {
+            if (!window.__inArena) {
+              window.__inArena = true
+              requestAnimationFrame(() => requestAnimationFrame(() => { window.__painted = true }))
+            }
+            if (window.__painted) return 'ARENA_READY'
+          }
           return [location.origin, ...(window.__issues || []), document.body.innerText.replace(/\\s+/g,' ')]
             .join(' ').slice(0,480)
         })()

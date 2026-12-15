@@ -2,10 +2,11 @@
 
 ## Beezers 2.4
 
-* The test suite passed 395 checks. Each of the seven maps provides all 36 powers. Automated play covered all 35 map and mode combinations for both Ace and Neural. [Bot evaluation and caveats](BOT-RESULTS.md).
+* The test suite passed 396 checks. Each of the seven maps provides all 36 powers. Automated play covered all 35 map and mode combinations for both Ace and Neural. [Bot evaluation and caveats](BOT-RESULTS.md).
 * A local 24-seat match with two scripted clients and 22 Neural drivers sustained 60 ticks and 20 snapshots per second over 15 seconds. The host measured 2.25 ms p95 loopback latency on the development laptop. These figures measure local simulation and networking.
 * Browser tests covered mod consent, a corrupted download, reuse, uninstallation, creating and sharing a private match, and a confirmed handoff to another operator without forwarding a session. The support flow used a local Stripe fixture. The container test verified HTTPS, private SMTP, group and forum access, restart persistence and two WebSocket clients behind Caddy.
 * Browser and Vulkan captures checked the view through the Windward and Scarwall gates. The Vulkan image test changed only a destination driver and verified that the gate changed. Both ray queries and the raster fallback passed validation. The Linux runtime passed standalone launch, upgrade and recovery checks.
+* The playback clock now counts only the most recent timing sample in each burst. The regression test models eight queued snapshots across display rates from 30 to 240 Hz. On the RTX 5080 Laptop GPU, three 1,920 × 1,080 Chromium runs with delayed sky loading each captured 641 frames. Test-tab stalls of 0, 235 and 500 ms occurred before the 1.15-second settling window. During measurement, p95 frame intervals were 16.8, 16.7 and 16.7 ms. The p95 absolute speed errors for a remote tank driving at 20 units per second were 0.049, 0.082 and 0.074 units per second. No local driving hitches or ground jumps were recorded. Reproduce the delayed case with `STARTUP_STALL_MS=500 QUALITY=ultra WIDTH=1920 DELAY_SKY=1 GPU=1 npm run test:cadence`.
 * The packaged server returned the expected SHA-256 for all 34 WAVs and both license files. Sound also worked with local file discovery disabled.
 
 ## Beezers 2.3

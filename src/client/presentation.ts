@@ -14,6 +14,7 @@ export function apertureTick(frame: Frame) {
 export class Playback {
   private phases: number[] = []
   private lastTick = -1
+  private lastArrival = -Infinity
   private phase = 0
   private shown?: number
   private previousTime = 0
@@ -24,6 +25,11 @@ export class Playback {
     }
     // The welcome packet need not coincide with a broadcast boundary.
     if (this.lastTick >= 0 && tick !== this.lastTick) {
+      // After a long frame the queue drains much faster than the server
+      // broadcasts. Only the newest packet in a burst measures the link's
+      // delay. The earlier poses stay available for interpolation.
+      if (ms - this.lastArrival < (1000 * BROADCAST_EVERY) / HZ / 4) this.phases.pop()
+      this.lastArrival = ms
       this.phases.push(tick - (ms * HZ) / 1000)
       if (this.phases.length > Math.ceil(HZ / BROADCAST_EVERY)) this.phases.shift()
       const sorted = [...this.phases].sort((a, b) => a - b)

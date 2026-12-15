@@ -175,8 +175,12 @@ public final class MainActivity extends ComponentActivity {
         if (!BuildConfig.DEBUG || web != arena) return;
         web.evaluateJavascript("(() => { const b=document.querySelector('.home .go');"
             + "if(b&&!window.__started){window.__started=true;b.click()}"
-            + "if(document.querySelector('.touch-play .stick')&&document.querySelector('#world')?.width>1) return 'ARENA';"
-            + "return document.body.innerText.slice(0,180) })()", value -> {
+            + "const pad=document.querySelector('.touch-play .stick');"
+            + "if(!b&&pad?.getBoundingClientRect().width&&document.querySelector('#world')?.width>1){"
+            + "if(!window.__inArena){window.__inArena=true;"
+            + "requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__painted=true}))}"
+            + "if(window.__painted) return 'ARENA'}"
+            + "return document.body.innerText.slice(-300) })()", value -> {
             if ("\"ARENA\"".equals(value)) Log.i("BeezersTest", "ARENA_READY");
             else if (attempt < 120) {
                 if (attempt % 10 == 0) Log.i("BeezersTest", "Loading " + value);

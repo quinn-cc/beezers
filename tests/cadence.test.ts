@@ -149,6 +149,31 @@ test('server playback advances at a steady rate across jitter, stalls and reorde
     assert.ok(resumed > paused + 50 && resumed < tick + 60)
   }
 })
+test('a burst after a long first frame contributes only its most recent arrival to the playback clock', () => {
+  for (const rate of [30, 60, 90, 120, 144, 165, 240]) {
+    const clock = new Playback()
+    clock.observe(0, 0, true)
+    clock.at(0)
+    // Eight updates were waiting while the GPU compiled the first frame.
+    // Keep them all as poses, but their near-identical delivery times are
+    // just one timing measurement.
+    for (let i = 1; i <= 8; i++) clock.observe(3 * i, 398 + i * 0.25, false)
+    let prior = clock.at(400)
+    assert.ok(prior > 20 && prior < 21, 'Unexpected delay after startup at ' + rate + ' Hz: ' + prior)
+    let newest = 24
+    for (let frame = 1; frame <= rate * 2; frame++) {
+      const ms = 400 + (frame * 1000) / rate
+      while (((newest + 3) * 1000) / HZ <= ms) {
+        newest += 3
+        clock.observe(newest, (newest * 1000) / HZ, false)
+      }
+      const value = clock.at(ms)
+      assert.ok(value <= newest)
+      assert.ok(Math.abs(((value - prior) * rate) / HZ - 1) < 0.036)
+      prior = value
+    }
+  }
+})
 test('cresting a ramp samples the front and rear of the tracks without a step in the cockpit', () => {
   const ramp = blockSchema.parse({ kind: 'ramp', at: [0, 0], size: [14, 25], height: 9.6 })
   const roof = blockSchema.parse({ kind: 'hangar', at: [0, -22.5], size: [14, 20], height: 9.6 })

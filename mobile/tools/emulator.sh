@@ -8,28 +8,42 @@ mkdir -p "$out"
 if ! test -w /dev/kvm; then
   sudo setfacl -m "u:$USER:rw" /dev/kvm
 fi
-sdkmanager --install "emulator" "platform-tools" "$image" >/dev/null
+echo "Preparing the Android SDK and API 35 image"
+timeout -k 10 240 sdkmanager --install "emulator" "platform-tools" "$image" >"$out/sdk.log" 2>&1 || {
+  tail -c 800 "$out/sdk.log"
+  exit 1
+}
 export ANDROID_USER_HOME="$HOME/.android"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 mkdir -p "$ANDROID_AVD_HOME"
-echo no | avdmanager create avd -f -n Beezers -k "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/Beezers.avd"
+echo no | timeout -k 5 45 avdmanager create avd -f -n Beezers -k "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/Beezers.avd"
 # Request a small test device. Some system images impose their own larger
 # minimum even on a fresh Pixel profile, so record the runner's free space.
 avd_config="$ANDROID_AVD_HOME/Beezers.avd/config.ini"
-sed -i '/^disk\.dataPartition\.size[[:space:]]*=/d' "$avd_config"
-printf '\ndisk.dataPartition.size=2048M\n' >> "$avd_config"
+# Keep the Pixel's logical screen size. This lower density AVD keeps
+# software rendering and the system compositor within the runner budget.
+sed -i -E '/^(disk\.dataPartition\.size|hw\.lcd\.(width|height|density))[[:space:]]*=/d' "$avd_config"
+printf '\ndisk.dataPartition.size=2048M\nhw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\n' >> "$avd_config"
 df -h "$ANDROID_AVD_HOME"
-avdmanager list avd
-emulator -list-avds | grep -Fx Beezers
-adb start-server
-emulator -avd Beezers -partition-size 2048 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -cores 2 -memory 3072 -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
+timeout -k 5 30 avdmanager list avd
+timeout -k 5 30 emulator -list-avds | grep -Fx Beezers
+timeout -k 5 12 adb start-server
+export ANDROID_SERIAL=emulator-5556
+echo "Booting the test device"
+emulator -avd Beezers -port 5556 -partition-size 2048 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -cores 2 -memory 3072 -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
-  timeout 8 adb logcat -d -s BeezersTest:I AndroidRuntime:E chromium:W WebViewFactory:I >"$out/device.log" || true
-  tail -45 "$out/device.log"
-  timeout 8 adb exec-out screencap -p > "$out/android.png" || true
-  timeout 8 adb emu kill || kill "$pid" || true
+  df -h "$ANDROID_AVD_HOME"
+  free -m
+  if test -n "${logger_pid:-}"; then
+    kill "$logger_pid" || true
+    tail -45 "$out/device.log"
+  fi
+  if ! test -s "$out/android.png"; then
+    timeout -k 2 8 adb exec-out screencap -p > "$out/android.png" || true
+  fi
+  timeout -k 2 8 adb emu kill || kill "$pid" || true
   tail -42 "$out/emulator.log"
 }
 trap cleanup EXIT
@@ -38,21 +52,30 @@ for tick in {1..90}; do
   if timeout 2 adb get-state 2>/dev/null | grep -q device; then break; fi
   sleep 1
 done
-timeout 8 adb wait-for-device
-timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
-adb shell input keyevent 82
-timeout 90 adb install artifacts/phones/android/*-debug.apk
+timeout -k 2 8 adb wait-for-device
+timeout -k 5 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+echo "Installing the verified debug APK"
+timeout -k 3 12 adb shell input keyevent 82
+timeout -k 5 90 adb install artifacts/phones/android/*-debug.apk
 # The app and practice game must come up even with the network disabled.
-adb shell svc wifi disable
-adb shell svc data disable
-timeout 65 adb shell am start -W -n io.beezers.game.debug/io.beezers.game.MainActivity --ez smoke true
-for attempt in {1..85}; do
-  state=$(adb logcat -d -s BeezersTest:I)
-  if grep -q ARENA_READY <<< "$state"; then
+timeout -k 3 12 adb shell svc wifi disable
+timeout -k 3 12 adb shell svc data disable
+# Stream while the emulator is alive. A disconnected device must not hang
+# a later adb logcat call or lose all evidence of what reached the screen.
+adb logcat -s BeezersTest:I AndroidRuntime:E chromium:W WebViewFactory:I >"$out/device.log" 2>&1 &
+logger_pid=$!
+echo "Launching offline Quick Play"
+timeout -k 5 65 adb shell am start -W -n io.beezers.game.debug/io.beezers.game.MainActivity --ez smoke true
+deadline=$((SECONDS + 170))
+while (( SECONDS < deadline )); do
+  kill -0 "$pid" && kill -0 "$logger_pid" || exit 1
+  if grep -q ARENA_READY "$out/device.log"; then
+    timeout -k 3 15 adb exec-out screencap -p > "$out/android.png"
+    test -s "$out/android.png"
     echo "Android entered Quick Play"
     exit 0
   fi
-  if grep -q BOOT_FAILED <<< "$state"; then break; fi
+  if grep -q BOOT_FAILED "$out/device.log"; then break; fi
   sleep 2
 done
 echo "No game HUD detected" >&2

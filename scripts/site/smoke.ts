@@ -97,6 +97,7 @@ try {
     // An offline join can be posted before the first worker response.
     // Canceling before the microtask must suppress the open callback.
     let opened = 0
+    const before = (await (await api.arenaData('/health')).json()).clients
     const early = new api.ArenaSocket()
     early.onopen = () => opened++
     early.close()
@@ -105,6 +106,8 @@ try {
     await Promise.resolve()
     if (early.readyState !== 3 || live.readyState !== 1 || opened !== 1)
       throw Error('Local join was gated on the first worker event')
+    const after = (await (await api.arenaData('/health')).json()).clients
+    if (after !== before) throw Error('A seat was allocated before a join was sent')
     live.close()
     const rooms = await (await api.arenaData('/api/rooms')).json()
     const catalog = await (await api.arenaData('/api/catalog')).json()

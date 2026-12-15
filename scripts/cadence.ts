@@ -116,6 +116,15 @@ try {
     const d = gl.getExtension('WEBGL_debug_renderer_info')
     return gl.getParameter(d?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)
   })
+  const stall = Number(process.env.STARTUP_STALL_MS ?? 0)
+  assert(Number.isFinite(stall) && stall >= 0 && stall <= 2000)
+  if (stall)
+    await page.evaluate((ms) => {
+      // Block just the test tab, as a slow shader compilation would.
+      // The separate authoritative server keeps sending snapshots.
+      const start = performance.now()
+      while (performance.now() - start < ms) {}
+    }, stall)
   await sleep(1150)
   await page.evaluate(() => {
     window.ride = []
@@ -188,6 +197,7 @@ try {
   const report = {
     adapter,
     width,
+    stall,
     frames: samples.length,
     returned,
     ground: Math.max(...samples.map((p) => Math.abs(p.ground))),

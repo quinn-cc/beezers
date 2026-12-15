@@ -16,7 +16,7 @@ import './lan.css'
 
 const meta = () => document.querySelector<HTMLMetaElement>('meta[name="game-server"]')
 const current = () => (phoneApp() ? publicArena : meta()?.content || location.origin)
-const canSearch = () => nativeMenu() || localHost(location.hostname)
+const canSearch = () => !phoneApp() && (nativeMenu() || localHost(location.hostname))
 async function lan(action: LanRequest): Promise<LanStatus> {
   const reply = await fetch(lanPath, {
     method: 'POST',

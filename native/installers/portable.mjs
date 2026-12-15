@@ -12,6 +12,7 @@ import {
   rmSync,
   readdirSync,
   chmodSync,
+  statSync,
 } from 'node:fs'
 import { join, resolve, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -183,7 +184,7 @@ if (win) {
   run(existsSync(nsis) ? nsis : 'makensis.exe', ['/V2', '/DVERSION=' + version, join(tools, 'windows.nsi')])
 } else {
   const bundled = new Set()
-  const prefixes = ['sdl2', 'vulkan-loader', 'molten-vk'].map(brew)
+  const prefixes = ['sdl2', 'sdl3', 'vulkan-loader', 'molten-vk'].map(brew)
   // Follow Homebrew links at build time. Every non-system dependency points
   // inside the application bundle, so end users never need Homebrew.
   function library(file, preferred = basename(file)) {
@@ -211,6 +212,17 @@ if (win) {
     }
   }
   relocate(join(root, 'sky.node'), '@loader_path/../../Frameworks/')
+  // Homebrew ships sdl2-compat. Its initializer opens SDL3 with dlopen,
+  // so this dependency does not appear in the output of otool -L.
+  library(join(brew('sdl3'), 'lib/libSDL3.dylib'))
+  for (const prefix of prefixes) {
+    for (const file of readdirSync(prefix).filter((name) =>
+      /^(license|copying|notice)(?:$|[.\-_])/i.test(name),
+    )) {
+      const input = join(prefix, file)
+      if (statSync(input).isFile()) copy(input, join(root, 'Notices', basename(prefix), file))
+    }
+  }
   library(join(brew('vulkan-loader'), 'lib/libvulkan.1.dylib'))
   library(join(brew('molten-vk'), 'lib/libMoltenVK.dylib'))
   writeFileSync(

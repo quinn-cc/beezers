@@ -144,7 +144,7 @@ jobs:
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
         run: |
-          brew install sdl2 vulkan-loader vulkan-headers molten-vk
+          brew install sdl2 sdl3 vulkan-loader vulkan-headers molten-vk
           npm run native:portable
           sudo installer -pkg artifacts/releases/Beezers-macOS-*.pkg -target /
           node native/installers/test-mac.mjs /Applications/Beezers.app/Contents/MacOS/Beezers

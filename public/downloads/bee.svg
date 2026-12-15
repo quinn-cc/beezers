@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Beezers">
+  <defs>
+    <linearGradient id="gold" x2="0.16" y2="1">
+      <stop stop-color="#fff8d3"/><stop offset=".31" stop-color="#ffda72"/>
+      <stop offset=".66" stop-color="#ffb623"/><stop offset="1" stop-color="#ec7112"/>
+    </linearGradient>
+    <linearGradient id="enamel" x1=".27" y1="0" x2=".7" y2="1">
+      <stop stop-color="#284751"/><stop offset=".52" stop-color="#102734"/><stop offset="1" stop-color="#06151f"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="0" y2="1">
+      <stop stop-color="#769395"/><stop offset=".55" stop-color="#1b363f"/><stop offset="1" stop-color="#061016"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="250" height="250" rx="55" fill="url(#steel)"/>
+  <rect x="8" y="8" width="240" height="237" rx="50" fill="url(#enamel)"/>
+  <path d="M60 80V68L128 28 196 68V80M60 157V185L128 225 196 185V157" fill="none" stroke="#ffcf6b" stroke-width="5" opacity=".47"/>
+  <g id="bee" fill="url(#gold)" stroke="#091e27" stroke-width="4" stroke-linejoin="round">
+    <path d="M128 93 112 85 89 53 103 57 128 82 153 57 167 53 144 85Z"/>
+    <path d="M96 103 46 82 17 82 43 112 92 126 57 121 31 121 51 143 96 146 57 155 74 167 103 155Z"/>
+    <path d="M160 103 210 82 239 82 213 112 164 126 199 121 225 121 205 143 160 146 199 155 182 167 153 155Z"/>
+    <path d="M83 98 105 75 151 75 173 98 166 148 128 207 90 148Z" fill="#0a1e27"/>
+    <path d="M89 99 108 79 148 79 167 99 155 120 128 111 101 120Z"/>
+    <path fill="#092431" stroke="none" d="M99 97 128 102 157 97 150 109 128 106 106 109Z"/>
+    <path d="M91 130 128 119 165 130 161 149 128 140 95 149Z"/>
+    <path d="M100 158 128 150 156 158 128 201Z"/>
+    <path d="M128 154 128 197 151 160Z" stroke="none" fill="#f09018" opacity=".65"/>
+    <path d="M20 85H46L91 104 91 111Z M236 85H210L165 104 165 111Z" stroke="none" fill="#fff1b1" opacity=".75"/>
+  </g>
+</svg>

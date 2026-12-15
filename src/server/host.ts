@@ -1,3 +1,4 @@
+import { releaseFiles } from './downloads.js'
 import { soundLibrary } from './sound-library.js'
 import { createServer, type ServerResponse } from 'node:http'
 import { createReadStream, statSync } from 'node:fs'
@@ -11,6 +12,8 @@ import { codePattern } from './protocol.js'
 import { HZ, PROTOCOL } from '../shared/types.js'
 
 const types: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.txt': 'text/plain; charset=utf-8',
   '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -55,6 +58,7 @@ export async function createHost(
     root?: string
     content?: string
     soundDir?: string
+    releases?: string
     commands?: CommandOptions
   } = {},
 ) {
@@ -75,6 +79,7 @@ export async function createHost(
       ]),
     ),
   }
+  const downloads = releaseFiles(options.releases)
   const root = resolve(options.root ?? 'dist/web')
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false })
   const server = createServer()
@@ -95,9 +100,13 @@ export async function createHost(
       res.writeHead(405).end()
       return
     }
+    if (path === '/download' || path === '/downloads')
+      return res.writeHead(302, { Location: '/downloads/' }).end()
+    if (path.startsWith('/downloads/') && downloads.serve(path.slice(11), req, res)) return
     if (path === '/health')
       return json(res, {
         status: 'up',
+        downloads: downloads.available(),
         protocol: PROTOCOL,
         revision: catalog.revision,
         hz: HZ,
@@ -120,6 +129,7 @@ export async function createHost(
       return room?.joinable ? json(res, room.info()) : json(res, { message: 'Room not found' }, 404)
     }
     if (vite) {
+      if (path === '/downloads/') return staticResponse(resolve('public'), '/downloads/index.html', res)
       vite.middlewares(req, res)
       return
     }
@@ -127,7 +137,7 @@ export async function createHost(
       'Content-Security-Policy',
       "default-src 'self'; connect-src 'self' ws: wss: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
     )
-    staticResponse(root, path, res)
+    staticResponse(root, path === '/downloads/' ? '/downloads/index.html' : path, res)
   })
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/arena') {

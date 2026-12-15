@@ -17,6 +17,8 @@
     "native:package": "node native/release.mjs",
     "native:installer": "node native/installers/linux.mjs",
     "native:portable": "node native/installers/portable.mjs",
+    "downloads": "node scripts/downloads.mjs",
+    "test:downloads": "tsx scripts/test-downloads.ts",
     "test:installer": "node native/installers/test-linux.mjs",
     "test:ui-latency": "tsx native/ui-latency.ts",
     "native:check": "node native/check-package.mjs",

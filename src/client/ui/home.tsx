@@ -1,6 +1,7 @@
 import { lineupRules } from '../../shared/layout.js'
 import { useEffect, useState } from 'preact/hooks'
 import {
+  Download,
   ChevronRight,
   ChevronsRight,
   Flag,
@@ -53,6 +54,7 @@ export function newRules(p: Prefs, c: Catalog): Rules {
 }
 function Connection() {
   const [ms, set] = useState<number>()
+  const [downloads, setDownloads] = useState(false)
   useEffect(() => {
     let done = false
     const ping = async () => {
@@ -64,7 +66,10 @@ function Connection() {
           .getEntriesByName(new URL('/health', location.origin).href, 'resource')
           .at(-1) as PerformanceResourceTiming | undefined
         const elapsed = timing && timing.startTime >= now - 1 ? timing.duration : performance.now() - now
-        if (!done) set(health.status === 'up' ? Math.round(elapsed) : -1)
+        if (!done) {
+          set(health.status === 'up' ? Math.round(elapsed) : -1)
+          setDownloads(!!health.downloads && !document.querySelector('meta[name=game-server]'))
+        }
       } catch {
         if (!done) set(-1)
       }
@@ -77,10 +82,23 @@ function Connection() {
     }
   }, [])
   return (
-    <div class={'online ' + (ms === -1 ? 'offline' : '')}>
-      <Signal size={18} strokeWidth={3} />
-      {ms === undefined ? 'Connecting' : ms < 0 ? 'Offline' : 'Online'}
-      {ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
+    <div class="network-tools">
+      <div class={'online ' + (ms === -1 ? 'offline' : '')}>
+        <Signal size={18} strokeWidth={3} />
+        {ms === undefined ? 'Connecting' : ms < 0 ? 'Offline' : 'Online'}
+        {ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
+      </div>
+      {downloads && (
+        <a
+          href="/downloads/"
+          class="quiet download-client"
+          aria-label="Download Beezers"
+          title="Download Beezers"
+        >
+          <Download size={18} />
+          <span>Download</span>
+        </a>
+      )}
     </div>
   )
 }

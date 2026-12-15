@@ -1,0 +1,364 @@
+@font-face {
+  font-family: Barlow;
+  src: url(./barlow.woff2);
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: Display;
+  src: url(./display.woff2);
+  font-weight: 700;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --light: #fff9e9;
+  --gold: #f5d18b;
+  --muted: #adbfbd;
+  --line: #314349;
+  --ink: #0e1b20;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+body {
+  background: var(--ink);
+  color: var(--light);
+  font:
+    600 16px/1.45 Barlow,
+    system-ui,
+    sans-serif;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+}
+a:hover {
+  color: #ffe0a4;
+}
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 5px;
+}
+svg {
+  width: 1.22em;
+  height: 1.22em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  flex-shrink: 0;
+}
+.symbols {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.wrap {
+  width: min(1150px, 88%);
+  margin-inline: auto;
+}
+nav,
+footer,
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+header {
+  border-bottom: 1px solid #7190924a;
+  background: #0c181e;
+}
+nav {
+  height: 74px;
+}
+.word,
+footer span {
+  font:
+    bold 24px Georgia,
+    serif;
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+.play,
+.title a {
+  font-size: 15px;
+  color: var(--gold);
+}
+.hero {
+  background:
+    linear-gradient(90deg, #08181ff8 0, #0b1e25cc 27%, #0c1d2555 54%, transparent 77%),
+    linear-gradient(0deg, #0e1b20 0%, #0e1b2022 25%, transparent 80%),
+    url(./highland.jpg) 60% 57% / cover no-repeat;
+}
+.hero .wrap {
+  padding-top: clamp(46px, 4.5vw, 90px);
+  padding-bottom: clamp(47px, 6vw, 132px);
+}
+.tag {
+  font-size: 14px;
+  color: #ffda92;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tag:before {
+  content: '';
+  width: 33px;
+  height: 2px;
+  background: currentColor;
+}
+h1,
+h2,
+h3,
+.download {
+  font-family: Display, Impact, sans-serif;
+  font-weight: 700;
+}
+h1 {
+  font-size: clamp(72px, 7.2vw, 128px);
+  line-height: 0.91;
+  text-transform: uppercase;
+  margin: 18px 0 23px;
+  letter-spacing: -0.02em;
+}
+.lead {
+  font-size: clamp(17px, 1.28vw, 24px);
+  color: #edf2ee;
+  line-height: 1.46;
+}
+#suggestion {
+  margin-top: 27px;
+  min-height: 73px;
+}
+.download {
+  font-size: 22px;
+  display: inline-flex;
+  gap: 14px;
+  padding: 13px 23px;
+  color: #11242a;
+  background: linear-gradient(#ffe4a7, #edbf73);
+  box-shadow:
+    inset 0 0 0 1px #fff1baba,
+    0 4px 20px #05101162;
+  border-radius: 5px;
+}
+.download:hover {
+  background: #ffedbc;
+  color: #0b1b22;
+}
+.download svg {
+  width: 20px;
+  height: 20px;
+}
+.hint {
+  margin-top: 10px;
+  font-size: 14px;
+  color: #c1d0d0;
+}
+.title {
+  margin: 16px 0 19px;
+}
+h2 {
+  font-size: 38px;
+  line-height: 1.12;
+}
+#files {
+  border-top: 1px solid var(--line);
+}
+#files > p,
+.requirements {
+  color: var(--muted);
+  font-size: 15px;
+  padding: 22px 0;
+}
+article {
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 54px minmax(140px, 0.65fr) minmax(170px, 1fr) 94px 138px;
+  align-items: center;
+  padding: 21px 0;
+  gap: 13px;
+}
+article > svg {
+  color: var(--gold);
+  width: 28px;
+  height: 28px;
+  justify-self: center;
+}
+h3 {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.platform,
+.size {
+  color: var(--muted);
+  font-size: 15px;
+}
+.size {
+  text-align: right;
+  padding-right: 10px;
+}
+.file {
+  justify-self: stretch;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 11px;
+  font-size: 15px;
+  color: var(--light);
+  border: 1px solid #607675;
+  border-radius: 4px;
+  background: #193037;
+}
+.file:hover {
+  border-color: var(--gold);
+  background: #1d393c;
+}
+footer {
+  margin-top: 42px;
+  padding: 24px 0 33px;
+  border-top: 1px solid var(--line);
+  color: #91a5a6;
+}
+footer span {
+  font-size: 15px;
+}
+@media (max-width: 800px) {
+  .wrap {
+    width: 91%;
+  }
+  article {
+    grid-template-columns: 40px minmax(0, 1fr) 129px;
+    gap: 4px 11px;
+    padding: 19px 0;
+  }
+  article > svg {
+    grid-row: 1/3;
+    grid-column: 1;
+  }
+  .platform {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .size {
+    grid-row: 2;
+    grid-column: 3;
+    padding: 0;
+    text-align: center;
+    font-size: 13px;
+  }
+  .file {
+    grid-row: 1;
+    grid-column: 3;
+    padding: 7px;
+  }
+  .hero {
+    background-position:
+      center,
+      center,
+      74% center;
+  }
+  .lead {
+    max-width: 335px;
+  }
+}
+@media (max-width: 570px) {
+  nav {
+    height: 62px;
+  }
+  .word {
+    font-size: 17px;
+  }
+  .word img {
+    width: 33px;
+    height: 33px;
+  }
+  .play,
+  .title a {
+    font-size: 14px;
+  }
+  .hero {
+    background:
+      linear-gradient(0deg, #0e1b20 0%, #0e1b20 37%, #0e1b200d 74%),
+      url(./highland.jpg) right top/auto 58% no-repeat;
+  }
+  .hero .wrap {
+    padding: 47vw 0 21px;
+  }
+  .tag {
+    font-size: 12px;
+  }
+  h1 {
+    font-size: clamp(40px, 11.5vw, 62px);
+    line-height: 1;
+    margin: 13px 0;
+  }
+  h1 br {
+    display: none;
+  }
+  h1 br::before {
+    content: ' ';
+  }
+  .lead {
+    max-width: none;
+    font-size: 16px;
+  }
+  .lead br {
+    display: none;
+  }
+  .download {
+    width: 100%;
+    justify-content: center;
+    font-size: 20px;
+  }
+  .hint {
+    text-align: center;
+  }
+  h2 {
+    font-size: 28px;
+  }
+  .title {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  article {
+    grid-template-columns: 32px minmax(0, 1fr) 110px;
+    gap: 7px;
+  }
+  article > svg {
+    width: 22px;
+    height: 22px;
+  }
+  .platform {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+  h3 {
+    font-size: 21px;
+  }
+  .file {
+    font-size: 14px;
+    padding: 8px 5px;
+  }
+  footer {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+}
+[hidden] {
+  display: none !important;
+}

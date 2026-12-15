@@ -154,3 +154,70 @@ jobs:
           path: artifacts/releases/Beezers-*
           if-no-files-found: error
           retention-days: 7
+
+  distribution:
+    needs: [verify, linux, portable]
+    runs-on: ubuntu-24.04
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.x'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: "{windows,macos,linux,server}"
+          path: artifacts/releases
+          merge-multiple: true
+      - name: Assemble download page and verify every file
+        env:
+          BEEZERS_PLAY_URL: ${{ vars.BEEZERS_PLAY_URL }}
+        run: |
+          mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip
+          chmod +x artifacts/releases/*.run
+          node scripts/downloads.mjs --all --site
+          (cd artifacts/releases && sha256sum --check SHA256SUMS)
+          (cd artifacts/download-site && tar -czf ../Beezers-Downloads.tar.gz .)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: download-page
+          path: artifacts/Beezers-Downloads.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+      - name: Publish a version tag or prepare a private test release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.candidate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="v$(node -p 'require("./package.json").version')"
+            test "$version" = "$GITHUB_REF_NAME"
+            gh release create "$version" --verify-tag --generate-notes --title "Beezers $version" artifacts/releases/* artifacts/Beezers-Downloads.tar.gz
+          else
+            test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
+            gh release create "candidate-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --draft --title "Beezers installer check · $GITHUB_RUN_ID" --notes 'Installation test for the private repository. The installers are unsigned.' artifacts/releases/* artifacts/Beezers-Downloads.tar.gz
+          fi
+      - name: Stage optional Pages site
+        if: startsWith(github.ref, 'refs/tags/v') && vars.BEEZERS_PAGES_ENABLED == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        with:
+          path: artifacts/download-site
+  pages:
+    needs: distribution
+    if: startsWith(github.ref, 'refs/tags/v') && vars.BEEZERS_PAGES_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.page.outputs.page_url }}
+    steps:
+      - name: Deploy downloads
+        id: page
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

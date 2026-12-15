@@ -73,8 +73,7 @@ const link = await build({
 const channel = link.outputFiles[0].contents
 const adapter = 'link-' + sha(channel) + '.js'
 write(join(client, adapter), channel)
-for (const file of ['crest.svg', 'beezers.svg', 'sky-worker.js'])
-  cpSync(join(web, file), join(client, file))
+for (const file of ['crest.svg', 'beezers.svg', 'sky-worker.js']) cpSync(join(web, file), join(client, file))
 cpSync(join(web, 'art'), join(client, 'art'), {
   recursive: true,
   filter: (s) => /\/art$|\/sky$|\.(webp|bin)$/.test(s),
@@ -121,6 +120,7 @@ for (const file of readdirSync(join(web, 'assets'))) {
   home = home.replace(file, name)
 }
 home = home
+  .replace('<head>', '<head><meta name="beezers-preview" content="solo">')
   .replace('Play Beezers online with friends or bots.', 'Play Beezers with bots in your browser.')
   .replace('</head>', '<link rel="license" href="/licenses"></head>')
 write(join(client, 'index.html'), home)

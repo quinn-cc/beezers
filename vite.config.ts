@@ -31,6 +31,7 @@ export default defineConfig({
     // Three's WebGL renderer is the largest shared vendor chunk.
     chunkSizeWarningLimit: 700,
     rolldownOptions: {
+      input: { index: 'index.html', community: 'community.html' },
       output: {
         codeSplitting: {
           groups: [

@@ -266,6 +266,7 @@ export interface RoomInfo {
   code: string
   rules: Rules
   private: boolean
+  membersOnly?: boolean
   humans: number
   bots: number
   viewers: number

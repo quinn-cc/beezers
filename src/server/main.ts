@@ -1,3 +1,4 @@
+import { portalOptions } from './community/portal.js'
 import { createHost } from './host.js'
 import { networkInterfaces } from 'node:os'
 
@@ -6,7 +7,7 @@ const hostname =
   process.env.HOST ?? (!development && process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1')
 const port = Number(process.env.PORT ?? (development ? 5173 : 4173))
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT')
-const host = await createHost({ development })
+const host = await createHost({ development, community: portalOptions(hostname) })
 try {
   const listening = await host.listen(port, hostname)
   const local =

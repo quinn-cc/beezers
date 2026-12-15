@@ -6,6 +6,8 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **First drive** · Open [the game](http://127.0.0.1:4173/) while the host is running. Choose the gold **Quick Play** button on the left. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Choose **Controls** to reassign the keys.
 
+**Reserve a pilot name** · Choose **Sign in** and **Create account** on the game menu in either build. Open [Community](http://127.0.0.1:4173/community/) in a browser for forums, groups and host sharing. A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
+
 **What ships** · Four models with independent team paint, five maps, four team colors, five modes, 33 power flags, bot fill, spectators, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
 **Check smoothness** · The top-left counter measures rendered FPS. Open **Settings → Graphics** to check your graphics device, pacing and anti-aliasing. In a match, type `/debug 3` to see the timing graph, `/debug 4` for draw and correction peaks or `/debug 1` to return to FPS only. The [frame timing guide](docs/PACING.md) explains how to distinguish uneven rendering from movement corrections.

@@ -1,3 +1,5 @@
+import { AccountProvider, AccountForm, useAccount } from './account.js'
+import { Popup } from './common.js'
 import { GarageMenu, Home, type MenuProps, type Screen } from './home.js'
 import { ControlsHelp, PilotForm, Settings } from './options.js'
 import { Guide } from './guide.js'
@@ -15,7 +17,17 @@ export type LobbyProps = MenuProps & {
   cancel: () => void
   reload: () => void
 }
-export function Lobby(props: LobbyProps) {
+export function Lobby(input: LobbyProps) {
+  return (
+    <AccountProvider>
+      <Content {...input} />
+    </AccountProvider>
+  )
+}
+function Content(input: LobbyProps) {
+  const { account } = useAccount()
+  const player = account?.player
+  const props = player ? { ...input, prefs: { ...input.prefs, name: player.name } } : input
   const { screen, prefs, update, show, sound, gpu, pending, error, cancel, reload } = props
   const close = () => show('home')
   return (
@@ -23,6 +35,15 @@ export function Lobby(props: LobbyProps) {
       {screen === 'garage' ? <GarageMenu {...props} /> : <Home {...props} />}
       {screen === 'controls' && <ControlsHelp close={close} update={update} prefs={prefs} />}
       {screen === 'pilot' && <PilotForm {...props} close={close} />}
+      {(screen === 'account' || screen === 'register') && (
+        <Popup title={player ? 'My account' : 'Player account'} close={close} extra="account">
+          <AccountForm
+            start={screen === 'register' ? 'register' : 'login'}
+            initialName={prefs.name}
+            done={close}
+          />
+        </Popup>
+      )}
       {screen === 'settings' && <Settings {...props} gpu={gpu} sound={sound} close={close} />}
       {screen === 'quick' && <Quick {...props} close={close} />}
       {screen === 'rooms' && <Rooms {...props} close={close} />}

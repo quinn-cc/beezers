@@ -59,6 +59,7 @@ const files = {
   ...source('content', /\.json$/),
   'Beezers.mjs': host.outputFiles[0].contents,
   'Play-RTX.mjs': readFileSync('Play-RTX.mjs'),
+  'ACCOUNTS.md': readFileSync('docs/ACCOUNTS.md'),
   'START HERE.txt': encode(
     [
       'Beezers  ' + manifest.version,
@@ -72,6 +73,9 @@ const files = {
       'On Linux with NVIDIA PRIME, node Play-RTX.mjs opens a separate Chromium profile.',
       'Use node Play-RTX.mjs --check to test the graphics adapter without starting a match.',
       'The launcher starts a local game for that window if port 4173 is free.',
+      'For accounts, groups and forums, open http://127.0.0.1:4173/community/ in a browser.',
+      'Local test verification messages go to Beezers/local-mail in your user data folder.',
+      'Read ACCOUNTS.md for production email delivery, trusted HTTPS and backups.',
       'For a LAN match, stop the server with Ctrl+C and run',
       '',
       '    node Beezers.mjs --lan',
@@ -126,6 +130,7 @@ for (const path of [
   'tsconfig.json',
   'tsconfig.server.json',
   'index.html',
+  'community.html',
   'package.json',
   'package-lock.json',
   'Play-RTX.mjs',

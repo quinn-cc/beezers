@@ -1,0 +1,41 @@
+export type PlayerAccount = { name: string }
+export interface AccountState {
+  enabled: boolean
+  secure: boolean
+  delivery: 'smtp' | 'local' | 'off'
+  player: PlayerAccount | null
+}
+export type CodeRequest = { challenge: string; validFor: number; resendIn: number }
+export type AccountResult = { player: PlayerAccount | null }
+export type GroupRole = 'player' | 'admin'
+export type GroupLink = 'member' | 'operator'
+export type GroupPermission = GroupLink | 'owner'
+export type GroupItem = {
+  id: string
+  name: string
+  owner: string
+  role: GroupRole
+  member: boolean
+  shared: boolean
+  enabled: boolean
+  restrict: boolean
+  players: { name: string; accepted: boolean; link: GroupLink }[]
+  invitations: GroupLink[]
+}
+export type ForumTopic = {
+  id: string
+  title: string
+  author: string
+  replies: number
+  locked: number
+  updated: number
+}
+export type ForumPost = { id: string; author: string; created: number; body: string; hidden: number }
+export type TopicView = { moderator: boolean; topic: ForumTopic; posts: ForumPost[]; more: boolean }
+export type ForumFeed = { topics: ForumTopic[]; more: boolean; moderator: boolean }
+export const accountNamePattern = /^[A-Za-z0-9](?:[A-Za-z0-9_. -]{1,14})[A-Za-z0-9]$/
+export const normalizeCallsign = (name: string) =>
+  name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+export const accountNameHelp =
+  'Use 3–16 letters or numbers. Spaces, periods, hyphens and underscores can go between them.'
+export const minPasswordLength = 15

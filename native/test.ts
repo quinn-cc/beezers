@@ -20,7 +20,23 @@ const path = resolve(env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan', 'Beezers')
 const out = resolve('artifacts/checks/vulkan')
 await mkdir(out, { recursive: true })
 const temp = await mkdtemp(join(out, '.home-'))
-const host = await createHost({ root })
+let pin = ''
+const host = await createHost({
+  root,
+  ...(env.ACCOUNT === '1'
+    ? {
+        community: {
+          database: ':memory:',
+          delivery: {
+            kind: 'smtp',
+            send: async (_to: string, _subject: string, text: string) => {
+              pin = text.match(/\b[0-9]{8}\b/)?.[0] ?? ''
+            },
+          },
+        },
+      }
+    : {}),
+})
 const url = 'http://127.0.0.1:' + (await host.listen(0))
 const browser = env.MENU === '1' ? undefined : await launchBrowser()
 const nativeEnv = {
@@ -146,7 +162,58 @@ try {
     assert.ok(moved > 440 && returned < moved * 0.8, 'Wheel must scroll and restore ' + before)
   }
   const profile = join(temp, 'Beezers/profile.json')
-  if (!browser) {
+  if (!browser && env.ACCOUNT === '1') {
+    await until(() => !!log('LOBBY'), 'account menu')
+    await delay(800)
+    await capture('account-start')
+    await click(885, 43)
+    await capture('account-login')
+    await click(418, 556)
+    await capture('account-register')
+    const password = 'beezerssamplepassword'
+    await click(445, 266)
+    input(
+      'down:Control_L',
+      'a',
+      'up:Control_L',
+      ...'raven',
+      'Tab',
+      ...'raven',
+      'down:Shift_L',
+      '2',
+      'up:Shift_L',
+      ...'example',
+      'period',
+      ...'test',
+      'Tab',
+      ...password,
+      'Return',
+    )
+    await delay(1170)
+    await capture('account-code')
+    assert.match(pin, /^\d{8}$/)
+    await click(511, 380)
+    input(...pin, 'Return')
+    await delay(980)
+    await capture('account-verified')
+    await click(886, 40)
+    await capture('account-current')
+    assert.equal(host.community?.accounts.find('raven')?.name, 'raven')
+    const session = () =>
+      host.community!.accounts.db.one<{ hash: string }>("SELECT hash FROM sessions WHERE client='native'")
+        ?.hash
+    const original = session()
+    assert.ok(original)
+    await click(625, 431)
+    await until(() => !session(), 'native sign out')
+    await click(885, 43)
+    await click(477, 348)
+    input(...'raven', 'Tab', ...password, 'Return')
+    await delay(925)
+    await capture('account-relogin')
+    await until(() => !!session() && original !== session(), 'new native session')
+    await click(222, 311)
+  } else if (!browser) {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
     await capture('intro')
@@ -218,7 +285,18 @@ try {
   const room = Array.from(host.rooms.rooms.values())[0]
   assert.equal(code, room.code)
   const g = room.match
-  if (!browser) {
+  if (!browser && env.ACCOUNT === '1') {
+    const user = [...host.rooms.clients].find((c) => !c.watch)!
+    assert.equal(user?.name, 'raven')
+    assert.equal(user?.player?.name, 'raven')
+    assert(!existsSync(profile) || !readFileSync(profile, 'utf8').includes('beezerssamplepassword'))
+    const done = once(client, 'close')
+    client.kill('SIGINT')
+    const [exit] = await done
+    assert.equal(exit, 0)
+    assert.deepEqual(errors, [])
+    console.log('Verified Vulkan registration, email verification, sign out, login and match identity.')
+  } else if (!browser) {
     const driver = g.humans[0]
     const first = driver.z,
       firstX = driver.x

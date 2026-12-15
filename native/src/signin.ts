@@ -1,0 +1,63 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Endpoint } from './network.js'
+
+export function gameHeaders(endpoint: Endpoint): Record<string, string> {
+  return { 'X-Beezers-Native': '1', ...(endpoint.auth ? { Authorization: 'Bearer ' + endpoint.auth } : {}) }
+}
+
+// Only the local menu document is allowed to ask the main process for an
+// account operation. Credentials never enter a launch argument or profile.
+export async function signIn(
+  req: IncomingMessage,
+  res: ServerResponse,
+  endpoint: Endpoint,
+  host: string,
+  nonce: string,
+) {
+  res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'no-store')
+  const fail = (message: string, status = 403) =>
+    res.writeHead(status).end(JSON.stringify({ error: message }))
+  const path = req.url ?? ''
+  const get = path === '/api/account/session'
+  if (
+    req.headers['x-beezers-view'] !== nonce ||
+    req.headers['x-beezers'] !== 'account' ||
+    !(get
+      ? req.method === 'GET'
+      : req.method === 'POST' &&
+        req.headers.origin === 'http://' + host &&
+        /^\/api\/account\/(?:register|login|verify|forgot|reset|resend|logout)$/.test(path))
+  )
+    return fail('Use the Beezers menu.')
+  const server = new URL(endpoint.url)
+  if (server.protocol !== 'https:' && !['127.0.0.1', 'localhost', '[::1]'].includes(server.hostname)) {
+    if (get) return res.end(JSON.stringify({ enabled: true, secure: false, player: null, delivery: 'off' }))
+    return fail('Use the secure server address to sign in.')
+  }
+  try {
+    const chunks: Buffer[] = []
+    let total = 0
+    for await (const chunk of req) {
+      total += chunk.length
+      if (total > 16384) return fail('Request too long.', 413)
+      chunks.push(chunk)
+    }
+    const response = await fetch(endpoint.url + path, {
+      method: req.method,
+      headers: { ...gameHeaders(endpoint), 'Content-Type': 'application/json', 'X-Beezers': 'account' },
+      body: get ? undefined : Buffer.concat(chunks).toString('utf8'),
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
+    })
+    const result = (await response.json()) as Record<string, unknown>
+    if (response.ok) {
+      if (result.player === null || path.endsWith('/logout')) delete endpoint.auth
+      if (typeof result.token === 'string' && /^[\w-]{43}$/.test(result.token)) endpoint.auth = result.token
+    }
+    delete result.token
+    res.writeHead(response.status).end(JSON.stringify(result))
+  } catch {
+    fail('Could not reach the account service.', 503)
+  }
+}

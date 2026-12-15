@@ -22,3 +22,4 @@ native/panel-runtime/node_modules/
 !tsconfig.server.json
 !vite.config.ts
 !index.html
+!community.html

@@ -1,4 +1,5 @@
 import { renderPlan, type Adapter } from '../render/gpu/profile.js'
+import { useAccount, nativeMenu } from './account.js'
 import { matchClips } from '../clips.js'
 import { KeyboardEditor } from './keyboard.js'
 import { keyName } from '../bindings.js'
@@ -920,7 +921,14 @@ export function ControlsHelp({ close, prefs, update }: OptionsProps) {
   )
 }
 
-export function PilotForm({ catalog: c, prefs: p, update, close }: OptionsProps & { catalog: Catalog }) {
+export function PilotForm({
+  catalog: c,
+  prefs: p,
+  update,
+  close,
+  show,
+}: OptionsProps & { catalog: Catalog; show: (screen: 'account' | 'register') => void }) {
+  const { account } = useAccount()
   const [name, rename] = useState(p.name)
   const [team, choose] = useState(p.team)
   return (
@@ -930,7 +938,7 @@ export function PilotForm({ catalog: c, prefs: p, update, close }: OptionsProps 
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
-          update({ name: name.trim(), team })
+          update(account?.player ? { team } : { name: name.trim(), team })
           close()
         }}
       >
@@ -938,6 +946,7 @@ export function PilotForm({ catalog: c, prefs: p, update, close }: OptionsProps 
           Call sign
           <input
             value={name}
+            readOnly={!!account?.player}
             placeholder="Pilot name"
             onInput={(e) => rename(e.currentTarget.value.replace(/[\p{Cc}\p{Cf}]/gu, ''))}
             maxLength={16}
@@ -946,6 +955,30 @@ export function PilotForm({ catalog: c, prefs: p, update, close }: OptionsProps 
             spellcheck={false}
           />
         </label>
+        {account?.enabled && (
+          <div class="account-links">
+            <button class="link" type="button" onClick={() => show('account')}>
+              {account.player ? 'My account' : 'Sign in'}
+            </button>
+            {!account.player && account.secure && account.delivery !== 'off' && (
+              <button
+                class="link"
+                type="button"
+                onClick={() => {
+                  if (name.trim()) update({ name: name.trim() })
+                  show('register')
+                }}
+              >
+                Reserve name
+              </button>
+            )}
+            {!nativeMenu() && (
+              <a class="link" href="/community/">
+                Groups and forums
+              </a>
+            )}
+          </div>
+        )}
         <div class="stack tight">
           <h3>Preferred team</h3>
           <TeamPick catalog={c} team={team} ids={ordered(c.teams).map((t) => t.id)} change={choose} />

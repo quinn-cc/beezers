@@ -1,0 +1,97 @@
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.account-form .form-label small,
+.account-form .auth-host,
+.account-form .mail-note {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #c0d1cb;
+  letter-spacing: normal;
+}
+.account-form .auth-host {
+  overflow-wrap: anywhere;
+}
+.account-form .auth-code {
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.account-links,
+.signed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.account-links {
+  justify-content: space-between;
+}
+.account-links .link,
+.account-form a {
+  display: inline-flex;
+  gap: 6px;
+  text-decoration: none;
+  align-items: center;
+  justify-content: center;
+}
+.signed {
+  gap: 16px;
+  flex-wrap: nowrap;
+  overflow-wrap: anywhere;
+}
+.signed svg {
+  color: #9ce5bc;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.signed strong {
+  font: 700 24px/1.3 var(--display);
+}
+.auth-trigger {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  font: 700 16px var(--font);
+}
+.auth-trigger svg {
+  width: 18px;
+  height: 18px;
+}
+.auth-trigger.signed-in svg {
+  color: #a7edbd;
+}
+a.community-link {
+  color: inherit;
+  text-decoration: none;
+  display: flex;
+  gap: 8px;
+  margin-right: 6px;
+}
+@media (max-width: 840px) {
+  .auth-trigger {
+    padding: 0 9px;
+  }
+  .auth-trigger span,
+  .community-link span {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .tools .auth-trigger {
+    display: none;
+  }
+  .network-tools .community-link {
+    display: none;
+  }
+}
+@media (max-height: 550px) {
+  .account-form {
+    gap: 10px;
+  }
+}

@@ -19,7 +19,7 @@ export function pack(tmp, portable = false) {
   add(
     'web',
     'dist/web',
-    /^web\/(?:assets\/.+\.(?:js|css|woff2?)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|index\.html)$/,
+    /^web\/(?:assets\/.+\.(?:js|css|woff2?)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|(?:community|index)\.html|downloads\/[a-z.0-9-]+)$/,
   )
   add('shaders', join(tmp, 'shaders'), /\.spv$/)
   for (const name of ['hud.cjs', portable ? 'game.cjs' : 'sky-ui', 'view.js', 'view.css', 'sky.node'])

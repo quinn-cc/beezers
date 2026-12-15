@@ -1,6 +1,7 @@
 import { roomCatalog } from '../../src/shared/teams.js'
 import { lineupRules } from '../../src/shared/layout.js'
 import { WebSocket } from 'ws'
+import { gameHeaders } from './signin.js'
 import { discover } from './discovery.js'
 import { decode } from '../../src/shared/wire.js'
 import { Prediction } from '../../src/client/prediction.js'
@@ -26,7 +27,7 @@ export type Action = JoinRequest['action']
 export function endpoint(server?: string) {
   return discover(server, { content, root: bundled ? resolve(home, 'web') : resolve('dist/web') })
 }
-export type Endpoint = Awaited<ReturnType<typeof endpoint>>
+export type Endpoint = Awaited<ReturnType<typeof endpoint>> & { auth?: string }
 export function requestFor(
   c: Catalog,
   p: Prefs,
@@ -147,6 +148,7 @@ export class Room {
 export function connect(e: Endpoint, req: JoinRequest, signal?: AbortSignal) {
   return new Promise<Room>((resolve, reject) => {
     const socket = new WebSocket(e.url.replace(/^http/, 'ws') + '/arena', {
+      headers: gameHeaders(e),
       maxPayload: 2_097_152,
       perMessageDeflate: false,
     })

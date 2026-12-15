@@ -1,6 +1,9 @@
+import { useAccount, nativeMenu } from './account.js'
 import { lineupRules } from '../../shared/layout.js'
 import { useEffect, useState } from 'preact/hooks'
 import {
+  UserRound,
+  BadgeCheck,
   Download,
   ChevronRight,
   ChevronsRight,
@@ -22,7 +25,8 @@ import { modeInfo, PROTOCOL, type JoinRequest } from '../../shared/types.js'
 import { ordered, silenced, toggleAudio, type Prefs, type Update } from '../profile.js'
 import { Carousel, Emblem, TankIcon, TeamPick } from './common.js'
 
-export type Screen = 'home' | 'garage' | 'controls' | 'settings' | 'pilot' | 'rooms' | 'guide' | 'quick'
+export type Screen =
+  'account' | 'register' | 'home' | 'garage' | 'controls' | 'settings' | 'pilot' | 'rooms' | 'guide' | 'quick'
 export type Launch = (request: JoinRequest) => void
 export interface MenuProps {
   prefs: Prefs
@@ -53,6 +57,7 @@ export function newRules(p: Prefs, c: Catalog): Rules {
   }
 }
 function Connection() {
+  const { account } = useAccount()
   const [ms, set] = useState<number>()
   const [downloads, setDownloads] = useState(false)
   useEffect(() => {
@@ -88,6 +93,12 @@ function Connection() {
         {ms === undefined ? 'Connecting' : ms < 0 ? 'Offline' : 'Online'}
         {ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
       </div>
+      {account?.enabled && !nativeMenu() && (
+        <a class="quiet community-link" href="/community/" aria-label="Community" title="Groups and forums">
+          <UsersRound size={18} />
+          <span>Community</span>
+        </a>
+      )}
       {downloads && (
         <a
           href="/downloads/"
@@ -103,6 +114,7 @@ function Connection() {
   )
 }
 export function TopTools({ prefs, update, show, catalog }: MenuProps) {
+  const { account } = useAccount()
   const [fullscreen, setFull] = useState(!!document.fullscreenElement)
   useEffect(() => {
     const listener = () => setFull(!!document.fullscreenElement)
@@ -111,6 +123,16 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
   }, [])
   return (
     <div class="tools">
+      {account?.enabled && account.secure && (
+        <button
+          class={'profile auth-trigger' + (account.player ? ' signed-in' : '')}
+          aria-label={account.player ? 'My account' : 'Sign in'}
+          onClick={() => show('account')}
+        >
+          {account.player ? <BadgeCheck /> : <UserRound />}
+          <span>{account.player ? 'My account' : 'Sign in'}</span>
+        </button>
+      )}
       <button class="profile" onClick={() => show('pilot')} aria-label="Edit pilot">
         <Emblem team={catalog.teams[prefs.team]} catalog={catalog} />
         <span>{prefs.name}</span>

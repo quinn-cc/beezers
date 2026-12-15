@@ -26,7 +26,19 @@ try {
   const server = spawn(process.execPath, [join(dir, 'Beezers', 'Beezers.mjs')], {
     cwd: dir,
     stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, HOST: '127.0.0.1', PORT: '0', CONTENT_DIR: undefined, NODE_PATH: undefined },
+    env: {
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: '0',
+      BEEZERS_DATA_DIR: join(dir, 'data'),
+      BEEZERS_PUBLIC_ORIGIN: undefined,
+      BEEZERS_ACCOUNTS: undefined,
+      BEEZERS_OWNER_ID: undefined,
+      BEEZERS_PROXY_IP: undefined,
+      BEEZERS_SMTP_HOST: undefined,
+      CONTENT_DIR: undefined,
+      NODE_PATH: undefined,
+    },
   })
   try {
     const signal = AbortSignal.timeout(15000)
@@ -39,6 +51,11 @@ try {
     assert.equal(health.protocol, PROTOCOL)
     assert.equal(health.rooms, 0)
     assert.equal(health.clients, 0)
+    assert.equal(health.community, true)
+    assert.match(await (await get('/community/')).text(), /<title>Community/)
+    assert.equal((await get('/api/community/groups')).status, 401)
+    assert.deepEqual((await get('/api/community/forum').then((r) => r.json())).topics, [])
+    assert.equal((await get('/api/account/session').then((r) => r.json())).delivery, 'local')
     const menu = (await get('/api/commands').then((r) => r.json())) as { name: string }[]
     assert.deepEqual(menu.map((d) => d.name).sort(), stock.map((d) => d.name).sort())
     for (const file of ['coast', 'alpine', 'blossom', 'mesa']) {

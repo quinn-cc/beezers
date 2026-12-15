@@ -63,6 +63,10 @@ The private room creator and practice driver have owner privileges in their room
 
 By default the [command pack](../src/server/commands/pack.ts) issues a random HttpOnly, SameSite=Strict cookie and hashes it with a per-process salt to obtain a temporary ID. Clearing cookies or restarting the host can change this ID. An embedding host can pass `commands.identify(req)` to supply a trusted account, hostname and transport security decision. A proxy on the same machine can appear to be a loopback peer. Restrict access to the backend and require authenticated TLS at the gateway before enabling operator login there. Accept identity information only from a trusted integration.
 
+## Registered names
+
+The same service hosts the browser, gameplay, registered accounts and the community pages. See [Accounts and email](ACCOUNTS.md) for SMTP, storage, HTTPS proxy configuration, access groups and the difference between the local test inbox and live email.
+
 ## Container
 
 The [Dockerfile](../Dockerfile) builds and tests the portable package in a build stage. Its runtime uses the unprivileged `node` user. From the source root run

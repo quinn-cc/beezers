@@ -1,3 +1,6 @@
+import type { Portal } from './community/portal.js'
+import type { Actor } from './community/identity.js'
+import { normalizeCallsign } from '../shared/community.js'
 import { randomBytes, randomInt } from 'node:crypto'
 import { deflateRawSync } from 'node:zlib'
 import { WebSocket } from 'ws'
@@ -23,6 +26,8 @@ import { Measurements } from './commands/network.js'
 export interface Client {
   metrics: Measurements
   account: string
+  player?: Actor
+  groupAdmin?: boolean
   address: string
   hostname: string
   secure: boolean
@@ -45,6 +50,8 @@ function send(client: Client, packet: ServerPacket) {
   if (client.socket.readyState === WebSocket.OPEN) client.socket.send(JSON.stringify(packet))
 }
 export class Room {
+  hostAccount?: string
+  membersOnly = false
   readonly control: RoomConsole
   get joinable() {
     return !this.quick && !this.practice
@@ -77,6 +84,7 @@ export class Room {
     const { frame, rules, humans } = this.match
     return {
       revision: this.match.catalog.revision,
+      ...(this.membersOnly ? { membersOnly: true } : {}),
       code: this.code,
       private: this.unlisted,
       rules,
@@ -117,7 +125,9 @@ export class Rooms {
     readonly catalog: Catalog,
     readonly limits: GameConfig['limits'],
     readonly commands: CommandPack,
+    readonly community?: Portal,
   ) {
+    if (community) community.changed = () => this.refreshAccounts()
     let last = performance.now(),
       pending = 0
     this.timer = setInterval(
@@ -135,6 +145,7 @@ export class Rooms {
       1000 / HZ / 2,
     )
     this.pulse = setInterval(() => {
+      if (this.community) this.refreshAccounts()
       for (const c of this.clients) {
         const now = performance.now()
         if (now - c.heartbeat > 30_000) c.socket.terminate()
@@ -145,6 +156,33 @@ export class Rooms {
         }
       }
     }, 2500)
+  }
+  private refreshAccounts() {
+    const service = this.community
+    if (!service) return
+    for (const room of this.rooms.values()) {
+      const host = room.hostAccount
+      room.membersOnly = !!host && service.groups.restricted(host)
+      for (const peer of room.clients) {
+        if (peer.player && !service.active(peer.player)) {
+          peer.groupAdmin = false
+          peer.depart('Your sign-in ended. Sign in again to resume play.')
+          continue
+        }
+        if (!peer.player && service.accounts.find(peer.name)) {
+          peer.depart('This name is now registered. Sign in or choose another name.')
+          continue
+        }
+        const grant = host && peer.player ? service.groups.access(host, peer.player.id) : undefined
+        const admin = !!grant?.admin
+        if (!!peer.groupAdmin !== admin) {
+          peer.groupAdmin = admin
+          room.control.refreshMenu(peer)
+        }
+        if (room.membersOnly && !peer.creator && !peer.operator && !admin && !grant?.permitted)
+          peer.depart('This host now requires group membership.')
+      }
+    }
   }
   close() {
     clearInterval(this.timer)
@@ -170,7 +208,11 @@ export class Rooms {
     if (c.room) throw new Error('Already connected.')
     if (request.revision !== this.catalog.revision)
       throw new Error('The host changed the blueprints. Reload the game to join.')
-    const { action, name, model, team, rules } = request
+    const { action, model, team, rules } = request
+    const name = c.player?.name ?? request.name
+    if (c.player && !this.community?.active(c.player)) throw Error('Sign in again before joining.')
+    if (!c.player && this.community?.accounts.find(name))
+      throw Error('That name is registered. Sign in or choose another pilot name.')
     if (!Object.hasOwn(this.catalog.models, model)) throw new Error('That model is unavailable.')
     let room: Room
     c.name = name
@@ -215,11 +257,44 @@ export class Rooms {
       room = found
     }
     c.creator = action === 'create' || action === 'practice' || room.quick
+    if (!room.clients.size && !room.quick && !room.practice) {
+      room.hostAccount = (action === 'create' && c.player?.id) || this.community?.owner
+      room.membersOnly = !!room.hostAccount && !!this.community?.groups.restricted(room.hostAccount)
+    }
+    if (room.hostAccount && this.community) {
+      const rights = this.community.groups.access(room.hostAccount, c.player?.id ?? '')
+      if (c.player?.id === room.hostAccount) c.creator = true
+      c.groupAdmin = rights.admin
+      if (room.membersOnly && !rights.permitted && !rights.admin && !c.creator && !c.operator) {
+        if (!room.clients.size) this.rooms.delete(room.code)
+        throw Error('Only members of this host’s player groups can join.')
+      }
+    }
+    if (c.player && [...room.clients].some((peer) => peer.player?.id === c.player?.id))
+      throw Error('You are already in this room.')
     c.version = request.version
     const reason = room.control.blocked(c)
     if (reason || room.control.closed) {
       if (!room.clients.size) this.rooms.delete(room.code)
       throw Error(reason || 'That room has closed.')
+    }
+    if (this.community) {
+      // Check the final guest suffix too. A duplicate guest name cannot be
+      // used to impersonate a registered pilot or an observer.
+      const taken = new Set([...room.clients].map((p) => normalizeCallsign(p.name)))
+      for (const p of room.match.frame.pilots) {
+        const handle = normalizeCallsign(p.name)
+        if (c.player && p.bot && handle === normalizeCallsign(c.name)) p.name = 'CPU ' + p.id
+        else taken.add(handle)
+      }
+      if (c.player && taken.has(normalizeCallsign(c.name))) throw Error('That pilot is already in the match.')
+      for (
+        let n = 2;
+        !c.player && (taken.has(normalizeCallsign(c.name)) || this.community.accounts.find(c.name));
+        n++
+      ) {
+        c.name = name.slice(0, 12) + ' ' + n
+      }
     }
     if (c.watch) {
       if (room.info().viewers >= this.limits.observers) throw new Error('No spectator slots left.')
@@ -264,17 +339,18 @@ export class Rooms {
       },
     })
   }
-  connect(socket: WebSocket, identity: ReturnType<CommandPack['peer']>) {
+  connect(socket: WebSocket, identity: ReturnType<CommandPack['peer']>, player?: Actor) {
     const c: Client = {
       id: 'p' + randomBytes(6).toString('hex'),
       socket,
       name: '',
       watch: false,
       ...identity,
+      ...(player ? { player, account: 'u' + player.id, secure: true } : {}),
       metrics: new Measurements(),
       version: 0,
       creator: false,
-      operator: false,
+      operator: !!player && player.id === this.community?.owner,
       nextAuth: 0,
       heartbeat: performance.now(),
       notice: (lines, kind) => send(c, { op: 'notice', kind, lines }),

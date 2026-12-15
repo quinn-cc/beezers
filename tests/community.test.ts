@@ -1,0 +1,306 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { join as file } from 'node:path'
+import { tmpdir } from 'node:os'
+import { request } from 'node:http'
+import { SMTPServer } from 'smtp-server'
+import { setup, pilot } from './network-fixture.js'
+import { catalog } from './fixture.js'
+import { smtp, type Delivery } from '../src/server/community/mail.js'
+import { Portal } from '../src/server/community/portal.js'
+const password = 'correct horse maple racing'
+const sender = 'no-reply@beezers.test'
+async function fixture(database = ':memory:') {
+  let now = Date.now()
+  const inbox = new Map<string, string>()
+  const delivery: Delivery = {
+    kind: 'local',
+    send: async (to, _subject, text) => {
+      inbox.set(to, text.match(/\b\d{8}\b/)?.[0] ?? '')
+    },
+  }
+  const { host, join, base } = await setup({ community: { database, delivery, now: () => now } })
+  const call = async (route: string, body?: object, cookie = '', extra: Record<string, string> = {}) => {
+    const response = await fetch(
+      base + '/api/' + (route.startsWith('community/') ? '' : 'account/') + route,
+      {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          ...(body ? { 'Content-Type': 'application/json', 'X-Beezers': 'account', Origin: base } : {}),
+          cookie,
+          ...extra,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      },
+    )
+    const data = await response.json()
+    const key = response.headers.get('set-cookie') ?? ''
+    return { data, status: response.status, cookie: key.split(';')[0], key }
+  }
+  const register = async (name: string) => {
+    const email = name.toLowerCase() + '@beezers.test'
+    const request = await call('register', { name, email, password })
+    assert.equal(request.status, 200, JSON.stringify(request.data))
+    const code = inbox.get(email)
+    assert.match(code ?? '', /^\d{8}$/)
+    const result = await call('verify', { challenge: request.data.challenge, code })
+    assert.equal(result.status, 200)
+    assert.equal(result.data.player.name, name)
+    assert(!result.data.token)
+    return result.cookie
+  }
+  const advance = (ms: number) => {
+    now += ms
+  }
+  return { host, base, join, call, inbox, register, advance }
+}
+test('email verification reserves names only after confirmation and rejects reuse, expired codes and cross-site requests', async (t) => {
+  const { host, call, inbox, join, advance } = await fixture()
+  t.after(() => host.close())
+  const user = { name: 'Nimble', email: 'pilot@beezers.test', password }
+  assert.equal((await call('register', user, '', { Origin: 'https://example.invalid' })).status, 403)
+  assert.equal((await call('register', { ...user, password: 'short' })).status, 400)
+  const a = await call('register', user)
+  assert.equal(a.status, 200, JSON.stringify(a.data))
+  const challenge = a.data.challenge
+  assert(!JSON.stringify(a.data).includes(user.email))
+  assert.equal((await call('login', { login: user.name, password })).status, 401)
+  assert.equal((await call('resend', { challenge })).status, 429)
+  const guest = await join({ ...pilot, name: user.name })
+  await guest.next('welcome')
+  const code = inbox.get(user.email)
+  const accepted = await call('verify', { challenge, code })
+  assert.match(accepted.key, /HttpOnly; SameSite=Strict/)
+  assert.equal(accepted.status, 200)
+  assert.equal((await call('verify', { challenge, code })).status, 400)
+  assert.match((await guest.next('depart')).reason, /registered/)
+  assert.equal((await call('register', { ...user, name: 'NIMBLE' })).status, 409)
+  const attacker = await join({ ...pilot, name: 'ＮIMBLE' })
+  assert.match((await attacker.next('error')).message, /registered/)
+  const bearer = (
+    await call('login', { login: 'nImBle', password }, '', { 'X-Beezers-Native': '1', Origin: '' })
+  ).data.token
+  assert.match(bearer, /^[\w-]{43}$/)
+  const state = await call('session', undefined, '', {
+    'X-Beezers-Native': '1',
+    Authorization: 'Bearer ' + bearer,
+  })
+  assert.equal(state.data.player.name, user.name)
+  assert.equal(
+    (
+      await call('community/groups', undefined, '', {
+        'X-Beezers-Native': '1',
+        Authorization: 'Bearer ' + bearer,
+      })
+    ).status,
+    403,
+  )
+  const f = await call('forgot', { email: user.email })
+  const pin = inbox.get(user.email)
+  const bad = pin === '00000000' ? '11111111' : '00000000'
+  for (let i = 0; i < 5; i++)
+    assert.equal((await call('reset', { challenge: f.data.challenge, code: bad, password })).status, 400)
+  assert.equal((await call('reset', { challenge: f.data.challenge, code: pin, password })).status, 400)
+  advance(61000)
+  const next = await call('resend', { challenge: f.data.challenge })
+  assert.equal(next.status, 200)
+  const updated = await call('reset', {
+    challenge: next.data.challenge,
+    code: inbox.get(user.email),
+    password: password + '!',
+  })
+  assert.equal(updated.status, 200)
+  assert.equal((await call('session', undefined, accepted.cookie)).data.player, null)
+  assert.equal(
+    (await call('session', undefined, '', { 'X-Beezers-Native': '1', Authorization: 'Bearer ' + bearer }))
+      .data.player,
+    null,
+  )
+  assert.equal((await call('login', { login: user.email, password })).status, 401)
+  const login = await call('login', { login: user.email, password: password + '!' })
+  assert.equal(login.status, 200)
+  await call('logout', {}, login.cookie)
+  assert.equal((await call('session', undefined, login.cookie)).data.player, null)
+  const another = await call('register', { ...user, email: 'other@beezers.test', name: 'DriverTwo' })
+  advance(11 * 60000)
+  assert.equal(
+    (await call('verify', { challenge: another.data.challenge, code: inbox.get('other@beezers.test') }))
+      .status,
+    400,
+  )
+})
+test('shared admin groups require consent on both sides and revoke live match rights immediately', async (t) => {
+  const { host, call, join, register } = await fixture()
+  t.after(() => host.close())
+  const owner = await register('Maker')
+  const user = await register('Fractal')
+  const hoster = await register('Rivers')
+  const change = (cookie: string, body?: object) => call('community/groups', body, cookie)
+  const group = (await change(owner, { action: 'create', name: 'Night Crew', role: 'admin' })).data[0].id
+  assert.equal((await change(user, { action: 'invite', group, name: 'Maker', link: 'operator' })).status, 403)
+  assert.equal(
+    (await change(owner, { action: 'invite', group, name: 'Fractal', link: 'member' })).status,
+    200,
+  )
+  assert.equal(
+    (await change(owner, { action: 'invite', group, name: 'Rivers', link: 'operator' })).status,
+    200,
+  )
+  assert.equal((await change(hoster, { action: 'use', group, enabled: true, restrict: false })).status, 403)
+  assert.deepEqual((await change(user)).data[0].players, [])
+  await change(hoster, { action: 'answer', group, link: 'operator', accept: true })
+  const game = await join({ ...pilot, action: 'create', rules: { ...catalog.defaults, fill: 0 } }, hoster)
+  const welcome = await game.next('welcome')
+  const member = await join({ ...pilot, action: 'join', name: 'SomebodyElse', code: welcome.code }, user)
+  const here = await member.next('welcome')
+  assert.equal(here.console?.level, 'player')
+  assert(here.frame.pilots.some((p) => p.name === 'Fractal'))
+  assert(!JSON.stringify(here).includes('beezers.test'))
+  await change(user, { action: 'answer', group, link: 'member', accept: true })
+  const room = host.rooms.rooms.get(welcome.code)!
+  const target = [...room.clients].find((p) => p.id === here.id)!
+  assert.equal(room.control.rank(target), 'player')
+  await change(hoster, { action: 'use', group, enabled: true, restrict: true })
+  assert.equal((await member.next('commands', (p) => p.level === 'admin')).level, 'admin')
+  assert.equal(room.control.rank(target), 'admin')
+  const outside = await join({ ...pilot, action: 'join', code: welcome.code })
+  assert.match((await outside.next('error')).message, /members/)
+  assert.equal((await change(user, { action: 'delete', group })).status, 403)
+  await change(owner, { action: 'remove', group, link: 'member', name: 'Fractal' })
+  assert.equal((await member.next('commands', (p) => p.level === 'player')).level, 'player')
+  assert.equal(room.control.rank(target), 'player')
+  assert.match((await member.next('depart')).reason, /group membership/)
+  assert.equal(
+    (await change(owner, { action: 'remove', group, link: 'operator', name: 'Rivers' })).status,
+    200,
+  )
+  assert.equal(room.membersOnly, false)
+  const again = await join({ ...pilot, action: 'join', code: welcome.code }, user)
+  await again.next('welcome')
+  await call('logout', {}, user)
+  assert.match((await again.next('depart')).reason, /sign-in/)
+})
+test('forum boundaries, topic locks, password storage and persistent sign-in survive a host restart', async () => {
+  const dir = mkdtempSync(file(tmpdir(), 'beezers-accounts-')),
+    database = file(dir, 'community.sqlite')
+  const f = await fixture(database)
+  try {
+    const user = await f.register('Raven')
+    const reply = await f.register('Eagle')
+    const write = (cookie: string, data: object) => f.call('community/forum', data, cookie)
+    const body = { action: 'new', title: 'How to join?', body: 'Is the <example> group open?' }
+    assert.equal((await write('', body)).status, 401)
+    const topic = (await write(user, body)).data.topic
+    await write(reply, { action: 'reply', topic, body: 'Yes, on Friday.' })
+    const page = (await f.call('community/forum?topic=' + topic)).data
+    assert.equal(page.topic.replies, 1)
+    assert.equal(page.posts[0].body, body.body)
+    assert.equal((await write(reply, { action: 'remove', post: page.posts[0].id })).status, 403)
+    assert.equal((await write(reply, { action: 'lock', topic, locked: true })).status, 403)
+    assert.equal((await write(user, { action: 'lock', topic, locked: true })).status, 200)
+    assert.equal((await write(reply, { action: 'reply', topic, body: 'Later' })).status, 403)
+    assert.equal((await write(reply, { action: 'remove', post: page.posts[1].id })).status, 200)
+    assert.equal((await f.call('community/forum?topic=' + topic)).data.posts[1].body, '')
+    const session = user.split('=')[1]
+    const db = f.host.community!.accounts.db
+    const row = db.one<{ password: string }>('SELECT password FROM accounts WHERE handle=?', 'raven')!
+    assert.match(row.password, /^[0-9a-f]{128}$/)
+    const moderator = f.host.community!.accounts.find('Eagle')!.id
+    await f.host.close()
+    const fileBytes = readFileSync(database)
+    assert(!fileBytes.includes(password))
+    assert(!fileBytes.includes(session))
+    const reopened = new Portal({ database, ownerId: moderator })
+    try {
+      assert.equal(reopened.accounts.describe(session, 'web')?.name, 'Raven')
+      assert.equal(reopened.forum.list(undefined, 0).topics[0].title, body.title)
+      const controller = reopened.accounts.describe(reply.split('=')[1], 'web')!
+      const poster = reopened.accounts.describe(session, 'web')!
+      reopened.forum.change(controller, { action: 'lock', topic, locked: true })
+      assert.equal(reopened.forum.read(topic, 0, controller).moderator, true)
+      assert.throws(
+        () => reopened.forum.change(poster, { action: 'lock', topic, locked: false }),
+        /moderator/,
+      )
+      reopened.forum.change(controller, { action: 'lock', topic, locked: false })
+      assert.equal(reopened.forum.read(topic, 0).topic.locked, 0)
+    } finally {
+      await reopened.close()
+    }
+  } finally {
+    if (f.host.server.listening) await f.host.close()
+    rmSync(dir, { force: true, recursive: true })
+  }
+})
+test('verification is sent over real SMTP to a loopback test mailbox', async (t) => {
+  let message = ''
+  const mailbox = new SMTPServer({
+    disabledCommands: ['AUTH', 'STARTTLS'],
+    logger: false,
+    onData(stream, _s, done) {
+      stream.on('data', (b) => {
+        message += b.toString()
+      })
+      stream.on('end', () => done())
+    },
+  })
+  await new Promise<void>((resolve) => mailbox.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise<void>((resolve) => mailbox.close(resolve)))
+  const address = (mailbox as unknown as { server: import('node:net').Server }).server.address()
+  assert(address && typeof address === 'object')
+  const delivery = smtp({ host: '127.0.0.1', port: address.port, from: sender, testLocal: true })
+  const portal = new Portal({ database: ':memory:', delivery })
+  t.after(() => portal.close())
+  const request = await portal.accounts.request(
+    { email: 'test@beezers.test', password, name: 'MailTest' },
+    '127.0.0.1',
+    'register',
+  )
+  const pin = message.match(/\b\d{8}\b/)?.[0]
+  assert(pin)
+  assert(!message.includes(password))
+  const result = await portal.accounts.finish(
+    { challenge: request.challenge, code: pin },
+    '127.0.0.1',
+    'register',
+    'web',
+  )
+  assert.equal(result.player.name, 'MailTest')
+})
+test('only a trusted proxy serving the configured HTTPS origin can create production sessions', async (t) => {
+  const delivery: Delivery = { kind: 'smtp', send: async () => {} }
+  const origin = 'https://play.example.test'
+  assert.throws(
+    () => new Portal({ database: ':memory:', origin, delivery: { kind: 'local', send: async () => {} } }),
+    /test mail/,
+  )
+  assert.throws(
+    () => new Portal({ database: ':memory:', origin: 'http://play.example.test', delivery }),
+    /HTTPS/,
+  )
+  const site = await setup({ community: { database: ':memory:', origin, proxy: '127.0.0.1', delivery } })
+  const other = await setup({ community: { database: ':memory:', origin, proxy: '192.0.2.4', delivery } })
+  t.after(async () => {
+    await site.host.close()
+    await other.host.close()
+  })
+  const check = (base: string, host = 'play.example.test', proto = 'https') =>
+    new Promise<boolean>((resolve, reject) => {
+      const incoming = request(
+        base + '/api/account/session',
+        { headers: { Host: host, 'X-Forwarded-Proto': proto, 'X-Real-IP': '192.0.2.42' } },
+        (res) => {
+          let value = ''
+          res.setEncoding('utf8').on('data', (chunk) => (value += chunk))
+          res.on('end', () => resolve(JSON.parse(value).secure))
+        },
+      )
+      incoming.on('error', reject)
+      incoming.end()
+    })
+  assert.equal(await check(site.base), true)
+  assert.equal(await check(other.base), false)
+  assert.equal(await check(site.base, 'unrelated.example.test'), false)
+  assert.equal(await check(site.base, 'play.example.test', 'http'), false)
+})

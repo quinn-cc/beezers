@@ -73,7 +73,7 @@ export function memberships(control: RoomConsole, peer?: Client) {
   return groups
 }
 export function rankFor(control: RoomConsole, peer: Client): Rank {
-  let level: Rank = 'player'
+  let level: Rank = peer.groupAdmin ? 'admin' : 'player'
   for (const group of memberships(control, peer)) {
     if (!Object.hasOwn(control.policy.groups, group)) continue
     const r = control.policy.groups[group]

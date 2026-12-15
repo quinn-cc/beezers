@@ -1,3 +1,4 @@
+import { Portal, type PortalOptions } from './community/portal.js'
 import { releaseFiles } from './downloads.js'
 import { soundLibrary } from './sound-library.js'
 import { createServer, type ServerResponse } from 'node:http'
@@ -59,6 +60,7 @@ export async function createHost(
     content?: string
     soundDir?: string
     releases?: string
+    community?: PortalOptions
     commands?: CommandOptions
   } = {},
 ) {
@@ -68,7 +70,8 @@ export async function createHost(
     options.commands,
   )
   const available = createRegistry(commands).describe()
-  const rooms = new Rooms(catalog, limits, commands)
+  const community = options.community ? new Portal(options.community) : undefined
+  const rooms = new Rooms(catalog, limits, commands, community)
   // A site's allowed effect pool (even a pool of one) is host-only.
   const publicCatalog = {
     ...catalog,
@@ -96,10 +99,17 @@ export async function createHost(
     const path = (req.url ?? '').split('?')[0]
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'same-origin')
+    if (path.startsWith('/api/account/') || path.startsWith('/api/community/')) {
+      if (community) return community.handle(req, res, path)
+      if (path === '/api/account/session')
+        return json(res, { enabled: false, secure: false, delivery: 'off', player: null })
+      return json(res, { error: 'Accounts are unavailable on this server.' }, 404)
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405).end()
       return
     }
+    if (path === '/community') return res.writeHead(302, { Location: '/community/' }).end()
     if (path === '/download' || path === '/downloads')
       return res.writeHead(302, { Location: '/downloads/' }).end()
     if (path.startsWith('/downloads/') && downloads.serve(path.slice(11), req, res)) return
@@ -107,6 +117,7 @@ export async function createHost(
       return json(res, {
         status: 'up',
         downloads: downloads.available(),
+        community: !!community,
         protocol: PROTOCOL,
         revision: catalog.revision,
         hz: HZ,
@@ -130,6 +141,7 @@ export async function createHost(
     }
     if (vite) {
       if (path === '/downloads/') return staticResponse(resolve('public'), '/downloads/index.html', res)
+      if (path === '/community/') req.url = '/community.html'
       vite.middlewares(req, res)
       return
     }
@@ -137,7 +149,11 @@ export async function createHost(
       'Content-Security-Policy',
       "default-src 'self'; connect-src 'self' ws: wss: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
     )
-    staticResponse(root, path === '/downloads/' ? '/downloads/index.html' : path, res)
+    staticResponse(
+      root,
+      path === '/downloads/' ? '/downloads/index.html' : path === '/community/' ? '/community.html' : path,
+      res,
+    )
   })
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== '/arena') {
@@ -153,10 +169,13 @@ export async function createHost(
       socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
       return
     }
-    wss.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, commands.peer(req)))
+    wss.handleUpgrade(req, socket, head, (ws) =>
+      rooms.connect(ws, commands.peer(req), community?.identify(req)),
+    )
   })
   return {
     rooms,
+    community,
     server,
     listen(port = 4173, host = '127.0.0.1') {
       return new Promise<number>((resolve, reject) => {
@@ -176,6 +195,7 @@ export async function createHost(
         server.close(() => resolve())
         server.closeAllConnections()
       })
+      await community?.close()
     },
   }
 }

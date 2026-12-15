@@ -1,0 +1,126 @@
+import { mkdirSync, openSync, closeSync, chmodSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import type { DatabaseSync, SQLInputValue, StatementSync } from 'node:sqlite'
+import { randomBytes, createHash } from 'node:crypto'
+
+export class Problem extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message)
+  }
+}
+export const secret = () => randomBytes(32).toString('base64url')
+export const id = () => randomBytes(12).toString('hex')
+export const digest = (value: string) => createHash('sha256').update(value).digest('hex')
+
+export class Store {
+  readonly db: DatabaseSync
+  private queries = new Map<string, StatementSync>()
+  constructor(path: string) {
+    const sqlite = process.getBuiltinModule('node:sqlite') as typeof import('node:sqlite') | undefined
+    if (!sqlite) throw Error('Accounts require a Node.js build with SQLite support.')
+    if (path !== ':memory:') {
+      path = resolve(path)
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+      closeSync(openSync(path, 'a', 0o600))
+      if (process.platform !== 'win32') chmodSync(path, 0o600)
+    }
+    this.db = new sqlite.DatabaseSync(path)
+    this.db.exec(`
+    PRAGMA foreign_keys=ON;
+    PRAGMA busy_timeout=2500;
+    PRAGMA journal_mode=WAL;
+    PRAGMA trusted_schema=OFF;
+    CREATE TABLE IF NOT EXISTS accounts(
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, handle TEXT NOT NULL UNIQUE, email TEXT NOT NULL UNIQUE,
+      salt TEXT NOT NULL, password TEXT NOT NULL, created INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS sessions(
+      hash TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      expires INTEGER NOT NULL, client TEXT NOT NULL CHECK(client IN ('web','native'))
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS session_owner ON sessions(user);
+    CREATE TABLE IF NOT EXISTS challenges(
+      hash TEXT PRIMARY KEY, kind TEXT NOT NULL, code TEXT NOT NULL, email TEXT NOT NULL,
+      name TEXT NOT NULL, salt TEXT NOT NULL, password TEXT NOT NULL,
+      expires INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS mail_challenges ON challenges(email,kind);
+    CREATE TABLE IF NOT EXISTS crews(
+      id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES accounts(id), name TEXT NOT NULL COLLATE NOCASE,
+      role TEXT NOT NULL CHECK(role IN ('player','admin')), created INTEGER NOT NULL, UNIQUE(owner,name)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS affiliations(
+      crew TEXT NOT NULL REFERENCES crews(id) ON DELETE CASCADE,
+      user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      link TEXT NOT NULL CHECK(link IN ('member','operator')), accepted INTEGER NOT NULL DEFAULT 0,
+      enabled INTEGER NOT NULL DEFAULT 0, restrict_join INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(crew,user,link)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS player_groups ON affiliations(user,accepted);
+    CREATE TABLE IF NOT EXISTS topics(
+      id TEXT PRIMARY KEY, author TEXT NOT NULL REFERENCES accounts(id),
+      title TEXT NOT NULL, locked INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS topic_order ON topics(updated DESC);
+    CREATE TABLE IF NOT EXISTS posts(
+      id TEXT PRIMARY KEY, topic TEXT NOT NULL REFERENCES topics(id) ON DELETE CASCADE,
+      author TEXT NOT NULL REFERENCES accounts(id), body TEXT NOT NULL, created INTEGER NOT NULL,
+      hidden INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS post_order ON posts(topic,created);
+    PRAGMA user_version=1;
+  `)
+  }
+  private stmt(sql: string) {
+    let query = this.queries.get(sql)
+    if (!query) {
+      query = this.db.prepare(sql)
+      this.queries.set(sql, query)
+    }
+    return query
+  }
+  run(sql: string, ...args: SQLInputValue[]) {
+    return this.stmt(sql).run(...args)
+  }
+  one<T>(sql: string, ...args: SQLInputValue[]) {
+    return this.stmt(sql).get(...args) as T | undefined
+  }
+  all<T>(sql: string, ...args: SQLInputValue[]) {
+    return this.stmt(sql).all(...args) as T[]
+  }
+  atomic<T>(work: () => T): T {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      const value = work()
+      this.db.exec('COMMIT')
+      return value
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  close() {
+    this.db.close()
+  }
+}
+
+// Bound the number of buckets even if clients continually change input.
+export class Limits {
+  private windows = new Map<string, { until: number; count: number }>()
+  constructor(private now: () => number) {}
+  take(key: string, count: number, duration: number) {
+    const at = this.now()
+    let bucket = this.windows.get(key)
+    if (!bucket || at >= bucket.until) {
+      if (this.windows.size > 8192) {
+        for (const [k, v] of this.windows) if (v.until <= at) this.windows.delete(k)
+        if (this.windows.size > 8192) throw new Problem('Try again later.', 429)
+      }
+      bucket = { until: at + duration, count: 0 }
+      this.windows.set(key, bucket)
+    }
+    if (++bucket.count > count) throw new Problem('Too many attempts. Wait a few minutes and try again.', 429)
+  }
+}

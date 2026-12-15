@@ -19,7 +19,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: beezers-${{ github.ref }}-${{ github.event_name }}
+  group: beezers-${{ github.ref }}-${{ github.event_name }}-${{ inputs.platforms || 'all' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

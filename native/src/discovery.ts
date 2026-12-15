@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { portalOptions } from '../../src/server/community/portal.js'
 import { createHost } from '../../src/server/host.js'
 import {
   flagSchema,
@@ -64,7 +65,7 @@ export async function discover(
   } catch (e) {
     if (server !== undefined) throw e
   }
-  const host = await createHost(paths)
+  const host = await createHost({ ...paths, community: portalOptions('127.0.0.1') })
   try {
     // Bind loopback only. If the familiar port is claimed, ask the OS for
     // a free port without terminating or modifying the existing application.

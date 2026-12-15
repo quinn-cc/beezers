@@ -131,7 +131,9 @@ interface Graphics {
   close(): void
 }
 export const emptySurface: Surface = { pixels: new Uint8Array(4), width: 1, height: 1, serial: 0xffffffff }
+if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loading SDL and the Vulkan loader')
 export const gpu = loadLocal(join(home, 'sky.node')) as Graphics
+if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loaded renderer')
 export function open(o: GraphicsOptions) {
   return gpu.open({ ...o, shaders: join(home, 'shaders') })
 }

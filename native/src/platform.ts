@@ -17,6 +17,7 @@ export const loadLocal = createRequire(join(bundled ? home : resolve('native'), 
 // Only two faces are needed for the procedural signs and instruments.
 // Opening every user font on the render thread also slows startup.
 process.env.DISABLE_SYSTEM_FONTS_LOAD = '1'
+if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loading Skia')
 export const canvas = loadLocal('@napi-rs/canvas') as typeof import('@napi-rs/canvas')
 for (const [file, name] of [
   ['barlow', 'Barlow'],
@@ -26,6 +27,7 @@ for (const [file, name] of [
     throw Error('Missing menu typeface ' + name)
 }
 
+if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loaded Skia and typefaces')
 // Reuse the game's procedural mask, flag cloth and sign builders. Skia
 // supplies 2D drawing and image decoding only. Vulkan draws the world.
 Object.assign(globalThis, {

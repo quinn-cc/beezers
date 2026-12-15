@@ -30,7 +30,22 @@ const watchdog = setTimeout(() => {
     killSignal: 'SIGKILL',
   })
   if (result.status === 0)
-    console.error(readFileSync(path, 'utf8').split('Call graph:').at(-1).slice(0, 5100))
+    console.error(
+      readFileSync(path, 'utf8')
+        .split('Call graph:')
+        .at(-1)
+        .split('Binary Images:')[0]
+        .split('\n')
+        .filter(
+          (line) =>
+            !line.includes('Builtins_InterpreterEntry') &&
+            !line.includes('Builtins_JSEntry') &&
+            !line.includes('Builtins_Call'),
+        )
+        .map((line) => line.trim().replace(/^\+\s+/, ''))
+        .join('\n')
+        .slice(0, 20000),
+    )
   game.kill('SIGKILL')
 }, 20000)
 const [exit, signal] = await once(game, 'close')

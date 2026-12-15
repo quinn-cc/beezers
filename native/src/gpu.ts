@@ -37,6 +37,8 @@ export interface Stats {
   width: number
   height: number
   calls: number
+  overlayUpload: number
+  overlaySource: number
   total: number
   scene: number
   shadow: number

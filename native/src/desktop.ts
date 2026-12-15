@@ -95,7 +95,7 @@ export class Desktop {
         case 'options':
           if (match) actions.push(msg)
           else {
-            if (!profile.patch(msg.patch)) console.warn('Could not save preferences')
+            profile.patch(msg.patch)
             bank.volume()
           }
           break
@@ -143,6 +143,7 @@ export class Desktop {
       await terrace.ready()
       let last = performance.now(),
         rendered = 0,
+        lastSurface = -1,
         minimized = false,
         snapshot = ''
       const start = last
@@ -162,7 +163,10 @@ export class Desktop {
             break
           }
           if (ev.type === 'minimize') minimized = true
-          if (ev.type === 'resize' || ev.type === 'focus') minimized = false
+          if (ev.type === 'resize' || ev.type === 'focus') {
+            minimized = false
+            lastSurface = -1
+          }
           if ('x' in ev && (this.screen === 'garage' || this.screen === 'home')) {
             terrace.place.pointer(
               ev.type === 'press' ? 'start' : ev.type === 'release' ? 'end' : 'move',
@@ -177,6 +181,13 @@ export class Desktop {
           continue
         }
         const ui = panel.frame()
+        // Nothing in the guide needs a continuously moving backdrop. Poll
+        // input between paints, then present each new surface straight away.
+        const onDemand = !target && this.screen === 'guide'
+        if (onDemand && !snapshot && lastSurface === ui.serial && now - last < 1000) {
+          await wait(3)
+          continue
+        }
         const count = !target || now - start > 330
         const shot = snapshot || (count && rendered === target - 1 ? capture : '')
         const result = terrace.draw(
@@ -189,6 +200,7 @@ export class Desktop {
         )
         last = now
         if (result.drawn) {
+          lastSurface = ui.serial
           info.width = result.width
           info.height = result.height
           panel.resize(info.width, info.height)
@@ -205,7 +217,9 @@ export class Desktop {
             if (++rendered === target) break
           }
         }
-        await wait(Math.max(0, 1000 / 60 - (performance.now() - now)))
+        await wait(
+          onDemand ? 0 : Math.max(0, 1000 / Math.min(120, info.hz || 60) - (performance.now() - now)),
+        )
       }
       return joined
     } finally {
@@ -215,6 +229,6 @@ export class Desktop {
   }
   async close() {
     await this.jobs
-    await this.panel.close()
+    await Promise.all([this.profile.flush(), this.panel.close()])
   }
 }

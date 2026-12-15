@@ -113,6 +113,7 @@
   grid-auto-rows: min-content;
 }
 .guide-list article {
+  contain: layout paint style;
   min-width: 0;
   overflow-wrap: anywhere;
   padding: 18px;

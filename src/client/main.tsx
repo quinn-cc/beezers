@@ -39,6 +39,7 @@ function App({ engine }: { engine: Engine }) {
     engine.apply(p)
     save(p)
   }
+  engine.guideOpen = screen === 'guide'
   engine.garage.setFocus(screen === 'garage')
   const launch = async (request: JoinRequest) => {
     if (pending || engine.active) return
@@ -119,8 +120,8 @@ async function main() {
           <div class="pop-body">
             <h2>Unable to start</h2>
             <p>
-              Beezers needs a connection to the game server and WebGL 2 graphics. Check the server and
-              browser graphics settings, then retry.
+              Beezers needs a connection to the game server and WebGL 2 graphics. Check the server and browser
+              graphics settings, then retry.
             </p>
             <button class="primary" onClick={() => location.reload()}>
               Retry

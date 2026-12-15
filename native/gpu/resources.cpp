@@ -150,9 +150,10 @@ void Renderer::flush() {
   pendingBytes = 0;
 }
 
-// Copy a whole level from staging memory. Generate the complete mip chain
+// Copy a level or just its dirty regions. Generate the complete mip chain
 // on the graphics queue. A repeated HUD upload has its own frame fence.
-void Renderer::copyPixels(VkCommandBuffer cmd, const Image& target, VkBuffer src, bool first) {
+void Renderer::copyPixels(VkCommandBuffer cmd, const Image& target, VkBuffer src, bool first,
+                          std::span<const VkBufferImageCopy> regions) {
   auto transition = [&](uint32_t level, uint32_t count, VkImageLayout from, VkImageLayout to) {
     const bool read = from == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     const bool write = from == VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
@@ -185,7 +186,9 @@ void Renderer::copyPixels(VkCommandBuffer cmd, const Image& target, VkBuffer src
   VkBufferImageCopy copy{};
   copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
   copy.imageExtent = {w, h, target.slices};
-  vkCmdCopyBufferToImage(cmd, src, target.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+  if (regions.empty()) regions = {&copy, 1};
+  vkCmdCopyBufferToImage(cmd, src, target.handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                         uint32_t(regions.size()), regions.data());
   for (uint32_t level = 1; level < target.levels; level++) {
     transition(level - 1, 1, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     VkImageBlit blit{};

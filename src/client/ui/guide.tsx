@@ -1,6 +1,6 @@
 import { keyName } from '../bindings.js'
 import { wantsTouch } from '../profile.js'
-import { useState } from 'preact/hooks'
+import { useState, useMemo, useRef, useLayoutEffect } from 'preact/hooks'
 import { Play, Search, X } from 'lucide-preact'
 import {
   activeGroups,
@@ -27,18 +27,34 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
   const [filter, setFilter] = useState<Kind>('all')
   const [search, find] = useState('')
   const query = search.toLocaleLowerCase().trim()
-  const pack = Object.values(c.flags)
-  const list: [Kind, string][] = [['all', 'All']]
-  for (const key of activeGroups(pack)) list.push([key, flagGroups[key]])
-  const flags = pack
-    .filter((f) => filter === 'all' || flagGroup(f) === filter)
-    .filter((f) =>
-      [f.name, f.code, f.description, f.family, flagGroup(f), f.shot.kind, f.shot.effect]
-        .join(' ')
-        .toLocaleLowerCase()
-        .includes(query),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const scroll = useRef<HTMLDivElement>(null)
+  const { list, pack } = useMemo(() => {
+    const all = Object.values(c.flags)
+    const list: [Kind, string][] = [['all', 'All']]
+    for (const key of activeGroups(all)) list.push([key, flagGroups[key]])
+    const pack = all
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((f) => {
+        const family = flagGroup(f)
+        const [limit, ...more] = flagLimits(f)
+        return {
+          f,
+          family,
+          limit,
+          extra: more.join(' · '),
+          keywords: [f.name, f.code, f.description, f.family, family, f.shot.kind, f.shot.effect]
+            .join(' ')
+            .toLocaleLowerCase(),
+        }
+      })
+    return { list, pack }
+  }, [c.flags])
+  const flags = pack.filter(
+    ({ family, keywords }) => (filter === 'all' || family === filter) && (!query || keywords.includes(query)),
+  )
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0
+  }, [query, filter])
   return (
     <Popup title="Flag guide" tag={countLabel(pack.length, 'power')} close={close} wide extra="guide">
       <div class="guide-top stack tight">
@@ -71,9 +87,8 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
                 ' to get it back.')}
         </p>
       </div>
-      <div class="guide-list" key={search + filter}>
-        {flags.map((f) => {
-          const [limit, ...extra] = flagLimits(f)
+      <div class="guide-list" ref={scroll}>
+        {flags.map(({ f, family, limit, extra }) => {
           return (
             <article key={f.id} style={{ '--flag': f.color }}>
               <div class="power-header">
@@ -84,8 +99,8 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
               <p>{f.description}</p>
               <div class="guide-bottom">
                 <div class="family">
-                  <span>{flagGroups[flagGroup(f)]}</span>
-                  {extra.length > 0 && <span>{extra.join(' · ')}</span>}
+                  <span>{flagGroups[family]}</span>
+                  {extra.length > 0 && <span>{extra}</span>}
                 </div>
                 <button
                   aria-label={'Test drive ' + f.name}

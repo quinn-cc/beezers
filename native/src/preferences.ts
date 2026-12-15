@@ -1,4 +1,6 @@
-import { readFileSync, mkdirSync, renameSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdir, writeFile, rename, unlink } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, basename } from 'node:path'
 import { keysRevision, readPrefs, type Prefs } from '../../src/client/profile.js'
@@ -27,21 +29,35 @@ export class Profile {
     this.prefs = structuredClone(this.stored)
   }
   // Command-line overrides and private match invites are session-only.
-  patch(change: Partial<Prefs>) {
+  private saveTimer?: NodeJS.Timeout
+  private saving = Promise.resolve()
+  private failed: () => void = () => undefined
+  patch(change: Partial<Prefs>, onError: () => void = () => console.warn('Could not save preferences')) {
     Object.assign(this.prefs, change)
     Object.assign(this.stored, change)
-    try {
-      mkdirSync(this.directory, { recursive: true, mode: 0o700 })
-      const tmp = this.path + '.' + process.pid + '.tmp'
-      writeFileSync(tmp, JSON.stringify({ ...this.stored, keysRevision }, null, 2) + '\n', {
-        mode: 0o600,
-        flag: 'wx',
-      })
-      renameSync(tmp, this.path)
-      return true
-    } catch {
-      return false
-    }
+    this.failed = onError
+    // A slider or a key repeat can update several times per frame. Publish
+    // changes in order, outside input handling, and drain them on shutdown.
+    this.saveTimer ??= setTimeout(() => void this.flush(), 80)
+  }
+  flush() {
+    if (!this.saveTimer) return this.saving
+    clearTimeout(this.saveTimer)
+    this.saveTimer = undefined
+    const contents = JSON.stringify({ ...this.stored, keysRevision }, null, 2) + '\n'
+    const failed = this.failed
+    this.saving = this.saving.then(async () => {
+      const tmp = this.path + '.' + randomUUID() + '.tmp'
+      try {
+        await mkdir(this.directory, { recursive: true, mode: 0o700 })
+        await writeFile(tmp, contents, { mode: 0o600, flag: 'wx' })
+        await rename(tmp, this.path)
+      } catch {
+        await unlink(tmp).catch(() => {})
+        failed()
+      }
+    })
+    return this.saving
   }
 }
 

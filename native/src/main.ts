@@ -51,7 +51,7 @@ const { values: o } = parseArgs({
     muted: yes,
   },
 })
-const usage = `Beezers  /  Vulkan for Linux x86-64
+const usage = `Beezers  /  Vulkan · ${process.platform} ${process.arch}
   Run without options to open the main menu and garage.
   --quick                      Quick Play
   --create [--bots 0]          Create a private room, print the invite code
@@ -62,9 +62,9 @@ const usage = `Beezers  /  Vulkan for Linux x86-64
   --fullscreen --quality auto|high|ultra|low --msaa 1|2|4 --shadow 3072
   --width 1600 --height 900 --gpu NVIDIA --tracing auto|on|off --no-vsync --muted
   --benchmark --frames 360 --offscreen --capture shot.png --validate --info
-  IJKL / arrows drive, F or E fires, D identifies, Q drops, Space jumps, U restarts, H toggles radar flags
-  S scores, C console, R radar, B zoom, F1 fullscreen, Esc menu
-  N chat, M team, / command, O command browser, F5 screenshot
+  IJKL / arrows drive, F or E fires, D uses a flag, R identifies, Q drops, Space jumps, U restarts, H toggles radar flags
+  S scores, C console, Shift+R radar, B zoom, F1 fullscreen, Esc menu
+  N chat, M team, . direct message, / command, O command browser, F5 screenshot
 `
 if (o.help) {
   console.log(usage)
@@ -348,6 +348,13 @@ async function run() {
             ...report,
             audio: audio.status(),
             frameMs: { median: stats(timing, 0.5), p95: stats(timing, 0.95), p99: stats(timing, 0.99) },
+            interfaceBytes: frames.reduce(
+              (sum, f) => ({
+                source: sum.source + f.overlaySource,
+                uploaded: sum.uploaded + f.overlayUpload,
+              }),
+              { source: 0, uploaded: 0 },
+            ),
             cpuWaitMs: Object.fromEntries(
               (['fence', 'acquire', 'submit', 'present'] as const).map((k) => {
                 const samples = frames.map((f) => f[k])

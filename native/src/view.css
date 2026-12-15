@@ -6,6 +6,18 @@ body {
   isolation: isolate;
 }
 
+/* The world is composited in Vulkan after this transparent surface.
+   Blurring the empty backdrop can force a full software repaint. */
+#ui .scrim,
+#ui .backdrop {
+  backdrop-filter: none;
+}
+#ui .guide-list {
+  contain: layout paint;
+}
+#ui .popup.guide {
+  animation: none;
+}
 .native-shield {
   position: fixed;
   inset: 0;

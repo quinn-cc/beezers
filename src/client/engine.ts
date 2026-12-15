@@ -23,6 +23,8 @@ export class Engine {
   readonly pacing = new FramePacer()
   private budget = new FrameBudget()
   private lost = false
+  guideOpen = false
+  private guideDrawn = false
   private last = 0
   private phase = 0
   private fence: WebGLSync | null = null
@@ -108,6 +110,7 @@ export class Engine {
     }
   }
   resize() {
+    this.guideDrawn = false
     const { quality } = this.prefs
     const { low: fast, scale } = renderPlan(this.gpu, this.prefs)
     const w = Math.max(1, innerWidth),
@@ -157,6 +160,11 @@ export class Engine {
   private render(now: number) {
     if (document.hidden || this.lost) return
     if (now <= this.last) return
+    // Keep the composed scene behind the guide. Scrolling an HTML list
+    // does not need a fresh WebGL frame underneath it.
+    const guide = !this.active && this.guideOpen
+    if (guide && this.guideDrawn) return
+    if (!guide) this.guideDrawn = false
     const due = this.pacing.due(now, !!this.active, this.prefs.pacing)
     const dt = Math.min(0.1, (now - this.last) * 0.001)
     if (!this.active && this.last > 0 && dt < 1 / (this.gpu.software ? 17 : 48)) return
@@ -180,7 +188,10 @@ export class Engine {
       this.fence = null
     }
     if (this.active) this.active.draw(this.renderer, now / 1000, dt, true)
-    else this.garage.render(this.renderer, this.phase, dt, this.prefs.reduced)
+    else {
+      this.garage.render(this.renderer, this.phase, dt, this.prefs.reduced)
+      this.guideDrawn = guide
+    }
     this.counter.drawn(now)
     if (gl) {
       this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)

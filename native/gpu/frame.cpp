@@ -79,6 +79,86 @@ void Renderer::drawList(VkCommandBuffer cmd, const Frame& f, const FrameData& da
   }
 }
 
+// Each in-flight frame owns its own texture. Compare against that slot's
+// last upload, never against a potentially newer neighbouring frame. Keep
+// the comparison in cached RAM rather than reading write-combined GPU memory.
+static bool stageOverlay(Layer& layer, const Surface& src, Stats& stats) {
+  auto& rects = layer.regions;
+  rects.clear();
+  auto& previous = layer.previous;
+  const size_t size = src.pixels.size();
+  stats.overlaySource += size;
+  constexpr size_t limit = 40u << 20;
+  const auto* input = src.pixels.data();
+  auto full = [&] {
+    rects.clear();
+    if (size <= limit) previous.assign(input, input + size);
+    else previous.clear();
+    layer.upload.assign(input, size);
+    stats.overlayUpload += size;
+    return true;
+  };
+  if (!layer.serial || size != previous.size() || size < 4096) return full();
+
+  const uint32_t stride = src.width * 4;
+  constexpr uint32_t tile = 64;
+  constexpr uint32_t band = 16;
+  size_t bytes = 0;
+  for (uint32_t y = 0; y < src.height; y += band) {
+    const auto rows = std::min(band, src.height - y);
+    const auto base = size_t(y) * stride;
+    if (!std::memcmp(input + base, previous.data() + base, size_t(rows) * stride)) continue;
+    unsigned left = src.width, right = 0;
+    for (unsigned row = 0; row < rows; ++row) {
+      const size_t start = base + row * stride;
+      auto different = [&](unsigned x, unsigned pixels) {
+        const auto at = start + x * 4;
+        return std::memcmp(input + at, previous.data() + at, pixels * 4);
+      };
+      if (!right && !different(0, src.width)) continue;
+      for (unsigned x = 0; x < left; x += tile) {
+        if (different(x, std::min(tile, left - x))) { left = x; break; }
+      }
+      for (unsigned x = src.width; x > right;) {
+        auto length = std::min(tile, x - right);
+        if (different(x - length, length)) { right = x; break; }
+        x -= length;
+      }
+      if (!left && right == src.width) break;
+    }
+    if (right <= left) continue;
+    bytes += size_t(right - left) * rows * 4;
+    if (bytes > size * 2 / 3 || rects.size() >= 192) return full();
+    if (!rects.empty()) {
+      auto& last = rects.back();
+      if (uint32_t(last.imageOffset.x) == left && last.imageExtent.width == right - left &&
+          uint32_t(last.imageOffset.y) + last.imageExtent.height == y) {
+        last.imageExtent.height += rows;
+        continue;
+      }
+    }
+    VkBufferImageCopy rect{};
+    rect.bufferOffset = base + left * 4;
+    rect.bufferRowLength = src.width;
+    rect.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    rect.imageOffset = {int32_t(left), int32_t(y), 0};
+    rect.imageExtent = {right - left, rows, 1};
+    rects.push_back(rect);
+  }
+  // The unchanged case is common for empty parts of the HUD and when an
+  // offscreen layout pass completes without changing any visible pixels.
+  for (const auto& rect : rects) {
+    const auto length = rect.imageExtent.width * 4;
+    for (uint32_t i = 0; i < rect.imageExtent.height; ++i) {
+      auto offset = rect.bufferOffset + i * stride;
+      layer.upload.assign(input + offset, length, offset);
+      std::memcpy(previous.data() + offset, input + offset, length);
+    }
+  }
+  stats.overlayUpload += bytes;
+  return !rects.empty();
+}
+
 void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& stats) {
   auto cmd = f.cmd;
   VkCommandBufferBeginInfo start{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
@@ -94,8 +174,8 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
   if (queries) traceFrame(cmd, f, data.uniforms);
   auto upload = [&](Layer& layer, const Surface& overlay) {
     if (!layer.serial || overlay.serial != layer.serial) {
-      layer.upload.assign(overlay.pixels.data(), overlay.pixels.size());
-      copyPixels(cmd, layer.image, layer.upload.handle, !layer.serial);
+      if (stageOverlay(layer, overlay, stats))
+        copyPixels(cmd, layer.image, layer.upload.handle, !layer.serial, layer.regions);
       layer.serial = overlay.serial;
     }
   };

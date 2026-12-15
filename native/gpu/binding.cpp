@@ -253,6 +253,8 @@ napi_value render(Call& c) {
   c.put(out, "height", r.size.height);
   c.put(out, "drawn", c.boolean(stats.drawn));
   c.put(out, "calls", stats.calls);
+  c.put(out, "overlayUpload", stats.overlayUpload);
+  c.put(out, "overlaySource", stats.overlaySource);
   c.put(out, "total", stats.total);
   c.put(out, "shadow", stats.shadow);
   c.put(out, "fence", stats.fence);

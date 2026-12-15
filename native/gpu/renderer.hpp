@@ -78,6 +78,8 @@ struct RayFrame {
 struct Layer {
   Buffer upload;
   Image image;
+  std::vector<uint8_t> previous;
+  std::vector<VkBufferImageCopy> regions;
   uint32_t serial = 0;
 };
 struct Surface {
@@ -106,6 +108,7 @@ struct Stats {
   double total = 0, shadow = 0, scene = 0, post = 0;
   double fence = 0, acquire = 0, submit = 0, present = 0;
   int calls = 0;
+  uint32_t overlayUpload = 0, overlaySource = 0;
   bool drawn = false;
 };
 class Renderer {
@@ -242,7 +245,8 @@ class Renderer {
               uint32_t levels = 1, uint32_t samplerFlags = 0, uint32_t slices = 1);
   void destroy(Buffer&);
   void destroy(Image&);
-  void copyPixels(VkCommandBuffer, const Image&, VkBuffer, bool first);
+  void copyPixels(VkCommandBuffer, const Image&, VkBuffer, bool first,
+                  std::span<const VkBufferImageCopy> regions = {});
   void record(Frame&, Target&, const FrameData&, Stats&);
   void drawList(VkCommandBuffer, const Frame&, const FrameData&, Stats&, int stage);
 };

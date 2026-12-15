@@ -89,8 +89,9 @@ export class ConsolePort implements CommandSurface {
     this.commands = new ClientCommands(this, this.known)
   }
   update = (patch: Partial<Prefs>) => {
-    if (!this.profile.patch(patch))
-      this.log('Could not save settings. Changes apply for this session.', '#ffd086', 'server')
+    this.profile.patch(patch, () =>
+      this.log('Could not save settings. Changes apply for this session.', '#ffd086', 'server'),
+    )
     if (this.timings && (!this.engine.prefs.showFps || !this.engine.prefs.showFrameTime)) this.diagnostics(0)
     this.options()
     this.change()

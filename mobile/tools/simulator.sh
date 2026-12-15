@@ -29,7 +29,7 @@ file="$(xcrun simctl get_app_container "$id" "$bundle" data)/Documents/probe.txt
 for attempt in {1..95}; do
   if test -f "$file"; then
     if grep -q '^ARENA_READY$' "$file"; then echo "iPhone entered Quick Play"; exit 0; fi
-    if (( attempt % 10 == 0 )); then head -c 210 "$file"; echo; fi
+    if (( attempt % 10 == 0 )); then head -c 480 "$file"; echo; fi
   fi
   sleep 1
 done

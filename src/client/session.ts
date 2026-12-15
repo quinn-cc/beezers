@@ -77,7 +77,8 @@ export function connect(
       : setTimeout(() => fail('The server took too long to respond.'), 8500)
     signal.addEventListener('abort', () => fail('Cancelled'), { once: true })
     socket.onopen = () => socket.send(JSON.stringify(request))
-    socket.onclose = () => fail('Connection closed. Please try again.')
+    socket.onclose = (event) =>
+      fail(offline && event?.reason ? event.reason : 'Connection closed. Please try again.')
     socket.onerror = () => fail('Could not reach the game server.')
     socket.onmessage = (e) => {
       const msg = decode(e.data)

@@ -46,20 +46,20 @@ class Peer {
   listeners = {}
   constructor(port) {
     this.port = port
-    port.onmessage = (e) => {
-      const packet = e.data
-      if (packet === null) return this.close()
-      if (packet.pong !== undefined) {
-        this.listeners.pong?.(packet.pong)
-        return
-      }
-      if (typeof packet !== 'string' || packet.length > 4096) {
-        this.close()
-        return
-      }
-      this.listeners.message?.(packet, false)
-    }
+    port.onmessage = (e) => this.receive(e.data)
     port.onmessageerror = () => this.close()
+  }
+  receive(packet) {
+    if (packet == null) return this.close()
+    if (packet.pong !== undefined) {
+      this.listeners.pong?.(packet.pong)
+      return
+    }
+    if (typeof packet !== 'string' || packet.length > 4096) {
+      this.close()
+      return
+    }
+    this.listeners.message?.(packet, false)
   }
   on(name, listener) {
     this.listeners[name] = listener
@@ -73,10 +73,10 @@ class Peer {
   terminate() {
     this.close()
   }
-  close() {
+  close(_code, reason) {
     if (this.readyState === 3) return
     this.readyState = 3
-    this.port.postMessage(null)
+    this.port.postMessage({ closed: true, reason })
     this.port.close()
     this.listeners.close?.()
   }
@@ -86,7 +86,7 @@ function attach(parent) {
   parent.onmessage = ({ data, ports }) => {
     const port = ports[0]
     if (!port) return
-    if (data === '/arena') {
+    if (data?.path === '/arena') {
       const slot = ++serial
       // IDs are scoped to a single session and expose no network information.
       const peer = new Peer(port)
@@ -96,8 +96,10 @@ function attach(parent) {
         secure: false,
         account: randomBytes(8).toString(),
       })
+      peer.receive(data.first)
       return
     }
+    if (typeof data !== 'string') return port.close()
     let value,
       status = 200
     if (data === '/api/catalog') value = publicData

@@ -128,9 +128,16 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         let script = """
         (() => {
           const b = document.querySelector('.home .go')
-          if (b && !window.__started) {window.__started=true; b.click()}
+          if (b && !window.__started) {
+            window.__started = true
+            window.__issues = []
+            addEventListener('error', e => window.__issues.push(e.message))
+            addEventListener('unhandledrejection', e => window.__issues.push(String(e.reason)))
+            b.click()
+          }
           if (document.querySelector('.touch-play .stick') && document.querySelector('#world')?.width>1) return 'ARENA_READY'
-          return location.origin + ' ' + document.body.innerText.slice(0,200)
+          return [location.origin, ...(window.__issues || []), document.body.innerText.replace(/\\s+/g,' ')]
+            .join(' ').slice(0,480)
         })()
         """
         arena.evaluateJavaScript(script) { [weak self] result, error in

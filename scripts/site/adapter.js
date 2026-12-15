@@ -3,7 +3,7 @@
 const pool = new Set()
 export let shared = false
 let worker
-function channel(path) {
+function channel(path, port) {
   if (!worker) {
     try {
       worker = new SharedWorker(HOST_SCRIPT, { name: HOST_SCRIPT }).port
@@ -13,6 +13,7 @@ function channel(path) {
       worker = new Worker(HOST_SCRIPT)
     }
   }
+  if (port) return worker.postMessage(path, [port])
   const wire = new MessageChannel()
   worker.postMessage(path, [wire.port2])
   return wire.port1
@@ -45,18 +46,19 @@ export class ArenaSocket {
   readyState = 0
   bufferedAmount = 0
   constructor() {
-    this.port = channel('/arena')
+    const wire = new MessageChannel()
+    this.port = wire.port1
+    this.peer = wire.port2
     pool.add(this)
-    // MessageChannel queues messages before the worker attaches its peer.
-    // Start locally so a slow first frame cannot delay our join packet past
-    // the host's deadline while the UI waits for a redundant ready message.
+    // No host slot is needed until the first send. The join travels with
+    // its return port so a busy WebView cannot delay it between two tasks.
     queueMicrotask(() => {
       if (this.readyState !== 0) return
       this.readyState = 1
       this.onopen?.()
     })
     this.port.onmessage = ({ data }) => {
-      if (data === null) return this.close()
+      if (data === null || data.closed) return this.close(data?.reason)
       if (data.ping !== undefined) {
         this.port.postMessage({ pong: data.ping })
         return
@@ -66,15 +68,20 @@ export class ArenaSocket {
     this.port.onmessageerror = () => this.close()
   }
   send(text) {
-    if (this.readyState === 1) this.port.postMessage(text)
+    if (this.readyState !== 1) return
+    if (this.peer) {
+      channel({ path: '/arena', first: text }, this.peer)
+      this.peer = undefined
+    } else this.port.postMessage(text)
   }
-  close() {
+  close(reason) {
     if (this.readyState === 3) return
     this.readyState = 3
-    this.port.postMessage(null)
+    if (this.peer) this.peer.close()
+    else this.port.postMessage(null)
     this.port.close()
     pool.delete(this)
-    this.onclose?.()
+    this.onclose?.({ reason })
   }
 }
 window.addEventListener('pagehide', () => {

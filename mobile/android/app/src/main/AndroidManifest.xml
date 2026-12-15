@@ -6,11 +6,12 @@
     <application
         android:label="@string/title"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:dataExtractionRules="@xml/no_backup"
         android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true"
         android:theme="@style/GameTheme"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true">
         <activity android:name=".MainActivity"
             android:exported="true"

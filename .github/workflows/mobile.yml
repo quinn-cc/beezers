@@ -60,3 +60,39 @@ jobs:
             artifacts/smoke/
             mobile/android/app/build/reports/lint-results-release.*
           retention-days: 4
+
+  ios:
+    if: inputs.platform != 'android'
+    timeout-minutes: 21
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.x'
+          cache: npm
+      - name: Select the latest installed Xcode 26 and build the game
+        run: |
+          sdk=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$sdk/Contents/Developer"
+          npm ci --no-audit --no-fund
+          npm ci --prefix native --no-audit --no-fund
+          npm run phone:build
+      - name: Archive iOS and build the iPhone simulator app
+        run: bash mobile/tools/ios.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ios
+          path: artifacts/phones/ios/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Launch an offline game on an iPhone simulator
+        run: bash mobile/tools/simulator.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: ios-checks
+          path: artifacts/smoke/
+          retention-days: 4

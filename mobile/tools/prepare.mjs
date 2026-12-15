@@ -143,6 +143,27 @@ function rgb(canvas) {
 }
 const meta = { info: { author: 'xcode', version: 1 } }
 json('Assets.xcassets/Contents.json', meta)
+json('Assets.xcassets/Enamel.colorset/Contents.json', {
+  ...meta,
+  colors: [
+    {
+      idiom: 'universal',
+      color: {
+        'color-space': 'srgb',
+        components: { alpha: '1.000', red: '0.063', green: '0.153', blue: '0.204' },
+      },
+    },
+  ],
+})
+const launchImages = [1, 2, 3].map((scale) => {
+  const filename = 'Beezers-' + scale + '.png'
+  put(
+    'Assets.xcassets/Insignia.imageset/' + filename,
+    icon(104 * scale, 104 * scale, false).toBuffer('image/png'),
+  )
+  return { filename, idiom: 'universal', scale: scale + 'x' }
+})
+json('Assets.xcassets/Insignia.imageset/Contents.json', { ...meta, images: launchImages })
 json('Assets.xcassets/AppIcon.appiconset/Contents.json', {
   ...meta,
   images: [{ filename: 'Beezers.png', idiom: 'universal', platform: 'ios', size: '1024x1024' }],
@@ -150,7 +171,14 @@ json('Assets.xcassets/AppIcon.appiconset/Contents.json', {
 put('Assets.xcassets/AppIcon.appiconset/Beezers.png', rgb(icon(1024, 1008, true)))
 put('Play-Icon.png', rgb(icon(512, 502, true)))
 put('android/drawable-xxxhdpi/ic_bee.png', icon(432, 260, false).toBuffer('image/png'))
-put('android/mipmap-xxxhdpi/ic_launcher.png', icon(192, 192, false).toBuffer('image/png'))
+const mono = icon(432, 280, false)
+const mask = mono.getContext('2d')
+const pixels = mask.getImageData(0, 0, 432, 432)
+for (let i = 0; i < pixels.data.length; i += 4) {
+  pixels.data[i + 3] = pixels.data[i + 3] * Math.max(0, Math.min(1, (pixels.data[i] - 175) / 63))
+}
+mask.putImageData(pixels, 0, 0)
+put('android/drawable-xxxhdpi/ic_mono.png', mono.toBuffer('image/png'))
 const hashes = {}
 for (const p of readdirSync(game, { recursive: true, withFileTypes: true })) {
   if (p.isDirectory()) continue

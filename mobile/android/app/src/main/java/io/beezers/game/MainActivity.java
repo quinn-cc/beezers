@@ -1,7 +1,8 @@
 package io.beezers.game;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
@@ -29,7 +30,7 @@ import java.util.Collections;
 
 /** The WebView owns a single app origin. Every executable resource is in
  * the package, and there is no JavaScript bridge to the device. */
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
     private static final String DOMAIN = "app.beezers.io";
     private static final String HOME = "https://" + DOMAIN + "/index.html";
     private static final int AUDIO = 31;
@@ -53,9 +54,9 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        if (Build.VERSION.SDK_INT >= 33)
-            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { back(); }
+        });
         launch();
     }
 
@@ -197,9 +198,6 @@ public final class MainActivity extends Activity {
         pending.onReceiveValue(selected);
         pending = null;
     }
-
-    @Override @SuppressWarnings("deprecation")
-    public void onBackPressed() { back(); }
 
     private void back() {
         if (arena == null) { finish(); return; }

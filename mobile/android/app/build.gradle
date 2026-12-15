@@ -36,3 +36,6 @@ android {
     }
     lint { abortOnError true }
 }
+dependencies {
+    implementation 'androidx.activity:activity:1.11.0'
+}

@@ -105,6 +105,7 @@ function attach(parent) {
     else if (data === '/health')
       value = {
         status: 'up',
+        downloads: true,
         revision: catalog.revision,
         protocol: version,
         hz: 60,

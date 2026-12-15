@@ -20,6 +20,9 @@ export default {
     const path = new URL(req.url).pathname
     if (!['GET', 'HEAD'].includes(req.method)) return json({}, 405)
     if (path.startsWith('/api/sounds') || path.startsWith('/sound-library')) return json({}, 404)
+    // Keep a single set of release binaries on the authoritative game site.
+    if (path === '/downloads/' || path === '/downloads')
+      return Response.redirect('https://beezers.io/downloads/', 302)
     if (path === '/licenses')
       return new Response(license, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
     if (path === '/' || path === '/index.html') return html(home)

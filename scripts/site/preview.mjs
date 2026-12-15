@@ -37,6 +37,9 @@ const env = {
 const request = (path, init) => edge.fetch(new Request('https://example.invalid' + path, init), env)
 assert.equal((await request('/api/sounds/fire', { method: 'PUT' })).status, 405)
 assert.equal((await request('/sound-library')).status, 404)
+const desktop = await request('/downloads/?target=untrusted')
+assert.equal(desktop.status, 302)
+assert.equal(desktop.headers.get('location'), 'https://beezers.io/downloads/')
 const stock = JSON.parse(await readFile('scripts/wav-manifest.json', 'utf8'))
 for (const { name, sha256 } of Object.values(stock)) {
   const r = await request('/sounds/' + name)

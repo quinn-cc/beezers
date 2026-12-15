@@ -2,7 +2,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Screen } from '../../src/client/ui/home.js'
-import type { JoinRequest } from '../../src/shared/types.js'
+import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import { gpu, type GraphicsInfo } from './gpu.js'
 import { PanelHost } from './panel.js'
 import { Recordings } from './library.js'
@@ -115,12 +115,17 @@ export class Desktop {
     const { panel, info } = this
     const terrace = new Terrace(this.endpoint.catalog, this.profile.prefs)
     this.bank.volume(true)
+    let waiting: WaitingRoom | undefined
     let joining: AbortController | undefined
     let joined: { room: Room; practice: string } | undefined
     const launch = (request: JoinRequest) => {
       if (joining) return
       const job = (joining = new AbortController())
-      void connect(this.endpoint, request, job.signal).then(
+      void connect(this.endpoint, request, job.signal, (next) => {
+        if (job.signal.aborted) return
+        waiting = next
+        panel.send({ type: 'waiting', state: next.state })
+      }).then(
         (room) => {
           if (job.signal.aborted) {
             room.leave()
@@ -131,6 +136,7 @@ export class Desktop {
         (err) => {
           if (!job.signal.aborted) {
             joining = undefined
+            waiting = undefined
             panel.send({
               type: 'lobby',
               error: err instanceof Error ? err.message : 'Could not join that match.',
@@ -152,7 +158,9 @@ export class Desktop {
         for (const msg of this.poll(false)) {
           if (msg.type === 'shortcut' && msg.key === 'snapshot') snapshot = snapshotFile()
           if (msg.type === 'join') launch(msg.request)
+          if (msg.type === 'client' && msg.packet.op === 'lobby') waiting?.send(msg.packet.action)
           if (msg.type === 'cancel') {
+            waiting = undefined
             joining?.abort()
             joining = undefined
           }

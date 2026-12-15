@@ -39,10 +39,14 @@ function RoomCard({ room, catalog: c, prefs: p, launch }: MenuProps & { room: Ro
     <div class="room-card">
       <MapArt map={map} catalog={roomCatalog(c, r)} teams={r.teams} />
       <div class="room-title">
-        <h3>{modeInfo[r.mode].name}</h3>
+        <h3>
+          {room.waiting ? room.waiting.leader + ' · ' : ''}
+          {modeInfo[r.mode].name}
+        </h3>
         <b>
           {map.name} · {room.code}
         </b>
+        {room.membersOnly && <span class="small">Members only</span>}
         <div class="room-counts">
           <span title="Players">
             <UsersRound />
@@ -57,7 +61,13 @@ function RoomCard({ room, catalog: c, prefs: p, launch }: MenuProps & { room: Ro
             {room.viewers}
           </span>
           <span>
-            {room.stage === 'play' ? clock(room.remaining) : room.stage === 'ready' ? 'Starting' : 'Results'}
+            {room.waiting
+              ? 'Lobby · ' + room.waiting.ready + ' ready'
+              : room.stage === 'play'
+                ? clock(room.remaining)
+                : room.stage === 'ready'
+                  ? 'Starting'
+                  : 'Results'}
           </span>
         </div>
       </div>
@@ -268,6 +278,8 @@ function adjust(c: Catalog, old: Rules, patch: Partial<Rules>): Rules {
 function Host({ catalog: c, prefs: p, launch }: MenuProps) {
   const [r, set] = useState<Rules>(() => ({ ...newRules(p, c), ...designRules(c, []) }))
   const [editing, edit] = useState<number>()
+  const [listed, list] = useState(false)
+  const [lobby, wait] = useState(true)
   const [preference, prefer] = useState(p.team)
   const team = r.teams.includes(preference) ? preference : r.teams[0]
   const update = (patch: Partial<Rules>) => set((old) => adjust(c, old, patch))
@@ -302,12 +314,14 @@ function Host({ catalog: c, prefs: p, launch }: MenuProps) {
       class="stack host-form"
       onSubmit={(e) => {
         e.preventDefault()
-        if (eligible) launch({ ...joinPrefs(p, c), team, action: 'create', rules: r })
+        if (eligible) launch({ ...joinPrefs(p, c), team, action: 'create', rules: r, listed, lobby })
       }}
     >
       <div class="tip">
         <LockKeyhole />
-        Private rooms are unlisted. Share the code from the match menu to invite friends.
+        {listed
+          ? 'This room will appear in the public list.'
+          : 'Share the six-character room code with people you want to invite.'}
       </div>
       <div class="host-grid">
         <div class="map-config">
@@ -447,9 +461,17 @@ function Host({ catalog: c, prefs: p, launch }: MenuProps) {
           </Row>
         )}
       </div>
+      <div class="stack tight room-access">
+        <Row title="Public listing" description="Let other players find the room in Browse.">
+          <Switch label="Public listing" on={listed} toggle={list} />
+        </Row>
+        <Row title="Wait in lobby" description="Chat and check who’s ready before the match begins.">
+          <Switch label="Wait in lobby" on={lobby} toggle={wait} />
+        </Row>
+      </div>
       <button class="primary" type="submit" disabled={!eligible}>
         <Plus />
-        Create private room
+        {listed ? 'Create public room' : 'Create private room'}
       </button>
     </form>
   )

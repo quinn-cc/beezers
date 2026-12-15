@@ -5,7 +5,7 @@ import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './con
 export const HZ = 60
 export const DT = 1 / HZ
 export const BROADCAST_EVERY = 3
-export const PROTOCOL = 11
+export const PROTOCOL = 12
 export const BASE_RADIUS = 8
 export const GATE_RADIUS = 3.05
 export const BEACON_RADIUS = 4.25
@@ -267,6 +267,7 @@ export interface RoomInfo {
   rules: Rules
   private: boolean
   membersOnly?: boolean
+  waiting?: { leader: string; ready: number }
   humans: number
   bots: number
   viewers: number
@@ -284,6 +285,36 @@ export interface JoinRequest {
   code?: string
   rules?: Rules
   flag?: string
+  lobby?: boolean
+  listed?: boolean
+}
+export type LobbyInput =
+  | { kind: 'ready'; value: boolean }
+  | { kind: 'start' }
+  | { kind: 'chat'; text: string }
+  | { kind: 'remove'; id: string }
+export interface LobbyState {
+  id: string
+  leader: string
+  code: string
+  listed: boolean
+  membersOnly: boolean
+  rules: Rules
+  members: {
+    id: string
+    name: string
+    team: string
+    model: string
+    watch: boolean
+    ready: boolean
+    verified: boolean
+  }[]
+  chat: { id: number; name: string; text: string }[]
+  error?: string
+}
+export interface WaitingRoom {
+  state: LobbyState
+  send: (action: LobbyInput) => void
 }
 export interface ControlPacket extends Commands {
   op: 'input'
@@ -293,6 +324,7 @@ export interface ControlPacket extends Commands {
 export type ClientPacket =
   | JoinRequest
   | ControlPacket
+  | { op: 'lobby'; action: LobbyInput }
   | { op: 'command'; line: string; team?: boolean; to?: string }
   | { op: 'refill' }
   | { op: 'ping'; time: number }
@@ -300,6 +332,7 @@ export type ClientPacket =
 export type RoomSettings = { physics: Catalog['physics']; gravity: number; rules: Rules }
 export type CommandIndex = { commands: CommandInfo[]; level: Rank }
 export type ServerPacket =
+  | { op: 'lobby'; state: LobbyState }
   | ({ op: 'commands' } & CommandIndex)
   | ({ op: 'settings' } & RoomSettings)
   | { op: 'notice'; lines: string[]; kind?: 'info' | 'error' | 'chat' | 'highlight'; sender?: string }

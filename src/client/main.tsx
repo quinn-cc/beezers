@@ -7,7 +7,7 @@ import type { MenuProps, Screen } from './ui/home.js'
 import { Lobby } from './ui/lobby.js'
 import { Session, connect } from './session.js'
 import { Hud } from './ui/hud.js'
-import type { JoinRequest } from '../shared/types.js'
+import type { JoinRequest, WaitingRoom } from '../shared/types.js'
 import './ui/style.css'
 import './ui/panels.css'
 import './ui/hud.css'
@@ -19,6 +19,7 @@ function App({ engine }: { engine: Engine }) {
   const [screen, show] = useState<Screen>(new URLSearchParams(location.search).get('room') ? 'rooms' : 'home')
   const [playing, setPlaying] = useState<Session>()
   const [error, setError] = useState('')
+  const [waiting, queue] = useState<WaitingRoom>()
   const [pending, setPending] = useState(false)
   const abort = useRef<AbortController | null>(null)
   useEffect(() => {
@@ -49,7 +50,7 @@ function App({ engine }: { engine: Engine }) {
     setError('')
     let socket: WebSocket | undefined
     try {
-      const [ws, welcome] = await connect(request, ctrl.signal)
+      const [ws, welcome] = await connect(request, ctrl.signal, queue)
       socket = ws
       const game = new Session(
         engine,
@@ -69,6 +70,7 @@ function App({ engine }: { engine: Engine }) {
         setError(e instanceof Error ? e.message : 'Could not connect.')
       }
     } finally {
+      queue(undefined)
       setPending(false)
       abort.current = null
     }
@@ -92,6 +94,7 @@ function App({ engine }: { engine: Engine }) {
       sound={engine.sound}
       gpu={engine.gpu}
       pending={pending}
+      waiting={waiting}
       error={error}
       reload={() => location.reload()}
       cancel={() => {

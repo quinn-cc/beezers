@@ -36,12 +36,12 @@ try {
   await page.goto(url, { waitUntil: 'networkidle' })
   await press('Multiplayer')
   await press('Create')
-  await addTeams(page, 2)
+  await addTeams(page, 2, true)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await press('Off')
   await page.getByRole('switch', { name: 'Random spawns' }).click()
   await press('Create private room')
-  await page.getByRole('button', { name: 'Match menu' }).waitFor()
+  await page.getByRole('button', { name: 'Start match' }).waitFor()
   const room = Array.from(server.rooms.rooms.values())[0]
   const { match: g, code } = room
   assert.equal(g.rules.flags, 'none')
@@ -59,6 +59,18 @@ try {
   )
   await guest.goto(url + '/?room=' + code, { waitUntil: 'networkidle' })
   await guest.getByRole('button', { name: 'Join', exact: true }).click()
+  await guest.getByRole('button', { name: 'Ready up' }).waitFor()
+  const before = g.frame.tick
+  assert.equal(await page.getByRole('button', { name: 'Start match' }).isEnabled(), false)
+  await guest.getByLabel('Lobby message').fill('Ready for Windward?')
+  await guest.getByLabel('Lobby message').press('Enter')
+  await page.getByText('Ready for Windward?', { exact: false }).waitFor()
+  await snap('duel-lobby')
+  await guest.screenshot({ path: 'artifacts/checks/duel-guest.png' })
+  assert.equal(g.frame.tick, before)
+  await guest.getByRole('button', { name: 'Ready up' }).click()
+  await press('Start match')
+  await page.getByRole('button', { name: 'Match menu' }).waitFor()
   await guest.getByRole('button', { name: 'Match menu' }).waitFor()
   await until(() => g.humans.length === 2 && g.frame.stage === 'play', 'two drivers')
   const [a, b] = g.humans

@@ -16,6 +16,7 @@ import {
   type JoinRequest,
   type Pilot,
   type ServerPacket,
+  type WaitingRoom,
 } from '../shared/types.js'
 import { guidedThreat, worldCue } from './cues.js'
 import { decode } from '../shared/wire.js'
@@ -48,7 +49,11 @@ export interface Feed {
   id: number
 }
 
-export function connect(request: JoinRequest, signal: AbortSignal): Promise<[WebSocket, Welcome]> {
+export function connect(
+  request: JoinRequest,
+  signal: AbortSignal,
+  waiting?: (room: WaitingRoom) => void,
+): Promise<[WebSocket, Welcome]> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(
       (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/arena',
@@ -69,7 +74,21 @@ export function connect(request: JoinRequest, signal: AbortSignal): Promise<[Web
     socket.onerror = () => fail('Could not reach the game server.')
     socket.onmessage = (e) => {
       const msg = decode(e.data)
+      if (done) return
       if (msg.op === 'error') fail(msg.message)
+      if (msg.op === 'depart') fail(msg.reason)
+      if (msg.op === 'lobby') {
+        clearTimeout(timeout)
+        const room: WaitingRoom = {
+          state: msg.state,
+          send: (action) => {
+            if (socket.readyState === 1) socket.send(JSON.stringify({ op: 'lobby', action }))
+          },
+        }
+        if (waiting) waiting(room)
+        else room.send({ kind: 'ready', value: true })
+        return
+      }
       if (msg.op === 'welcome') {
         clearTimeout(timeout)
         done = true

@@ -1,3 +1,5 @@
+import type { WaitingRoom } from '../../shared/types.js'
+import { ReadyRoom } from './ready.js'
 import { AccountProvider, AccountForm, useAccount } from './account.js'
 import { Popup } from './common.js'
 import { GarageMenu, Home, type MenuProps, type Screen } from './home.js'
@@ -13,6 +15,7 @@ export type LobbyProps = MenuProps & {
   gpu: Adapter
   sound: Sound
   pending: boolean
+  waiting?: WaitingRoom
   error: string
   cancel: () => void
   reload: () => void
@@ -30,6 +33,7 @@ function Content(input: LobbyProps) {
   const props = player ? { ...input, prefs: { ...input.prefs, name: player.name } } : input
   const { screen, prefs, update, show, sound, gpu, pending, error, cancel, reload } = props
   const close = () => show('home')
+  if (input.waiting) return <ReadyRoom catalog={props.catalog} waiting={input.waiting} close={cancel} />
   return (
     <>
       {screen === 'garage' ? <GarageMenu {...props} /> : <Home {...props} />}

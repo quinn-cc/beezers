@@ -7,6 +7,7 @@ import { mkdir, rename, readdir, mkdtemp, rm } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
+import { addTeams } from '../scripts/host-teams.js'
 import { launchBrowser } from '../scripts/chromium.js'
 import { createHost } from '../src/server/host.js'
 import { initialMotion } from '../src/shared/motion.js'
@@ -82,7 +83,7 @@ try {
     [
       '--server',
       url,
-      ...(browser ? ['--create'] : []),
+      ...(browser && !env.LOBBY ? ['--create'] : []),
       '--name',
       'Ember',
       '--team',
@@ -162,7 +163,38 @@ try {
     assert.ok(moved > 440 && returned < moved * 0.8, 'Wheel must scroll and restore ' + before)
   }
   const profile = join(temp, 'Beezers/profile.json')
-  if (!browser && env.ACCOUNT === '1') {
+  if (browser && env.LOBBY) {
+    const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    p.setDefaultTimeout(7200)
+    const press = (name: string) => p.getByRole('button', { name, exact: true }).click()
+    await p.goto(url, { waitUntil: 'networkidle' })
+    await press('Multiplayer')
+    await press('Create')
+    await addTeams(p, 2, true)
+    await p.getByRole('switch', { name: 'Public listing' }).click()
+    await press('Create public room')
+    await p.getByRole('button', { name: 'Start match' }).waitFor()
+    await until(() => !!log('LOBBY'), 'menu')
+    await delay(540)
+    await click(198, 377)
+    await capture('listed')
+    await click(946, 416)
+    await capture('waiting')
+    await p.getByText('Ember', { exact: false }).first().waitFor()
+    await click(756, 509)
+    input(...'hello')
+    await delay(380)
+    await capture('chat-preview')
+    input('Return')
+    await delay(430)
+    await capture('chat-sent')
+    await p.getByText('hello', { exact: false }).waitFor()
+    assert(!(await p.getByRole('button', { name: 'Start match' }).isEnabled()))
+    await click(970, 580)
+    await capture('both-ready')
+    await press('Start match')
+    await p.getByRole('button', { name: 'Match menu' }).waitFor()
+  } else if (!browser && env.ACCOUNT === '1') {
     await until(() => !!log('LOBBY'), 'account menu')
     await delay(800)
     await capture('account-start')
@@ -285,7 +317,17 @@ try {
   const room = Array.from(host.rooms.rooms.values())[0]
   assert.equal(code, room.code)
   const g = room.match
-  if (!browser && env.ACCOUNT === '1') {
+  if (browser && env.LOBBY) {
+    await until(() => g.frame.stage === 'play', 'both clients in play')
+    assert.equal(g.humans.length, 2)
+    await capture('lobby-play')
+    const done = once(client, 'close')
+    client.kill('SIGINT')
+    const [exit] = await done
+    assert.equal(exit, 0)
+    assert.deepEqual(errors, [])
+    console.log('Browser and native UI waited, chatted and started a shared match.')
+  } else if (!browser && env.ACCOUNT === '1') {
     const user = [...host.rooms.clients].find((c) => !c.watch)!
     assert.equal(user?.name, 'raven')
     assert.equal(user?.player?.name, 'raven')

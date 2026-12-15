@@ -1,6 +1,6 @@
 import type { Catalog, Rules } from '../../src/shared/content.js'
 import type { CommandInfo, Rank } from '../../src/shared/commands.js'
-import type { ClientPacket, Frame, JoinRequest } from '../../src/shared/types.js'
+import type { ClientPacket, Frame, JoinRequest, LobbyState } from '../../src/shared/types.js'
 import type { Cue } from '../../src/shared/samples.js'
 import type { Adapter } from '../../src/client/render/gpu/profile.js'
 import type { FrameHistory } from '../../src/client/frame-rate.js'
@@ -59,6 +59,7 @@ export type ToView =
   | { type: 'scroll'; lines: number }
   | { type: 'live'; live: Live }
   | { type: 'lobby'; error?: string }
+  | { type: 'waiting'; state: LobbyState }
   | { type: 'offline'; error: string }
 export type FromView =
   | { type: 'ready' | 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' }

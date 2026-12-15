@@ -336,6 +336,7 @@ async function multi(p: Page) {
   await press(p, 'Boosts only')
   await snap(p, 'private')
   await press(p, 'Create private room')
+  await press(p, 'Start match')
   await button(p, 'Match menu').waitFor()
   const room = roomOf(),
     code = room.code,
@@ -642,6 +643,7 @@ async function guideExpansion() {
     await checkFit(p)
     await snap(p, 'sundial-config')
     await press(p, 'Create private room')
+    await press(p, 'Start match')
     await play(p)
     const room = Array.from(server.rooms.rooms.values())[0]
     assert.deepEqual(room.match.rules.teams, ['rays', 'owls'])

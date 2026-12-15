@@ -8,7 +8,7 @@ import type { MatchView } from '../../src/client/ui/contract.js'
 import type { Group } from '../../src/client/session.js'
 import type { Live, ToView, Bounds } from './ipc.js'
 import { commandName, type CommandInfo } from '../../src/shared/commands.js'
-import type { JoinRequest } from '../../src/shared/types.js'
+import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import type { Update } from '../../src/client/profile.js'
 import { tell, NativeMixer } from './bridge.js'
 import '../../src/client/ui/style.css'
@@ -26,6 +26,7 @@ let pending = false,
   error = '',
   screen: Screen = 'home'
 let session: MatchView | undefined
+let waiting: WaitingRoom | undefined
 let commands: CommandInfo[] = []
 const update: Update = (patch) => {
   app.prefs = { ...app.prefs, ...patch }
@@ -41,6 +42,7 @@ function show(next: Screen) {
 function cancel() {
   if (pending) tell({ type: 'cancel' })
   pending = false
+  waiting = undefined
   error = ''
   refresh()
 }
@@ -157,6 +159,7 @@ function refresh() {
           {...app}
           sound={sound}
           pending={pending}
+          waiting={waiting}
           error={error}
           screen={screen}
           show={show}
@@ -230,7 +233,17 @@ window.onNativePacket = (msg) => {
     case 'audio':
       sound.accept(msg)
       break
+    case 'waiting':
+      if (pending) {
+        waiting = {
+          state: msg.state,
+          send: (action) => tell({ type: 'client', packet: { op: 'lobby', action } }),
+        }
+        refresh()
+      }
+      break
     case 'begin':
+      waiting = undefined
       session = begin(msg)
       screen = 'home'
       error = ''
@@ -238,6 +251,7 @@ window.onNativePacket = (msg) => {
       refresh()
       break
     case 'lobby':
+      waiting = undefined
       session = undefined
       pending = false
       error = msg.error ?? ''

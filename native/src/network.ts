@@ -10,6 +10,7 @@ import {
   PROTOCOL,
   modeInfo,
   type ServerPacket,
+  type WaitingRoom,
   type JoinRequest,
   type Arena,
   type ClientPacket,
@@ -145,7 +146,12 @@ export class Room {
     this.socket.close()
   }
 }
-export function connect(e: Endpoint, req: JoinRequest, signal?: AbortSignal) {
+export function connect(
+  e: Endpoint,
+  req: JoinRequest,
+  signal?: AbortSignal,
+  waiting?: (lobby: WaitingRoom) => void,
+) {
   return new Promise<Room>((resolve, reject) => {
     const socket = new WebSocket(e.url.replace(/^http/, 'ws') + '/arena', {
       headers: gameHeaders(e),
@@ -172,7 +178,18 @@ export function connect(e: Endpoint, req: JoinRequest, signal?: AbortSignal) {
         const p = decode(binary ? (msg as ArrayBuffer) : msg.toString())
         if (room) room.receive(p)
         else if (p.op === 'error') fail(p.message)
-        else if (p.op === 'welcome') {
+        else if (p.op === 'depart') fail(p.reason)
+        else if (p.op === 'lobby') {
+          clearTimeout(timer)
+          const next: WaitingRoom = {
+            state: p.state,
+            send: (action) => {
+              if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ op: 'lobby', action }))
+            },
+          }
+          if (waiting) waiting(next)
+          else next.send({ kind: 'ready', value: true })
+        } else if (p.op === 'welcome') {
           clearTimeout(timer)
           signal?.removeEventListener('abort', cancel)
           room = new Room(socket, e.catalog, p)

@@ -15,6 +15,7 @@ import {
 } from '../shared/types.js'
 import { encode } from '../shared/wire.js'
 import { quickRules, validateRules } from './catalog.js'
+import { Waiting } from './waiting.js'
 import { Match } from './match.js'
 import { TestDrive } from './practice.js'
 import { packetSchema } from './protocol.js'
@@ -50,6 +51,7 @@ function send(client: Client, packet: ServerPacket) {
   if (client.socket.readyState === WebSocket.OPEN) client.socket.send(JSON.stringify(packet))
 }
 export class Room {
+  waiting?: Waiting
   hostAccount?: string
   membersOnly = false
   readonly control: RoomConsole
@@ -84,6 +86,9 @@ export class Room {
     const { frame, rules, humans } = this.match
     return {
       revision: this.match.catalog.revision,
+      ...(this.waiting
+        ? { waiting: { leader: this.waiting.owner?.name ?? '', ready: this.waiting.count } }
+        : {}),
       ...(this.membersOnly ? { membersOnly: true } : {}),
       code: this.code,
       private: this.unlisted,
@@ -96,6 +101,7 @@ export class Room {
     }
   }
   step() {
+    if (this.waiting) return
     this.match.advance()
     if (this.match.frame.tick % BROADCAST_EVERY !== 0) return
     // Compress one self-contained snapshot per room. Slow receivers can
@@ -145,6 +151,10 @@ export class Rooms {
       1000 / HZ / 2,
     )
     this.pulse = setInterval(() => {
+      for (const room of this.rooms.values()) {
+        if (room.waiting?.expired(performance.now()))
+          for (const client of room.clients) client.depart('This lobby expired after 15 idle minutes.')
+      }
       if (this.community) this.refreshAccounts()
       for (const c of this.clients) {
         const now = performance.now()
@@ -162,7 +172,9 @@ export class Rooms {
     if (!service) return
     for (const room of this.rooms.values()) {
       const host = room.hostAccount
+      const before = room.membersOnly
       room.membersOnly = !!host && service.groups.restricted(host)
+      if (before !== room.membersOnly) room.waiting?.update()
       for (const peer of room.clients) {
         if (peer.player && !service.active(peer.player)) {
           peer.groupAdmin = false
@@ -238,7 +250,8 @@ export class Rooms {
       room.match.lesson = new TestDrive(room.match, this.catalog.flags[flag])
     } else if (action === 'create') {
       if (!rules) throw new Error('Choose room settings first.')
-      room = this.create(validateRules(this.catalog, rules), true)
+      room = this.create(validateRules(this.catalog, rules), !request.listed)
+      if (request.lobby) room.waiting = new Waiting(room, c.id)
     } else if (action === 'quick' || action === 'public') {
       const { map, mode } = rules ?? this.catalog.defaults
       const goal = mode === this.catalog.defaults.mode ? this.catalog.defaults.goal : modeInfo[mode].goal
@@ -247,7 +260,14 @@ export class Rooms {
         room = this.create(defaults, true, true)
       } else {
         const match = this.list()
-          .filter((r) => r.rules.map === map && r.rules.mode === mode && r.humans < r.rules.capacity)
+          .filter(
+            (r) =>
+              !r.waiting &&
+              !r.membersOnly &&
+              r.rules.map === map &&
+              r.rules.mode === mode &&
+              r.humans < r.rules.capacity,
+          )
           .sort((a, b) => b.humans - a.humans)[0]
         room = (match && this.rooms.get(match.code)) ?? this.create(defaults, false)
       }
@@ -307,11 +327,17 @@ export class Rooms {
     } else {
       const p = room.match.add(c.id, c.name, team, model)
       c.name = p.name
-      room.match.fill()
+      if (!room.waiting) room.match.fill()
       room.match.lesson?.prepare(p, true)
     }
     c.room = room
     room.clients.add(c)
+    if (room.waiting) {
+      room.match.drainEvents()
+      room.waiting.update()
+    } else this.welcome(room, c)
+  }
+  private welcome(room: Room, c: Client) {
     send(c, {
       op: 'welcome',
       paced: true,
@@ -381,7 +407,10 @@ export class Rooms {
         return
       }
       r.match.remove(c.id)
-      r.match.fill()
+      if (r.waiting) {
+        r.match.drainEvents()
+        r.waiting.leave(c)
+      } else r.match.fill()
     })
     socket.on('error', () => socket.terminate())
     let credit = 120,
@@ -426,6 +455,18 @@ export class Rooms {
         return
       }
       if (!c.room) return
+      if (c.room.waiting) {
+        if (packet.op === 'lobby') {
+          const room = c.room
+          c.metrics.activity()
+          if (room.waiting!.act(c, packet.action, now)) {
+            room.waiting = undefined
+            room.match.fill()
+            for (const member of room.clients) this.welcome(room, member)
+          }
+        }
+        return
+      }
       if (packet.op === 'command') {
         c.room.control.execute(c, packet.line, !!packet.team, packet.to)
         return

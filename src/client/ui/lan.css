@@ -1,0 +1,76 @@
+.server-panel .server-current,
+.server-input,
+.lan-row,
+.lan-enabled {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.server-panel .server-current {
+  background: #0a1a1f9c;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  padding: 12px 16px;
+}
+.server-current > svg,
+.lan-enabled {
+  color: var(--yellow);
+  flex-shrink: 0;
+}
+.server-current > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.server-current p {
+  font-size: 15px;
+  color: var(--muted);
+}
+.server-input {
+  align-items: flex-end;
+}
+.server-input label,
+.lan-row select {
+  flex: 1;
+  min-width: 0;
+}
+.server-panel .server-input button,
+.server-panel .lan-row button {
+  min-height: 45px;
+}
+.server-panel .network-area {
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+}
+.server-panel .lan-enabled {
+  gap: 6px;
+}
+.lan-enabled svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 650px) {
+  .server-tabs button svg {
+    display: none;
+  }
+  .server-panel .server-current,
+  .server-input,
+  .lan-row {
+    flex-wrap: wrap;
+  }
+  .server-input label {
+    flex-basis: 100%;
+  }
+  .server-panel .subhead {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .server-panel .subhead h3 {
+    font-size: 18px;
+  }
+  .server-panel .server-input button,
+  .lan-row select {
+    width: 100%;
+    flex-basis: 100%;
+  }
+}

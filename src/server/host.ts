@@ -1,3 +1,5 @@
+import { LanHost, type LanOptions } from './lan.js'
+import { lanPath } from '../shared/lan.js'
 import { Portal, type PortalOptions } from './community/portal.js'
 import { releaseFiles } from './downloads.js'
 import { soundLibrary } from './sound-library.js'
@@ -61,6 +63,7 @@ export async function createHost(
     soundDir?: string
     releases?: string
     community?: PortalOptions
+    lan?: LanOptions
     commands?: CommandOptions
   } = {},
 ) {
@@ -86,6 +89,17 @@ export async function createHost(
   const root = resolve(options.root ?? 'dist/web')
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false })
   const server = createServer()
+  const lan = new LanHost(
+    server,
+    () => {
+      const list = rooms.list()
+      return { rooms: list.length, players: list.reduce((sum, r) => sum + r.humans, 0) }
+    },
+    {
+      ...options.lan,
+      disableSharing: options.lan?.disableSharing || !!options.community?.origin || options.development,
+    },
+  )
   const localAudio = soundLibrary(options.soundDir)
   const vite = options.development
     ? await (
@@ -99,6 +113,14 @@ export async function createHost(
     const path = (req.url ?? '').split('?')[0]
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'same-origin')
+    if (path === lanPath) {
+      if (options.community?.origin) return json(res, { error: 'Use a local server to manage the LAN.' }, 403)
+      void lan.handle(req, res).catch(() => {
+        if (!res.headersSent) json(res, { error: 'The LAN service is unavailable.' }, 503)
+        else res.destroy()
+      })
+      return
+    }
     if (path.startsWith('/api/account/') || path.startsWith('/api/community/')) {
       if (community) return community.handle(req, res, path)
       if (path === '/api/account/session')
@@ -183,11 +205,13 @@ export async function createHost(
         server.listen(port, host, () => {
           server.removeListener('error', reject)
           const address = server.address()
-          resolve(typeof address === 'object' && address ? address.port : port)
+          const bound = typeof address === 'object' && address ? address.port : port
+          void lan.listen(host, bound).then(() => resolve(bound), reject)
         })
       })
     },
     async close() {
+      await lan.close()
       rooms.close()
       wss.close()
       await vite?.close()

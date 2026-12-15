@@ -56,14 +56,14 @@ Stop the host with Ctrl+C. The production server binds to `127.0.0.1:4173` by de
 
 ## Play with friends
 
-For devices on the same network, run **one** host. From the extracted archive use `node Beezers.mjs --lan`. From a built source checkout use `npm start -- --lan`.
+Choose **Multiplayer → Servers** in the browser or Vulkan client to connect to a server or paste an invite. For devices on your network, start **Share on LAN** on one computer, use `node Beezers.mjs --lan` from the archive or run `npm run lan` from a built source checkout.
 
-1. Open the same printed **Network** address on every device, including the host. An invite copied from a loopback address points back to the recipient’s own computer.
+1. Use **Find servers** or enter the host’s **Network** address on every device.
 2. Choose **Multiplayer → Create**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall has two bases. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Pick your own team under **Join as**. Choose **Create private room**.
-3. Use the match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** or **Watch**.
-4. The room starts immediately. It restarts after each result and closes when the last connected driver or spectator leaves.
+3. Use the lobby or match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** or **Watch**.
+4. With **Wait in lobby** on, drivers chat and choose **Ready up**. The host presses **Start match**. Turn this option off to start immediately. Enable **Public listing** to show a room under Browse.
 
-Private rooms are unlisted. Anyone who knows the code and can reach the same host can enter an available seat. No accounts, persistent rankings or external matchmaking service are required. See [hosting and networking](docs/HOSTING.md) for the Docker build, reverse proxy requirements, limits and measurements.
+Private rooms are unlisted. Guests can join with the code unless the host restricts access to groups. A [deployment with HTTPS](deploy/README.md) supports internet play, accounts and community pages. See [hosting and networking](docs/HOSTING.md) for the Docker build, reverse proxy requirements, limits and measurements.
 
 ![Choosing a team color and optional room name](docs/images/create-team.png)
 

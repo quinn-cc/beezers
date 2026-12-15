@@ -59,12 +59,14 @@ export type ToView =
   | { type: 'scroll'; lines: number }
   | { type: 'live'; live: Live }
   | { type: 'lobby'; error?: string }
+  | { type: 'server'; catalog: Catalog; prefs: Prefs; url: string; code: string }
   | { type: 'waiting'; state: LobbyState }
   | { type: 'offline'; error: string }
 export type FromView =
   | { type: 'ready' | 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' }
   | { type: 'screen'; screen: Screen }
   | { type: 'join'; request: JoinRequest }
+  | { type: 'server'; url: string; code: string }
   | { type: 'options'; patch: Partial<Prefs> }
   | { type: 'layout'; boxes: Bounds[]; cursor: string }
   | { type: 'panel'; panel: Panel }

@@ -39,6 +39,8 @@ const host = await createHost({
     : {}),
 })
 const url = 'http://127.0.0.1:' + (await host.listen(0))
+const originalHost = env.SWITCH ? await createHost({ root, lan: { links: () => [] } }) : undefined
+const launchUrl = originalHost ? 'http://127.0.0.1:' + (await originalHost.listen(0)) : url
 const browser = env.MENU === '1' ? undefined : await launchBrowser()
 const nativeEnv = {
   ...env,
@@ -82,7 +84,7 @@ try {
     path,
     [
       '--server',
-      url,
+      launchUrl,
       ...(browser && !env.LOBBY ? ['--create'] : []),
       '--name',
       'Ember',
@@ -177,6 +179,26 @@ try {
     await until(() => !!log('LOBBY'), 'menu')
     await delay(540)
     await click(198, 377)
+    if (originalHost) {
+      await click(912, 197)
+      await capture('servers')
+      await click(521, 390)
+      input(
+        ...'127',
+        'period',
+        '0',
+        'period',
+        '0',
+        'period',
+        '1',
+        'down:Shift_L',
+        'semicolon',
+        'up:Shift_L',
+        ...new URL(url).port,
+        'Return',
+      )
+      await delay(1750)
+    }
     await capture('listed')
     await click(946, 416)
     await capture('waiting')
@@ -251,7 +273,7 @@ try {
     await capture('intro')
     await click(198, 377)
     await capture('rooms')
-    await click(887, 196)
+    await click(730, 196)
     await capture('host')
     await click(781, 505)
     await capture('team-editor')
@@ -546,6 +568,7 @@ try {
   if (proc && proc.exitCode === null) proc.kill('SIGTERM')
   await browser?.close()
   await host.close()
+  await originalHost?.close()
   xvfb.kill()
   await rm(temp, { recursive: true, force: true })
 }

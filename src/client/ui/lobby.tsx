@@ -1,3 +1,4 @@
+import { useInviteAddress } from './lan.js'
 import type { WaitingRoom } from '../../shared/types.js'
 import { ReadyRoom } from './ready.js'
 import { AccountProvider, AccountForm, useAccount } from './account.js'
@@ -28,6 +29,7 @@ export function Lobby(input: LobbyProps) {
   )
 }
 function Content(input: LobbyProps) {
+  useInviteAddress()
   const { account } = useAccount()
   const player = account?.player
   const props = player ? { ...input, prefs: { ...input.prefs, name: player.name } } : input

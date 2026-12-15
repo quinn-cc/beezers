@@ -1,3 +1,5 @@
+import { Servers, practiceSite } from './lan.js'
+import { Network } from 'lucide-preact'
 import { designRules, roomCatalog } from '../../shared/teams.js'
 import { TeamEditor, TeamList, MatchChoices } from './teams.js'
 import { useEffect, useState } from 'preact/hooks'
@@ -10,7 +12,7 @@ import { joinPrefs, newRules, type MenuProps } from './home.js'
 import { Row } from './options.js'
 import { MapArt, modes } from './quick.js'
 
-type RoomTab = 'browse' | 'code' | 'host'
+type RoomTab = 'browse' | 'code' | 'host' | 'servers'
 function roomCode(value: string) {
   return value
     .toUpperCase()
@@ -477,37 +479,42 @@ function Host({ catalog: c, prefs: p, launch }: MenuProps) {
   )
 }
 export function Rooms(props: MenuProps & PopupProps) {
-  const initial = new URLSearchParams(location.search).get('room') ?? ''
+  const initial = props.inviteCode ?? new URLSearchParams(location.search).get('room') ?? ''
   const [tab, select] = useState<RoomTab>(initial ? 'code' : 'browse')
   return (
     <Popup title="Multiplayer" close={props.close} wide extra="room-popup">
       <div class="stack">
-        <div class="selector">
+        <div class="selector server-tabs">
           {(
             [
               ['browse', UsersRound, 'Browse'],
               ['code', KeyRound, 'Join by code'],
               ['host', Plus, 'Create'],
+              ['servers', Network, 'Servers'],
             ] as const
-          ).map(([id, Icon, label]) => (
-            <button
-              key={id}
-              class={tab === id ? 'chosen' : ''}
-              aria-pressed={tab === id}
-              onClick={(e) => {
-                select(id)
-                e.currentTarget.closest('.pop-body')?.scrollTo(0, 0)
-              }}
-            >
-              <Icon />
-              {label}
-            </button>
-          ))}
+          )
+            .filter(([tab]) => tab !== 'servers' || !practiceSite())
+            .map(([id, Icon, label]) => (
+              <button
+                key={id}
+                class={tab === id ? 'chosen' : ''}
+                aria-pressed={tab === id}
+                onClick={(e) => {
+                  select(id)
+                  e.currentTarget.closest('.pop-body')?.scrollTo(0, 0)
+                }}
+              >
+                <Icon />
+                {label}
+              </button>
+            ))}
         </div>
         {tab === 'browse' ? (
           <Browse {...props} />
         ) : tab === 'code' ? (
           <Code {...props} initial={initial} />
+        ) : tab === 'servers' ? (
+          <Servers switchServer={props.switchServer} />
         ) : (
           <Host {...props} />
         )}

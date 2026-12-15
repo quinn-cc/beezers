@@ -10,15 +10,15 @@ Use Node.js 22.13 or newer. Extract the entire portable archive and run the foll
 node Beezers.mjs
 ```
 
-Open [the game](http://127.0.0.1:4173/) and select **Quick Play**. For a LAN game stop that process with Ctrl+C, then run
+Open [the game](http://127.0.0.1:4173/) and select **Quick Play**. On a trusted network, choose **Multiplayer → Servers → Share on LAN**. Select a private interface and give friends the displayed address. This adds a temporary listener for the current game. **Stop sharing** closes LAN connections while local sessions continue. To run a dedicated LAN host instead, stop the first process and run
 
 ```sh
 node Beezers.mjs --lan
 ```
 
-The host prints its non-loopback IPv4 addresses. Choose the one for your shared network. Use that address on every device, including the computer running the host, so that copied invitation links work. The LAN option listens on all IPv4 interfaces. The game uses one TCP port for the page and WebSocket connection. There is no separate UDP or discovery port.
+The host prints its non-loopback IPv4 addresses. Choose the one for your shared network. Use that address on every device, including the computer running the host, so that copied invitation links work. The LAN option listens on all IPv4 interfaces. The game uses one TCP port for the page and WebSocket connection. Discovery uses the [Node UDP socket API](https://nodejs.org/api/dgram.html) on multicast group `239.255.41.73` and UDP port 41735. **Find servers** sends a short-lived query with a one-hop limit. Replies include the chosen server label, public room and player counts, protocol number and TCP port. No player names, private rooms or passwords are advertised. Set `BEEZERS_SERVER_NAME` to label this host. A LAN that blocks multicast can still use direct addresses and invites. A browser can request discovery through its local Beezers process. A remote website has no access to this control.
 
-From a source checkout, run `npm ci` and `npm run build` first. Then use `npm start` for local play or `npm start -- --lan` for LAN play. The development command `npm run dev` runs a watched host and Vite middleware on loopback port 5173. A watched restart ends current rooms.
+From a source checkout, run `npm ci` and `npm run build` first. Then use `npm start` for local play or `npm run lan` for LAN play. The development command `npm run dev` runs a watched host and Vite middleware on loopback port 5173. A watched restart ends current rooms.
 
 | Setting | Default | What it controls |
 | --- | --- | --- |
@@ -49,11 +49,12 @@ LAN mode and the supplied container disable the host library by binding to the n
 ## Room lifecycle
 
 - **Quick Play** opens an isolated match with bots. The driver has owner permissions for all room commands there. No other driver or observer can join.
-- **Multiplayer → Start public match** looks for the most populated listed room with the chosen map, mode and a human seat available. Otherwise it starts a room from the server defaults. Humans replace bots. A target occupancy of eight with a capacity of 12 means two humans get six bots, then more humans can join until all 12 seats are human.
-- **Multiplayer → Create** lets the host add teams with **Create team**. Choose a distinct color for each team. Naming is optional and local to the room. Castle Scarwall supports two teams, the other stock maps support two to four. **Create private room** validates these choices on the server. An unlisted room can be joined or watched by anyone who knows its six-character code on this host. Use the match menu to copy the invitation. The code identifies a room and is not an account credential.
+- **Multiplayer → Start public match** looks for the most populated unrestricted public match already in progress with the chosen map, mode and a human seat available. Otherwise it starts a room from the server defaults. Humans replace bots. A target occupancy of eight with a capacity of 12 means two humans get six bots, then more humans can join until all 12 seats are human.
+- **Multiplayer → Create** lets the host add teams with **Create team**. Choose a distinct color for each team. Naming is optional and local to the room. Castle Scarwall supports two teams, the other stock maps support two to four. **Create private room** validates these choices on the server. **Public listing** lets the room appear in Browse. Private rooms require the six-character code and both types honor the host’s group settings. Share the invite from the lobby or match menu.
+- **Wait in lobby** is on by default for created rooms. The server holds the simulation clock and bot fill while drivers join and chat. The host can start once all other drivers are ready. Spectators have separate slots and no ready requirement. If the host leaves the next driver can start without inheriting admin commands. An idle lobby closes after 15 minutes or when the last driver leaves. Disable this switch to start immediately.
 - **Flag Guide → Test drive** starts an isolated practice room with rookie bots and a refill action for the selected power. Other visitors cannot join practice rooms.
 - **Watch** uses a separate spectator allowance. Spectators can follow drivers and read room chat. They do not drive or send ordinary match chat. Admin communication is separate. Team messages go to drivers of that color. A direct message is delivered to the sender and chosen driver.
-- A match restarts after results. The process removes its room when the last participant leaves. A connection loss removes a driver, including their running score. A return creates a new seat. There is no persistent ranking, room restoration or account database.
+- A match restarts after results. The process removes its room when the last participant leaves. A connection loss removes a driver, including their running score. A return creates a new seat. Accounts, groups and forums persist separately from scores and matches.
 
 The default host allows 24 rooms and 120 WebSocket connections in aggregate, including pending joins and spectators. A room allows up to eight spectators by default. The stock public rule set limits drivers to 12. A custom room can request up to 24 drivers. These are configured ceilings. Measure actual capacity on the machine and connection you plan to use.
 
@@ -68,6 +69,8 @@ By default the [command pack](../src/server/commands/pack.ts) issues a random Ht
 The same service hosts the browser, gameplay, registered accounts and the community pages. See [Accounts and email](ACCOUNTS.md) for SMTP, storage, HTTPS proxy configuration, access groups and the difference between the local test inbox and live email.
 
 ## Container
+
+For a full HTTPS service, follow the [Compose deployment guide](../deploy/README.md). The simpler container below starts a guest game behind a loopback port.
 
 The [Dockerfile](../Dockerfile) builds and tests the portable package in a build stage. Its runtime uses the unprivileged `node` user. From the source root run
 

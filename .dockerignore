@@ -1,4 +1,5 @@
 *
+!.gitignore
 !content/
 !public/
 !scripts/
@@ -12,6 +13,10 @@ native/panel-runtime/node_modules/
 !README.md
 !Play-RTX.mjs
 !docs/
+!deploy/compose.yaml
+!deploy/.env.example
+!deploy/Caddyfile
+!deploy/README.md
 !.vscode/settings.json
 !Dockerfile
 !artifacts/Beezers-garage.html

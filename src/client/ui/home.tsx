@@ -34,6 +34,8 @@ export interface MenuProps {
   update: Update
   show: (s: Screen) => void
   launch: Launch
+  switchServer?: (url: string, code: string) => void
+  inviteCode?: string
 }
 export function joinPrefs(p: Prefs, c: Catalog) {
   return {
@@ -93,7 +95,7 @@ function Connection() {
         {ms === undefined ? 'Connecting' : ms < 0 ? 'Offline' : 'Online'}
         {ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
       </div>
-      {account?.enabled && !nativeMenu() && (
+      {account?.enabled && account.secure && !nativeMenu() && (
         <a class="quiet community-link" href="/community/" aria-label="Community" title="Groups and forums">
           <UsersRound size={18} />
           <span>Community</span>

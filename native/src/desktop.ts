@@ -8,7 +8,9 @@ import { PanelHost } from './panel.js'
 import { Recordings } from './library.js'
 import { Terrace } from './garage.js'
 import { nativeAdapter, saveScreen } from './scene.js'
-import { connect, type Room, type Endpoint } from './network.js'
+import { gameAddress } from '../../src/shared/lan.js'
+import { readPrefs } from '../../src/client/profile.js'
+import { connect, endpoint as openServer, type Room, type Endpoint } from './network.js'
 import type { Profile } from './preferences.js'
 import type { FromView } from './ipc.js'
 
@@ -113,11 +115,25 @@ export class Desktop {
     if (!this.active)
       throw Error('The lobby needs a display. For headless rendering use --quick or --create.')
     const { panel, info } = this
-    const terrace = new Terrace(this.endpoint.catalog, this.profile.prefs)
+    let terrace = new Terrace(this.endpoint.catalog, this.profile.prefs)
     this.bank.volume(true)
     let waiting: WaitingRoom | undefined
     let joining: AbortController | undefined
     let joined: { room: Room; practice: string } | undefined
+    let chosen: { service: Endpoint; code: string; job: AbortController } | undefined
+    const selectServer = async (url: string, code: string) => {
+      if (joining) return
+      const job = (joining = new AbortController())
+      try {
+        const desired = gameAddress(url)
+        const service = await openServer(desired.url)
+        if (!job.signal.aborted) chosen = { service, code, job }
+      } catch (e) {
+        if (job.signal.aborted) return
+        joining = undefined
+        panel.send({ type: 'lobby', error: e instanceof Error ? e.message : 'Could not reach that server.' })
+      }
+    }
     const launch = (request: JoinRequest) => {
       if (joining) return
       const job = (joining = new AbortController())
@@ -157,12 +173,33 @@ export class Desktop {
         const now = performance.now()
         for (const msg of this.poll(false)) {
           if (msg.type === 'shortcut' && msg.key === 'snapshot') snapshot = snapshotFile()
+          if (msg.type === 'server') void selectServer(msg.url, msg.code)
           if (msg.type === 'join') launch(msg.request)
           if (msg.type === 'client' && msg.packet.op === 'lobby') waiting?.send(msg.packet.action)
           if (msg.type === 'cancel') {
             waiting = undefined
             joining?.abort()
             joining = undefined
+          }
+        }
+        if (chosen) {
+          const { service, code, job } = chosen
+          chosen = undefined
+          if (!job.signal.aborted) {
+            const { catalog, url } = service
+            const { endpoint, profile } = this
+            if (endpoint.url !== url) delete endpoint.auth
+            if (endpoint.catalog.revision !== catalog.revision) {
+              const defaults = readPrefs(catalog, { getItem: () => JSON.stringify(profile.prefs) })
+              Object.assign(profile.prefs, defaults)
+              terrace.dispose()
+              terrace = new Terrace(catalog, profile.prefs)
+              await terrace.ready()
+            }
+            // Retain ownership of any embedded server until the game closes.
+            Object.assign(endpoint, { url, catalog, alternate: false })
+            joining = undefined
+            panel.send({ type: 'server', url, catalog, prefs: profile.prefs, code })
           }
         }
         for (const ev of gpu.poll()) {

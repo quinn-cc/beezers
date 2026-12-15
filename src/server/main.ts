@@ -3,11 +3,15 @@ import { createHost } from './host.js'
 import { networkInterfaces } from 'node:os'
 
 const development = process.argv.includes('--dev')
-const hostname =
-  process.env.HOST ?? (!development && process.argv.includes('--lan') ? '0.0.0.0' : '127.0.0.1')
+const announce = !development && (process.argv.includes('--lan') || process.env.BEEZERS_LAN === '1')
+const hostname = process.env.HOST ?? (announce ? '0.0.0.0' : '127.0.0.1')
 const port = Number(process.env.PORT ?? (development ? 5173 : 4173))
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid PORT')
-const host = await createHost({ development, community: portalOptions(hostname) })
+const host = await createHost({
+  development,
+  community: portalOptions(hostname),
+  lan: { announce, label: process.env.BEEZERS_SERVER_NAME },
+})
 try {
   const listening = await host.listen(port, hostname)
   const local =

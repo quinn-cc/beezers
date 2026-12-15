@@ -3,6 +3,8 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { type Writable, type Readable } from 'node:stream'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { nativeLan } from './lan.js'
+import { lanPath } from '../../src/shared/lan.js'
 import { signIn } from './signin.js'
 import { portablePanel } from './portable-panel.js'
 import { randomUUID } from 'node:crypto'
@@ -37,6 +39,7 @@ async function localPage(endpoint: Endpoint) {
   let host = ''
   const server = createServer(async (req, res) => {
     const path = req.url ?? ''
+    if (req.headers.host === host && path === lanPath) return nativeLan(req, res, endpoint, host, token)
     if (req.headers.host === host && path.startsWith('/api/account/'))
       return signIn(req, res, endpoint, host, token)
     if (req.method !== 'GET' || req.headers.host !== host) {

@@ -237,7 +237,9 @@ export function toggleAudio(p: Pick<Prefs, 'muted' | 'volume'>) {
 }
 export function invite(code: string) {
   const url = new URL(
-    document.querySelector<HTMLMetaElement>('meta[name="game-server"]')?.content || location.pathname,
+    document.documentElement.dataset.beezersLan ||
+      document.querySelector<HTMLMetaElement>('meta[name="game-server"]')?.content ||
+      location.pathname,
     location.origin,
   )
   url.searchParams.set('room', code)

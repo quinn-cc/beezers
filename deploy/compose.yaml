@@ -1,0 +1,56 @@
+name: beezers
+services:
+  game:
+    build:
+      context: ..
+    restart: unless-stopped
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4173"
+      BEEZERS_DATA_DIR: /var/lib/beezers
+      BEEZERS_PUBLIC_ORIGIN: ${BEEZERS_PUBLIC_ORIGIN:-https://localhost:8443}
+      BEEZERS_PROXY_IP: ${BEEZERS_PROXY_IP:-172.28.73.254}
+      BEEZERS_OWNER_ID: ${BEEZERS_OWNER_ID:-}
+      BEEZERS_MAIL_FROM: ${BEEZERS_MAIL_FROM:-}
+      BEEZERS_SMTP_HOST: ${BEEZERS_SMTP_HOST:-}
+      BEEZERS_SMTP_PORT: ${BEEZERS_SMTP_PORT:-587}
+      BEEZERS_SMTP_USER: ${BEEZERS_SMTP_USER:-}
+      BEEZERS_SMTP_PASSWORD: ${BEEZERS_SMTP_PASSWORD:-}
+    volumes:
+      - accounts:/var/lib/beezers
+    networks: [game]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    stop_grace_period: 20s
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      game:
+        condition: service_healthy
+    environment:
+      BEEZERS_DOMAIN: ${BEEZERS_DOMAIN:-localhost}
+    ports:
+      - "${BEEZERS_BIND:-127.0.0.1}:${BEEZERS_HTTPS_PORT:-8443}:443"
+      - "${BEEZERS_BIND:-127.0.0.1}:${BEEZERS_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxyconfig:/config
+    networks:
+      game:
+        ipv4_address: ${BEEZERS_PROXY_IP:-172.28.73.254}
+networks:
+  game:
+    ipam:
+      config:
+        - subnet: ${BEEZERS_SUBNET:-172.28.73.0/24}
+volumes:
+  accounts:
+  certificates:
+  proxyconfig:

@@ -30,7 +30,8 @@ export async function signIn(
         /^\/api\/account\/(?:register|login|verify|forgot|reset|resend|logout)$/.test(path))
   )
     return fail('Use the Beezers menu.')
-  const server = new URL(endpoint.url)
+  const base = endpoint.url
+  const server = new URL(base)
   if (server.protocol !== 'https:' && !['127.0.0.1', 'localhost', '[::1]'].includes(server.hostname)) {
     if (get) return res.end(JSON.stringify({ enabled: true, secure: false, player: null, delivery: 'off' }))
     return fail('Use the secure server address to sign in.')
@@ -43,7 +44,8 @@ export async function signIn(
       if (total > 16384) return fail('Request too long.', 413)
       chunks.push(chunk)
     }
-    const response = await fetch(endpoint.url + path, {
+    if (base !== endpoint.url) return fail('The game server changed. Sign in again.')
+    const response = await fetch(base + path, {
       method: req.method,
       headers: { ...gameHeaders(endpoint), 'Content-Type': 'application/json', 'X-Beezers': 'account' },
       body: get ? undefined : Buffer.concat(chunks).toString('utf8'),
@@ -51,6 +53,7 @@ export async function signIn(
       signal: AbortSignal.timeout(30000),
     })
     const result = (await response.json()) as Record<string, unknown>
+    if (base !== endpoint.url) return fail('The game server changed. Sign in again.')
     if (response.ok) {
       if (result.player === null || path.endsWith('/logout')) delete endpoint.auth
       if (typeof result.token === 'string' && /^[\w-]{43}$/.test(result.token)) endpoint.auth = result.token

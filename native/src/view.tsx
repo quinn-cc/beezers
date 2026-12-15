@@ -27,6 +27,14 @@ let pending = false,
   screen: Screen = 'home'
 let session: MatchView | undefined
 let waiting: WaitingRoom | undefined
+let inviteCode = ''
+function switchServer(url: string, code: string) {
+  if (pending) return
+  pending = true
+  error = ''
+  tell({ type: 'server', url, code })
+  refresh()
+}
 let commands: CommandInfo[] = []
 const update: Update = (patch) => {
   app.prefs = { ...app.prefs, ...patch }
@@ -156,7 +164,10 @@ function refresh() {
     render(
       <>
         <Lobby
+          key={app.server + inviteCode}
           {...app}
+          inviteCode={inviteCode}
+          switchServer={switchServer}
           sound={sound}
           pending={pending}
           waiting={waiting}
@@ -224,6 +235,19 @@ window.onNativePacket = (msg) => {
       refresh()
       void document.fonts.ready.then(() => requestAnimationFrame(() => tell({ type: 'painted' })))
       break
+    case 'server':
+      if (!pending) break
+      app.server = msg.url
+      app.catalog = msg.catalog
+      app.prefs = msg.prefs
+      app.alternate = false
+      sound.prefs = msg.prefs
+      inviteCode = msg.code
+      document.querySelector<HTMLMetaElement>('meta[name="game-server"]')!.content = msg.url
+      pending = false
+      error = ''
+      show('rooms')
+      break
     case 'options':
       app.prefs = msg.prefs
       app.gpu = msg.gpu
@@ -243,6 +267,7 @@ window.onNativePacket = (msg) => {
       }
       break
     case 'begin':
+      inviteCode = ''
       waiting = undefined
       session = begin(msg)
       screen = 'home'

@@ -45,6 +45,9 @@ jobs:
       - run: npm test
       - run: npx --no-install tsc -p native --noEmit
       - run: node --import tsx scripts/package.ts && npm run check:package
+      - name: Exercise HTTPS, email verification, restart and WSS behind the reverse proxy
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
+        run: npm run test:deployment
       - name: Compile and validate platform-independent SPIR-V
         if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |

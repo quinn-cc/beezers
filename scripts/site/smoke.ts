@@ -148,6 +148,20 @@ try {
   await peer.locator('.field-roster').getByText('Maverick', { exact: true }).waitFor()
   await p.bringToFront()
   await p.locator('.field-roster').getByText('Visitor', { exact: true }).waitFor()
+  // Inputs and keepalives use a per-tab worker channel. Check both
+  // directions so a seat can never silently become receive-only.
+  for (const [sender, recipient, body] of [
+    [p, peer, 'Ready at the arch'],
+    [peer, p, 'On my way'],
+  ] as const) {
+    await sender.bringToFront()
+    await sender.keyboard.press('n')
+    const prompt = sender.getByLabel('Chat message')
+    await prompt.fill(body)
+    await prompt.press('Enter')
+    await recipient.bringToFront()
+    await recipient.locator('.field-log').getByText(body, { exact: false }).first().waitFor()
+  }
   await p.screenshot({ path: dir + '/two-players.png' })
   console.log('Second tab joined', code, 'and both pilots saw each other.')
   await peer.bringToFront()

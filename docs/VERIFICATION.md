@@ -9,6 +9,17 @@
 * The playback clock now counts only the most recent timing sample in each burst. The regression test models eight queued snapshots across display rates from 30 to 240 Hz. On the RTX 5080 Laptop GPU, three 1,920 × 1,080 Chromium runs with delayed sky loading each captured 641 frames. Test-tab stalls of 0, 235 and 500 ms occurred before the 1.15-second settling window. During measurement, p95 frame intervals were 16.8, 16.7 and 16.7 ms. The p95 absolute speed errors for a remote tank driving at 20 units per second were 0.049, 0.082 and 0.074 units per second. No local driving hitches or ground jumps were recorded. Reproduce the delayed case with `STARTUP_STALL_MS=500 QUALITY=ultra WIDTH=1920 DELAY_SKY=1 GPU=1 npm run test:cadence`.
 * The packaged server returned the expected SHA-256 for all 34 WAVs and both license files. Sound also worked with local file discovery disabled.
 
+### Desktop download performance
+
+Three uncapped runs used one RTX 5080 Laptop GPU with Auto quality on Linux. Each renderer drew the Windward Isle cockpit, full HUD and three stationary opponents from the same position at 1920 × 1080. The native client used a hidden X11 window with immediate presentation, 4× MSAA and Vulkan ray queries. Playwright used GPU-accelerated Chromium with browser frame limiting disabled. The clients ran separately against a temporary local server.
+
+| Interval across three runs | Median | 95th percentile |
+| --- | ---: | ---: |
+| Native render loop | 1.94 ms | 2.73–2.75 ms |
+| Chromium animation callback | 3.7–3.8 ms | 6.1–6.5 ms |
+
+These intervals measure the application loops after startup. They exclude physical display latency and do not predict the performance of other devices. Vulkan recorded 4,400 to 4,700 frames per run with its first 60 excluded. Chromium recorded 2,637 to 2,680 callbacks over 10.5 seconds per run. Both clients rendered the same output pixel count. Ultra uses a larger internal resolution in the browser and was excluded from the comparison.
+
 ## Beezers 2.3
 
 The [bot evaluation](BOT-RESULTS.md) reports the paired games, uncertainty and CPU timings. The [test methodology](BOTS.md) covers which player observations a controller may use.

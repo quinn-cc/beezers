@@ -4,6 +4,25 @@
 
 The download button, pilot name, sign-in, community links, tank selector and Controls button share the main menu. A window exactly as wide as it was tall could apply two different layouts at once. On compact landscape screens the tank selector could cover Controls. After the layout fixes, Chromium, Firefox and WebKit each passed 1,108 viewport checks using a 16-character pilot name and a four-digit connection time. The checks looked for overlapping controls and controls outside the window. The [download regression test](../scripts/test-downloads.ts) exercises eight representative sizes, follows the link with Enter and verifies the served files. The Linux build runs it before uploading the installers.
 
+The download link keeps its full accessible name when the button collapses. In Chromium with the game artwork and fonts loaded, both lines on the desktop button had over 11:1 contrast. The download page headline, version and paragraph each exceeded 6:1 across 32 widths from 320 to 3440 CSS pixels.
+
+The [Android emulator](https://github.com/quinn-cc/bzflag3/actions/runs/49632574099/job/152859180573) and [iPhone simulator](https://github.com/quinn-cc/bzflag3/actions/runs/49632574099/job/152857394335) reached the offline cockpit with a visible touch stick and an advancing clock. On the slow Android runner the first load took almost four minutes with software rendering. This tests startup and recovery. We haven't measured physical phone performance. Both platforms passed the same 79 file hash checks.
+
+Offline Quick Play now holds the first game tick until the cockpit paints. A [regression test](../tests/lobby.test.ts) checks that a 35-second warmup preserves the offline seat, that the same silence disconnects a multiplayer client and that an abandoned start expires. All 397 tests passed. A separate browser test delayed the local welcome message by 36.6 seconds in both Chromium and WebKit. Both resumed play.
+
+### Reproduce the desktop comparison
+
+Use a Linux graphics session with the [native client](../native/README.md) and web assets built from the same revision. The [comparison script](../scripts/desktop-cadence.ts) runs a hidden Vulkan window, closes it, then measures Chromium in a second match on a temporary loopback server. Each run uses the same camera and three stationary opponents on Windward Isle, with the full HUD and Auto quality at 1920 × 1080.
+
+```sh
+npx playwright install chromium
+node --import tsx scripts/desktop-cadence.ts
+```
+
+Set `BIN` to use an installed Beezers executable. On the NVIDIA laptop we prefixed the command with `DEVICE=NVIDIA GPU=1 SDL_VIDEODRIVER=x11`. Inspect `native.png`, `web.png` and `report.json` in `artifacts/checks/desktop-cadence` after each run. Check the framing, device names and present mode before comparing intervals. Drivers may cap the rate even when the application requests uncapped rendering.
+
+In three trials of this patch on the RTX 5080 Laptop GPU, native loop intervals had medians of 2.11–2.12 ms and p95 values of 3.76–3.87 ms with ray queries and 4× MSAA. Chromium callback intervals had medians of 4.5–4.6 ms and p95 values of 7.6–8.0 ms. A repeat with the checked-in script measured 1.95 ms and 3.7 ms at the median respectively. These are application timings on one machine. They exclude input and display latency.
+
 ## Beezers 2.4
 
 * The test suite passed 396 checks. Each of the seven maps provides all 36 powers. Automated play covered all 35 map and mode combinations for both Ace and Neural. [Bot evaluation and caveats](BOT-RESULTS.md).

@@ -509,4 +509,4 @@ napi_value init(napi_env env, napi_value exports) {
 }
 }  // namespace
 }  // namespace sky
-NAPI_MODULE(skytreads, sky::init)
+NAPI_MODULE(beezers, sky::init)

@@ -12,7 +12,7 @@ try {
   const local =
     hostname === '0.0.0.0' ? '127.0.0.1' : hostname.includes(':') ? '[' + hostname + ']' : hostname
   console.log(
-    'SkyTreads · http://' + local + ':' + listening + ' · ' + (development ? 'development' : 'production'),
+    'Beezers · http://' + local + ':' + listening + ' · ' + (development ? 'development' : 'production'),
   )
   if (hostname === '0.0.0.0') {
     for (const list of Object.values(networkInterfaces()))

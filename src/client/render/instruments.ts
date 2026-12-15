@@ -523,7 +523,7 @@ export class Instruments {
       if (!blob) return
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = 'SkyTreads-' + Date.now() + '.png'
+      a.download = 'Beezers-' + Date.now() + '.png'
       a.click()
       window.setTimeout(() => URL.revokeObjectURL(a.href), 5000)
     })

@@ -301,15 +301,15 @@ const page = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SkyTreads · Graphics comparison</title>
+<title>Beezers · Graphics comparison</title>
 <link rel="icon" href="data:image/svg+xml;base64,${b64('public/crest.svg')}">
 <style>${fonts}${read('scripts/graphics/compare.css')}</style>
 </head>
 <body>
 <main>
 <header>
-<div class="brand"><img src="data:image/svg+xml;base64,${b64('public/crest.svg')}" alt="">SkyTreads <small>Graphics comparison</small></div>
-<a id="play" href="/" hidden>Play SkyTreads</a>
+<div class="brand"><img src="data:image/svg+xml;base64,${b64('public/crest.svg')}" alt="">Beezers <small>Graphics comparison</small></div>
+<a id="play" href="/" hidden>Play Beezers</a>
 </header>
 <div class="intro">
 <h1 id="heading" aria-live="polite">Graphics comparison</h1>
@@ -336,7 +336,7 @@ ${licenses}
 <script>${compiled.outputFiles[0].text}</script>
 </body>
 </html>`
-writeFileSync('artifacts/SkyTreads-graphics.html', page)
+writeFileSync('artifacts/Beezers-graphics.html', page)
 console.log(
   'Side-by-side comparison · ' + scenes.length + ' scenes · ' + (page.length / 1048576).toFixed(1) + ' MiB',
 )

@@ -26,7 +26,7 @@ function current(path: string, file: Entry) {
 // working directory. Another client can safely start at the same time.
 export function unpack() {
   if (!isSea()) return resolve('artifacts/.native')
-  const key = 'SkyTreads.assets'
+  const key = 'Beezers.assets'
   if (!isMainThread) {
     const inherited = getEnvironmentData(key)
     if (typeof inherited === 'string') return inherited
@@ -35,7 +35,7 @@ export function unpack() {
   const entries = JSON.parse(manifest) as Entry[]
   const base = resolve(
     process.env.XDG_CACHE_HOME || join(homedir(), '.cache'),
-    'SkyTreads',
+    'Beezers',
     digest(manifest).slice(0, 24),
   )
   for (const file of entries) {

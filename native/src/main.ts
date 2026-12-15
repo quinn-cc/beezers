@@ -51,7 +51,7 @@ const { values: o } = parseArgs({
     muted: yes,
   },
 })
-const usage = `SkyTreads  /  Vulkan for Linux x86-64
+const usage = `Beezers  /  Vulkan for Linux x86-64
   Run without options to open the main menu and garage.
   --quick                      Quick Play
   --create [--bots 0]          Create a private room, print the invite code

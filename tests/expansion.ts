@@ -6,7 +6,7 @@ import { join } from 'node:path'
 // Use the published examples as the fixtures so that the guide stays runnable.
 export function expansion() {
   const guide = readFileSync('docs/BLUEPRINTS.md', 'utf8')
-  const root = mkdtempSync(join(tmpdir(), 'skytreads-guide-'))
+  const root = mkdtempSync(join(tmpdir(), 'beezers-guide-'))
   const close = () => rmSync(root, { recursive: true, force: true })
   try {
     cpSync('content', root, { recursive: true })

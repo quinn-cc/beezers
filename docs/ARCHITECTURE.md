@@ -1,4 +1,4 @@
-# How SkyTreads works
+# How Beezers works
 
 A driver opens a URL, chooses a livery and joins a room. The browser draws the game and predicts the driver’s motion. The Node.js host runs the match, owns every score and decides where each vehicle ends up. A single set of JSON blueprints describes the island, team badges, paint, vehicles and powers on both sides.
 

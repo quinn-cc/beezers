@@ -18,6 +18,8 @@ VKAPI_ATTR VkBool32 VKAPI_CALL diagnose(VkDebugUtilsMessageSeverityFlagBitsEXT l
 }
 }  // namespace
 
+#include "beezers-icon.hpp"
+
 void Renderer::open(const Options& options) {
   opts = options;
   require(opts.width >= 320 && opts.height >= 200 && opts.width <= 8192 && opts.height <= 8192,
@@ -29,6 +31,9 @@ void Renderer::open(const Options& options) {
     // An explicit video driver selected by the player always wins.
     if (SDL_getenv("WAYLAND_DISPLAY") && !SDL_getenv("SDL_VIDEODRIVER"))
       SDL_SetHintWithPriority("SDL_VIDEODRIVER", "wayland,x11", SDL_HINT_DEFAULT);
+    SDL_SetMainReady();
+    SDL_SetHint("SDL_VIDEO_X11_WMCLASS","Beezers");
+    SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS","Beezers");
     if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) throw std::runtime_error(SDL_GetError());
     SDL_Rect area{};
     if (opts.fitWindow && !opts.fullscreen && !SDL_GetDisplayUsableBounds(0, &area)) {
@@ -39,10 +44,15 @@ void Renderer::open(const Options& options) {
     auto flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
     if (opts.hidden) flags |= SDL_WINDOW_HIDDEN;
     if (opts.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-    window = SDL_CreateWindow("SkyTreads  /  Vulkan", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+    window = SDL_CreateWindow("Beezers  /  Vulkan", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                               opts.width, opts.height, flags);
     if (!window) throw std::runtime_error(SDL_GetError());
     SDL_SetWindowMinimumSize(window, 640, 400);
+    if (auto* icon = SDL_CreateRGBSurfaceWithFormatFrom(appIcon, iconSize, iconSize, 32,
+                                                       iconSize * 4, SDL_PIXELFORMAT_RGBA32)) {
+      SDL_SetWindowIcon(window, icon);
+      SDL_FreeSurface(icon);
+    }
     unsigned count = 0;
     if (!SDL_Vulkan_GetInstanceExtensions(window, &count, nullptr))
       throw std::runtime_error(SDL_GetError());
@@ -53,8 +63,8 @@ void Renderer::open(const Options& options) {
   if (opts.validate) extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
   const char* layer = "VK_LAYER_KHRONOS_validation";
   VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-  app.pApplicationName = "SkyTreads";
-  app.pEngineName = "SkyTreads Vulkan";
+  app.pApplicationName = "Beezers";
+  app.pEngineName = "Beezers Vulkan";
   uint32_t api = VK_API_VERSION_1_1;
   check(vkEnumerateInstanceVersion(&api), "Get Vulkan version");
   app.apiVersion = std::min(api, VK_API_VERSION_1_2);

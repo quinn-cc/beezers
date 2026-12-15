@@ -1,5 +1,5 @@
 {
-  "name": "skytreads",
+  "name": "beezers",
   "version": "2.2.0",
   "private": true,
   "description": "An original multiplayer arcade driving game in the highlands.",
@@ -13,7 +13,7 @@
     "start": "node dist/host/server/main.js",
     "native:setup": "node native/setup.mjs",
     "native:build": "npm run build && node native/build.mjs",
-    "native:run": "./artifacts/SkyTreads-Vulkan/SkyTreads",
+    "native:run": "./artifacts/Beezers-Vulkan/Beezers",
     "native:package": "node native/release.mjs",
     "native:check": "node native/check-package.mjs",
     "test:vulkan": "tsx native/test.ts",

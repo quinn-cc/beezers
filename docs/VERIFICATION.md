@@ -1,6 +1,6 @@
 # Verification record
 
-SkyTreads 2.2.0 was exercised on Linux x86-64 with Node.js 22.23.5 and the locked dependencies. The graphics numbers below come from Playwright Chromium on an NVIDIA GeForce RTX 5080 Laptop GPU through ANGLE and WebGL 2. All multiplayer tests ran on loopback. These runs do not measure a physical monitor, speaker output, a physical phone or the quality of a remote internet connection.
+Beezers 2.2.0 was exercised on Linux x86-64 with Node.js 22.23.5 and the locked dependencies. The graphics numbers below come from Playwright Chromium on an NVIDIA GeForce RTX 5080 Laptop GPU through ANGLE and WebGL 2. All multiplayer tests ran on loopback. These runs do not measure a physical monitor, speaker output, a physical phone or the quality of a remote internet connection.
 
 ## Close explosions and frame timing
 

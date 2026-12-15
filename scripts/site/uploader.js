@@ -1,9 +1,9 @@
 export function editor(owner, signed) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SkyTreads · Sound library</title><link rel="stylesheet" href="/library.css"><link rel="icon" href="/crest.svg"></head>
+<title>Beezers · Sound library</title><link rel="stylesheet" href="/library.css"><link rel="icon" href="/crest.svg"></head>
 <body><main>
-<a href="/"><img src="/skytreads.svg" width="185" alt="SkyTreads"></a>
+<a href="/"><img src="/beezers.svg" width="185" alt="Beezers"></a>
 <h1>Sound library</h1>
 <p id="status" role="status">Checking installed sounds…</p>
 ${
@@ -21,6 +21,6 @@ ${
       : '<a class="login" href="/signin-with-chatgpt?return_to=%2Fsound-library" target="_top">Sign in as Site owner</a>'
 }
 <p>For a personal sound set, open Settings in the game, choose Audio, then Import folder. Personal imports stay on your device.</p>
-<footer><a href="/">Play SkyTreads</a><a href="/licenses">Licenses and credits</a></footer>
+<footer><a href="/">Play Beezers</a><a href="/licenses">Licenses and credits</a></footer>
 </main><script type="module" src="/library.js"></script></body></html>`
 }

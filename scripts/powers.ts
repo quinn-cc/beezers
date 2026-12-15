@@ -4,7 +4,7 @@ import { activeGroups, flagGroup, flagGroups, flagLimits } from '../src/shared/f
 const { catalog } = loadCatalog()
 const flags = Object.values(catalog.flags).sort((a, b) => a.name.localeCompare(b.name, 'en'))
 const output = [
-  '# SkyTreads power flags',
+  '# Beezers power flags',
   '',
   'These ' +
     flags.length +

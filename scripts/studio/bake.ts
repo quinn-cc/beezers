@@ -103,7 +103,7 @@ function editable(tank: Tank) {
     for (const child of node.children) add(child, out)
   }
   const scene = new THREE.Scene()
-  scene.name = 'SkyTreads'
+  scene.name = 'Beezers'
   add(tank.root, scene)
   return { scene, animations: modelAnimations(tank, nodes) }
 }

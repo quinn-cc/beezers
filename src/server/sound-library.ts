@@ -80,7 +80,7 @@ async function checked(file: LocalSample) {
 // cannot supply filenames, upload samples or request audio from this device.
 export async function readInstalledSounds(
   visit: (key: Cue, wav: Buffer) => void,
-  directory = process.env.SKYTREADS_SOUND_DIR,
+  directory = process.env.BEEZERS_SOUND_DIR ?? process.env.SKYTREADS_SOUND_DIR,
 ) {
   const files = discover(directory)
   for (const key of cueIds) {
@@ -115,7 +115,7 @@ async function sendClip(file: LocalSample, res: ServerResponse, head: boolean) {
 
 // Only a loopback game on this same device may play local files. Never
 // accept filenames or directories from the browser or publish host paths.
-export function soundLibrary(directory = process.env.SKYTREADS_SOUND_DIR) {
+export function soundLibrary(directory = process.env.BEEZERS_SOUND_DIR ?? process.env.SKYTREADS_SOUND_DIR) {
   let library: Map<string, LocalSample> | undefined
   return (req: IncomingMessage, res: ServerResponse, path: string, bind: string) => {
     res.setHeader('Cache-Control', 'private, no-store')

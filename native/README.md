@@ -1,12 +1,12 @@
-# SkyTreads for Linux
+# Beezers for Linux
 
-Run the **SkyTreads** file. It opens the main menu on Wayland or X11. Choose the gold **Quick Play** button or start a game immediately from a terminal.
+Run the **Beezers** file. It opens the main menu on Wayland or X11. Choose the gold **Quick Play** button or start a game immediately from a terminal.
 
 ```sh
-./SkyTreads --quick
+./Beezers --quick
 ```
 
-The Linux x86-64 executable includes the game, server, HUD, shaders, blueprints and art. You can move this file by itself. If a browser download stripped its execute permission, run `chmod +x SkyTreads`. The archive includes the software notices and file checksums. Run `sha256sum -c SHA256SUMS` in the extracted directory to check the bundle.
+The Linux x86-64 executable includes the game, server, HUD, shaders, blueprints and art. You can move this file by itself. If a browser download stripped its execute permission, run `chmod +x Beezers`. The archive includes the software notices and file checksums. Run `sha256sum -c SHA256SUMS` in the extracted directory to check the bundle.
 
 ## Driving
 
@@ -16,16 +16,16 @@ I and K drive forward and back. J and L steer. F or E fires, Space jumps, D acti
 
 ## Play together
 
-On startup SkyTreads looks for a compatible local host at `http://127.0.0.1:4173`. If none is running it starts the same authoritative server on loopback. If that port belongs to another program or an incompatible game version, SkyTreads starts a private host on a free port and displays the address. Open that address in a browser on this machine to play together. Rooms hosted inside the application end when it closes.
+On startup Beezers looks for a compatible local host at `http://127.0.0.1:4173`. If none is running it starts the same authoritative server on loopback. If that port belongs to another program or an incompatible game version, Beezers starts a private host on a free port and displays the address. Open that address in a browser on this machine to play together. Rooms hosted inside the application end when it closes.
 
 Quick Play gives you an isolated game with bots and full room permissions. Use `/set _randomSpawn 0` to use team bases. `/set _respawnTime 2` sets both the camera flight and restart delay in seconds.
 
 Use **Multiplayer** to make or join a room. Both players must use the same server. You can specify the server and room on the command line.
 
 ```sh
-./SkyTreads --server http://127.0.0.1:4173 --create --map scarwall --bots 4
-./SkyTreads --server http://127.0.0.1:4173 --join CODE
-./SkyTreads --practice SW
+./Beezers --server http://127.0.0.1:4173 --create --map scarwall --bots 4
+./Beezers --server http://127.0.0.1:4173 --join CODE
+./Beezers --practice SW
 ```
 
 For a LAN or internet match, run the dedicated server from the source or host distribution. Replace the example address with its URL. An explicitly specified host is always respected. The public ChatGPT Site has a separate session system.
@@ -35,10 +35,10 @@ For a LAN or internet match, run the dedicated server from the source or host di
 The 3D scene runs on Vulkan. Native ray queries use the graphics driver's acceleration structures on supported devices. The fallback uses shadow maps, contact shading and environment reflections. Regular explosions use GPU raymarching by default. Turn off **Settings → Graphics → Raymarched explosions** for particle fire. Only one fire style runs at a time. The interface uses an offscreen WebKitGTK view for text and menus and a separate instrument layer composited in Vulkan. Node and an external browser installation are unnecessary at runtime.
 
 ```sh
-./SkyTreads --info
-./SkyTreads --gpu NVIDIA --quality ultra --fullscreen
-./SkyTreads --width 1280 --height 720 --tracing off --msaa 1
-./SkyTreads --help
+./Beezers --info
+./Beezers --gpu NVIDIA --quality ultra --fullscreen
+./Beezers --width 1280 --height 720 --tracing off --msaa 1
+./Beezers --help
 ```
 
 Window sizes use the desktop's logical pixels. `--msaa` sets the maximum sample count. Display pacing follows the current monitor. `--no-vsync` and `--benchmark` bypass the software limiter. Use `/debug 4` while playing to inspect timings.
@@ -49,9 +49,9 @@ Audio comes from the local WAV library. The executable does not contain recordin
 
 ## Local files
 
-- Preferences, bindings and sound overrides live under `~/.config/SkyTreads`.
-- Verified runtime files are unpacked under `~/.cache/SkyTreads`. A missing or damaged file is restored on the next launch.
-- If startup fails, check `~/.local/state/SkyTreads/last-error.log` or launch from a terminal. Standard XDG path overrides are supported.
+- Preferences, bindings and sound overrides live under `~/.config/Beezers`.
+- Verified runtime files are unpacked under `~/.cache/Beezers`. A missing or damaged file is restored on the next launch.
+- If startup fails, check `~/.local/state/Beezers/last-error.log` or launch from a terminal. Standard XDG path overrides are supported.
 - To host with custom blueprints, point `CONTENT_DIR` at a complete content tree and use a dedicated server or start the native game without another server on port 4173. Maps and rules come from the server you join.
 
 ## Build from the source tree
@@ -66,7 +66,7 @@ npm run native:check
 npm run native:package
 ```
 
-The output is `artifacts/SkyTreads-Vulkan/SkyTreads`. The archive is `artifacts/SkyTreads-Vulkan.tar.gz`. The installer replaces the executable atomically while preserving the directory. Restart an open game to use the new version.
+The output is `artifacts/Beezers-Vulkan/Beezers`. The archive is `artifacts/Beezers-Vulkan.tar.gz`. The installer replaces the executable atomically while preserving the directory. Restart an open game to use the new version.
 
 `npm run test:vulkan:menu` exercises an isolated desktop. `GPU=1 npm run test:vulkan` checks a native and a browser player in one room. `npm run test:vulkan:visuals` exercises the offscreen Vulkan rendering path. These tests use disposable profiles. The menu and multiplayer tests need Xvfb, Python 3 and the XTest library. The multiplayer test also needs Playwright Chromium.
 

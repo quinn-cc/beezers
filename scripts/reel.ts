@@ -21,7 +21,7 @@ const cuts = [
   ['snowtracks', 'TRACKS IN SNOW'],
   ['fire', 'SLOW MOTION   /   IGNITION'],
   ['cockpitBreak', 'COCKPIT'],
-  ['formation', 'SKYTREADS'],
+  ['formation', 'BEEZERS'],
 ]
 const label = process.env.LABEL ?? 'effects'
 const dir = 'artifacts/visuals/' + label
@@ -86,11 +86,11 @@ execFileSync(
     '-movflags',
     '+faststart',
     '-metadata',
-    'title=SkyTreads • Light and motion',
+    'title=Beezers • Light and motion',
     tmp,
   ],
   { stdio: 'inherit' },
 )
 if (statSync(tmp).size < 1024 * 1024) throw Error('Incomplete reel.')
-renameSync(tmp, 'artifacts/SkyTreads-effects.mp4')
-console.log('Saved ' + cuts.length + ' scenes to artifacts/SkyTreads-effects.mp4')
+renameSync(tmp, 'artifacts/Beezers-effects.mp4')
+console.log('Saved ' + cuts.length + ' scenes to artifacts/Beezers-effects.mp4')

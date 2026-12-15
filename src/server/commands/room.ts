@@ -51,7 +51,7 @@ export function roomCommands(api: ServerAPI) {
       date: new Date().toISOString().slice(0, 19).replace('T', ' ') + ' UTC',
       owner: 'Host · ' + control.pack.ownerName,
       server:
-        'SkyTreads · protocol ' +
+        'Beezers · protocol ' +
         PROTOCOL +
         ' · ' +
         HZ +

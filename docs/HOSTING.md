@@ -1,19 +1,19 @@
-# Hosting a SkyTreads game
+# Hosting a Beezers game
 
 One process serves the page, its local assets, the room directory and the live simulation. Everyone who wants to meet must connect to the same host. The default process listens only on its own computer.
 
 ## Local and LAN play
 
-Use Node.js 22.13 or newer. Extract the entire portable archive and run the following in the folder that contains `SkyTreads.mjs`.
+Use Node.js 22.13 or newer. Extract the entire portable archive and run the following in the folder that contains `Beezers.mjs`.
 
 ```sh
-node SkyTreads.mjs
+node Beezers.mjs
 ```
 
 Open [the game](http://127.0.0.1:4173/) and select **Quick Play**. For a LAN game stop that process with Ctrl+C, then run
 
 ```sh
-node SkyTreads.mjs --lan
+node Beezers.mjs --lan
 ```
 
 The host prints its non-loopback IPv4 addresses. Choose the one for your shared network. Use that address on every device, including the computer running the host, so that copied invitation links work. The LAN option listens on all IPv4 interfaces. The game uses one TCP port for the page and WebSocket connection. There is no separate UDP or discovery port.
@@ -25,24 +25,24 @@ From a source checkout, run `npm ci` and `npm run build` first. Then use `npm st
 | `HOST` | `127.0.0.1` | The address to bind. An explicit value takes priority over `--lan`. |
 | `PORT` | `4173` | TCP port. Set it to `0` to request a free port and read the printed address. |
 | `CONTENT_DIR` | `content` | Complete blueprint pack loaded at boot. Use an absolute path to keep custom packs separate from build output. |
-| `SKYTREADS_SOUND_DIR` | Automatic lookup | Absolute path to a local data directory. Set `off` to disable automatic lookup. |
-| `SKYTREADS_OWNER_KEY` | Unset | Optional host operator credential for `/password`. Keep it private. |
-| `SKYTREADS_OWNER_NAME` | Local host | Display name for the operator reported by `/owner` when applicable. |
+| `BEEZERS_SOUND_DIR` | Automatic lookup | Absolute path to a local data directory. Set `off` to disable automatic lookup. |
+| `BEEZERS_OWNER_KEY` | Unset | Optional host operator credential for `/password`. Keep it private. |
+| `BEEZERS_OWNER_NAME` | Local host | Display name for the operator reported by `/owner` when applicable. |
 | [server.json](../content/server.json) | Bundled rules | Public game defaults, physics, room and connection limits. |
 
 An example for a POSIX shell uses a second port and a separate pack.
 
 ```sh
-PORT=4200 CONTENT_DIR="$HOME/skytreads-pack" node SkyTreads.mjs
+PORT=4200 CONTENT_DIR="$HOME/beezers-pack" node Beezers.mjs
 ```
 
 In PowerShell set `$env:PORT = "4200"` on its own line before starting Node. Stop the host with Ctrl+C. Always reload clients after a catalog change.
 
 ## Local sound library
 
-In a loopback game, a key press or click starts decoding local WAVs. [The host](../src/server/sound-library.ts) looks for [34 known filenames](../src/shared/samples.ts) in standard installation directories, including `/snap/bzflag/current/usr/share/games/bzflag/` for a Linux Snap installation. To select another folder, give `SKYTREADS_SOUND_DIR` the absolute directory containing the recordings. Start a fresh process after changing it. The game archive includes no audio files. Missing or invalid cues are silent. Events without a gameplay equivalent can still be previewed in **Settings → Audio**. Start with **Settings → Audio** to check the library, test a cue, rescan the folder or choose an output where the browser supports that control. Check mute, master volume and the browser's tab audio too. The RTX launcher uses a separate profile with independent overrides.
+In a loopback game, a key press or click starts decoding local WAVs. [The host](../src/server/sound-library.ts) looks for [34 known filenames](../src/shared/samples.ts) in standard installation directories, including `/snap/bzflag/current/usr/share/games/bzflag/` for a Linux Snap installation. To select another folder, give `BEEZERS_SOUND_DIR` the absolute directory containing the recordings. Start a fresh process after changing it. The game archive includes no audio files. Missing or invalid cues are silent. Events without a gameplay equivalent can still be previewed in **Settings → Audio**. Start with **Settings → Audio** to check the library, test a cue, rescan the folder or choose an output where the browser supports that control. Check mute, master volume and the browser's tab audio too. The RTX launcher uses a separate profile with independent overrides.
 
-The private `/api/sounds` index and `/api/sounds/{cue}` routes require a loopback-bound host, loopback peer, local host name and game request header. They reject forwarded and cross-origin requests. Responses forbid caching. The host accepts cue IDs only. It checks the identity, size and WAV header of the open file before sending it. A replaced installation may require a host restart. **Keep these routes private.** For a deployment behind a proxy, set `SKYTREADS_SOUND_DIR=off` and exclude `/api/sounds` and its subpaths from forwarding.
+The private `/api/sounds` index and `/api/sounds/{cue}` routes require a loopback-bound host, loopback peer, local host name and game request header. They reject forwarded and cross-origin requests. Responses forbid caching. The host accepts cue IDs only. It checks the identity, size and WAV header of the open file before sending it. A replaced installation may require a host restart. **Keep these routes private.** For a deployment behind a proxy, set `BEEZERS_SOUND_DIR=off` and exclude `/api/sounds` and its subpaths from forwarding.
 
 LAN mode and the supplied container disable the host library by binding to the network. On each client, choose **Settings → Audio → Import folder** to use recordings on that device. Imported files stay in the browser’s local storage for that origin. They are never sent to the game server. The file picker also works for a single event. Select **Listen** to check the recording. Resetting an override restores installed audio if available.
 
@@ -68,11 +68,11 @@ By default the [command pack](../src/server/commands/pack.ts) issues a random Ht
 The [Dockerfile](../Dockerfile) builds and tests the portable package in a build stage. Its runtime uses the unprivileged `node` user. From the source root run
 
 ```sh
-docker build -t skytreads:local .
-docker run --rm --name skytreads -p 127.0.0.1:4173:4173 skytreads:local
+docker build -t beezers:local .
+docker run --rm --name beezers -p 127.0.0.1:4173:4173 beezers:local
 ```
 
-The container listens on its internal interfaces. The example publishes only to the host’s loopback address. For LAN play, replace `127.0.0.1` with the host’s LAN address. To supply an entire external pack, add `--mount "type=bind,src=$PWD/content,dst=/srv/skytreads/content,readonly"` before the image name. Restart the container after changing the pack.
+The container listens on its internal interfaces. The example publishes only to the host’s loopback address. For LAN play, replace `127.0.0.1` with the host’s LAN address. To supply an entire external pack, add `--mount "type=bind,src=$PWD/content,dst=/srv/beezers/content,readonly"` before the image name. Restart the container after changing the pack.
 
 ## Health and transport
 

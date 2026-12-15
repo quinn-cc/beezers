@@ -74,7 +74,7 @@ test('attachment constraints reject ambiguous mounts and unbounded geometry', ()
     assert.equal(appearanceSchema.safeParse(input).success, false, JSON.stringify(input))
 })
 test('catalog links each replacement to a known model and includes it in the version', (t) => {
-  const path = mkdtempSync(join(tmpdir(), 'skytreads-fit-'))
+  const path = mkdtempSync(join(tmpdir(), 'beezers-fit-'))
   t.after(() => rmSync(path, { recursive: true, force: true }))
   cpSync('content', path, { recursive: true })
   const save = (model: string) =>

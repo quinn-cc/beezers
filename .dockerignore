@@ -12,8 +12,8 @@ native/node_modules/
 !docs/
 !.vscode/settings.json
 !Dockerfile
-!artifacts/SkyTreads-garage.html
-!artifacts/SkyTreads-graphics.html
+!artifacts/Beezers-garage.html
+!artifacts/Beezers-graphics.html
 !package.json
 !package-lock.json
 !tsconfig.json

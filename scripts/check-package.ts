@@ -12,8 +12,8 @@ import { cueIds } from '../src/shared/samples.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'sky-release-'))
 try {
-  const entries = unzipSync(readFileSync('artifacts/SkyTreads.zip'))
-  assert.ok(entries['SkyTreads/Play-RTX.mjs'])
+  const entries = unzipSync(readFileSync('artifacts/Beezers.zip'))
+  assert.ok(entries['Beezers/Play-RTX.mjs'])
   const stock = JSON.parse(readFileSync('content/commands.json', 'utf8')) as { name: string }[]
   for (const [name, file] of Object.entries(entries)) {
     assert.doesNotMatch(name, /\.(wav|ogg|mp3|flac|aac)$/i, 'No sound files should be distributed')
@@ -23,7 +23,7 @@ try {
     writeFileSync(path, file)
   }
   // Intentionally run with no installed packages and a different working directory.
-  const server = spawn(process.execPath, [join(dir, 'SkyTreads', 'SkyTreads.mjs')], {
+  const server = spawn(process.execPath, [join(dir, 'Beezers', 'Beezers.mjs')], {
     cwd: dir,
     stdio: ['ignore', 'pipe', 'inherit'],
     env: { ...process.env, HOST: '127.0.0.1', PORT: '0', CONTENT_DIR: undefined, NODE_PATH: undefined },
@@ -50,7 +50,7 @@ try {
       }
     }
     const html = await get('/').then((r) => r.text())
-    assert.ok(html.includes('SkyTreads'))
+    assert.ok(html.includes('Beezers'))
     for (const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g))
       assert.equal((await get(match[1])).status, 200)
     const worker = await get('/sky-worker.js')
@@ -61,7 +61,7 @@ try {
     assert.equal(plume.headers.get('content-type'), 'application/octet-stream')
     assert.deepEqual(Buffer.from(await plume.arrayBuffer()), readFileSync('public/art/plume.bin'))
     for (const page of ['garage', 'graphics'])
-      if (entries['SkyTreads/dist/web/' + page + '.html']) {
+      if (entries['Beezers/dist/web/' + page + '.html']) {
         const gallery = await get('/' + page + '.html').then((r) => r.text())
         assert.ok(gallery.includes('<script src="/' + page + '.js"></script>'))
         assert.equal((await get('/' + page + '.js')).status, 200)

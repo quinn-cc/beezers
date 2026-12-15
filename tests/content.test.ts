@@ -10,7 +10,7 @@ import { paletteFor } from '../src/shared/types.js'
 import { catalog, step } from './fixture.js'
 
 test('a standalone content pack adds a new model, palette, team, map and composed flag', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'skytreads-'))
+  const dir = mkdtempSync(join(tmpdir(), 'beezers-'))
   t.after(() => rmSync(dir, { force: true, recursive: true }))
   cpSync('content', dir, { recursive: true })
   const add = (folder: string, data: { id: string } & Record<string, unknown>) =>

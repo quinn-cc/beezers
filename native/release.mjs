@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url'
 
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '..'))
 const root = resolve('artifacts'),
-  dist = resolve(process.env.VULKAN_OUT || 'artifacts/SkyTreads-Vulkan')
-const name = 'SkyTreads-Vulkan'
+  dist = resolve(process.env.VULKAN_OUT || 'artifacts/Beezers-Vulkan')
+const name = 'Beezers-Vulkan'
 const archive = join(root, name + '.tar.gz')
 execFileSync(process.execPath, ['native/check-package.mjs'], { stdio: 'inherit' })
 mkdirSync(root, { recursive: true })
@@ -26,11 +26,11 @@ function checksum(file) {
 try {
   const bundle = join(temp, name)
   mkdirSync(bundle)
-  for (const file of ['SkyTreads', 'LICENSES.txt']) copyFileSync(join(dist, file), join(bundle, file))
+  for (const file of ['Beezers', 'LICENSES.txt']) copyFileSync(join(dist, file), join(bundle, file))
   copyFileSync('native/README.md', join(bundle, 'README.md'))
   writeFileSync(
     join(bundle, 'SHA256SUMS'),
-    ['SkyTreads', 'LICENSES.txt', 'README.md'].map((file) => checksum(join(bundle, file))).join(''),
+    ['Beezers', 'LICENSES.txt', 'README.md'].map((file) => checksum(join(bundle, file))).join(''),
   )
   const compressed = join(temp, basename(archive))
   execFileSync('tar', [

@@ -1,5 +1,5 @@
 {
-  "name": "skytreads-native-tools",
+  "name": "beezers-native-tools",
   "private": true,
   "type": "module",
   "description": "Build-only dependencies for the standalone Linux Vulkan client.",

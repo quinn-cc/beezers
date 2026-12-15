@@ -32,7 +32,7 @@ const parent = snap
   : process.env.XDG_DATA_HOME || join(homedir(), '.local', 'share')
 
 function verify() {
-  const temporary = mkdtempSync(join(parent, 'skytreads-check-'))
+  const temporary = mkdtempSync(join(parent, 'beezers-check-'))
   try {
     const probe = `<!doctype html><body><script>
       const g = document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'})
@@ -83,7 +83,7 @@ async function main() {
   let server
   try {
     if (!(await live())) {
-      const entry = ['SkyTreads.mjs', 'dist/host/server/main.js']
+      const entry = ['Beezers.mjs', 'dist/host/server/main.js']
         .map((p) => join(root, p))
         .find((p) => existsSync(p))
       if (!entry) throw Error('Build the game with npm run build first.')
@@ -102,7 +102,7 @@ async function main() {
       }
       if (!ready) throw Error('The local game did not start.')
     }
-    console.log('SkyTreads · ' + url + ' · Settings → Graphics shows the active adapter.')
+    console.log('Beezers · ' + url + ' · Settings → Graphics shows the active adapter.')
     const app = spawn(
       browser,
       [...args, '--user-data-dir=' + join(parent, 'skytreads-rtx'), '--app=' + url],

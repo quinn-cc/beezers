@@ -119,7 +119,7 @@ async function main() {
           <div class="pop-body">
             <h2>Unable to start</h2>
             <p>
-              SkyTreads needs a connection to the game server and WebGL 2 graphics. Check the server and
+              Beezers needs a connection to the game server and WebGL 2 graphics. Check the server and
               browser graphics settings, then retry.
             </p>
             <button class="primary" onClick={() => location.reload()}>

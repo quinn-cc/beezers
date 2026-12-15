@@ -26,7 +26,7 @@ Quote callsigns containing spaces. The parser accepts up to 500 characters per c
 
 ## Browser and host behavior
 
-SkyTreads has its own implementation of the public command vocabulary. See the [research notes](BZFLAG-RESEARCH.md) for the references. A room is an independent match inside the host. Several operations have browser-specific behavior.
+Beezers has its own implementation of the public command vocabulary. See the [research notes](BZFLAG-RESEARCH.md) for the references. A room is an independent match inside the host. Several operations have browser-specific behavior.
 
 | Area | Behavior |
 | --- | --- |

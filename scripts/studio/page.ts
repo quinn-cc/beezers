@@ -26,9 +26,9 @@ export async function showroom(models: Omit<DisplayModel, 'payload'>[], browser:
     ...model,
     payload: deflateRawSync(readFileSync('artifacts/models/' + model.file), { level: 9 }).toString('base64'),
   }))
-  const file = 'artifacts/SkyTreads-garage.html'
+  const file = 'artifacts/Beezers-garage.html'
   const resources: Record<string, string> = {
-    LOGO_B64: readFileSync('public/skytreads.svg', 'base64'),
+    LOGO_B64: readFileSync('public/beezers.svg', 'base64'),
     CREST_B64: readFileSync('public/crest.svg', 'base64'),
     DISPLAY_B64: readFileSync(
       'node_modules/@fontsource/cinzel/files/cinzel-latin-700-normal.woff2',

@@ -273,7 +273,7 @@ function files(api: LocalAPI) {
     })
     return download(
       s,
-      args.filter((k) => !k.startsWith('-')).join(' ') || 'SkyTreads-' + s.welcome.code,
+      args.filter((k) => !k.startsWith('-')).join(' ') || 'Beezers-' + s.welcome.code,
       '.txt',
       lines.join('\n') + '\n',
     )
@@ -285,7 +285,7 @@ function files(api: LocalAPI) {
     const { map } = s.arena
     // The client layout is already flattened and has no hidden flag pool.
     if (flags.includes('-o')) {
-      const output = ['# SkyTreads · ' + map.name + ' · collision geometry']
+      const output = ['# Beezers · ' + map.name + ' · collision geometry']
       let base = 1
       for (const mesh of geometryFor(map)) {
         output.push('o ' + mesh.kind + '-' + base)

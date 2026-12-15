@@ -6,13 +6,23 @@ import type { Catalog } from '../../src/shared/content.js'
 import { CommandError } from '../../src/shared/commands.js'
 
 export class Profile {
-  readonly directory = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'SkyTreads')
+  private readonly root =
+    process.env.XDG_CONFIG_HOME ||
+    (process.platform === 'win32'
+      ? process.env.APPDATA
+      : process.platform === 'darwin'
+        ? join(homedir(), 'Library', 'Application Support')
+        : undefined) ||
+    join(homedir(), '.config')
+  readonly directory = join(this.root, 'Beezers')
   readonly path = join(this.directory, 'profile.json')
   private stored: Prefs
   readonly prefs: Prefs
   constructor(c: Catalog) {
+    // Read the old profile once on migration. Never rewrite or remove the original.
+    const source = existsSync(this.path) ? this.path : join(this.root, 'SkyTreads', 'profile.json')
     this.stored = readPrefs(c, {
-      getItem: () => (existsSync(this.path) ? readFileSync(this.path, 'utf8') : '{}'),
+      getItem: () => (existsSync(source) ? readFileSync(source, 'utf8') : '{}'),
     })
     this.prefs = structuredClone(this.stored)
   }
@@ -40,7 +50,7 @@ export class Profile {
 export function exportText(name: string, body: string) {
   if (basename(name) !== name || !name.match(/^[a-zA-Z0-9 _-][.a-zA-Z0-9 _-]*\.(txt|obj|json)$/))
     throw new CommandError('Choose a file name.')
-  const dir = join(homedir(), 'SkyTreads', 'Exports')
+  const dir = join(homedir(), 'Beezers', 'Exports')
   const file = join(dir, name)
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 })

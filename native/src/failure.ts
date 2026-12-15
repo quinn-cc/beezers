@@ -13,11 +13,11 @@ export function failure(reason: unknown) {
   const error = reason instanceof Error ? reason : Error(String(reason))
   const message = error.message.slice(0, 1000).replace(/https?:\/\/[^\s"'<>]+/g, '[server]')
   const summary = /Cannot find module|MODULE_NOT_FOUND|ENOENT/.test(message)
-    ? 'A game file is missing. Keep SkyTreads with its extracted libraries, art and shaders.\n\n' + message
+    ? 'A game file is missing. Keep Beezers with its extracted libraries, art and shaders.\n\n' + message
     : message
   let hint = ''
   try {
-    const folder = join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'SkyTreads')
+    const folder = join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'Beezers')
     mkdirSync(folder, { recursive: true, mode: 0o700 })
     const log = join(folder, 'last-error.log')
     const staging = join(folder, randomUUID() + '.tmp')
@@ -36,24 +36,19 @@ export function failure(reason: unknown) {
   } catch {
     /* Read-only profiles can still see the error. */
   }
-  console.error('SkyTreads could not continue. ' + summary + hint)
+  console.error('Beezers could not continue. ' + summary + hint)
   if (
     !process.stderr.isTTY &&
     (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) &&
     !process.argv.some((arg) =>
       ['--info', '--hidden', '--offscreen', '--frames', '--benchmark', '--capture'].includes(arg),
     ) &&
+    !process.env.BEEZERS_NO_DIALOG &&
     !process.env.SKYTREADS_NO_DIALOG
   ) {
     const dialog = spawn(
       'zenity',
-      [
-        '--error',
-        '--no-markup',
-        '--width=440',
-        '--title=SkyTreads',
-        '--text=' + summary.slice(0, 540) + hint,
-      ],
+      ['--error', '--no-markup', '--width=440', '--title=Beezers', '--text=' + summary.slice(0, 540) + hint],
       { detached: true, stdio: 'ignore' },
     )
     dialog.once('error', () => {})

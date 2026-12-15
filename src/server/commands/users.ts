@@ -104,7 +104,7 @@ export function users(api: ServerAPI) {
       const values = {
         flags: history?.join(' → ') || 'No flags picked up',
         idle: c ? printable(c.metrics.idle) : 'Bot',
-        client: c ? 'SkyTreads web · protocol ' + c.version : 'Server bot',
+        client: c ? 'Beezers web · protocol ' + c.version : 'Server bot',
         net: c ? c.metrics.display() : 'Server bot',
       }
       return (

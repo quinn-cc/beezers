@@ -5,9 +5,9 @@ import { zipSync } from 'fflate'
 import { loadCatalog } from '../src/server/catalog.js'
 
 loadCatalog('content')
-const folder = 'artifacts/SkyTreads'
+const folder = 'artifacts/Beezers'
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-const licenses = ['SkyTreads · Third-party software notices']
+const licenses = ['Beezers · Third-party software notices']
 for (const name of Object.keys(manifest.dependencies)) {
   licenses.push(
     '\n' + name + ' ' + manifest.dependencies[name] + '\n',
@@ -57,16 +57,16 @@ const encode = (v: string) => new TextEncoder().encode(v)
 const files = {
   ...source('dist/web'),
   ...source('content', /\.json$/),
-  'SkyTreads.mjs': host.outputFiles[0].contents,
+  'Beezers.mjs': host.outputFiles[0].contents,
   'Play-RTX.mjs': readFileSync('Play-RTX.mjs'),
   'START HERE.txt': encode(
     [
-      'SkyTreads  ' + manifest.version,
+      'Beezers  ' + manifest.version,
       '',
       'Requires Node.js 22.13 or newer and a browser with WebGL 2.',
       'Extract the entire folder. In a terminal in this folder run',
       '',
-      '    node SkyTreads.mjs',
+      '    node Beezers.mjs',
       '',
       'Visit http://127.0.0.1:4173/ and choose Quick Play.',
       'On Linux with NVIDIA PRIME, node Play-RTX.mjs opens a separate Chromium profile.',
@@ -74,7 +74,7 @@ const files = {
       'The launcher starts a local game for that window if port 4173 is free.',
       'For a LAN match, stop the server with Ctrl+C and run',
       '',
-      '    node SkyTreads.mjs --lan',
+      '    node Beezers.mjs --lan',
       '',
       'Open the printed Network address on each device.',
       'For an unlisted match, choose Multiplayer, Create, add two or more teams, then Create private room.',
@@ -93,7 +93,7 @@ const files = {
       'Only local WAV recordings play. No audio files are included.',
       'On loopback the game looks for a local BZFlag installation.',
       'On LAN or another machine use Settings, Audio, Import folder on each browser.',
-      'Use SKYTREADS_SOUND_DIR=off to disable lookup or give an absolute data folder.',
+      'Use BEEZERS_SOUND_DIR=off to disable lookup or give an absolute data folder.',
       'Loose white flags reveal their effect on pickup. G refills a practice flag.',
       'The Flag Guide offers a test drive for every power.',
       ...(statSync('dist/web/garage.html', { throwIfNoEntry: false })
@@ -149,20 +149,20 @@ for (const path of [
 ]) {
   if (statSync(path, { throwIfNoEntry: false })) Object.assign(code, source(path))
 }
-archive('SkyTreads-source', code)
+archive('Beezers-source', code)
 if (statSync('artifacts/models', { throwIfNoEntry: false })) {
   const models = source('artifacts/models', /\.(glb|png)$/)
-  const garage = 'artifacts/SkyTreads-garage.html'
+  const garage = 'artifacts/Beezers-garage.html'
   if (statSync(garage, { throwIfNoEntry: false })) models[garage] = readFileSync(garage)
   archive(
-    'SkyTreads-models',
+    'Beezers-models',
     Object.fromEntries(Object.entries(models).map(([name, data]) => [basename(name), data])),
   )
 }
 if (statSync(skyArt, { throwIfNoEntry: false })) {
   const inputs = source(skyArt, /[\\/](?:wind|ice|red|petal)-(?:north|east|south|west|ridge)\.png$/)
   if (Object.keys(inputs).length === 20) {
-    archive('SkyTreads-sky-art', {
+    archive('Beezers-sky-art', {
       ...inputs,
       ...Object.fromEntries(
         ['highlands', 'summit', 'canyon', 'spring'].flatMap((stem) => {

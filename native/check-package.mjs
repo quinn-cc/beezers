@@ -22,34 +22,34 @@ import assert from 'node:assert/strict'
 const install = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '..',
-  process.env.VULKAN_OUT ?? 'artifacts/SkyTreads-Vulkan',
+  process.env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan',
 )
-const tmp = mkdtempSync(join(process.env.SKY_TEST_HOME || tmpdir(), 'SkyTreads standalone '))
+const tmp = mkdtempSync(join(process.env.SKY_TEST_HOME || tmpdir(), 'Beezers standalone '))
 const folder = join(tmp, 'Game copy')
-const exe = join(folder, 'SkyTreads')
+const exe = join(folder, 'Beezers')
 const env = {
   ...process.env,
   HOME: tmp,
   XDG_CACHE_HOME: join(tmp, 'cache'),
   XDG_CONFIG_HOME: join(tmp, 'prefs'),
   XDG_STATE_HOME: join(tmp, 'logs'),
-  SKYTREADS_NO_DIALOG: '1',
+  BEEZERS_NO_DIALOG: '1',
 }
 const run = (args, code = 0) => {
-  const result = spawnSync('./SkyTreads', args, { cwd: folder, env, encoding: 'utf8', timeout: 20000 })
+  const result = spawnSync('./Beezers', args, { cwd: folder, env, encoding: 'utf8', timeout: 20000 })
   assert.equal(result.status, code, String(result.error || result.stderr))
   return result
 }
 try {
   mkdirSync(folder)
-  const profile = join(env.XDG_CONFIG_HOME, 'SkyTreads', 'profile.json')
+  const profile = join(env.XDG_CONFIG_HOME, 'Beezers', 'profile.json')
   mkdirSync(dirname(profile), { recursive: true })
   writeFileSync(profile, '{"name":"Saved player"}')
-  copyFileSync(join(install, 'SkyTreads'), exe)
-  assert.deepEqual(readdirSync(folder), ['SkyTreads'])
+  copyFileSync(join(install, 'Beezers'), exe)
+  assert.deepEqual(readdirSync(folder), ['Beezers'])
   assert.ok(statSync(exe).mode & 0o111)
   assert.match(run(['--help']).stdout, /Quick Play/)
-  const base = join(env.XDG_CACHE_HOME, 'SkyTreads')
+  const base = join(env.XDG_CACHE_HOME, 'Beezers')
   const home = join(base, readdirSync(base)[0])
   const shader = join(home, 'shaders', readdirSync(join(home, 'shaders'))[0])
   const ui = join(home, 'view.js')
@@ -62,7 +62,7 @@ try {
   const current = openSync(folder, 'r')
   try {
     const next = join(folder, 'next')
-    copyFileSync(join(install, 'SkyTreads'), next)
+    copyFileSync(join(install, 'Beezers'), next)
     renameSync(next, exe)
     assert.equal(statSync(folder).ino, fstatSync(current).ino)
     assert.match(run(['--help']).stdout, /Quick Play/)
@@ -74,7 +74,7 @@ try {
   assert.equal(JSON.parse(readFileSync(profile, 'utf8')).name, 'Saved player')
   assert.ok(!readdirSync(home, { recursive: true }).some((n) => /\.wav$/i.test(n)))
   run(['--hidden'], 1)
-  const log = join(env.XDG_STATE_HOME, 'SkyTreads', 'last-error.log')
+  const log = join(env.XDG_STATE_HOME, 'Beezers', 'last-error.log')
   assert.equal(statSync(log).mode & 0o777, 0o600)
   assert.match(readFileSync(log, 'utf8'), /Headless rendering requires/)
   console.log(

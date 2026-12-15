@@ -28,7 +28,7 @@ export function pack(tmp) {
     add(name, join('native', name), /(?:\.js|\.node|\/package\.json|\/LICENSE)$/)
   }
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-  const licenses = ['SkyTreads · software notices\n']
+  const licenses = ['Beezers · software notices\n']
   const nodeLicense = [
     process.env.NODE_LICENSE,
     resolve(dirname(process.execPath), '../LICENSE'),

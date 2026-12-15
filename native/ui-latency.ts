@@ -11,10 +11,10 @@ import { createInterface } from 'node:readline'
 import { createHost } from '../src/server/host.js'
 
 const sdk = resolve('artifacts/.native/sdk/usr')
-const binary = resolve(process.env.BIN ?? 'artifacts/SkyTreads-Vulkan/SkyTreads')
+const binary = resolve(process.env.BIN ?? 'artifacts/Beezers-Vulkan/Beezers')
 const host = await createHost({ root: resolve('dist/web') })
 const url = 'http://127.0.0.1:' + (await host.listen(0))
-const temp = await mkdtemp(join(tmpdir(), 'skytreads-timing-'))
+const temp = await mkdtemp(join(tmpdir(), 'beezers-timing-'))
 const base = {
   ...process.env,
   HOME: temp,

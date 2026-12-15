@@ -1,4 +1,4 @@
-// Optional offline fluid bake for the SkyTreads renderer. C++17, no external
+// Optional offline fluid bake for the Beezers renderer. C++17, no external
 // libraries. Coordinates are dimensionless art space. The shader applies the
 // event's expansion, orientation, drift and time curve during playback.
 #include <algorithm>

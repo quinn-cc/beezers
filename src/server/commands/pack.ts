@@ -73,8 +73,10 @@ export class CommandPack {
     const source = join(directory, 'commands.json')
     const file = existsSync(source) ? source : join(process.cwd(), 'content', 'commands.json')
     this.definitions = commandsSchema.parse(options.definitions ?? JSON.parse(readFileSync(file, 'utf8')))
-    this.ownerPassword = options.ownerPassword ?? process.env.SKYTREADS_OWNER_KEY
-    this.ownerName = options.ownerName ?? process.env.SKYTREADS_OWNER_NAME ?? 'Local host'
+    this.ownerPassword =
+      options.ownerPassword ?? process.env.BEEZERS_OWNER_KEY ?? process.env.SKYTREADS_OWNER_KEY
+    this.ownerName =
+      options.ownerName ?? process.env.BEEZERS_OWNER_NAME ?? process.env.SKYTREADS_OWNER_NAME ?? 'Local host'
     for (const plugin of options.extensions ?? []) {
       const key = plugin.name.toLowerCase()
       if (!key.trim() || this.extensions.has(key)) throw Error('Invalid or duplicate extension name.')

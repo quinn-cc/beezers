@@ -5,14 +5,14 @@ The host reads an entire pack at startup. Five directories contain one JSON obje
 For a separate test pack, copy the whole `content` directory and point the server at the copy. From the source root on a POSIX shell run
 
 ```sh
-cp -R content "$HOME/skytreads-pack"
-export CONTENT_DIR="$HOME/skytreads-pack"
+cp -R content "$HOME/beezers-pack"
+export CONTENT_DIR="$HOME/beezers-pack"
 npm run validate
 npm run build
 npm start
 ```
 
-Save the examples below in the indicated files within that copy. Run `npm run validate` again, restart the host and refresh the page. Custom packs require no client rebuild when they use the existing schema. The portable game accepts the same `CONTENT_DIR` variable. Keep custom files outside the generated `artifacts/SkyTreads` directory because packaging replaces that directory.
+Save the examples below in the indicated files within that copy. Run `npm run validate` again, restart the host and refresh the page. Custom packs require no client rebuild when they use the existing schema. The portable game accepts the same `CONTENT_DIR` variable. Keep custom files outside the generated `artifacts/Beezers` directory because packaging replaces that directory.
 
 ## Conventions
 

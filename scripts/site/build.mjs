@@ -20,7 +20,7 @@ const { loadCatalog } = await load('server/catalog.js')
 const { CommandPack } = await load('server/commands/pack.js')
 const { PROTOCOL: version } = await load('shared/types.js')
 const { catalog, limits } = loadCatalog(content)
-const pack = new CommandPack(content, { ownerName: 'SkyTreads', ownerPassword: '' })
+const pack = new CommandPack(content, { ownerName: 'Beezers', ownerPassword: '' })
 const { pages } = pack.policy()
 const policy = {
   pages,
@@ -73,7 +73,7 @@ const link = await build({
 const channel = link.outputFiles[0].contents
 const adapter = 'link-' + sha(channel) + '.js'
 write(join(client, adapter), channel)
-for (const file of ['crest.svg', 'skytreads.svg', 'sky-worker.js'])
+for (const file of ['crest.svg', 'beezers.svg', 'sky-worker.js'])
   cpSync(join(web, file), join(client, file))
 cpSync(join(web, 'art'), join(client, 'art'), {
   recursive: true,
@@ -121,13 +121,13 @@ for (const file of readdirSync(join(web, 'assets'))) {
   home = home.replace(file, name)
 }
 home = home
-  .replace('Play SkyTreads online with friends or bots.', 'Play SkyTreads with bots in your browser.')
+  .replace('Play Beezers online with friends or bots.', 'Play Beezers with bots in your browser.')
   .replace('</head>', '<link rel="license" href="/licenses"></head>')
 write(join(client, 'index.html'), home)
 for (const file of ['library.css', 'library.js']) cpSync(join(here, file), join(client, file))
 const manifest = JSON.parse(read(join(here, 'wav-manifest.json')))
 let license =
-  'SkyTreads\n\nThe optional sound library accepts only owner-uploaded WAVs matching BZFlag v2.4.32.\nBZFlag copyright 1993–2026 Tim Riker and contributors. These files are available unmodified in their source form under the Mozilla Public License 2.0.\nhttps://github.com/BZFlag-Dev/bzflag/tree/v2.4.32/data\nhttps://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/COPYING\nhttps://www.mozilla.org/MPL/2.0/\n'
+  'Beezers\n\nThe optional sound library accepts only owner-uploaded WAVs matching BZFlag v2.4.32.\nBZFlag copyright 1993–2026 Tim Riker and contributors. These files are available unmodified in their source form under the Mozilla Public License 2.0.\nhttps://github.com/BZFlag-Dev/bzflag/tree/v2.4.32/data\nhttps://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/COPYING\nhttps://www.mozilla.org/MPL/2.0/\n'
 for (const name of [
   'three',
   'fflate',

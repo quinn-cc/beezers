@@ -1,6 +1,6 @@
-# SkyTreads art direction
+# Beezers art direction
 
-The five arenas share a stone fort architecture and four high-contrast liveries. A cooler shadow against warm stone makes an opening, the top of a ramp and the edge of a roof easier to read while driving. A small number of brass details link the tank trim, direction markings and menu lettering. Cinzel is the display face. Barlow and Barlow Condensed handle controls, instruments and vehicle numbers. The [crest](../public/crest.svg) and [wordmark](../public/skytreads.svg) are local SVGs.
+The five arenas share a stone fort architecture and four high-contrast liveries. A cooler shadow against warm stone makes an opening, the top of a ramp and the edge of a roof easier to read while driving. A small number of brass details link the tank trim, direction markings and menu lettering. Cinzel is the display face. Barlow and Barlow Condensed handle controls, instruments and vehicle numbers. The [crest](../public/crest.svg) and [wordmark](../public/beezers.svg) are local SVGs.
 
 ## Models and scene
 
@@ -23,7 +23,7 @@ Each arena uses five new landscape paintings. The [prompts and references](sky-p
 
 The [texture builder](../scripts/skies.ts) levels the horizon of each 1,983 × 793 input and chooses a path of low color and edge disagreement through each overlap. Fine detail changes over a short distance. Broad differences in sky brightness blend more gradually. The last and first pictures meet the same way. The texture wraps through the center of the first painting. The [sky renderer](GRAPHICS.md#continuous-skies) uses the same directions for windows, the environment probe and the view from the cockpit.
 
-The shipped WebPs are ready to use. To rebuild them, extract the `artifacts` folder from `SkyTreads-sky-art.zip` into the source root, beside `scripts`. Run `npm ci` and `npm run skies` with FFmpeg and libwebp available. The builder reads `artifacts/art/sky/<prefix>-<view>.png` for each of `north`, `east`, `south`, `west` and `ridge`. Use `npm run skies -- coast` to pack one sky. `SKY_INPUT` and `SKY_OUTPUT` select different directories. Run `GPU=1 npm run test:skies` with Playwright Chromium to check wrap behavior on a hardware renderer.
+The shipped WebPs are ready to use. To rebuild them, extract the `artifacts` folder from `Beezers-sky-art.zip` into the source root, beside `scripts`. Run `npm ci` and `npm run skies` with FFmpeg and libwebp available. The builder reads `artifacts/art/sky/<prefix>-<view>.png` for each of `north`, `east`, `south`, `west` and `ridge`. Use `npm run skies -- coast` to pack one sky. `SKY_INPUT` and `SKY_OUTPUT` select different directories. Run `GPU=1 npm run test:skies` with Playwright Chromium to check wrap behavior on a hardware renderer.
 
 ## Earlier paintings and surface texture prompts
 

@@ -133,7 +133,7 @@ export function Home(props: MenuProps) {
       <TopTools {...props} />
       <nav class="menu" aria-label="Main menu">
         <h1>
-          <img src="/skytreads.svg" alt="SkyTreads" draggable={false} />
+          <img src="/beezers.svg" alt="Beezers" draggable={false} />
         </h1>
         <div class="buttons">
           <button

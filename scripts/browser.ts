@@ -122,7 +122,7 @@ async function audio(p: Page) {
   await press(p, 'Audio')
   await choose.selectOption('jump')
   await p.getByText('local-jump.wav', { exact: true }).waitFor()
-  const folder = await mkdtemp(join(tmpdir(), 'skytreads-clips-'))
+  const folder = await mkdtemp(join(tmpdir(), 'beezers-clips-'))
   try {
     for (const f of ['fire.wav', 'explosion.wav', 'unused.wav']) await writeFile(join(folder, f), wav)
     await writeFile(join(folder, 'jump.wav'), 'invalid')
@@ -693,7 +693,7 @@ async function guideExpansion() {
 // Launch an isolated host with no shipped IDs. Its one test-only flag draws
 // a hollow, warm-colored mark ray, independent of the usual transfer effect.
 async function replacementPack() {
-  const path = await mkdtemp(join(tmpdir(), 'skytreads-pack-'))
+  const path = await mkdtemp(join(tmpdir(), 'beezers-pack-'))
   const save = (name: string, value: unknown) => writeFile(join(path, name + '.json'), JSON.stringify(value))
   try {
     const { catalog: c, limits } = loadCatalog()

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 
 // The generated, compressed field ships in public/art. Only rebaking it
 // needs a C++17 compiler. Parallel relaxation is optional.
-const temp = mkdtempSync(join(tmpdir(), 'skytreads-heat-'))
+const temp = mkdtempSync(join(tmpdir(), 'beezers-heat-'))
 try {
   const binary = join(temp, process.platform === 'win32' ? 'flow.exe' : 'flow')
   const output = join(temp, 'plume.rg')

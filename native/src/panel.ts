@@ -15,7 +15,7 @@ import type { Endpoint } from './network.js'
 
 const entry = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="game-server"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SkyTreads</title><link rel="stylesheet" href="/view.css"></head>
+<title>Beezers</title><link rel="stylesheet" href="/view.css"></head>
 <body><div id="ui"></div><script src="/view.js"></script></body></html>`
 const policy =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
@@ -28,7 +28,7 @@ async function localPage(endpoint: Endpoint) {
     [token, ['text/html', Buffer.from(entry)] as const],
     ['/view.js', ['text/javascript', await readFile(resolve(home, 'view.js'))] as const],
     ['/view.css', ['text/css', await readFile(resolve(home, 'view.css'))] as const],
-    ['/skytreads.svg', ['image/svg+xml', await readFile(resolve(assets, 'skytreads.svg'))] as const],
+    ['/beezers.svg', ['image/svg+xml', await readFile(resolve(assets, 'beezers.svg'))] as const],
   ])
   let host = ''
   const server = createServer(async (req, res) => {
@@ -128,7 +128,7 @@ export class PanelHost {
     const { server, url } = await localPage(endpoint)
     this.http = server
     // Hand both processes one private surface with no filesystem name.
-    const file = resolve(tmpdir(), 'skytreads-' + randomUUID())
+    const file = resolve(tmpdir(), 'beezers-' + randomUUID())
     this.fd = openSync(file, 'wx+', 0o600)
     unlinkSync(file)
     ftruncateSync(this.fd, 8192 * 8192 * 4)

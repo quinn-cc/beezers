@@ -86,4 +86,3 @@ for i in range(int(os.environ.get("SAMPLES", "20"))):
     sleep(.149 + (i * 29 % 75) * .001)
 report(mode, timings)
 x11.XCloseDisplay(conn)
-

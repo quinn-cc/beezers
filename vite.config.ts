@@ -10,7 +10,7 @@ export default defineConfig({
         // Keep the separate GLBs out of the game download. The standalone
         // gallery gets its own page, with an external script under the host CSP.
         for (const page of ['garage', 'graphics']) {
-          const path = 'artifacts/SkyTreads-' + page + '.html'
+          const path = 'artifacts/Beezers-' + page + '.html'
           if (!existsSync(path)) continue
           const single = readFileSync(path, 'utf8')
           const js = single.match(/<script>([\s\S]+?)<\/script>/)?.[1]

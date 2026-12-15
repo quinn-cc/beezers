@@ -12,7 +12,7 @@ import { connect, type Room, type Endpoint } from './network.js'
 import type { Profile } from './preferences.js'
 import type { FromView } from './ipc.js'
 
-export const snapshotFile = () => join(homedir(), 'SkyTreads-' + Date.now() + '.png')
+export const snapshotFile = () => join(homedir(), 'Beezers-' + Date.now() + '.png')
 
 export class Desktop {
   readonly panel = new PanelHost()

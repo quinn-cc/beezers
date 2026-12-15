@@ -6,7 +6,7 @@ const library = {
   start: performance.now(),
   options: {},
   extensions: new Map(),
-  ownerName: 'SkyTreads',
+  ownerName: 'Beezers',
   definitions: commands,
   policy: () => structuredClone(policy),
 }

@@ -16,7 +16,7 @@ import { flight } from '../src/shared/shots.js'
 const env = process.env
 const sdk = resolve('artifacts/.native/sdk/usr')
 const root = resolve('dist/web')
-const path = resolve(env.VULKAN_OUT ?? 'artifacts/SkyTreads-Vulkan', 'SkyTreads')
+const path = resolve(env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan', 'Beezers')
 const out = resolve('artifacts/checks/vulkan')
 await mkdir(out, { recursive: true })
 const temp = await mkdtemp(join(out, '.home-'))
@@ -100,7 +100,7 @@ try {
     input('F5')
     let img = ''
     await until(
-      async () => !!(img = (await readdir(temp)).find((n) => /^SkyTreads-.*\.png$/.test(n)) ?? ''),
+      async () => !!(img = (await readdir(temp)).find((n) => /^Beezers-.*\.png$/.test(n)) ?? ''),
       'screenshot',
     )
     await delay(115)
@@ -139,7 +139,7 @@ try {
     console.log('Wheel', before, moved, returned)
     assert.ok(moved > 440 && returned < moved * 0.8, 'Wheel must scroll and restore ' + before)
   }
-  const profile = join(temp, 'SkyTreads/profile.json')
+  const profile = join(temp, 'Beezers/profile.json')
   if (!browser) {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
@@ -241,7 +241,7 @@ try {
     await issue('debug 4')
     await until(() => JSON.parse(readFileSync(profile, 'utf8')).showFrameTime, 'debug command')
     await issue('saveworld layout')
-    const saved = join(temp, 'SkyTreads/Exports/layout.json')
+    const saved = join(temp, 'Beezers/Exports/layout.json')
     await until(() => existsSync(saved), 'export command')
     assert.equal(JSON.parse(readFileSync(saved, 'utf8')).id, g.map.id)
     await issue('help')

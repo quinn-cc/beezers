@@ -21,7 +21,7 @@ Save the examples below in the indicated files within that copy. Run `npm run va
 - Colors use `#RRGGBB`. Time values use seconds. Distances are in world units. Model coordinates use `[x, y, z]`. Maps use `[x, z]` with height on the positive Y axis. At zero heading the front faces negative Z. Author rotations in degrees. A positive map yaw turns a forward vector toward positive X.
 - The [editor associations](../.vscode/settings.json) refer to the [JSON schemas](schemas/). The runtime [schema definitions](../src/shared/content.ts) and [catalog checks](../src/server/catalog.ts) also check combinations and references that an editor cannot catch. Unknown fields fail validation. To update the schema files after an engine change run `npm run schemas`.
 
-The following example adds a team, palette, model and map in your copy. It tunes one existing flag without changing the flag roster. Use **Multiplayer → Create** and choose **Sundial**. Deselect one team to make room for **Dusk Owls**. Select the Owls in the team list and under **Join as**. The map has two bases. Choose **Glider** in the garage. Its opening lane contains the modified **High Speed** flag.
+The following example adds a team, palette, model and map in your copy. It tunes one existing flag without changing the flag roster. Use **Multiplayer → Private server** and choose **Sundial**. Use **Create team** to add **Dusk Owls** and another team, then select the Owls under **Join as**. The map has two bases. Choose **Glider** in the garage. Its opening lane contains the modified **High Speed** flag.
 
 ## 1. Palette
 

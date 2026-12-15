@@ -46,7 +46,7 @@ Use Node.js 22.13 or newer and a current browser with WebGL 2 enabled. Hardware 
 node Beezers.mjs
 ```
 
-Open [the local game](http://127.0.0.1:4173/) and choose **Quick Play**. Quick Play creates an isolated match with bots. You have owner access to all commands for that match. Choose Multiplayer to host or join a public match or share a private room code. Switch mode or map with the control below the main buttons. **Garage** changes appearance without conferring a handling advantage. **Flag Guide** lets you test any power in an isolated practice room.
+Open [the local game](http://127.0.0.1:4173/) and choose **Quick Play**. Quick Play creates an isolated match with bots. You have owner access to all commands for that match. Choose **Multiplayer** to join a listed server or create a private match and share its code. Switch mode or map with the control below the main buttons. **Garage** changes appearance without conferring a handling advantage. **Flag Guide** lets you test any power in an isolated practice room.
 
 **From source** · Install the locked dependencies, then start the development host.
 

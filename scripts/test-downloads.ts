@@ -82,6 +82,35 @@ try {
     await page.screenshot({ path: 'artifacts/checks/download-' + width + '.png', fullPage: true })
     await page.close()
   }
+  // Simulate OS hints from different browsers using the same manifest.
+  // iPadOS often identifies itself as a touch-enabled Mac.
+  for (const [platform, mobile, touch, kind] of [
+    ['Windows', false, 0, 'windows'],
+    ['macOS', false, 0, 'mac'],
+    ['Linux', false, 0, 'linux'],
+    ['MacIntel', false, 5, null],
+    ['Android', true, 5, null],
+    ['Linux aarch64', false, 0, null],
+  ] as const) {
+    const p = await browser.newPage()
+    await p.addInitScript(
+      ({ platform, mobile, touch }) => {
+        Object.defineProperty(navigator, 'userAgentData', { value: { platform, mobile } })
+        Object.defineProperty(navigator, 'maxTouchPoints', { value: touch })
+      },
+      { platform, mobile, touch },
+    )
+    await p.goto(url)
+    const primary = p.locator('#suggestion a')
+    const file = meta.files.find((f: { kind: string }) => f.kind === kind)
+    assert.equal(await primary.getAttribute('download'), file?.name ?? null, platform)
+    if (!file)
+      assert.equal(
+        await primary.evaluate((el) => (el as HTMLAnchorElement).href),
+        new URL(meta.play, url).href,
+      )
+    await p.close()
+  }
   for (const f of meta.files) {
     const path = url + f.name
     const head = await fetch(path, { method: 'HEAD' })

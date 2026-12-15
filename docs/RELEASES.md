@@ -55,4 +55,11 @@ For a local build, omit `BEEZERS_RELEASES_DIR` to check `artifacts/releases`. Ad
 * **On a separate web server**, extract the static tarball to a fresh directory. Check the hashes first, then switch the site to the new directory in one step. The site works under a path prefix.
 * **On GitHub Pages**, configure Pages to use GitHub Actions and opt in with `BEEZERS_PAGES_ENABLED=true` only when the downloads should be visible to that site's audience. Repository visibility and Pages visibility may differ. A version tag matching `v` followed by the package version triggers release publication and optional Pages deployment. Manual test runs skip Pages. Keep repository credentials on the build service.
 
+To check a local Linux build while an older release is still public, write both packages into a separate folder. This keeps the current download manifest and its checksums valid.
+
+```sh
+BEEZERS_RELEASES_DIR=artifacts/linux-check npm run native:installer
+BEEZERS_RELEASES_DIR=artifacts/linux-check npm run test:installer
+```
+
 To create local packages on Linux, run `npm run native:installer` after the [native build](../native/README.md), then `npm run package` and `npm run downloads`. Check with `npm run test:installer` and `npm run test:downloads` after installing Playwright Chromium. To assemble a standalone release from all five prebuilt packages, use `npm run downloads -- --all --site`. This checks that every required package is present and generates hashes for both destinations.

@@ -26,7 +26,7 @@ On startup Beezers looks for a compatible local host at `http://127.0.0.1:4173`.
 
 Quick Play gives you an isolated game with bots and full room permissions. Use `/set _randomSpawn 0` to use team bases. `/set _respawnTime 2` sets both the camera flight and restart delay in seconds.
 
-Open **Multiplayer → LAN & hosts** to search the local network or enter an invite. **Share on LAN** opens a listener for the selected private interface until you stop sharing or close the embedded server. Friends can use a browser or Vulkan. **Create** starts a lobby by default. Invite friends using the code, choose **Ready up** as a driver, then have the host press **Start match**. Public listing is optional.
+Open **Multiplayer → LAN & hosts** to search the local network or enter an invite. **Share on LAN** opens a listener for the selected private interface until you stop sharing or close the embedded server. Friends can use a browser or Vulkan. **Private server** starts a code-only lobby by default. Invite friends using the code, choose **Ready up** as a driver, then have the host press **Start match**. Public listings are set up by [server operators](../docs/MODS.md).
 
 Choose **Sign in → Create account** to reserve your pilot name. The local game uses test mail under `~/.local/share/Beezers/local-mail`. Real email verification and account sharing require the same HTTPS game server. Open its `/community/` in a browser to manage play groups, admin groups or forums.
 

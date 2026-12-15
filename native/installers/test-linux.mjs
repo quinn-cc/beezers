@@ -19,7 +19,7 @@ import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import { createHost } from '../../dist/host/server/host.js'
 const folder = mkdtempSync(join(tmpdir(), 'Beezers install test '))
-const source = resolve('artifacts/releases')
+const source = resolve(process.env.BEEZERS_RELEASES_DIR || 'artifacts/releases')
 const run = join(source, 'Beezers-Linux-x64.run')
 const deb = join(source, 'Beezers-Linux-x64.deb')
 const data = join(folder, 'Desktop data')

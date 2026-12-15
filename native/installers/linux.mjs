@@ -14,7 +14,7 @@ import {
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '../..'))
-const release = resolve('artifacts/releases')
+const release = resolve(process.env.BEEZERS_RELEASES_DIR || 'artifacts/releases')
 const build = resolve(process.env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan')
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 const pkg = 'native/installers'

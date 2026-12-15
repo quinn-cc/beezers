@@ -33,7 +33,10 @@ From a source checkout, run `npm ci` and `npm run build` first. Then use `npm st
 | `BEEZERS_RELEASES_DIR` | `artifacts/releases` | Folder of [installer assets and checksums](RELEASES.md). |
 | `BEEZERS_ACCOUNTS` | Automatic | Set `off` for guest play only. See [account and mail configuration](ACCOUNTS.md). |
 | `BEEZERS_OWNER_KEY` | Unset | Optional host operator credential for `/password`. Keep it private. |
-| `BEEZERS_OWNER_NAME` | Local host | Display name for the operator reported by `/owner` when applicable. |
+| `BEEZERS_OWNER_NAME` | Local host | Display name for `/owner`. Pair with the owner email to reserve an initial account. |
+| `BEEZERS_OWNER_EMAIL` | Unset | Reserved mailbox. [Owner verification and admin grants](ACCOUNTS.md#site-access) require a verified account. |
+| `BEEZERS_SES_URL`, `BEEZERS_SES_PRIVATE_KEY` | Unset | Optional signed [transactional relay](../deploy/mail-relay/README.md) instead of SMTP. |
+| `BEEZERS_SUPPORT_MODE`, `BEEZERS_STRIPE_KEY` | Off | [Optional website tips](ACCOUNTS.md#optional-support-payments). Keep keys in the private host environment. |
 | [server.json](../content/server.json) | Bundled rules | Public game defaults, physics, room and connection limits. |
 
 An example for a POSIX shell uses a second port and a separate pack.

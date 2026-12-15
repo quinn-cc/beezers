@@ -212,7 +212,20 @@ function alignToGround(p: Motion, map: Layout, hull: Outline) {
   if (plane) {
     const { block: b, depth: z } = plane
     const reach = Math.max(0.001, plane.span * 0.883333)
-    const gradient = ((1 - plane.level) * (blockTop(b, z - reach) - blockTop(b, z + reach))) / (2 * reach)
+    // A tread on a level road beside the ramp carries the chassis until
+    // it leaves the road. Keep the sight level across this corner too.
+    const level =
+      p.y >= b.floor + b.height - 0.001 &&
+      map.blocks.some(
+        (deck) =>
+          deck.kind !== 'ramp' &&
+          Math.abs(deck.floor + deck.height - p.y) < 0.001 &&
+          (hullContact(p, deck, hull)?.depth ?? 0) > 0.000001 &&
+          !joinsCrest(b, deck),
+      )
+    const gradient = level
+      ? 0
+      : ((1 - plane.level) * (blockTop(b, z - reach) - blockTop(b, z + reach))) / (2 * reach)
     const angle = plane.yaw - p.yaw
     pitch = Math.atan(gradient * Math.cos(angle))
     bank = Math.atan(gradient * Math.sin(angle) * Math.cos(pitch))

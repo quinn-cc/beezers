@@ -21,6 +21,17 @@ Open `/community/` on the game website. The native game menu only includes the a
 
 The design uses the distinction between shared membership and host permissions described in [BZFlag’s group file guide](https://wiki.bzflag.org/Setting_up_a_group_file) and [permission reference](https://wiki.bzflag.org/Server_Permissions). All accounts and permissions here are issued by Beezers.
 
+## Share one admin roster between two hosts
+
+For example, Cedar hosts weekend matches. River runs a second lobby on that service. They want Raven to help moderate both. All three pilots first reserve their names.
+
+1. Cedar opens **Groups → New group**, chooses **Admins** and names the group **Race stewards**. Cedar invites Raven as a member and shares the group with River as a host.
+2. Raven accepts the membership invitation in the website. River accepts the separate sharing invitation. Cedar’s matches now grant Raven admin commands. River’s matches still use River’s existing settings.
+3. River checks the roster and chooses **Enable group**. If River also chooses **Restrict access**, guests can no longer join that lobby. Raven can now enter it using either client.
+4. If Cedar removes Raven later, both hosts’ matches recalculate access. Raven loses the group’s admin permissions. A restricted room also removes Raven if no other grant allows entry.
+
+The in-game command policy can separately assign permissions through host configuration. Its group commands refer to those policy roles. They do not display website rosters, forum posts or invitation details.
+
 ## Local test mail
 
 A default loopback host writes verification messages to `local-mail` inside the Beezers data directory. Open the newest `.eml` as text to read the test code. No message leaves your computer. These names live in `local.sqlite`, separate from the production directory. Anyone with read access to the test mailbox can read every local verification or reset code. Use test addresses only.

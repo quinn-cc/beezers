@@ -37,6 +37,18 @@ python3 -m http.server 8081 --bind 127.0.0.1 --directory artifacts/candidate/sit
 
 Visit [the preview](http://127.0.0.1:8081/). The default play link opens [browser practice](https://skytreads.sarevok222.chatgpt.site/). To use a live multiplayer game instead, set the GitHub Actions repository variable `BEEZERS_PLAY_URL` to its public HTTPS address before building.
 
+## Test the actual downloads together
+
+On Linux x86-64, a machine with Vulkan, `dpkg-deb`, the desktop libraries above and Playwright Chromium can exercise the entire package path. Run this check only on trusted builds. It executes the binaries in the supplied directory as your current user. The test uses its own profile, loopback port and private outbox. It starts the zipped server, downloads the Debian package through that website, checks both hashes, verifies an account and creates a group. It then launches the extracted Vulkan client offscreen and joins it from the website to check public and direct chat.
+
+```sh
+npm ci
+npx playwright install chromium
+BEEZERS_RELEASES_DIR=artifacts/candidate/site/downloads npm run test:release
+```
+
+For a local build, omit `BEEZERS_RELEASES_DIR` to check `artifacts/releases`. Add `GPU=1 DEVICE=NVIDIA QUALITY=ultra VALIDATE=1` for the NVIDIA test path with Vulkan validation layers installed. Screenshots are written to `artifacts/checks/release`. The sample credentials and test mailbox are discarded on exit.
+
 ## Serve a release
 
 * **On the game host**, place the individual release files, `manifest.json` and `SHA256SUMS` in `artifacts/releases` or point `BEEZERS_RELEASES_DIR` to their folder. Use the release manifest for the integrated page. Its default play link goes to that host. The static site's manifest has a different link because its parent redirects to the download page. The [Compose setup](../deploy/README.md) supports a read-only mount. Only published files belong in that directory.
@@ -44,4 +56,3 @@ Visit [the preview](http://127.0.0.1:8081/). The default play link opens [browse
 * **On GitHub Pages**, configure Pages to use GitHub Actions and opt in with `BEEZERS_PAGES_ENABLED=true` only when the downloads should be visible to that site's audience. Repository visibility and Pages visibility may differ. A version tag matching `v` followed by the package version triggers release publication and optional Pages deployment. Manual test runs skip Pages. Keep repository credentials on the build service.
 
 To create local packages on Linux, run `npm run native:installer` after the [native build](../native/README.md), then `npm run package` and `npm run downloads`. Check with `npm run test:installer` and `npm run test:downloads` after installing Playwright Chromium. To assemble a standalone release from all five prebuilt packages, use `npm run downloads -- --all --site`. This checks that every required package is present and generates hashes for both destinations.
-

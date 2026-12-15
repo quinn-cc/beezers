@@ -185,7 +185,9 @@ export function hullClear(map: Layout, p: Position, h: Outline) {
     const hit = hullContact(p, b, h)
     if (!hit || hit.depth <= 0.000001) continue
     const top = blockTop(b, hit.v)
-    if (p.y < top - 0.01 && noseHeight(map, p, h, b) < top - 0.01) return false
+    // Use the same vertical tolerance as slide(). A turn beside a deck
+    // must stop before the wall resolver has to push the new corner back.
+    if (p.y < top - 0.001 && noseHeight(map, p, h, b) < top - 0.001) return false
   }
   return true
 }

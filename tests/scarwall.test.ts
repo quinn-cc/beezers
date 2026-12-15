@@ -3,10 +3,11 @@ import { test } from 'node:test'
 import { catalog, place } from './fixture.js'
 import { checkLayout, quickRules } from '../src/server/catalog.js'
 import { Match } from '../src/server/match.js'
-import { move } from '../src/shared/motion.js'
+import { move, extents } from '../src/shared/motion.js'
+import { outline, hullClear } from '../src/shared/hull.js'
 import { at, CONTACT_RADIUS, HEIGHT, HZ, neutral } from '../src/shared/types.js'
 import { basePosition, gateSide, halfGate, gateHeight } from '../src/shared/layout.js'
-import { clear, DEG, local, support, travelGate, world, wrap } from '../src/shared/geometry.js'
+import { clear, DEG, local, support, travelGate, world, wrap, joinsCrest } from '../src/shared/geometry.js'
 
 const map = catalog.maps.scarwall
 const rules = {
@@ -16,6 +17,34 @@ const rules = {
   jump: false,
   randomSpawn: false,
 }
+
+test('the parallel bridge supports the driver at the ramp lip without a sideways kick', () => {
+  const g = new Match(catalog, rules)
+  const p = g.add('driver', 'April', rules.teams[0], 'comet')
+  const ramps = map.blocks.filter((b) => b.kind === 'ramp')
+  assert.equal(ramps.length, 4)
+  for (const ramp of ramps) {
+    const decks = map.blocks.filter((d) => joinsCrest(ramp, d))
+    assert.equal(decks.length, 1)
+    assert.equal(decks[0].size[0], ramp.size[0])
+  }
+  // A turn from the landing onto the adjacent deck exposed a one-tick
+  // lateral jump of over two metres. Exercise both ends of the bridge.
+  for (const sign of [1, -1]) {
+    place(p, 27.5, -61.4 * sign, sign === 1 ? -0.55 : Math.PI + 0.55, 25)
+    for (let tick = 0; tick < 22; tick++) {
+      const { x, z } = p
+      move(p, { ...neutral(), drive: 0.68, turn: sign * 0.5 }, g)
+      assert.ok(Math.abs(Math.hypot(p.x - x, p.z - z) - (0.68 * catalog.physics.speed) / HZ) < 1e-5)
+      assert.equal(p.y, 25)
+      assert.equal(Math.abs(p.bank), 0)
+      assert.equal(Math.abs(p.pitch), 0)
+      assert.ok(p.grounded && clear(map, p, CONTACT_RADIUS, HEIGHT))
+      assert.ok(hullClear(map, p, outline(p.yaw, extents())))
+    }
+    assert.ok(p.x < 25)
+  }
+})
 
 test('raised map bases restore and score on their own level only', () => {
   assert.deepEqual(rules.teams, ['kites', 'finches'])

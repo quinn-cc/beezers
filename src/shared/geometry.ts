@@ -109,7 +109,10 @@ export function support(map: Layout, p: Position, radius = 0) {
 export function joinsCrest(ramp: Block, deck: Block) {
   const y = ramp.floor + ramp.height
   if (deck.kind === 'ramp' || Math.abs(deck.floor + deck.height - y) > 0.001) return false
-  const half = ramp.size[0] * 0.5,
+  // A platform can run beside a ramp and touch just one corner of its lip.
+  // Probe inside both ends so the numerical tolerance cannot turn the side
+  // wall into a landing. Only the deck across the slope can lift the nose.
+  const half = ramp.size[0] * 0.5 - 0.01,
     top = -ramp.size[1] * 0.5
   const a = world(-half, top, ramp),
     b = world(half, top, ramp)

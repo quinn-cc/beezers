@@ -1,6 +1,6 @@
 {
   "name": "beezers",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "private": true,
   "description": "An original multiplayer arcade driving game in the highlands.",
   "type": "module",
@@ -20,6 +20,7 @@
     "native:portable": "node native/installers/portable.mjs",
     "downloads": "node scripts/downloads.mjs",
     "test:downloads": "tsx scripts/test-downloads.ts",
+    "test:release": "tsx scripts/test-release.ts",
     "test:lan": "tsx scripts/lan.ts",
     "test:deployment": "node scripts/deployment.mjs",
     "test:practice": "node scripts/site/build.mjs --check && node scripts/site/preview.mjs --check --smoke",

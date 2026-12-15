@@ -26,6 +26,8 @@ From a source checkout, run `npm ci` and `npm run build` first. Then use `npm st
 | `PORT` | `4173` | TCP port. Set it to `0` to request a free port and read the printed address. |
 | `CONTENT_DIR` | `content` | Complete blueprint pack loaded at boot. Use an absolute path to keep custom packs separate from build output. |
 | `BEEZERS_SOUND_DIR` | Automatic lookup | Absolute path to a local data directory. Set `off` to disable automatic lookup. |
+| `BEEZERS_RELEASES_DIR` | `artifacts/releases` | Folder of [installer assets and checksums](RELEASES.md). |
+| `BEEZERS_ACCOUNTS` | Automatic | Set `off` for guest play only. See [account and mail configuration](ACCOUNTS.md). |
 | `BEEZERS_OWNER_KEY` | Unset | Optional host operator credential for `/password`. Keep it private. |
 | `BEEZERS_OWNER_NAME` | Local host | Display name for the operator reported by `/owner` when applicable. |
 | [server.json](../content/server.json) | Bundled rules | Public game defaults, physics, room and connection limits. |
@@ -68,6 +70,8 @@ By default the [command pack](../src/server/commands/pack.ts) issues a random Ht
 
 The same service hosts the browser, gameplay, registered accounts and the community pages. See [Accounts and email](ACCOUNTS.md) for SMTP, storage, HTTPS proxy configuration, access groups and the difference between the local test inbox and live email.
 
+![The host has enabled a shared admin group and chosen to restrict entry to members.](images/group-settings.png)
+
 ## Container
 
 For a full HTTPS service, follow the [Compose deployment guide](../deploy/README.md). The simpler container below starts a guest game behind a loopback port.
@@ -90,13 +94,15 @@ The container listens on its internal interfaces. The example publishes only to 
 | [`/api/commands`](http://127.0.0.1:4173/api/commands) | Command names, syntax, help and required access from the active registry. |
 | [`/api/rooms`](http://127.0.0.1:4173/api/rooms) | Listed rooms, occupancy, rules and round time. |
 | `/api/rooms/{code}` | Looks up a known room, including unlisted games. Returns 404 for absent codes and practice. |
-| `/arena` | WebSocket for a browser session. A matching protocol and blueprint revision are required. |
+| [`/community/`](http://127.0.0.1:4173/community/) | Website for forum topics, invitations and shared rosters. |
+| [`/downloads/`](http://127.0.0.1:4173/downloads/) | Installers and server package when present on this host. |
+| `/arena` | WebSocket for browser and desktop players. A matching protocol and blueprint revision are required. |
 
 For HTTPS hosting, terminate TLS at a proxy and route the entire origin to the production process. Preserve the public Host header including any nonstandard port. Forward WebSocket upgrades and keep the original browser Origin header. The client picks `ws` or `wss` from the page URL. Leave idle timeouts above the 30-second heartbeat timeout. Serve the game at the root path. For multiple hosts use separate origins or arrange consistent routing to one process for both the directory and all connections to a match. There is no shared room directory across processes.
 
 The host checks browser Origin against Host when Origin is present. It limits inbound packets to 4,096 bytes, requires an initial join within eight seconds and applies a per-connection message allowance of 90 per second with a burst of 120. A driver may send a chat message every 650 ms. The server pings every 2.5 seconds and removes a peer after 30 seconds without a heartbeat. It skips snapshots while an outbound queue has at least 125,000 bytes pending and terminates a connection over 2,000,000 bytes.
 
-**Trust boundary** · Drivers submit controls. The host simulates movement, hits and scoring. Snapshots include concealed positions, with the normal client applying the visibility rules. Room moderation and operator credentials do not provide a persistent player directory or durable bans. Anyone able to reach the host can attempt to create rooms, and invite codes can be shared. Use a trusted network or an access-controlled gateway for private games. Sharing a portable archive or copying a loopback link does not publish a server on the internet.
+**Trust boundary** · Drivers submit controls. The host simulates movement, hits and scoring. Snapshots include concealed positions, with the normal client applying the visibility rules. Verified accounts and group membership persist. Room moderation actions and operator credentials have their own scope. Anyone able to reach the host can attempt to create rooms, and invite codes can be shared. Use a trusted network or an access-controlled gateway for private games. Sharing a portable archive or copying a loopback link does not publish a server on the internet.
 
 ## Measured traffic
 

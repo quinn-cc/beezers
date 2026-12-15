@@ -1,19 +1,41 @@
 # How Beezers works
 
-A driver opens a URL, chooses a livery and joins a room. The browser draws the game and predicts the driver’s motion. The Node.js host runs the match, owns every score and decides where each vehicle ends up. A single set of JSON blueprints describes the island, team badges, paint, vehicles and powers on both sides.
+Drivers on desktop and in the browser can join the same match. Both clients predict motion and draw their own view of the arena. The Node.js host runs the match, owns every score and decides where each vehicle ends up. Both clients use the host’s JSON blueprints for arenas, team paint, vehicles and powers.
+
+```mermaid
+flowchart LR
+  web["Browser · WebGL 2"] <--> |Inputs and snapshots| game["Room and simulation"]
+  native["Desktop · Vulkan"] <--> |Inputs and snapshots| game
+  web --> |Account| auth["Account service"]
+  native --> |Local sign-in bridge| auth
+  community["Community website"] --> |Groups and forums| auth
+  auth --> |Session and room roles| game
+  auth <--> db[("SQLite")]
+  auth --> |Verification and reset codes| mail["Mail relay or local outbox"]
+  pack["JSON blueprints"] --> game
+```
+
+This diagram shows the full host. The match, account service and website run in one server process. The [public practice edition](https://skytreads.sarevok222.chatgpt.site/) uses a browser worker for matches and omits the account service.
 
 ## A tour from the Play button to the next frame
 
-1. [The host](../src/server/host.ts) loads [the catalog](../src/server/catalog.ts) from disk and serves the browser bundle, read-only JSON endpoints and a WebSocket endpoint. Each process owns its own rooms. The game runs without a database, a separate art service or an account provider.
+1. [The host](../src/server/host.ts) loads [the catalog](../src/server/catalog.ts) from disk and serves the browser bundle, JSON APIs and a WebSocket endpoint. Each process owns its own rooms. Guest play works without a database. [Account storage](../src/server/community/db.ts) uses SQLite when enabled.
 2. [The browser entry point](../src/client/main.tsx) reads the catalog and saved profile, mounts a Preact interface and creates a Three.js renderer. Garage choices refer to catalog IDs. The browser can ask for a particular team. The server balances human drivers, so the final assignment can change.
 3. [The session](../src/client/session.ts) connects to `/arena`. [The packet schema](../src/server/protocol.ts) checks the protocol version and the shape of each message. The host compares the submitted catalog revision with the fingerprint of its validated blueprints before admitting a driver or spectator. A stale tab gets a reload prompt instead of starting with different collision or physics data. [Rooms](../src/server/rooms.ts) chooses an existing match or creates one. A welcome message contains the assigned identity, room code, rules and first full frame.
 4. [The input layer](../src/client/input.ts) turns keyboard, mouse, touch and gamepad events into two normalized axes, held fire and momentary actions. A client sends a sequence number and commands. There is no client field for a position, a hit, a power award or a score.
 5. [The match](../src/server/match.ts) advances in 1/60-second steps. Every third step the server compresses a complete snapshot once per room and sends it to each connection in that room. The client reconciles its prediction and draws at the display’s refresh rate.
 6. When the last participant leaves, the host discards that room. A driver who disconnects loses their seat, drops their objective and may be replaced by a bot.
 
-The standalone host and the [native Vulkan client](../native/README.md) share the same simulation, input packets and room rules. The [public site](https://skytreads.sarevok222.chatgpt.site) runs the room code in a browser worker. Its room directory is scoped to the current browser profile. Quick Play gives one human driver an isolated match and room-owner privileges in each edition.
+The standalone host and the [native Vulkan client](../native/README.md) share the same simulation, input packets and room rules. The practice site’s room directory is scoped to the current browser profile. Quick Play gives one human driver an isolated match and room-owner privileges in each edition.
 
 Private room hosts select teams from the catalog, with one unique color and an optional display name per slot. [Room team resolution](../src/shared/teams.ts) applies the names to a new per-match catalog, leaving the base catalog unchanged. The server, drivers and spectators use the same resolution rules.
+
+## Hosting, lobbies and identity
+
+1. [LAN sharing](../src/server/lan.ts) opens a temporary listener on an interface the host chooses. The [discovery service](../src/server/beacon.ts) helps other players find the address. The browser and native game both support joining by address and code.
+2. The [account service](../src/server/community/portal.ts) handles registration, verification and sign-in on loopback or trusted HTTPS. Web sessions use an HttpOnly cookie. A [native bridge](../native/src/signin.ts) keeps the session token in the desktop process and attaches it to [the game connection](../native/src/network.ts). The server resolves the verified name from the session.
+3. The website alone presents [groups](../src/community/groups.tsx) and [forums](../src/community/forum.tsx). A roster owner can invite members and share the roster with hosts. Each host decides which accepted shares to enable. [Room access](../src/server/community/groups.ts) comes from the intersection of the host’s grants and a pilot’s accepted memberships. The server rechecks active rooms on changes and on its heartbeat. See [account setup](ACCOUNTS.md) for a worked example.
+4. In the [waiting room](../src/server/waiting.ts), drivers can chat and mark themselves ready. The host starts play. If the host leaves, another driver can start the match without inheriting the host’s admin permissions. Empty rooms and ended matches leave the account directory intact.
 
 ## What happens in a server tick
 
@@ -50,7 +72,7 @@ The host attaches a [practice session](../src/server/practice.ts) only to a priv
 
 ## Room commands
 
-Protocol 8 includes a per-room [command registry](../src/shared/commands.ts). The [host](../src/server/commands/console.ts) creates a registry for each room and sends the menu and effective role on entry or a permission change. It authorizes each room command again on receipt. [Local handlers](../src/client/commands.ts) handle view, binding and download operations. The command definitions, policy, server extension points and browser adaptations are documented in the [API guide](COMMANDS.md).
+Each match has a [command registry](../src/shared/commands.ts). The [host](../src/server/commands/console.ts) creates a registry for each room and sends the menu and effective role on entry or a permission change. It authorizes each room command again on receipt. [Local handlers](../src/client/commands.ts) handle view, binding and download operations. The command definitions, policy, server extension points and browser adaptations are documented in the [API guide](COMMANDS.md).
 
 ## Latency and network representation
 
@@ -72,7 +94,8 @@ The arenas combine painted mountain horizons with modeled stone buildings, glass
 
 | Layer | Implementation |
 | --- | --- |
-| Display | [Engine](../src/client/engine.ts) uses Three.js on WebGL 2. It shares a renderer between [the garage](../src/client/render/garage.ts) and [the arena](../src/client/render/arena.ts), limits render resolution and toggles shadows by quality setting. |
+| Browser | [Engine](../src/client/engine.ts) uses Three.js on WebGL 2. It shares a renderer between [the garage](../src/client/render/garage.ts) and [the arena](../src/client/render/arena.ts), limits render resolution and toggles shadows by quality setting. |
+| Desktop | [The native scene](../native/src/scene.ts) prepares geometry for the [C++ Vulkan renderer](../native/gpu/frame.cpp). [The HUD](../native/src/hud.ts) paints instruments in a worker. [The desktop panel](../native/src/panel.ts) reuses Preact menus with WebKitGTK on Linux and a separate Chromium process on Windows and macOS. Vulkan composites the surfaces. |
 | Models | [Tank](../src/client/render/tank.ts) and [shapes](../src/client/render/shapes.ts) build a hierarchy from JSON. Static surfaces are batched by moving group. Tread instances, rotating wheels, recoil, crest decals and cloth move with their assemblies. A driver’s compact and detailed meshes share animation state. [Wreckage](../src/client/render/wreckage.ts) separates named groups on a knockout. |
 | World | [Terrain](../src/client/render/terrain.ts), [signs](../src/client/render/wayfinding.ts) and [sky](../src/client/render/sky.ts) turn map data into an arena. The lobby preview, radar, server collision and scenery share the same layout. |
 | Feedback | [Effects](../src/client/render/effects.ts), [markers](../src/client/render/markers.ts) and [instruments](../src/client/render/instruments.ts) supply trails, bursts, radar, aim and objective cues. [Web Audio](../src/client/sound.ts) mixes only [local WAV recordings](../src/client/clips.ts), with distance attenuation and stereo positioning. Absent recordings stay silent. |

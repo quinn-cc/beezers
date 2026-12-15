@@ -16,33 +16,52 @@ import { HZ, pos } from '../src/shared/types.js'
 import { flight } from '../src/shared/shots.js'
 
 const env = process.env
+// The Compose test supplies a disposable HTTPS origin and a private SMTP
+// sink. Restrict test credentials to that loopback host.
+const deployed: { origin: string; key: string; mailbox: string } | undefined =
+  process.argv[2] === '--deployed-lobby' ? JSON.parse(process.argv[3]) : undefined
+if (deployed) {
+  assert.match(deployed.origin, /^https:\/\/localhost:\d+$/)
+  assert.match(deployed.mailbox, /^[0-9a-f]{12,64}$/)
+  assert.match(deployed.key, /^[A-Za-z0-9+/]{43}=$/)
+  assert.ok(env.ACCOUNT === '1' && env.LOBBY && !env.SWITCH && !env.MENU)
+}
 const sdk = resolve('artifacts/.native/sdk/usr')
 const root = resolve('dist/web')
 const path = resolve(env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan', 'Beezers')
-const out = resolve('artifacts/checks/vulkan')
+const out = resolve(deployed ? 'artifacts/checks/vulkan-tls' : 'artifacts/checks/vulkan')
 await mkdir(out, { recursive: true })
 const temp = await mkdtemp(join(out, '.home-'))
 let pin = ''
-const host = await createHost({
-  root,
-  ...(env.ACCOUNT === '1'
-    ? {
-        community: {
-          database: ':memory:',
-          delivery: {
-            kind: 'smtp',
-            send: async (_to: string, _subject: string, text: string) => {
-              pin = text.match(/\b[0-9]{8}\b/)?.[0] ?? ''
+const codeFromMail = () =>
+  deployed
+    ? execFileSync('docker', ['exec', deployed.mailbox, 'cat', '/tmp/pin'], {
+        encoding: 'utf8',
+        timeout: 5000,
+      }).trim()
+    : pin
+const host = deployed
+  ? undefined
+  : await createHost({
+      root,
+      ...(env.ACCOUNT === '1'
+        ? {
+            community: {
+              database: ':memory:',
+              delivery: {
+                kind: 'smtp',
+                send: async (_to: string, _subject: string, text: string) => {
+                  pin = text.match(/\b[0-9]{8}\b/)?.[0] ?? ''
+                },
+              },
             },
-          },
-        },
-      }
-    : {}),
-})
-const url = 'http://127.0.0.1:' + (await host.listen(0))
+          }
+        : {}),
+    })
+const url = deployed?.origin ?? 'http://127.0.0.1:' + (await host!.listen(0))
 const originalHost = env.SWITCH ? await createHost({ root, lan: { links: () => [] } }) : undefined
 const launchUrl = originalHost ? 'http://127.0.0.1:' + (await originalHost.listen(0)) : url
-const browser = env.MENU === '1' ? undefined : await launchBrowser()
+const browser = env.MENU === '1' ? undefined : await launchBrowser(deployed?.key)
 const nativeEnv = {
   ...env,
   LIBGL_ALWAYS_SOFTWARE: '1',
@@ -200,27 +219,29 @@ try {
     await delay(500)
     await click(885, 43)
     await capture('account-resume')
-    assert.match(pin, /^\d{8}$/)
+    const verification = codeFromMail()
+    assert.match(verification, /^\d{8}$/)
     await click(511, 380)
-    input(...pin, 'Return')
+    input(...verification, 'Return')
     await delay(980)
     await capture('account-verified')
     await click(886, 40)
     await capture('account-current')
-    assert.equal(host.community?.accounts.find('raven')?.name, 'raven')
+    if (host) assert.equal(host.community?.accounts.find('raven')?.name, 'raven')
     const session = () =>
-      host.community!.accounts.db.one<{ hash: string }>("SELECT hash FROM sessions WHERE client='native'")
+      host?.community?.accounts.db.one<{ hash: string }>("SELECT hash FROM sessions WHERE client='native'")
         ?.hash
     const original = session()
-    assert.ok(original)
+    if (host) assert.ok(original)
     await click(625, 431)
-    await until(() => !session(), 'native sign out')
+    if (host) await until(() => !session(), 'native sign out')
+    else await delay(800)
     await click(885, 43)
     await click(477, 348)
     input(...'raven', 'Tab', ...password, 'Return')
     await delay(925)
     await capture('account-relogin')
-    await until(() => !!session() && original !== session(), 'new native session')
+    if (host) await until(() => !!session() && original !== session(), 'new native session')
   }
   if (!browser && env.DRIVE) {
     await until(() => !!log('LOBBY'), 'terrain menu')
@@ -234,7 +255,7 @@ try {
     if (env.ACCOUNT === '1') {
       assert.ok(!originalHost, 'The signed-in lobby check uses one account service')
       await reserveName()
-      revoke = await sharedAdminRoom(browser, p, url, () => pin, password)
+      revoke = await sharedAdminRoom(browser, p, url, codeFromMail, password)
     }
     p.setDefaultTimeout(12500)
     const press = (name: string) => p.getByRole('button', { name, exact: true }).click()
@@ -360,14 +381,51 @@ try {
   }
   await until(() => !!log('READY'), 'native room')
   const { code } = JSON.parse(log('ROOM')!)
-  const room = Array.from(host.rooms.rooms.values())[0]
-  assert.equal(code, room.code)
-  const g = room.match
-  if (!browser && env.DRIVE) {
+  const room = host && Array.from(host.rooms.rooms.values())[0]
+  if (host) {
+    assert.ok(room, 'expected a live room on the local host')
+    assert.equal(code, room.code)
+  }
+  const g = room?.match
+  if (browser && env.LOBBY) {
+    if (room) {
+      await until(() => room.match.frame.stage === 'play', 'both clients in play')
+      assert.equal(room.match.humans.length, 2)
+    } else {
+      const info = await fetch(url + '/api/rooms/' + code).then((r) => r.json())
+      assert.equal(info.humans, 2)
+    }
+    await capture('lobby-play')
+    if (revoke) {
+      const native = room && [...room.clients].find((c) => c.name === 'raven')
+      if (room) {
+        assert.ok(native?.player)
+        assert.equal(room.membersOnly, true)
+        assert.equal(native.creator, false)
+        assert.equal(room.control.rank(native), 'admin')
+      }
+      await revoke()
+      if (room && native) await until(() => !room.clients.has(native), 'live group revocation')
+      await until(() => lines.filter((l) => l.startsWith('LOBBY ')).length > 1, 'return to menu')
+      await delay(520)
+      await capture('membership-ended')
+      console.log(
+        'A browser accepted a shared admin group, admitted the verified native member, then revoked access live.',
+      )
+    }
+    const done = once(client, 'close')
+    client.kill('SIGINT')
+    const [exit] = await done
+    assert.equal(exit, 0)
+    assert.deepEqual(errors, [])
+    console.log('Browser and native UI waited, chatted and started a shared match.')
+  } else if (!host || !g || !room) {
+    throw Error('The local test host did not create the expected match')
+  } else if (!browser && env.DRIVE) {
     assert.equal(g.map.id, env.DRIVE)
     await until(() => g.frame.stage === 'play', 'driving start')
     const p = g.humans[0]
-    async function drive(x: number, z: number, end: number) {
+    const drive = async (x: number, z: number, end: number) => {
       if (p.flag) g.flags.clear(p)
       Object.assign(p, initialMotion(pos(x, z), 0), { protected: 30 })
       await delay(600)
@@ -418,31 +476,6 @@ try {
     assert.equal(report.warnings, 0)
     assert.deepEqual(errors, [])
     console.log('Verified a Vulkan drive on ' + g.map.name)
-  } else if (browser && env.LOBBY) {
-    await until(() => g.frame.stage === 'play', 'both clients in play')
-    assert.equal(g.humans.length, 2)
-    await capture('lobby-play')
-    if (revoke) {
-      const native = [...room.clients].find((c) => c.name === 'raven')
-      assert.ok(native?.player)
-      assert.equal(room.membersOnly, true)
-      assert.equal(native.creator, false)
-      assert.equal(room.control.rank(native), 'admin')
-      await revoke()
-      await until(() => !room.clients.has(native), 'live group revocation')
-      await until(() => lines.filter((l) => l.startsWith('LOBBY ')).length > 1, 'return to menu')
-      await delay(520)
-      await capture('membership-ended')
-      console.log(
-        'A browser accepted a shared admin group, admitted the verified native member, then revoked access live.',
-      )
-    }
-    const done = once(client, 'close')
-    client.kill('SIGINT')
-    const [exit] = await done
-    assert.equal(exit, 0)
-    assert.deepEqual(errors, [])
-    console.log('Browser and native UI waited, chatted and started a shared match.')
   } else if (!browser && env.ACCOUNT === '1') {
     const user = [...host.rooms.clients].find((c) => !c.watch)!
     assert.equal(user?.name, 'raven')
@@ -661,7 +694,7 @@ try {
 } finally {
   if (proc && proc.exitCode === null) proc.kill('SIGTERM')
   await browser?.close()
-  await host.close()
+  await host?.close()
   await originalHost?.close()
   xvfb.kill()
   await rm(temp, { recursive: true, force: true })

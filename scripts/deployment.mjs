@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
+import { connect } from 'node:tls'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { request } from 'node:https'
 import { createServer } from 'node:net'
@@ -11,6 +12,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { WebSocket } from 'ws'
 
+const desktop = process.argv.includes('--desktop')
 const id = 'beezers-check-' + randomBytes(5).toString('hex')
 const dir = mkdtempSync(join(tmpdir(), id))
 const path = (name) => join(dir, name)
@@ -99,6 +101,37 @@ const waitForSite = async () => {
   }
   throw Error('The HTTPS host is unavailable.')
 }
+// Run the installed client and Chromium against the same isolated HTTPS
+// gateway as the protocol checks. Pin only the verified leaf key for this
+// browser. Node and the desktop client use the fixture CA for this run.
+async function driveDesktop(cert) {
+  const tls = connect({ host: '127.0.0.1', servername: 'localhost', ca, port })
+  tls.setTimeout(10000, () => tls.destroy(new Error('Timed out reading the gateway certificate')))
+  let key
+  try {
+    await once(tls, 'secureConnect')
+    assert(tls.authorized)
+    const der = tls.getPeerX509Certificate().publicKey.export({ type: 'spki', format: 'der' })
+    key = createHash('sha256').update(der).digest('base64')
+  } finally {
+    tls.destroy()
+  }
+  const fixture = JSON.stringify({ origin, key, mailbox: docker(['ps', '-q', 'mailbox']).trim() })
+  execFileSync(process.execPath, ['--import', 'tsx', 'native/test.ts', '--deployed-lobby', fixture], {
+    env: {
+      ...env,
+      NODE_EXTRA_CA_CERTS: cert,
+      ACCOUNT: '1',
+      LOBBY: '1',
+      MENU: '',
+      SWITCH: '',
+      DRIVE: '',
+    },
+    stdio: 'inherit',
+    timeout: 150000,
+  })
+}
+
 const sockets = []
 async function joinGame(headers, join) {
   const ws = new WebSocket(origin.replace('https', 'wss') + '/arena', {
@@ -151,7 +184,8 @@ try {
         let text=''
         stream.on('data',d=>text+=d)
         stream.on('end',()=>{
-          if(!session.secure||session.envelope.rcptTo[0]?.address!=='rivet@example.test')return done(new Error('Unexpected delivery'))
+          const names=['rivet','raven','cedar','river']
+          if(!session.secure||!names.some(n=>session.envelope.rcptTo[0]?.address===n+'@example.test'))return done(new Error('Unexpected delivery'))
           const pin=text.match(/^Use (\\d{8}) to /m)?.[1]
           if(!pin)return done(new Error('Code missing'))
           fs.writeFileSync('/tmp/pin',pin)
@@ -259,6 +293,10 @@ try {
   )
   assert.equal(next.frame.pilots.length, 2)
   console.log('Verified restart persistence and two WSS clients in one live game behind Caddy.')
+  if (desktop) {
+    for (const socket of sockets) socket.terminate()
+    await driveDesktop(cert)
+  }
 } finally {
   for (const socket of sockets) socket.terminate()
   if (running) {

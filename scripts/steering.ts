@@ -72,12 +72,18 @@ try {
   await addTeams(page, 2)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await click('Off')
+  // Measure braking on a clear stretch of ground. A random roof can end
+  // mid-turn, where the chassis should keep moving until it lands.
+  const random = page.getByRole('switch', { name: 'Random spawns' })
+  if ((await random.getAttribute('aria-checked')) === 'true') await random.click()
   await click('Create private room')
   await page.getByRole('button', { name: 'Match menu' }).waitFor()
   await page.locator('.countdown').waitFor({ state: 'hidden' })
   await page.waitForTimeout(450)
   const game = Array.from(host.rooms.rooms.values())[0].match
   const p = game.humans[0]
+  assert.equal(game.rules.randomSpawn, false)
+  assert.ok(p.grounded, 'grounded steering start')
   let distance = 0,
     heading = 0,
     worst = 0,
@@ -93,6 +99,7 @@ try {
     await page.waitForTimeout(count <= 8 ? 193 + count * 9 : 56)
     for (const key of keys) await page.keyboard.up(key)
     const start = await page.evaluate(() => window.driveRelease)
+    assert.ok(p.grounded, 'steering route left the ground on ' + keys)
     await page.waitForTimeout(440)
     const {
       samples: data,
@@ -115,6 +122,7 @@ try {
       rewind = Math.max(rewind, (keys.includes('j') ? 1 : keys.includes('l') ? -1 : 0) * spin)
       last = sample
     }
+    assert.ok(data.length >= 3, 'missing rendered frames after releasing ' + keys)
     const settled = data.findIndex((s) => s.speed < 0.00001 && Math.abs(s.spin) < 0.00001)
     assert.ok(settled !== -1 && data.length - settled > 2, 'no rest for ' + keys)
     const first = data[settled]

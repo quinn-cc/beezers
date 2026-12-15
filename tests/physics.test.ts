@@ -357,3 +357,25 @@ test('jumping from a ramp gets only the vertical jump impulse, even near the roo
     assert.ok(Math.hypot(point.x - a.x, point.z - a.z) < 0.418)
   }
 })
+
+test('releasing drive and turn beyond a roof keeps momentum until the first grounded tick', () => {
+  const roof = blockSchema.parse({ at: [0, 0], size: [30, 16], height: 12 })
+  const { g, a } = game({ flags: 'none' }, { blocks: [roof] })
+  place(a, 0, 0, 0, roof.height)
+  for (let i = 0; i < 55 && a.grounded; i++) move(a, { ...neutral(), drive: 1, turn: 1 }, g)
+  assert.equal(a.grounded, false)
+  const { vx, vz, spin } = a
+  assert.ok(Math.hypot(vx, vz) > 0 && spin > 0)
+  let falling = 0
+  while (!a.grounded && falling < 180) {
+    move(a, neutral(), g)
+    assert.deepEqual([a.vx, a.vz, a.spin], [vx, vz, spin])
+    falling++
+  }
+  assert.ok(falling > 26, 'the flight outlasts the browser stop measurement')
+  assert.ok(a.grounded)
+  const { x, z, yaw } = a
+  move(a, neutral(), g)
+  assert.deepEqual([a.vx, a.vz, a.spin], [0, 0, 0])
+  assert.deepEqual([a.x, a.z, a.yaw], [x, z, yaw])
+})

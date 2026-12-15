@@ -9,26 +9,37 @@ if ! test -w /dev/kvm; then
   sudo setfacl -m "u:$USER:rw" /dev/kvm
 fi
 sdkmanager --install "emulator" "platform-tools" "$image" >/dev/null
-echo no | avdmanager create avd -f -n Beezers -k "$image" --device pixel_6
+export ANDROID_USER_HOME="$HOME/.android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd -f -n Beezers -k "$image" --device pixel_6 --path "$ANDROID_AVD_HOME/Beezers.avd"
+avdmanager list avd
+emulator -list-avds | grep -Fx Beezers
 adb start-server
-emulator -avd Beezers -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -cores 3 -memory 3072 -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
+emulator -avd Beezers -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -cores 3 -memory 3072 -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
-  adb logcat -d -s BeezersTest:I AndroidRuntime:E chromium:W WebViewFactory:I >"$out/device.log" || true
+  timeout 8 adb logcat -d -s BeezersTest:I AndroidRuntime:E chromium:W WebViewFactory:I >"$out/device.log" || true
   tail -45 "$out/device.log"
-  adb exec-out screencap -p > "$out/android.png" || true
-  adb emu kill || kill "$pid" || true
-  tail -12 "$out/emulator.log"
+  timeout 8 adb exec-out screencap -p > "$out/android.png" || true
+  timeout 8 adb emu kill || kill "$pid" || true
+  tail -42 "$out/emulator.log"
 }
 trap cleanup EXIT
-timeout 180 adb wait-for-device
+for tick in {1..90}; do
+  kill -0 "$pid" || { cat "$out/emulator.log"; exit 1; }
+  if timeout 2 adb get-state 2>/dev/null | grep -q device; then break; fi
+  sleep 1
+done
+timeout 8 adb wait-for-device
 timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
 adb shell input keyevent 82
-adb install artifacts/phones/android/*-debug.apk
+timeout 90 adb install artifacts/phones/android/*-debug.apk
 # The app and practice game must come up even with the network disabled.
 adb shell svc wifi disable
 adb shell svc data disable
-adb shell am start -W -n io.beezers.game.debug/io.beezers.game.MainActivity --ez smoke true
+timeout 65 adb shell am start -W -n io.beezers.game.debug/io.beezers.game.MainActivity --ez smoke true
 for attempt in {1..85}; do
   state=$(adb logcat -d -s BeezersTest:I)
   if grep -q ARENA_READY <<< "$state"; then

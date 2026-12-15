@@ -22,7 +22,7 @@ env:
 
 jobs:
   android:
-    if: inputs.platform != 'ios' && github.event_name != 'push'
+    if: inputs.platform != 'ios'
     timeout-minutes: 24
     runs-on: ubuntu-24.04
     steps:
@@ -51,6 +51,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Launch an offline game on the Android emulator
+        timeout-minutes: 13
         run: bash mobile/tools/emulator.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
@@ -62,7 +63,7 @@ jobs:
           retention-days: 4
 
   ios:
-    if: inputs.platform != 'android'
+    if: inputs.platform != 'android' && github.event_name != 'push'
     timeout-minutes: 21
     runs-on: macos-15
     steps:

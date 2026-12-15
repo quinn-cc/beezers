@@ -341,12 +341,12 @@ void Renderer::bindFrame(Frame& frame, const FrameData& data) {
     frame.instances = buffer(std::bit_ceil(data.instances.size_bytes()),
                              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
   }
-  frame.instances.assign(data.instances.data(), data.instances.size_bytes());
+  if (!reusing(data)) frame.instances.assign(data.instances.data(), data.instances.size_bytes());
   if (frame.stream.bytes < data.dynamic.size_bytes()) {
     destroy(frame.stream);
     frame.stream = buffer(std::bit_ceil(data.dynamic.size_bytes()), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
   }
-  frame.stream.assign(data.dynamic.data(), data.dynamic.size_bytes());
+  if (!reusing(data)) frame.stream.assign(data.dynamic.data(), data.dynamic.size_bytes());
   auto resizeLayer = [&](Layer& layer, const Surface& src) {
     auto w = src.width, h = src.height;
     require(w && h && w <= 8192 && h <= 8192 && src.serial && src.pixels.size() == size_t(w) * h * 4,

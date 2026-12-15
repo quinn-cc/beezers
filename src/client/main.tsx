@@ -40,7 +40,7 @@ function App({ engine }: { engine: Engine }) {
     engine.apply(p)
     save(p)
   }
-  engine.guideOpen = screen === 'guide'
+  engine.staticMenu = screen !== 'home' && screen !== 'garage'
   engine.garage.setFocus(screen === 'garage')
   const launch = async (request: JoinRequest) => {
     if (pending || engine.active) return

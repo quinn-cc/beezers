@@ -53,6 +53,12 @@ gboolean publish(gpointer) {
   std::fflush(stdout);
   return G_SOURCE_REMOVE;
 }
+// This surface never goes to the desktop. Keep its ARGB pixels directly
+// addressable so each change does not require fetching an X server pixmap.
+cairo_surface_t* image(GdkWindow*, int width, int height, void*) {
+  if (width < 1 || height < 1 || width > side || height > side) return nullptr;
+  return cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+}
 void schedule() {
   if (!scheduled && !busy && changed) {
     scheduled = true;
@@ -244,6 +250,8 @@ int main(int argc, char** argv) {
   gtk_widget_set_size_request(GTK_WIDGET(view), width, height);
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
   g_signal_connect(window, "damage-event", G_CALLBACK(damage), nullptr);
+  gtk_widget_realize(window);
+  g_signal_connect(gtk_widget_get_window(window), "create-surface", G_CALLBACK(image), nullptr);
   gtk_widget_show_all(window);
   focus(true);
   auto* pipe = g_io_channel_unix_new(0);

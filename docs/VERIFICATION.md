@@ -82,6 +82,19 @@ The desktop test selected both maps in the packaged Vulkan menu, drove with the 
 
 The WebGL and Vulkan fixtures share [camera and pilot poses](../scripts/graphics/terrain.ts). Both passed at low and ultra quality on the RTX 5080 Laptop GPU. The Vulkan run with hardware ray queries and 4× MSAA exercised all nine night views at 1366 × 768. It reported no validation errors. These tests exercise the renderers offscreen. They do not measure input-to-display latency.
 
+## Native input and menu rendering
+
+On 15 December 2026, two runs per build alternated in the order previous, updated, updated, previous. Each run drove the packaged Linux client at 1280 × 720 on the same RTX 5080 Laptop GPU. [The probe](../native/latency.py) sent XTest events into an isolated Xvfb desktop and measured time to a visible change. The baseline was commit `09ae20a`. The display used FIFO presentation. These numbers include scheduling and the virtual display. They exclude physical display scanout.
+
+| Input | Samples per build | Previous median | Updated median | Previous p95 | Updated p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C to toggle the console | 72 | 30.4 ms | 27.5 ms | 37.7 ms | 33.9 ms |
+| Wheel over the flag guide | 72 | 55.1 ms | 35.3 ms | 71.5 ms | 51.4 ms |
+
+The first guide open took 136 and 139 ms before the change, then 95 and 103 ms in the updated build. Two opens per build are too few to estimate a reliable percentile. Repeat the input test with `BIN=/path/to/Beezers SAMPLES=36 npm run test:ui-latency`. Set `MODE=guide` or `MODE=console` to isolate one interaction. Keep the machine idle during comparisons.
+
+[The offscreen test](../native/menu-cache.ts) alternates frame slots and changes the UI, removes the panel and changes the tank paint. Uncovered pixels matched the original exactly. With 120 measured frames at 1920 × 1080, the animated terrace used 0.692 ms of median GPU time per frame and the retained background used 0.041 ms. The latter still composites panel changes. Run `WIDTH=1920 HEIGHT=1080 FRAMES=120 npm run test:vulkan:cache` after a native build. Vulkan validation is enabled by default.
+
 ## Native and browser compatibility
 
 [The native test](../native/test.ts) launched a packaged Vulkan client and a browser against a private host. Each player scored and restarted. The native driver pressed Use on a roof, descended into the building and retained Overthruster. With Dimension Door the driver fired a portal, waited for it to reach the far side of the map, then warped there with all shot slots intact. The menu check selected Green Team, scrolled the guide, audio list and bindings, changed a key and reopened the menu. The [Vulkan visual tests](../native/visuals.ts) checked the portal glow against a reference frame with no portal, the soft ray with and without its lens effect, the cloud, booster hardware, reflections, alternate deaths, and phase filters on an RTX 5080 Laptop GPU.

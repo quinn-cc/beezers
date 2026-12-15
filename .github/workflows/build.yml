@@ -95,6 +95,15 @@ jobs:
       - run: npm ci --prefix native --no-fund --no-audit
       - run: npm run native:build
       - run: npm run native:check
+      - name: Compare Vulkan UI pixels across alternating frame buffers
+        run: npm run test:vulkan:cache
+        env:
+          VALIDATE: '0'
+          RAYS: '0'
+          WIDTH: '640'
+          HEIGHT: '360'
+          SHADOW: '512'
+          FRAMES: '4'
       - run: npm run native:installer
       - run: npm run test:installer
         env:

@@ -2,7 +2,7 @@ import { failure } from './failure.js'
 import './platform.js'
 import { parseArgs } from 'node:util'
 import { setImmediate as nextFrame, setTimeout as sleep } from 'node:timers/promises'
-import { DisplayPacer } from './cadence.js'
+import { DisplayPacer, submissionMs } from './cadence.js'
 import { Desktop } from './desktop.js'
 import { MatchView } from './match-view.js'
 import { gpu, open, type Stats } from './gpu.js'
@@ -304,10 +304,11 @@ async function run() {
             ui.snapshot = ''
             hud.note('Screenshot saved')
           }
+          const submit = submissionMs(performance.now() - time, result)
           // Initial pipeline compilation is loading time, not network delay.
           if (rendered >= 2) {
             room.pingNow()
-            port.measure(time, time, result)
+            port.measure(time, submit, result)
           }
           if (waitForUi) {
             await sleep(10)
@@ -324,12 +325,7 @@ async function run() {
           }
           if (target && rendered >= target) break
           if (pace && info.hz) {
-            const deadline = pacer.deadline(
-              time,
-              Math.max(performance.now() - time, result.total),
-              info.hz,
-              p.pacing,
-            )
+            const deadline = pacer.deadline(time, Math.max(submit, result.total), info.hz, p.pacing)
             port.engine.pacing.divisor = pacer.divisor
             const left = deadline - performance.now()
             if (left > 1.65) await sleep(Math.floor(left - 0.6))

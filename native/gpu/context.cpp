@@ -322,6 +322,7 @@ bool Renderer::createScreen() {
 }
 
 void Renderer::destroyScreen() {
+  shownBackdrop = 0;
   for (auto& t : targets) {
     vkDestroyFramebuffer(device, t.fb, nullptr);
     if (surface) vkDestroyImageView(device, t.view, nullptr);
@@ -347,6 +348,7 @@ void Renderer::destroyScreen() {
 }
 
 void Renderer::unload() {
+  shownBackdrop = 0;
   flush();
   check(vkDeviceWaitIdle(device), "Finish previous scene");
   for (auto& tex : textures) destroy(tex);

@@ -103,6 +103,7 @@ struct FrameData {
   Surface radar, menu;
   uint32_t sky;
   bool capture;
+  uint32_t backdrop;  // Zero for a live scene, otherwise the frozen terrace revision.
 };
 struct Stats {
   double total = 0, shadow = 0, scene = 0, post = 0;
@@ -191,6 +192,10 @@ class Renderer {
   VkPipelineCache cache{};
   std::array<Frame, flight> frames{};
   uint64_t number = 0;
+  uint32_t shownBackdrop = 0;
+  bool reusing(const FrameData& data) const {
+    return data.backdrop && data.backdrop == shownBackdrop;
+  }
   Buffer readback;
   std::vector<Buffer> vertexPages, indexPages;
   struct Retired {

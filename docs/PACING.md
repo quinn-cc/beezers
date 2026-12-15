@@ -30,6 +30,12 @@ A scene can be submitted on time and still be dropped during presentation. For a
 - [The sky loader](../src/client/render/sky.ts) keeps its decode worker alive across maps. Closing it after a single image could block the browser while queued graphics work completed. The game [uploads the image in strips](../src/client/render/gpu/sky-transfer.ts) and reuses the same lighting probe. The old sky or a procedural atmosphere remains visible until the entire image is ready.
 - [The server](../src/server/match.ts) simulates 60 steps per second and normally sends 20 complete snapshots per second. It preserves input duration when several transitions arrive together. If the scheduling margin shrinks, it restores a small margin during neutral input. The browser [replays unacknowledged controls](../src/client/prediction.ts) and interpolates the last two steps between displays. This follows the [fixed-step interpolation principle](https://gafferongames.com/post/fix_your_timestep/). The camera stops each axis independently. A changed flag size affects the physical hull once, while [the eye height blends](../src/client/presentation.ts) over 215 ms where clearance permits.
 
+## Vulkan menus and presentation
+
+The native client measures CPU preparation and GPU execution separately. Auto pacing excludes time spent waiting for the swapchain or display. With available GPU timestamps, it also excludes the frame fence from CPU work. The actual time between frames still includes every wait. [Monitor tests](../tests/monitor.test.ts) cover fractional refresh, blocking presentation, overload and recovery.
+
+The garage and main menu animate continuously. Dialogs hold the underlying image while the interface changes. WebGL wakes for resized windows, new artwork and preferences. Vulkan keeps the resolved scene across swapchain targets and invalidates it on resize, scene replacement or a change to the preview. On Linux the [GDK offscreen surface callback](https://docs.gtk.org/gdk3/signal.Window.create-surface.html) supplies a Cairo image for the panel so the helper can read its pixels locally. See the [input measurements](VERIFICATION.md#native-input-and-menu-rendering).
+
 ## Measurements from 14 December 2026
 
 Linux with a GeForce RTX 5080 Laptop GPU and ANGLE. The local Wayland display advertised 1920 × 1200 at 239.94 Hz. Headless Chromium delivered roughly 60 callbacks per second in the capped tests. These observations measure the browser and the game. They do not measure physical scanout, input-to-photon latency or the refresh mode in a different tab.

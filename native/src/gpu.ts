@@ -78,6 +78,7 @@ interface Graphics {
     mw: number,
     mh: number,
     revision: number,
+    backdrop?: number,
   ): Stats
   capture(): Buffer
   unload(): void

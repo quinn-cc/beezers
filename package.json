@@ -28,6 +28,7 @@
     "native:check": "node native/check-package.mjs",
     "test:vulkan": "tsx native/test.ts",
     "test:vulkan:menu": "MENU=1 tsx native/test.ts",
+    "test:vulkan:cache": "tsx native/menu-cache.ts",
     "test:vulkan:terrain": "tsx native/terrain.ts",
     "test:vulkan:visuals": "tsx native/visuals.ts",
     "play:rtx": "node Play-RTX.mjs",

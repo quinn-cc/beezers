@@ -247,7 +247,8 @@ napi_value render(Call& c) {
                          {c.bytes(4), c.integer(5), c.integer(6), c.integer(7)},
                          {c.bytes(10), c.integer(11), c.integer(12), c.integer(13)},
                          c.integer(8),
-                         c.flag(c.argv[9])});
+                         c.flag(c.argv[9]),
+                         c.argc > 14 ? c.integer(14) : 0});
   auto out = c.object();
   c.put(out, "width", r.size.width);
   c.put(out, "height", r.size.height);

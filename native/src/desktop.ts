@@ -226,9 +226,9 @@ export class Desktop {
           continue
         }
         const ui = panel.frame()
-        // Nothing in the guide needs a continuously moving backdrop. Poll
-        // input between paints, then present each new surface straight away.
-        const onDemand = !target && this.screen === 'guide'
+        // Menu controls are the only moving part of these screens.
+        // Home and the model viewer retain their animated turntable.
+        const onDemand = !target && this.screen !== 'home' && this.screen !== 'garage'
         if (onDemand && !snapshot && lastSurface === ui.serial && now - last < 1000) {
           await wait(3)
           continue
@@ -242,6 +242,7 @@ export class Desktop {
           this.screen === 'garage',
           ui,
           !!shot,
+          onDemand,
         )
         last = now
         if (result.drawn) {

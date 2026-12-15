@@ -35,6 +35,7 @@ try {
   if (!/^\d+$/.test(n)) throw Error('Invalid test display')
   const env = { ...base, DISPLAY: ':' + n, SKY_TEST_DISPLAY: n }
   for (const mode of ['console', 'guide']) {
+    if (process.env.MODE && process.env.MODE !== mode) continue
     const proc = spawn(
       binary,
       [
@@ -47,6 +48,7 @@ try {
         '--muted',
         '--quality',
         process.env.QUALITY ?? 'ultra',
+        ...(process.env.NO_VSYNC === '1' ? ['--no-vsync'] : []),
         ...(mode === 'console' ? ['--create', '--bots', '0'] : []),
         ...(process.env.DEVICE ? ['--gpu', process.env.DEVICE] : []),
       ],

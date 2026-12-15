@@ -171,7 +171,10 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
   };
   if (timings) vkCmdResetQueryPool(cmd, f.queries, 0, 4);
   stamp(0);
-  if (queries) traceFrame(cmd, f, data.uniforms);
+  // The resolved world and depth images outlive the rotating swapchain
+  // targets. Keep them in their shader-read layouts on UI-only frames.
+  const bool cached = reusing(data);
+  if (queries && !cached) traceFrame(cmd, f, data.uniforms);
   auto upload = [&](Layer& layer, const Surface& overlay) {
     if (!layer.serial || overlay.serial != layer.serial) {
       if (stageOverlay(layer, overlay, stats))
@@ -195,10 +198,12 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &info.renderArea);
   };
-  for (int i = 0; i < 2; i++) {
-    begin(sunPass, shadowFb[i], shadows[i].extent);
-    drawList(cmd, f, data, stats, i);
-    vkCmdEndRenderPass(cmd);
+  if (!cached) {
+    for (int i = 0; i < 2; i++) {
+      begin(sunPass, shadowFb[i], shadows[i].extent);
+      drawList(cmd, f, data, stats, i);
+      vkCmdEndRenderPass(cmd);
+    }
   }
   stamp(1);
   auto fullscreen = [&](VkPipeline pipeline) {
@@ -207,12 +212,14 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
     vkCmdDraw(cmd, 3, 1, 0, 0);
     ++stats.calls;
   };
-  begin(worldPass, worldFb, size);
-  fullscreen(skyDome);
-  drawList(cmd, f, data, stats, 2);
-  vkCmdEndRenderPass(cmd);
+  if (!cached) {
+    begin(worldPass, worldFb, size);
+    fullscreen(skyDome);
+    drawList(cmd, f, data, stats, 2);
+    vkCmdEndRenderPass(cmd);
+  }
   stamp(2);
-  combustion(cmd, f, data);
+  if (!cached) combustion(cmd, f, data);
   begin(finalPass, target.fb, size);
   fullscreen(finish);
   vkCmdEndRenderPass(cmd);
@@ -321,6 +328,7 @@ Stats Renderer::render(const FrameData& data) {
     submit.pSignalSemaphores = &target.ready;
   }
   check(vkQueueSubmit(queue, 1, &submit, f.finished), "Submit native frame");
+  shownBackdrop = data.backdrop;
   stats.submit = interval();
   f.measured = timings;
   if (surface) {

@@ -100,7 +100,7 @@ export class ConsolePort implements CommandSurface {
     this.timings = level > 1 ? (this.timings ?? { history: new FrameHistory() }) : undefined
     this.room.prediction.onCorrection = level === 4 ? this.timings?.history.corrected : undefined
   }
-  measure(time: number, start: number, result: Stats) {
+  measure(time: number, submit: number, result: Stats) {
     const { canvas, counter, pacing } = this.engine
     canvas.width = result.width
     canvas.height = result.height
@@ -114,7 +114,7 @@ export class ConsolePort implements CommandSurface {
     this.timings?.history.drawn(
       time,
       pacing.hz ? 1000 / pacing.hz : 0,
-      performance.now() - start,
+      submit,
       result.total || undefined,
       pacing.divisor,
     )

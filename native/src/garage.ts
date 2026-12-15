@@ -17,6 +17,9 @@ export class Terrace {
   private matrix = new T.Matrix4()
   private meshes: Meshes
   private t = 0
+  private background?: ReturnType<Meshes['gather']>
+  private identity = ''
+  private revision = 0
 
   constructor(
     c: Catalog,
@@ -31,7 +34,7 @@ export class Terrace {
     await Promise.all([assetsReady(), loadPlume()])
     this.sky = this.meshes.materials.texture(this.backdrop)
   }
-  draw(width: number, height: number, dt: number, focus: boolean, menu: Surface, capture = false) {
+  private compose(width: number, height: number, dt: number, focus: boolean) {
     const { place, p, uniforms: w, matrix: m } = this
     const { camera, mainLight: light, scene } = place
     place.select(p.model, p.team, p.previewFlag)
@@ -72,9 +75,29 @@ export class Terrace {
     w[142] = Number(this.p.antialias === 'fxaa')
     w[172] = 1
     w[173] = width / height / (this.backdrop.image.width / this.backdrop.image.height)
-    const batch = this.meshes.gather(scene, camera)
+    return this.meshes.gather(scene, camera)
+  }
+  draw(
+    width: number,
+    height: number,
+    dt: number,
+    focus: boolean,
+    menu: Surface,
+    capture = false,
+    still = false,
+  ) {
+    const { p } = this
+    const key = [width, height, focus, p.model, p.team, p.previewFlag, p.antialias, p.reduced].join('/')
+    // Retain the packet too. After a resize or swapchain replacement
+    // the renderer can rebuild the backdrop without stale scene handles.
+    if (!still || this.identity !== key || !this.background) {
+      this.identity = key
+      this.background = this.compose(width, height, dt, focus)
+      this.revision = (this.revision + 1) >>> 0 || 1
+    }
+    const batch = this.background
     return gpu.render(
-      w,
+      this.uniforms,
       batch.draws,
       batch.instances,
       batch.dynamic,
@@ -88,6 +111,7 @@ export class Terrace {
       menu.width,
       menu.height,
       menu.serial,
+      this.revision,
     )
   }
   dispose() {

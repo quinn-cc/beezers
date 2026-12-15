@@ -9,7 +9,8 @@ body {
 /* The world is composited in Vulkan after this transparent surface.
    Blurring the empty backdrop can force a full software repaint. */
 #ui .scrim,
-#ui .backdrop {
+#ui .backdrop,
+#ui :is(.icon, .profile, .quiet, .online, .nav-arrow) {
   backdrop-filter: none;
 }
 #ui .guide-list {
@@ -17,6 +18,12 @@ body {
 }
 #ui .popup.guide {
   animation: none;
+  box-shadow:
+    0 4px 0 #07181b,
+    inset 0 0 0 1px #a4b2a551;
+}
+#ui .guide-top {
+  box-shadow: 0 3px 0 #091c203b;
 }
 .native-shield {
   position: fixed;

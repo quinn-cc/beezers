@@ -1,5 +1,9 @@
 # Verification record
 
+## Beezers 2.4.1
+
+The download button, pilot name, sign-in, community links, tank selector and Controls button share the main menu. A window exactly as wide as it was tall could apply two different layouts at once. On compact landscape screens the tank selector could cover Controls. After the layout fixes, Chromium, Firefox and WebKit each passed 1,108 viewport checks using a 16-character pilot name and a four-digit connection time. The checks looked for overlapping controls and controls outside the window. The [download regression test](../scripts/test-downloads.ts) exercises eight representative sizes, follows the link with Enter and verifies the served files. The Linux build runs it before uploading the installers.
+
 ## Beezers 2.4
 
 * The test suite passed 396 checks. Each of the seven maps provides all 36 powers. Automated play covered all 35 map and mode combinations for both Ace and Neural. [Bot evaluation and caveats](BOT-RESULTS.md).

@@ -118,6 +118,11 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
           GALLIUM_DRIVER: llvmpipe
+      - name: Check the download button, layout and Linux file delivery
+        run: |
+          npx --no-install playwright install --only-shell chromium
+          npm run downloads
+          npm run test:downloads
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: linux

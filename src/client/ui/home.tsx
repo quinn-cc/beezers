@@ -268,8 +268,8 @@ export function Home(props: MenuProps) {
         <Connection />
       </div>
       <div class="corner-right">
-        <button class="quiet" onClick={() => show('controls')}>
-          <Keyboard size={21} /> Controls
+        <button class="quiet" aria-label="Controls" title="Controls" onClick={() => show('controls')}>
+          <Keyboard size={21} /> <span>Controls</span>
         </button>
       </div>
     </main>

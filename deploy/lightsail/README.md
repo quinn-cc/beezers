@@ -29,7 +29,7 @@ curl --fail https://beezers.io/health
 
 ```sh
 set -eu
-version=v2.4.0
+version=v2.4.1
 (cd stage/releases && sha256sum --check SHA256SUMS)
 python3 -m zipfile -e stage/releases/Beezers-Server.zip "stage/$version"
 sudo mkdir "/opt/beezers/builds/$version" "/opt/beezers/releases/$version"
@@ -42,8 +42,8 @@ sudo beezers-activate "$version"
 4. From the repository, check live gameplay and download range requests. The smoke test opens one temporary unlisted room and closes both connections. The optional full room test uses 22 bots and two clients for about 15 seconds on an idle server. Run it only on a host you operate.
 
 ```sh
-npm run test:public -- https://beezers.io --release 2.4.0 --neural
-npm run test:public -- https://beezers.io --release 2.4.0 --neural --full-room
+npm run test:public -- https://beezers.io --release 2.4.1 --neural
+npm run test:public -- https://beezers.io --release 2.4.1 --neural --full-room
 ```
 
 5. Check `systemctl status beezers caddy`, `journalctl -u beezers`, disk space, CPU burst capacity and transfer. Close the temporary SSH rule and confirm the firewall. Download builds stay private in GitHub until promoted explicitly to the public host. No GitHub or AWS token is needed by the serving process.

@@ -3,7 +3,19 @@ import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { createHost } from '../src/server/host.js'
 import { launchBrowser } from './chromium.js'
-const host = await createHost()
+// Include the account and community actions. They share space with downloads
+// on narrow screens and when the desktop window is exactly square.
+const host = await createHost({
+  community: {
+    database: ':memory:',
+    delivery: {
+      kind: 'smtp',
+      async send() {
+        throw Error('Mail disabled during layout checks')
+      },
+    },
+  },
+})
 const browser = await launchBrowser()
 try {
   const start = 'http://127.0.0.1:' + (await host.listen(0))
@@ -33,6 +45,12 @@ try {
       if (line.type() === 'error') warnings.push(line.text())
     })
     if (width === 1440) {
+      await page.addInitScript(() =>
+        localStorage.setItem(
+          'skytreads.profile.v3',
+          JSON.stringify({ name: 'WWWWWWWWWWWWWWWW', quality: 'low', muted: true }),
+        ),
+      )
       await page.goto(start)
       const link = page.getByRole('link', { name: 'Download Beezers' })
       await link.waitFor()
@@ -51,7 +69,48 @@ try {
           )
         }),
       )
-      await link.click()
+      await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
+      await page.getByRole('link', { name: 'Community' }).waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      for (const [w, h] of [
+        [320, 568],
+        [390, 320],
+        [460, 320],
+        [480, 479],
+        [520, 519],
+        [780, 780],
+        [1051, 1024],
+        [width, height],
+      ]) {
+        await page.setViewportSize({ width: w, height: h })
+        const collisions = await page.evaluate(() => {
+          const nodes = document.querySelectorAll(
+            '.home .tools button,.home .network-tools a,.home .corner-right button,.home .menu h1,.home .match-select,.home .carousel',
+          )
+          const conflicts: string[] = []
+          const rects = Array.from(nodes, (node) => ({
+            label: node.getAttribute('aria-label') || node.className,
+            box: node.getBoundingClientRect(),
+          }))
+          for (const [i, a] of rects.entries()) {
+            const r = a.box
+            if (!r.width || !r.height) continue
+            if (r.x < 0 || r.y < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+              conflicts.push(a.label + ' outside window')
+            for (const b of rects.slice(i + 1)) {
+              const s = b.box
+              if (
+                Math.min(r.right, s.right) > Math.max(r.left, s.left) + 0.5 &&
+                Math.min(r.bottom, s.bottom) > Math.max(r.top, s.top) + 0.5
+              )
+                conflicts.push(a.label + ' overlaps ' + b.label)
+            }
+          }
+          return conflicts
+        })
+        assert.deepEqual(collisions, [], w + ' × ' + h + '  ' + collisions.join(', '))
+      }
+      await link.press('Enter')
     } else await page.goto(start + '/download')
     await page.locator('article').first().waitFor()
     await page.evaluate(() => document.fonts.ready)

@@ -17,7 +17,14 @@ export function failure(reason: unknown) {
     : message
   let hint = ''
   try {
-    const folder = join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'Beezers')
+    const folder = join(
+      process.env.XDG_STATE_HOME ||
+        (process.platform === 'win32' && process.env.LOCALAPPDATA) ||
+        (process.platform === 'darwin'
+          ? join(homedir(), 'Library/Logs')
+          : join(homedir(), '.local', 'state')),
+      'Beezers',
+    )
     mkdirSync(folder, { recursive: true, mode: 0o700 })
     const log = join(folder, 'last-error.log')
     const staging = join(folder, randomUUID() + '.tmp')

@@ -1,0 +1,113 @@
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  rmSync,
+  statSync,
+  openSync,
+  closeSync,
+  writeSync,
+  copyFileSync,
+} from 'node:fs'
+import { join, resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { strict as assert } from 'node:assert'
+import { promisify } from 'node:util'
+import { execFile } from 'node:child_process'
+import { createHost } from '../../dist/host/server/host.js'
+const folder = mkdtempSync(join(tmpdir(), 'Beezers install test '))
+const source = resolve('artifacts/releases')
+const run = join(source, 'Beezers-Linux-x64.run')
+const deb = join(source, 'Beezers-Linux-x64.deb')
+const data = join(folder, 'Desktop data')
+const env = {
+  ...process.env,
+  HOME: folder,
+  XDG_DATA_HOME: data,
+  XDG_CACHE_HOME: join(folder, 'cache'),
+  XDG_CONFIG_HOME: join(folder, 'config'),
+  XDG_STATE_HOME: join(folder, 'state'),
+  SDL_AUDIODRIVER: 'dummy',
+  BEEZERS_NO_DIALOG: '1',
+}
+const bin = join(data, 'beezers', 'Beezers')
+const command = (tool, args) =>
+  execFileSync(tool, args, { env, encoding: 'utf8', cwd: folder, timeout: 120000 })
+const host = await createHost({ root: resolve('dist/web') })
+try {
+  const url = 'http://127.0.0.1:' + (await host.listen(0))
+  const prefs = join(env.XDG_CONFIG_HOME, 'Beezers')
+  mkdirSync(prefs, { recursive: true })
+  writeFileSync(join(prefs, 'profile.json'), '{"name":"Moon Pilot"}')
+  command(run, ['--quiet'])
+  assert.match(command(bin, ['--help']), /Quick Play/)
+  const desktop = join(data, 'applications/io.github.quinn_cc.Beezers.desktop')
+  command('desktop-file-validate', [desktop])
+  assert(readFileSync(desktop, 'utf8').includes('Exec="' + bin + '"'))
+  assert(statSync(join(data, 'icons/hicolor/256x256/apps/beezers.png')).size > 2048)
+  const frame = join(folder, 'game.png')
+  const render = await promisify(execFile)(
+    bin,
+    [
+      '--offscreen',
+      '--server',
+      url,
+      '--quick',
+      '--quality',
+      'low',
+      '--tracing',
+      'off',
+      '--width',
+      '720',
+      '--height',
+      '450',
+      '--frames',
+      '6',
+      '--muted',
+      '--capture',
+      frame,
+      ...(env.DEVICE ? ['--gpu', env.DEVICE] : []),
+    ],
+    { env, cwd: folder, timeout: 120000 },
+  )
+  assert.match(render.stdout, /READY /)
+  assert.match(render.stdout, /"errors":0/)
+  assert(statSync(frame).size > 16000)
+  console.log(
+    'Installed client rendered a Vulkan match. ' +
+      render.stdout.split('\n').find((line) => line.startsWith('READY ')),
+  )
+  if (process.env.MENU_CHECK === '1')
+    execFileSync(process.execPath, ['--import', 'tsx', 'native/test.ts'], {
+      stdio: 'inherit',
+      env: { ...env, VULKAN_OUT: join(data, 'beezers'), MENU: '1' },
+    })
+  const before = statSync(bin).ino
+  command(run, ['--quiet'])
+  assert.notEqual(statSync(bin).ino, before)
+  assert.match(command(bin, ['--help']), /Quick Play/)
+  const broken = join(folder, 'broken.run')
+  copyFileSync(run, broken)
+  const fd = openSync(broken, 'r+')
+  writeSync(fd, Buffer.from('damaged-data'), 0, 12, 97001)
+  closeSync(fd)
+  assert.notEqual(spawnSync(broken, ['--quiet'], { env, timeout: 20000 }).status, 0)
+  assert.match(command(bin, ['--help']), /Quick Play/)
+  command(run, ['--uninstall'])
+  assert(!existsSync(bin) && !existsSync(desktop))
+  assert.equal(JSON.parse(readFileSync(join(prefs, 'profile.json'), 'utf8')).name, 'Moon Pilot')
+  const root = join(folder, 'deb')
+  command('dpkg-deb', ['-x', deb, root])
+  command('desktop-file-validate', [join(root, 'usr/share/applications/io.github.quinn_cc.Beezers.desktop')])
+  assert.match(command(join(root, 'usr/bin/beezers'), ['--help']), /Quick Play/)
+  assert.equal(command('dpkg-deb', ['-f', deb, 'Package']).trim(), 'beezers')
+  console.log(
+    'Verified launchers, upgrade, damaged download handling, uninstall, saved profile and Debian package.',
+  )
+} finally {
+  await host.close()
+  rmSync(folder, { recursive: true, force: true })
+}

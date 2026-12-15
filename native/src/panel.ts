@@ -1,6 +1,9 @@
 import { createServer, type Server } from 'node:http'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
+import { type Writable, type Readable } from 'node:stream'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { portablePanel } from './portable-panel.js'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { closeSync, openSync, ftruncateSync, unlinkSync, readSync } from 'node:fs'
@@ -109,6 +112,8 @@ function keyName(scan: number) {
 let version = 0
 export class PanelHost {
   private child?: ChildProcess
+  private output?: Writable
+  private temp?: string
   private http?: Server
   private fd = -1
   private closed = false
@@ -127,35 +132,51 @@ export class PanelHost {
   async open(endpoint: Endpoint, info: GraphicsInfo) {
     const { server, url } = await localPage(endpoint)
     this.http = server
-    // Hand both processes one private surface with no filesystem name.
-    const file = resolve(tmpdir(), 'beezers-' + randomUUID())
-    this.fd = openSync(file, 'wx+', 0o600)
-    unlinkSync(file)
-    ftruncateSync(this.fd, 8192 * 8192 * 4)
     this.w = info.width
     this.h = info.height
-    const child = spawn(resolve(home, 'sky-ui'), [url, String(this.w), String(this.h)], {
-      env: {
-        ...process.env,
-        GDK_SCALE: '1',
-        GDK_DPI_SCALE: '1',
-        ...(info.driver ? { GDK_BACKEND: info.driver } : {}),
-      },
-      stdio: ['pipe', 'pipe', 'pipe', this.fd],
-    })
+    let child: ChildProcess
+    let input: Readable
+    if (process.platform !== 'linux' || process.env.BEEZERS_PANEL_RUNTIME) {
+      this.temp = mkdtempSync(resolve(tmpdir(), 'bee-'))
+      this.fd = openSync(resolve(this.temp, 'pixels'), 'wx+', 0o600)
+      const portable = await portablePanel(home, this.temp, url, this.w, this.h)
+      child = portable.child
+      this.output = input = portable.stream
+    } else {
+      // Hand GTK one private surface with no filesystem name.
+      const file = resolve(tmpdir(), 'beezers-' + randomUUID())
+      this.fd = openSync(file, 'wx+', 0o600)
+      unlinkSync(file)
+      ftruncateSync(this.fd, 8192 * 8192 * 4)
+      child = spawn(resolve(home, 'sky-ui'), [url, String(this.w), String(this.h)], {
+        env: {
+          ...process.env,
+          GDK_SCALE: '1',
+          GDK_DPI_SCALE: '1',
+          ...(info.driver ? { GDK_BACKEND: info.driver } : {}),
+        },
+        stdio: ['pipe', 'pipe', 'pipe', this.fd],
+      })
+      input = child.stdout!
+      this.output = child.stdin!
+      createInterface({ input: child.stderr! }).on('line', (s) => {
+        if (s.trim() && !this.closed) console.error('UI ' + s.slice(0, 500))
+      })
+    }
     this.child = child
-    child.stdin!.on('error', () => {
+    this.output.on('error', () => {
       if (!this.closed) this.failure = 'The interface input pipe closed.'
     })
     child.on('error', (err) => (this.failure = err.message))
     child.on('close', (code, signal) => {
       if (!this.closed)
-        this.failure = 'Interface unavailable (' + (code ?? signal) + '). Check WebKitGTK 4.1 and GTK 3.'
+        this.failure =
+          'Interface unavailable (' +
+          (code ?? signal) +
+          '). ' +
+          (this.temp ? 'Reinstall Beezers to restore the interface files.' : 'Check WebKitGTK 4.1 and GTK 3.')
     })
-    createInterface({ input: child.stderr! }).on('line', (s) => {
-      if (s.trim() && !this.closed) console.error('UI ' + s.slice(0, 500))
-    })
-    createInterface({ input: child.stdout! }).on('line', (s) => {
+    createInterface({ input }).on('line', (s) => {
       try {
         const message = JSON.parse(s)
         switch (message.type) {
@@ -185,13 +206,13 @@ export class PanelHost {
     })
   }
   private write(line: string) {
-    if (!this.closed && this.child?.stdin?.writable) this.child.stdin.write(line + '\n')
+    if (!this.closed && this.output?.writable) this.output.write(line + '\n')
   }
   send(msg: ToView) {
     if (this.ready) this.write('J' + JSON.stringify(msg))
   }
   get busy() {
-    return (this.child?.stdin?.writableLength ?? 0) > 128 * 1024
+    return (this.output?.writableLength ?? 0) > 128 * 1024
   }
   resize(w: number, h: number) {
     if (w === this.w && h === this.h) return
@@ -279,6 +300,8 @@ export class PanelHost {
       await once(this.child, 'exit').catch(() => {})
       clearTimeout(timeout)
     }
+    this.output?.destroy()
     if (this.fd !== -1) closeSync(this.fd)
+    if (this.temp) rmSync(this.temp, { recursive: true, force: true, maxRetries: 4 })
   }
 }

@@ -25,7 +25,7 @@ void completeBuild(VkCommandBuffer cmd, VkPipelineStageFlags next) {
 
 // A 1.1 device can run the full raster path. Ask for the query extensions
 // only when buffer addresses, SPIR-V 1.4 and the acceleration features coexist.
-void Renderer::negotiateRays(VkDeviceCreateInfo& ci, bool present) {
+void Renderer::negotiateRays(VkDeviceCreateInfo& ci) {
   auto plain = [&] { check(vkCreateDevice(gpu, &ci, nullptr, &device), "Create graphics device"); };
   if (opts.disableQueries || properties.apiVersion < VK_API_VERSION_1_2) return plain();
   std::vector<const char*> enabled = {VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME,
@@ -61,7 +61,7 @@ void Renderer::negotiateRays(VkDeviceCreateInfo& ci, bool present) {
   addr = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_BUFFER_DEVICE_ADDRESS_FEATURES, &accel, VK_TRUE};
   auto plan = ci;
   plan.pNext = &addr;
-  if (present) enabled.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+  for (uint32_t i = 0; i < ci.enabledExtensionCount; ++i) enabled.push_back(ci.ppEnabledExtensionNames[i]);
   plan.enabledExtensionCount = enabled.size();
   plan.ppEnabledExtensionNames = enabled.data();
   VkDevice candidate{};

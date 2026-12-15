@@ -25,7 +25,7 @@ function current(path: string, file: Entry) {
 // immutable, versioned data separate from settings, imports and the caller's
 // working directory. Another client can safely start at the same time.
 export function unpack() {
-  if (!isSea()) return resolve('artifacts/.native')
+  if (!isSea()) return resolve(process.env.BEEZERS_BUNDLE || 'artifacts/.native')
   const key = 'Beezers.assets'
   if (!isMainThread) {
     const inherited = getEnvironmentData(key)

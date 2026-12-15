@@ -1,5 +1,5 @@
 import { pack } from './pack-assets.mjs'
-import { build } from 'esbuild'
+import { bundleGame } from './bundle.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, copyFileSync, writeFileSync, renameSync, chmodSync, readdirSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
@@ -46,26 +46,7 @@ if (!process.argv.includes('--relink')) {
   ])
   renameSync(tmp + '/graphics.tmp', tmp + '/sky.node')
 }
-const main = tmp + '/game.cjs'
-await build({
-  entryPoints: ['native/src/main.ts'],
-  platform: 'node',
-  format: 'cjs',
-  target: 'node22',
-  bundle: true,
-  external: ['vite', 'bufferutil', 'utf-8-validate', '@napi-rs/canvas'],
-  outfile: main,
-  define: { 'process.env.NODE_ENV': '"production"' },
-})
-await build({
-  entryPoints: ['native/src/painter.ts'],
-  platform: 'node',
-  format: 'cjs',
-  target: 'node22',
-  bundle: true,
-  external: ['@napi-rs/canvas'],
-  outfile: tmp + '/hud.cjs',
-})
+const main = await bundleGame(tmp)
 const blob = tmp + '/sky.blob'
 writeFileSync(
   tmp + '/sea.json',

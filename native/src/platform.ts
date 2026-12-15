@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 
-export const bundled = isSea()
+export const bundled = isSea() || !!process.env.BEEZERS_BUNDLE
 export const home = unpack()
 export const assets = bundled ? join(home, 'web') : resolve('public')
 export const content = process.env.CONTENT_DIR

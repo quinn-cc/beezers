@@ -127,9 +127,15 @@ try {
     const distance = (next: Uint8ClampedArray) => {
       let diff = 0
       for (let i = 1; i < first.length; i += 4) {
-        // A selected row may start at the cursor and extend a whole row
-        // below it. Compare the text in all the *other* rows.
-        if (Math.abs(318 + Math.floor(i / 4 / 343) - 396) <= 34) continue
+        // Chromium and WebKit can highlight different rows under a stationary
+        // pointer. Ignore the solid gold selection background, not the text
+        // of the other rows or the position of a particular cursor.
+        const row = Math.floor(i / 4 / 343) * 343 * 4
+        if (
+          before === 'sample-list' &&
+          [first, next].some((image) => image[row] > 220 && image[row + 1] > 180 && image[row + 2] < 170)
+        )
+          continue
         if (Math.abs(first[i] - next[i]) > 38) diff++
       }
       return diff

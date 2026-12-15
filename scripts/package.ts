@@ -135,6 +135,11 @@ for (const path of [
   '.dockerignore',
   '.prettierrc.json',
   'content',
+  '.github/workflows',
+  'native/installers',
+  ...readdirSync('native/panel-runtime')
+    .filter((name) => /\.(cjs|json)$/.test(name))
+    .map((name) => 'native/panel-runtime/' + name),
   'native/src',
   'native/shaders',
   'native/gpu',

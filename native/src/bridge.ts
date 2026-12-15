@@ -5,12 +5,14 @@ import { silenced, type Prefs } from '../../src/client/profile.js'
 
 declare global {
   interface Window {
+    beezersPanel?: { send(s: string): void; listen(listener: (input: ToView) => void): void }
     webkit: { messageHandlers: { sky: { postMessage(s: string): void } } }
     onNativePacket: (input: ToView) => void
   }
 }
 export function tell(message: FromView) {
-  window.webkit.messageHandlers.sky.postMessage(JSON.stringify(message))
+  if (window.beezersPanel) window.beezersPanel.send(JSON.stringify(message))
+  else window.webkit.messageHandlers.sky.postMessage(JSON.stringify(message))
 }
 export class NativeMixer implements SoundPanel {
   readonly local = true

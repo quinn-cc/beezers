@@ -1,0 +1,84 @@
+Unicode true
+!include "MUI2.nsh"
+!include "x64.nsh"
+!include "LogicLib.nsh"
+Name "Beezers"
+Caption "Beezers Setup"
+OutFile "..\..\artifacts\releases\Beezers-Windows-x64.exe"
+InstallDir "$LOCALAPPDATA\Programs\Beezers"
+RequestExecutionLevel user
+SetCompressor /SOLID lzma
+SetCompressorDictSize 32
+BrandingText "Beezers  ${VERSION}"
+VIProductVersion "${VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "Beezers"
+VIAddVersionKey /LANG=1033 "FileDescription" "Beezers Windows Installer"
+VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "Beezers contributors"
+!define MUI_ICON "..\..\artifacts\.native\icons\Beezers.ico"
+!define MUI_UNICON "..\..\artifacts\.native\icons\Beezers.ico"
+!define MUI_ABORTWARNING
+!define MUI_WELCOMEPAGE_TITLE "Welcome to Beezers"
+!define MUI_WELCOMEPAGE_TEXT "Install Beezers ${VERSION} for your account. You'll need a graphics driver with Vulkan 1.1 or later.$\r$\n$\r$\nClose any running copy before upgrading. Your settings will be kept."
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Beezers.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "Play Beezers"
+!insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
+!insertmacro MUI_PAGE_INSTFILES
+!insertmacro MUI_PAGE_FINISH
+!insertmacro MUI_UNPAGE_CONFIRM
+!insertmacro MUI_UNPAGE_INSTFILES
+!insertmacro MUI_LANGUAGE "English"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Beezers"
+Function .onInit
+  ${IfNot} ${RunningX64}
+    MessageBox MB_OK|MB_ICONSTOP "Beezers requires a 64-bit version of Windows." /SD IDOK
+    Abort
+  ${EndIf}
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\Beezers"
+FunctionEnd
+Section "Beezers" Game
+  SectionIn RO
+  SetShellVarContext current
+  SetOutPath "$INSTDIR"
+  IfFileExists "$INSTDIR\Beezers.exe" 0 ready
+  IfFileExists "$INSTDIR\Uninstall.exe" 0 occupied
+  ClearErrors
+  Rename "$INSTDIR\Beezers.exe" "$INSTDIR\Beezers.previous"
+  IfErrors occupied ready
+  occupied:
+    MessageBox MB_OK|MB_ICONSTOP "Close Beezers or move any previous manual copy out of the installation folder before upgrading." /SD IDOK
+    Abort
+  ready:
+  SetOverwrite on
+  File /r "..\..\artifacts\.native\windows\*.*"
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  Delete "$INSTDIR\Beezers.previous"
+  CreateShortcut "$SMPROGRAMS\Beezers.lnk" "$INSTDIR\Beezers.exe" "" "$INSTDIR\Beezers.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "Beezers"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\Beezers.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Beezers"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '$\"$INSTDIR\Uninstall.exe$\" /S'
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+SectionEnd
+Section "Desktop shortcut" Desktop
+  CreateShortcut "$DESKTOP\Beezers.lnk" "$INSTDIR\Beezers.exe" "" "$INSTDIR\Beezers.exe"
+SectionEnd
+Section "Uninstall"
+  SetShellVarContext current
+  Delete "$INSTDIR\Beezers.exe"
+  IfFileExists "$INSTDIR\Beezers.exe" 0 remove
+  MessageBox MB_OK|MB_ICONSTOP "Close Beezers before uninstalling." /SD IDOK
+  Abort
+  remove:
+  Delete "$SMPROGRAMS\Beezers.lnk"
+  Delete "$DESKTOP\Beezers.lnk"
+  DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  RMDir /r "$INSTDIR\resources"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
+SectionEnd

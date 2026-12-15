@@ -215,7 +215,7 @@ class Renderer {
     Buffer triangles;
     std::vector<Acceleration> meshes;
   } rt;
-  void negotiateRays(VkDeviceCreateInfo&, bool);
+  void negotiateRays(VkDeviceCreateInfo&);
   VkDeviceAddress address(const Buffer&) const;
   VkDeviceAddress scratchAddress(const Buffer&) const;
   Acceleration acceleration(VkAccelerationStructureTypeKHR, VkDeviceSize);

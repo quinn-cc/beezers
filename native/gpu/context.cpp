@@ -32,6 +32,7 @@ void Renderer::open(const Options& options) {
     if (SDL_getenv("WAYLAND_DISPLAY") && !SDL_getenv("SDL_VIDEODRIVER"))
       SDL_SetHintWithPriority("SDL_VIDEODRIVER", "wayland,x11", SDL_HINT_DEFAULT);
     SDL_SetMainReady();
+    SDL_SetHint("SDL_APP_NAME", "Beezers");
     SDL_SetHint("SDL_VIDEO_X11_WMCLASS","Beezers");
     SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS","Beezers");
     if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) throw std::runtime_error(SDL_GetError());
@@ -60,6 +61,11 @@ void Renderer::open(const Options& options) {
     if (!SDL_Vulkan_GetInstanceExtensions(window, &count, extensions.data()))
       throw std::runtime_error(SDL_GetError());
   }
+#ifdef __APPLE__
+  if (std::none_of(extensions.begin(), extensions.end(), [](const char* name) {
+        return std::strcmp(name, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) == 0;
+      })) extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+#endif
   if (opts.validate) extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
   const char* layer = "VK_LAYER_KHRONOS_validation";
   VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
@@ -71,6 +77,9 @@ void Renderer::open(const Options& options) {
   if (app.apiVersion < VK_API_VERSION_1_2) opts.disableQueries = true;
   VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
   ci.pApplicationInfo = &app;
+#ifdef __APPLE__
+  ci.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+#endif
   ci.enabledExtensionCount = extensions.size();
   ci.ppEnabledExtensionNames = extensions.data();
   if (opts.validate) {
@@ -173,7 +182,17 @@ void Renderer::selectDevice() {
   else if (opts.samples >= 2 && (available & 2))
     sampleCount = VK_SAMPLE_COUNT_2_BIT;
   supportedSamples = requestedSamples = sampleCount;
-  const char* swap = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+  std::vector<const char*> required;
+  if (surface) required.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+#ifdef __APPLE__
+  uint32_t extensionCount = 0;
+  check(vkEnumerateDeviceExtensionProperties(gpu, nullptr, &extensionCount, nullptr), "Count extensions");
+  std::vector<VkExtensionProperties> advertised(extensionCount);
+  check(vkEnumerateDeviceExtensionProperties(gpu, nullptr, &extensionCount, advertised.data()), "Read extensions");
+  for (const auto& extension : advertised)
+    if (!std::strcmp(extension.extensionName, "VK_KHR_portability_subset"))
+      required.push_back("VK_KHR_portability_subset");
+#endif
   const float priority = 1;
   VkDeviceQueueCreateInfo q{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO};
   q.queueFamilyIndex = family;
@@ -183,11 +202,9 @@ void Renderer::selectDevice() {
   ci.pEnabledFeatures = &wanted;
   ci.queueCreateInfoCount = 1;
   ci.pQueueCreateInfos = &q;
-  if (surface) {
-    ci.enabledExtensionCount = 1;
-    ci.ppEnabledExtensionNames = &swap;
-  }
-  negotiateRays(ci, !!surface);
+  ci.enabledExtensionCount = uint32_t(required.size());
+  ci.ppEnabledExtensionNames = required.data();
+  negotiateRays(ci);
   vkGetDeviceQueue(device, family, 0, &queue);
 }
 

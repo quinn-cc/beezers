@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, readdirSync, lstatSync, existsSync } from 
 import { join, resolve, dirname } from 'node:path'
 import { createHash } from 'node:crypto'
 
-export function pack(tmp) {
+export function pack(tmp, portable = false) {
   const files = Object.create(null)
   function add(name, input, keep) {
     const stat = lstatSync(input)
@@ -22,8 +22,10 @@ export function pack(tmp) {
     /^web\/(?:assets\/.+\.(?:js|css|woff2?)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|index\.html)$/,
   )
   add('shaders', join(tmp, 'shaders'), /\.spv$/)
-  for (const name of ['hud.cjs', 'sky-ui', 'view.js', 'view.css', 'sky.node']) add(name, join(tmp, name))
-  for (const packageName of ['canvas', 'canvas-linux-x64-gnu']) {
+  for (const name of ['hud.cjs', portable ? 'game.cjs' : 'sky-ui', 'view.js', 'view.css', 'sky.node'])
+    add(name, join(tmp, name))
+  const suffix = process.platform === 'win32' ? '-msvc' : process.platform === 'linux' ? '-gnu' : ''
+  for (const packageName of ['canvas', ['canvas', process.platform, process.arch].join('-') + suffix]) {
     const name = 'node_modules/@napi-rs/' + packageName
     add(name, join('native', name), /(?:\.js|\.node|\/package\.json|\/LICENSE)$/)
   }
@@ -31,6 +33,7 @@ export function pack(tmp) {
   const licenses = ['Beezers · software notices\n']
   const nodeLicense = [
     process.env.NODE_LICENSE,
+    resolve(dirname(process.execPath), 'LICENSE'),
     resolve(dirname(process.execPath), '../LICENSE'),
     '/usr/share/doc/nodejs/LICENSE',
   ].find((file) => file && existsSync(file))

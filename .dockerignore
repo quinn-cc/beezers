@@ -5,6 +5,8 @@
 !src/
 !native/
 native/node_modules/
+native/panel-runtime/node_modules/
+!.github/workflows/
 !.prettierrc.json
 !tests/
 !README.md

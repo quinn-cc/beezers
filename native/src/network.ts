@@ -1,0 +1,184 @@
+import { roomCatalog } from '../../src/shared/teams.js'
+import { lineupRules } from '../../src/shared/layout.js'
+import { WebSocket } from 'ws'
+import { discover } from './discovery.js'
+import { decode } from '../../src/shared/wire.js'
+import { Prediction } from '../../src/client/prediction.js'
+import type { Catalog } from '../../src/shared/content.js'
+import {
+  PROTOCOL,
+  modeInfo,
+  type ServerPacket,
+  type JoinRequest,
+  type Arena,
+  type ClientPacket,
+  type GameEvent,
+  type Frame,
+  type Commands,
+  type CommandIndex,
+} from '../../src/shared/types.js'
+import type { Prefs } from '../../src/client/profile.js'
+import { content, bundled, home } from './platform.js'
+import { resolve } from 'node:path'
+
+export type Welcome = Extract<ServerPacket, { op: 'welcome' }>
+export type Action = JoinRequest['action']
+export function endpoint(server?: string) {
+  return discover(server, { content, root: bundled ? resolve(home, 'web') : resolve('dist/web') })
+}
+export type Endpoint = Awaited<ReturnType<typeof endpoint>>
+export function requestFor(
+  c: Catalog,
+  p: Prefs,
+  action: Action,
+  code = '',
+  flag = '',
+  fill?: number,
+): JoinRequest {
+  const mode = p.mode
+  const msg: JoinRequest = {
+    op: 'join',
+    version: PROTOCOL,
+    revision: c.revision,
+    name: p.name,
+    team: p.team,
+    model: p.model,
+    action,
+  }
+  if (action === 'create' || action === 'quick' || action === 'public') {
+    msg.rules = {
+      ...c.defaults,
+      map: p.map,
+      mode,
+      ...lineupRules(c, c.maps[p.map]),
+      goal: mode === c.defaults.mode ? c.defaults.goal : modeInfo[mode].goal,
+      fill: fill ?? c.defaults.fill,
+    }
+  }
+  if (action === 'join' || action === 'watch') msg.code = code.toUpperCase()
+  if (action === 'practice') msg.flag = flag
+  return msg
+}
+export class Room {
+  readonly arena: Arena
+  readonly prediction: Prediction
+  private lastPing = -Infinity
+  readonly events: GameEvent[] = []
+  readonly notices: ServerPacket[] = []
+  ended = ''
+  lastFrame = performance.now()
+  ping = 0
+  selected: string
+  commands?: CommandIndex
+  constructor(
+    private socket: WebSocket,
+    catalog: Catalog,
+    readonly hello: Welcome,
+  ) {
+    const { frame, rules, settings } = hello
+    const map = { ...catalog.maps[rules.map] }
+    if (settings) map.gravity = settings.gravity
+    this.arena = {
+      map,
+      rules: { ...rules },
+      catalog: {
+        ...roomCatalog(catalog, rules),
+        physics: { ...(settings?.physics ?? catalog.physics) },
+        maps: { ...catalog.maps, [rules.map]: map },
+      },
+    }
+    this.commands = hello.console
+    this.selected = hello.watch ? (frame.pilots[0]?.id ?? '') : hello.id
+    this.prediction = new Prediction(this.arena, hello.id, frame, (p) => this.send(p), hello.paced)
+  }
+  send(p: ClientPacket) {
+    if (this.socket.readyState === WebSocket.OPEN && this.socket.bufferedAmount < 65536)
+      this.socket.send(JSON.stringify(p))
+  }
+  receive(p: ServerPacket) {
+    switch (p.op) {
+      case 'frame':
+        this.prediction.receive(p.frame, (this.lastFrame = performance.now()))
+        this.events.push(...p.frame.events)
+        if (this.events.length > 144) this.events.splice(0, this.events.length - 144)
+        break
+      case 'commands':
+        this.commands = p
+        break
+      case 'pong':
+        this.ping = Math.round(performance.now() - p.time)
+        break
+      case 'depart':
+        this.ended = p.reason
+        break
+      case 'settings':
+        Object.assign(this.arena.rules, p.rules)
+        Object.assign(this.arena.catalog.physics, p.physics)
+        this.arena.map.gravity = p.gravity
+        break
+      default:
+        if (this.notices.length >= 100) this.notices.shift()
+        this.notices.push(p)
+    }
+  }
+  cycle(sign: number) {
+    const players = this.prediction.latest.pilots
+    if (!this.hello.watch || !players.length) return
+    const i = players.findIndex((p) => p.id === this.selected)
+    this.selected = players[(i + players.length + sign) % players.length].id
+  }
+  pingNow() {
+    const time = performance.now()
+    if (time - this.lastPing > 1800) {
+      this.lastPing = time
+      this.send({ op: 'ping', time })
+    }
+  }
+  sample(time: number, dt: number, read: (until: number, dead: boolean) => Commands) {
+    const dead = this.prediction.latest.pilots.find((p) => p.id === this.selected)?.hp === 0
+    const f: Frame = this.prediction.sample(time, dt, (until) => read(until, dead))
+    const viewer = f.pilots.find((p) => p.id === this.selected) ?? f.pilots[0]
+    return { f, viewer }
+  }
+  leave() {
+    this.socket.close()
+  }
+}
+export function connect(e: Endpoint, req: JoinRequest, signal?: AbortSignal) {
+  return new Promise<Room>((resolve, reject) => {
+    const socket = new WebSocket(e.url.replace(/^http/, 'ws') + '/arena', {
+      maxPayload: 2_097_152,
+      perMessageDeflate: false,
+    })
+    socket.binaryType = 'arraybuffer'
+    let room: Room | undefined
+    const fail = (reason: string) => {
+      clearTimeout(timer)
+      if (room) room.ended ||= reason
+      else reject(new Error(reason))
+      socket.close()
+    }
+    const timer = setTimeout(() => fail('Server did not answer'), 9000)
+    const cancel = () => fail('Join cancelled')
+    signal?.addEventListener('abort', cancel, { once: true })
+    socket.on('close', () => signal?.removeEventListener('abort', cancel))
+    socket.on('open', () => socket.send(JSON.stringify(req)))
+    socket.on('error', (err) => fail(err.message))
+    socket.on('close', () => fail('Connection closed'))
+    socket.on('message', (msg, binary) => {
+      try {
+        const p = decode(binary ? (msg as ArrayBuffer) : msg.toString())
+        if (room) room.receive(p)
+        else if (p.op === 'error') fail(p.message)
+        else if (p.op === 'welcome') {
+          clearTimeout(timer)
+          signal?.removeEventListener('abort', cancel)
+          room = new Room(socket, e.catalog, p)
+          resolve(room)
+        }
+      } catch (error) {
+        fail(String(error))
+      }
+    })
+  })
+}

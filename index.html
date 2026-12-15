@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#152541" />
+    <meta
+      name="description"
+      content="Choose your tank and capture the flag in the mountain passes. Play SkyTreads online with friends or bots."
+    />
+    <link rel="icon" type="image/svg+xml" href="/crest.svg" />
+    <link rel="preload" href="/art/highlands.webp" as="image" />
+    <title>SkyTreads · Arcade tank battles</title>
+  </head>
+  <body style="margin: 0; background: #288bda; color: white">
+    <canvas id="world" aria-label="SkyTreads 3D arena"></canvas>
+    <div
+      id="opening"
+      role="status"
+      style="
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 20px;
+        background: #164379b0;
+        font: bold 18px system-ui;
+      "
+    >
+      <img src="/skytreads.svg" alt="SkyTreads" style="width: min(58vw, 315px)" />
+      <span>Opening the hangar…</span>
+      <noscript>Enable JavaScript to play.</noscript>
+    </div>
+    <div id="ui"></div>
+    <script type="module" src="/src/client/main.tsx"></script>
+  </body>
+</html>

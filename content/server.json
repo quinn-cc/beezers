@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "defaults": {
+    "map": "windward",
+    "mode": "capture",
+    "teams": [
+      "kites",
+      "rays",
+      "wasps",
+      "finches"
+    ],
+    "capacity": 12,
+    "fill": 8,
+    "minutes": 5,
+    "goal": 5,
+    "difficulty": "pilot",
+    "flags": "boosts",
+    "jump": true,
+    "ricochet": true,
+    "randomSpawn": true,
+    "friendlyFire": false
+  },
+  "limits": {
+    "rooms": 24,
+    "clients": 120,
+    "observers": 8
+  },
+  "physics": {
+    "speed": 25,
+    "turn": 0.7853981633974483,
+    "jump": 19,
+    "slots": 3,
+    "manualRestart": true,
+    "respawn": 2,
+    "protection": 2,
+    "shotSpeed": 100,
+    "shotRange": 350,
+    "reload": 3.5,
+    "health": 1,
+    "returnTime": 30,
+    "carrySpeed": 1
+  }
+}

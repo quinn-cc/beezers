@@ -1,0 +1,408 @@
+import { roomCatalog } from '../shared/teams.js'
+import type { Catalog, Rules } from '../shared/content.js'
+import { spawnPoint } from './spawn.js'
+import { randomSeed } from '../shared/geometry.js'
+import { initialMotion, move, tickDown } from '../shared/motion.js'
+import {
+  alive,
+  at,
+  DT,
+  HZ,
+  INTERMISSION,
+  neutral,
+  ROUND_READY,
+  type Commands,
+  type ControlPacket,
+  type Pilot,
+} from '../shared/types.js'
+import { standings } from '../shared/vision.js'
+import { Bots } from './bots.js'
+import { Combat } from './combat.js'
+import { Flags } from './flags.js'
+import { Objectives } from './objectives.js'
+import type { TestDrive } from './practice.js'
+import { State } from './state.js'
+
+const names = [
+  'Pip',
+  'Mochi',
+  'Basil',
+  'Rook',
+  'Nimbus',
+  'Juniper',
+  'Dizzy',
+  'Clover',
+  'Echo',
+  'Taro',
+  'Kiko',
+  'Finch',
+  'Sol',
+  'Wisp',
+  'Fennel',
+  'Fizz',
+  'Flint',
+  'Berry',
+  'Lark',
+  'Pixel',
+  'Breeze',
+  'Orion',
+  'Rivet',
+  'Rin',
+]
+// A drift guard, not the starting delay. Leave enough room for bursts of
+// earlier-than-usual arrivals without resetting the clock mid-move.
+const maxInputLead = 12
+
+function combineInput(previous: Commands | undefined, packet: ControlPacket): ControlPacket {
+  const input = { ...packet }
+  if (previous)
+    for (const key of ['jump', 'dash', 'pass', 'drop', 'fire', 'use', 'identify'] as const)
+      input[key] ||= !!previous[key]
+  return input
+}
+
+interface InputLine {
+  offset: number
+  step: number
+  seq: number
+  queue: { tick: number; packet: ControlPacket }[]
+}
+interface Held {
+  input: Commands
+  seq: number
+  received: number
+  fresh: boolean
+}
+
+export class Match extends State {
+  lesson?: TestDrive
+  readonly flags = new Flags(this)
+  readonly goals = new Objectives(this)
+  readonly combat = new Combat(this, this.flags, this.goals)
+  readonly bots = new Bots(this)
+  private readonly spawnRoll: () => number
+  private held = new Map<string, Held>()
+  private lines = new Map<string, InputLine>()
+
+  constructor(catalog: Catalog, rules: Rules, seed = 1) {
+    super(roomCatalog(catalog, rules), rules, seed)
+    this.spawnRoll = randomSeed(seed ^ 0x66731aaf)
+    this.restart()
+  }
+  get humans() {
+    return this.frame.pilots.filter((p) => !p.bot)
+  }
+  paused = false
+  countdown(seconds: number) {
+    this.restart()
+    this.frame.remaining = Math.max(0, seconds)
+  }
+  finishRound(scores = standings(this.frame, this)) {
+    const f = this.frame
+    f.winner = scores[0]?.score === scores[1]?.score ? '' : (scores[0]?.id ?? '')
+    f.stage = 'over'
+    f.remaining = INTERMISSION
+    this.paused = false
+    this.held.clear()
+    this.lines.clear()
+  }
+  private restart() {
+    this.paused = false
+    const f = this.frame
+    f.round++
+    f.stage = 'ready'
+    f.remaining = ROUND_READY
+    f.winner = ''
+    f.events = []
+    f.scores = Object.fromEntries(this.rules.teams.map((t) => [t, 0]))
+    this.flags.reset()
+    this.goals.reset()
+    this.combat.reset()
+    for (const p of f.pilots) {
+      p.hp = 0
+      p.versus = {}
+      p.teamKills = p.kills = p.losses = p.assists = p.points = 0
+      this.bots.remove(p.id)
+    }
+    for (const p of f.pilots) this.spawn(p)
+    if (this.lesson) for (const p of this.humans) this.lesson.prepare(p, true)
+    this.emit('ready', at(this.map.relay), '')
+  }
+  private spawn(p: Pilot) {
+    delete p.door
+    const site = spawnPoint(this, p, this.spawnRoll)
+    Object.assign(p, initialMotion(site.at, site.yaw), {
+      hp: this.catalog.physics.health,
+      respawn: 0,
+      protected: this.catalog.physics.protection,
+      cooldown: 0,
+      reload: this.catalog.physics.reload,
+      slots: Array<number>(this.catalog.physics.slots).fill(0),
+      lock: '',
+      queued: false,
+      flag: '',
+      duration: 0,
+      charges: 0,
+      shield: 0,
+      repair: 0,
+      banner: '',
+      handoff: 0,
+      ramCd: 0,
+      fired: 5,
+      age: 0,
+    })
+    this.emit('spawn', p, p.id, { team: p.team })
+  }
+  private selectTeam(request: string, bot: boolean) {
+    const counts = this.rules.teams.map((team) => ({
+      team,
+      count: this.frame.pilots.filter((p) => p.team === team && (bot || !p.bot)).length,
+    }))
+    const min = Math.min(...counts.map((c) => c.count))
+    const preferred = counts.find((c) => c.team === request)
+    if (preferred && preferred.count <= min) return request
+    return counts.find((c) => c.count === min)!.team
+  }
+  add(id: string, name: string, team: string, model: string, bot = false) {
+    if (this.player(id)) throw new Error('Pilot already exists.')
+    if (!Object.hasOwn(this.catalog.models, model)) throw new Error('Select a valid model.')
+    const selected = this.selectTeam(team, bot)
+    if (
+      !bot &&
+      this.frame.pilots.length >= Math.min(this.rules.fill || this.rules.capacity, this.rules.capacity)
+    ) {
+      const replace =
+        this.frame.pilots.find((p) => p.bot && p.team === selected) ?? this.frame.pilots.find((p) => p.bot)
+      if (replace) this.remove(replace.id)
+    }
+    if (this.frame.pilots.length >= this.rules.capacity) throw new Error('This room is full.')
+    const label = name.trim() || 'Pilot'
+    let unique = label,
+      dup = 2
+    while (this.frame.pilots.some((p) => p.name.toLowerCase() === unique.toLowerCase()))
+      unique = label.slice(0, 13) + ' ' + dup++
+    const p: Pilot = {
+      ...initialMotion(at(this.map.relay)),
+      id,
+      name: unique,
+      team: selected,
+      model,
+      bot,
+      hp: 0,
+      respawn: 0,
+      protected: 0,
+      cooldown: 0,
+      reload: 0,
+      slots: [],
+      lock: '',
+      queued: false,
+      flag: '',
+      duration: 0,
+      charges: 0,
+      shield: 0,
+      repair: 0,
+      banner: '',
+      handoff: 0,
+      ramCd: 0,
+      fired: 0,
+      kills: 0,
+      losses: 0,
+      teamKills: 0,
+      versus: {},
+      points: 0,
+      assists: 0,
+      seq: 0,
+      age: 0,
+    }
+    this.spawn(p)
+    this.frame.pilots.push(p)
+    this.emit('join', p, p.id, { info: p.name, team: p.team })
+    return p
+  }
+  remove(id: string) {
+    const p = this.player(id)
+    if (!p) return
+    this.goals.release(p)
+    this.flags.clear(p)
+    this.bots.remove(id)
+    this.combat.remove(id)
+    this.held.delete(id)
+    this.lines.delete(id)
+    for (const t of this.frame.pilots) {
+      if (t.lock === id) t.lock = ''
+      delete t.versus[id]
+    }
+    this.frame.pilots.splice(this.frame.pilots.indexOf(p), 1)
+    this.emit('leave', p, id, { info: p.name, team: p.team })
+  }
+  fill() {
+    while (this.frame.pilots.length < this.rules.fill) {
+      const label = names.find((n) => !this.frame.pilots.some((p) => p.name === n)) ?? 'Racer'
+      this.add('b' + ++this.serial, label, '', this.choose(Object.keys(this.catalog.models)), true)
+    }
+  }
+  releaseControls(id: string) {
+    this.held.delete(id)
+    this.lines.delete(id)
+  }
+  input(id: string, packet: ControlPacket) {
+    const p = this.player(id)
+    let line = this.lines.get(id)
+    if (!p || p.bot || packet.seq <= (line?.seq ?? this.held.get(id)?.seq ?? 0)) return
+    if (packet.step === undefined) {
+      if (!line) this.latch(id, packet, this.frame.tick)
+      return
+    }
+    if (this.frame.stage !== 'play' || (line && packet.step <= line.step)) return
+    // Map the client's cadence onto the server clock. Two ticks of slack let
+    // a short press and its release survive delivery in the same WebSocket
+    // batch. The hint can never buy another simulation tick or move a tank.
+    const now = this.frame.tick
+    if (!line) {
+      line = { offset: now + 3 - packet.step, step: 0, seq: 0, queue: [] }
+      this.lines.set(id, line)
+    }
+    let tick = line.offset + packet.step
+    // Restore slack between commands while parked. When the first press
+    // itself is already late, carry its new start tick through the whole
+    // run. Otherwise the release keeps the earlier clock and the server
+    // cuts a step off the move. Never retime an active hold or its release.
+    const prior = line.queue.at(-1)?.packet ?? this.held.get(id)?.input
+    const earliest = now + (packet.drive || packet.turn ? 1 : 3)
+    if (prior && !prior.drive && !prior.turn && tick >= now - 1 && tick < earliest) {
+      tick = earliest
+      line.offset = tick - packet.step
+    }
+    if (tick < now - 1 || tick > now + maxInputLead) {
+      tick = now + 3
+      line.offset = tick - packet.step
+    }
+    tick = Math.max(now + 1, tick, line.queue.at(-1)?.tick ?? 0)
+    // At most one entry per future tick, bounded by maxInputLead. Keep the
+    // latest direction (including a release) and all one-shot button edges.
+    const tail = line.queue.at(-1)
+    if (tail?.tick === tick) tail.packet = combineInput(tail.packet, packet)
+    else line.queue.push({ tick, packet })
+    line.seq = packet.seq
+    line.step = packet.step
+  }
+  private latch(id: string, packet: ControlPacket, received: number) {
+    const last = this.held.get(id)
+    // A tap must survive another input arriving in the same server tick.
+    const input = combineInput(last?.fresh ? last.input : undefined, packet)
+    this.held.set(id, { seq: packet.seq, input, received, fresh: true })
+  }
+  private nextInput(p: Pilot) {
+    if (p.bot) return this.bots.think(p)
+    const queue = this.lines.get(p.id)?.queue
+    while (queue?.length && queue[0].tick <= this.frame.tick) {
+      this.latch(p.id, queue.shift()!.packet, this.frame.tick - 1)
+    }
+    const held = this.held.get(p.id)
+    if (!held) return neutral()
+    p.seq = held.seq
+    p.age = this.frame.tick - held.received
+    held.fresh = false
+    if (p.age > HZ * 0.45) return neutral()
+    const cmd = { ...held.input }
+    held.input.jump = held.input.dash = held.input.drop = held.input.pass = false
+    held.input.fire = held.input.use = held.input.identify = false
+    return cmd
+  }
+  private stepPilot(p: Pilot) {
+    if (p.door && this.frame.tick >= p.door.expires) delete p.door
+    const resting = this.lesson?.resting(p)
+    const cmd = resting ? neutral() : this.nextInput(p)
+    if (!alive(p)) {
+      p.respawn = tickDown(p.respawn)
+      if (cmd.identify) p.queued = true
+      if (!p.respawn && (p.bot || p.queued || !this.catalog.physics.manualRestart)) {
+        this.spawn(p)
+        if (!p.bot) this.lesson?.prepare(p, true)
+      }
+      return
+    }
+    p.protected = tickDown(p.protected)
+    for (let i = 0; i < p.slots.length; i++) p.slots[i] = tickDown(p.slots[i])
+    p.cooldown = Math.min(...p.slots)
+    p.ramCd = tickDown(p.ramCd)
+    p.handoff = tickDown(p.handoff)
+    p.fired = Math.min(10, p.fired + DT)
+    const old = this.catalog.flags[p.flag]
+    const e = move(p, cmd, this)
+    if (e.warp) this.emit('warp', p, p.id, { team: p.team, info: old?.id })
+    if (e.sink && old?.audio?.sink) this.emit('sink', p, p.id, { team: p.team, info: old.id })
+    if (e.jump || e.pad === 'lift')
+      this.emit('launch', p, p.id, { info: e.pad === 'lift' ? '@lift' : old?.id })
+    if (e.dash) {
+      this.emit('dash', p, p.id, { team: p.team })
+      switch (old?.chassis.onDash) {
+        case 'echo':
+          this.combat.decoy(p)
+          break
+        case 'mine':
+          this.combat.mine(p)
+          break
+        case 'pulse':
+          p.protected = 0
+          this.combat.pulse(p, 7)
+          break
+        case 'heal':
+          this.heal(p)
+          break
+      }
+    }
+    if (e.land && e.land > 8) {
+      this.emit('land', p, p.id, { value: e.land })
+      switch (old?.chassis.onLand) {
+        case 'boost':
+          p.surge = 1.4
+          break
+        case 'pulse':
+          p.protected = 0
+          this.combat.pulse(p, 8)
+          break
+        case 'repair':
+          this.heal(p)
+          break
+      }
+    }
+    if (e.pad === 'repair') this.heal(p)
+    if (cmd.pass || (cmd.drop && p.banner)) this.goals.release(p, cmd.pass)
+    this.flags.update(p, cmd.drop, e.pad === 'wash')
+    this.combat.ram(p)
+    if (cmd.use) this.combat.use(p)
+    if (cmd.identify) this.combat.identify(p)
+    const shot = this.catalog.flags[p.flag]?.shot
+    if (!resting && (cmd.fire || shot?.automatic || (cmd.held && shot?.repeat))) this.combat.fire(p)
+  }
+  advance() {
+    const f = this.frame
+    f.tick++
+    if (!this.paused) f.remaining = tickDown(f.remaining)
+    if (f.stage === 'ready') {
+      if (!f.remaining) {
+        f.stage = 'play'
+        f.remaining = this.rules.minutes * 60
+      }
+      return
+    }
+    if (f.stage === 'over') {
+      if (!f.remaining) this.restart()
+      return
+    }
+    this.combat.beginStep()
+    // Rotate priority for contested simultaneous pickups.
+    for (let i = 0; i < f.pilots.length; i++) this.stepPilot(f.pilots[(i + f.tick) % f.pilots.length])
+    this.combat.update()
+    this.flags.time()
+    this.goals.update()
+    const scores = standings(f, this)
+    if (f.remaining === 0 || (scores[0]?.score ?? 0) >= this.rules.goal) {
+      this.finishRound(scores)
+    }
+  }
+  drainEvents() {
+    this.frame.events = []
+  }
+}

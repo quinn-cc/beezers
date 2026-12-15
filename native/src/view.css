@@ -1,0 +1,56 @@
+html,
+body {
+  background: transparent !important;
+}
+#ui {
+  isolation: isolate;
+}
+
+.native-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: auto;
+}
+.native-list {
+  position: absolute;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #9aada8;
+  background: #112a2d;
+  border-radius: 5px;
+  box-shadow: 0 8px 28px #05141888;
+  outline: none;
+  color: #fff9ea;
+}
+.native-list [role='option'] {
+  padding: 0.4em 0.63em;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.native-list [aria-selected='true'] {
+  background: #335053;
+}
+.native-list [aria-disabled='true'] {
+  opacity: 0.42;
+  cursor: default;
+}
+.native-list .active {
+  background: #f6d886;
+  color: #102125;
+}
+
+.local-session {
+  position: fixed;
+  bottom: 1.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  max-width: 50vw;
+  color: #fff2ca;
+  background: #173238e6;
+  border-radius: 5px;
+  padding: 0.55em 1em;
+  font-size: clamp(13px, 1.7vh, 18px);
+}

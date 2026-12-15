@@ -1,0 +1,48 @@
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["content/commands.json"],
+      "url": "./docs/schemas/commands.json"
+    },
+    {
+      "fileMatch": ["content/room-policy.json"],
+      "url": "./docs/schemas/room-policy.json"
+    },
+    {
+      "fileMatch": [
+        "content/flags/*.json"
+      ],
+      "url": "./docs/schemas/flags.json"
+    },
+    {
+      "fileMatch": [
+        "content/maps/*.json"
+      ],
+      "url": "./docs/schemas/maps.json"
+    },
+    {
+      "fileMatch": [
+        "content/models/*.json"
+      ],
+      "url": "./docs/schemas/models.json"
+    },
+    {
+      "fileMatch": [
+        "content/palettes/*.json"
+      ],
+      "url": "./docs/schemas/palettes.json"
+    },
+    {
+      "fileMatch": [
+        "content/teams/*.json"
+      ],
+      "url": "./docs/schemas/teams.json"
+    },
+    {
+      "fileMatch": [
+        "content/server.json"
+      ],
+      "url": "./docs/schemas/server.json"
+    }
+  ]
+}

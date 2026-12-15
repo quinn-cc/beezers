@@ -1,0 +1,36 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "view.glsl"
+layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+layout(set=0,binding=3) uniform sampler2D picture;
+layout(set=0,binding=8) uniform sampler3D vapor;
+layout(set=0,binding=9) uniform sampler3D lit;
+layout(set=0,binding=11,rgba16f) writeonly uniform image2D fireColor;
+layout(set=0,binding=7) uniform sampler3D flow;
+#define atlasReady true
+#define softFlash (g.gasOptions.y>.5)
+#define THERMAL 1
+#define sun g.sunDir.xyz
+#define steps int(g.fire.y)
+vec4 voxel(vec3 p,float layer){
+  vec3 uv=clamp(.5+.5*p,vec3(.0078125),vec3(.9921875));
+  uv.z=(layer+uv.z)*.25;
+  return textureLod(lit,uv,0.);
+}
+#include "march.glsl"
+void main(){
+  ivec2 pixel=ivec2(gl_GlobalInvocationID.xy);
+  if(any(greaterThanEqual(pixel,ivec2(g.fire.zw))))return;
+  vec2 uv=(vec2(pixel)+.5)/g.fire.zw;
+  vec3 axis=(g.inverseLens*vec4(uv*2.-1.,1.,1.)).xyz;
+  vec3 dir=normalize(axis);
+  float stop=textureLod(picture,bottomUp(uv),0.).a/max(.001,-dir.z);
+  vec3 ray=mat3(g.cameraWorld)*dir;
+  vec4 sum=vec4(0.);
+  float shade=1.;
+  for(int i=0;i<int(g.fire.x);i++){
+    if(sum.a>.994)break;
+    integrate(g.phases[i].w,g.bursts[i],g.phases[i],g.eye.xyz,ray,stop,sum,shade);
+  }
+  imageStore(fireColor,pixel,sum+vec4(.022,.032,.049,1.)*(1.-shade)*(1.-sum.a));
+}

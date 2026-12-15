@@ -1,0 +1,271 @@
+#include <chrono>
+#include <cmath>
+
+#include "renderer.hpp"
+namespace sky {
+
+void Renderer::drawList(VkCommandBuffer cmd, const Frame& f, const FrameData& data, Stats& stats,
+                        int stage) {
+  const bool shadow = stage < 2;
+  VkPipeline last{};
+  VkDescriptorSet paint{};
+  const auto point = VK_PIPELINE_BIND_POINT_GRAPHICS;
+  vkCmdBindDescriptorSets(cmd, point, layout, 0, 1, &f.bindings, 0, nullptr);
+  VkBuffer indexBuffer{};
+  VkBuffer bound{};
+  auto index = [](float n) {
+    require(n >= 0 && n <= 16777215 && std::floor(n) == n, "Bad index in draw packet");
+    return uint32_t(n);
+  };
+  for (size_t i = 0; i < data.draws.size(); i += drawStride) {
+    const auto* op = data.draws.data() + i;
+    const unsigned bits = index(op[4]);
+    if (shadow && (!(bits & 4) || (bits & (32u << stage)))) continue;
+    if (!shadow && (bits & 16)) continue;
+    const auto count = index(op[3]), first = index(op[2]);
+    if (!count) continue;
+    require(first + count <= data.instances.size() / instanceStride, "Instance range");
+    const uint32_t kind = index(op[8 + 11]);
+    auto current = shadow      ? sun
+                   : kind >= 9 ? effects.at(kind - 9)
+                   : bits & 2  ? additive
+                   : bits & 1  ? translucent
+                   : bits & 8  ? opaqueDouble
+                               : opaque;
+    if (current != last) {
+      vkCmdBindPipeline(cmd, point, current);
+      last = current;
+    }
+    auto m = paints.at(index(op[1])).set;
+    if (paint != m) {
+      vkCmdBindDescriptorSets(cmd, point, layout, 1, 1, &m, 0, nullptr);
+      paint = m;
+    }
+    const bool stream = op[0] == -1;
+    const auto* mesh = stream ? nullptr : &meshes.at(index(op[0]));
+    auto buf = stream ? f.stream.handle : mesh->positions;
+    require(buf, "Drawing a released mesh");
+    if (mesh && mesh->indices && mesh->elements != indexBuffer) {
+      indexBuffer = mesh->elements;
+      vkCmdBindIndexBuffer(cmd, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
+    }
+    if (bound != buf) {
+      const VkBuffer input[] = {buf, f.instances.handle};
+      const VkDeviceSize offsets[] = {0, 0};
+      vkCmdBindVertexBuffers(cmd, 0, 2, input, offsets);
+      bound = buf;
+    }
+    float push[20]{};
+    std::memcpy(push, op + 8, 16 * sizeof(float));
+    push[16] = float(stage);
+    push[17] = float(bits);
+    vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                       sizeof(push), push);
+    const uint32_t base = index(op[5]), n = index(op[6]);
+    if (stream) {
+      require(base + n <= data.dynamic.size() / vertexStride, "Streaming vertex range");
+      vkCmdDraw(cmd, n, count, base, first);
+    } else {
+      const auto& g = *mesh;
+      const auto limit = g.indices ? g.indices : g.vertices;
+      const auto length = n ? n : limit;
+      require(base + length <= limit, "Static mesh range");
+      if (g.indices)
+        vkCmdDrawIndexed(cmd, length, count, g.firstIndex + base, int32_t(g.vertex), first);
+      else
+        vkCmdDraw(cmd, length, count, g.vertex + base, first);
+    }
+    ++stats.calls;
+  }
+}
+
+void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& stats) {
+  auto cmd = f.cmd;
+  VkCommandBufferBeginInfo start{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+  start.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+  check(vkBeginCommandBuffer(cmd, &start), "Begin frame");
+  auto stamp = [&](uint32_t n) {
+    if (timings)
+      vkCmdWriteTimestamp(cmd, n ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                          f.queries, n);
+  };
+  if (timings) vkCmdResetQueryPool(cmd, f.queries, 0, 4);
+  stamp(0);
+  if (queries) traceFrame(cmd, f, data.uniforms);
+  auto upload = [&](Layer& layer, const Surface& overlay) {
+    if (!layer.serial || overlay.serial != layer.serial) {
+      layer.upload.assign(overlay.pixels.data(), overlay.pixels.size());
+      copyPixels(cmd, layer.image, layer.upload.handle, !layer.serial);
+      layer.serial = overlay.serial;
+    }
+  };
+  upload(f.radar, data.radar);
+  upload(f.menu, data.menu);
+  auto begin = [&](VkRenderPass pass, VkFramebuffer fb, VkExtent2D extent) {
+    VkRenderPassBeginInfo info{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+    info.framebuffer = fb;
+    info.renderPass = pass;
+    info.renderArea.extent = extent;
+    VkClearValue clear[2]{};
+    clear[pass == worldPass ? 1 : 0].depthStencil.depth = 1;
+    info.clearValueCount = pass == worldPass ? 2 : pass == sunPass ? 1 : 0;
+    info.pClearValues = clear;
+    vkCmdBeginRenderPass(cmd, &info, VK_SUBPASS_CONTENTS_INLINE);
+    VkViewport viewport{0, 0, float(extent.width), float(extent.height), 0, 1};
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &info.renderArea);
+  };
+  for (int i = 0; i < 2; i++) {
+    begin(sunPass, shadowFb[i], shadows[i].extent);
+    drawList(cmd, f, data, stats, i);
+    vkCmdEndRenderPass(cmd);
+  }
+  stamp(1);
+  auto fullscreen = [&](VkPipeline pipeline) {
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &f.bindings, 0, nullptr);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+    ++stats.calls;
+  };
+  begin(worldPass, worldFb, size);
+  fullscreen(skyDome);
+  drawList(cmd, f, data, stats, 2);
+  vkCmdEndRenderPass(cmd);
+  stamp(2);
+  combustion(cmd, f, data);
+  begin(finalPass, target.fb, size);
+  fullscreen(finish);
+  vkCmdEndRenderPass(cmd);
+  stamp(3);
+  // Ordinary play never copies the rendered scene back to the CPU.
+  if (data.capture) {
+    require(readable, "Window does not support screenshots");
+    if (!readback.handle)
+      readback = buffer(size_t(size.width) * size.height * 4, VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    auto transition = [&](bool before) {
+      if (!surface) return;
+      VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+      b.image = target.image;
+      b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+      b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      b.oldLayout = before ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+      b.newLayout = before ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+      b.srcAccessMask = before ? VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT : VK_ACCESS_TRANSFER_READ_BIT;
+      b.dstAccessMask = before ? VK_ACCESS_TRANSFER_READ_BIT : 0;
+      vkCmdPipelineBarrier(
+          cmd, before ? VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT : VK_PIPELINE_STAGE_TRANSFER_BIT,
+          before ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0,
+          nullptr, 1, &b);
+    };
+    transition(true);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {size.width, size.height, 1};
+    vkCmdCopyImageToBuffer(cmd, target.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback.handle, 1,
+                           &copy);
+    transition(false);
+  }
+  check(vkEndCommandBuffer(cmd), "End frame");
+}
+
+Stats Renderer::render(const FrameData& data) {
+  Stats stats;
+  using Clock = std::chrono::steady_clock;
+  auto at = Clock::now();
+  auto interval = [&]() {
+    const auto now = Clock::now();
+    const double elapsed = std::chrono::duration<double, std::milli>(now - at).count();
+    at = now;
+    return elapsed;
+  };
+  flush();
+  if (rebuild) {
+    int w = 0, h = 0;
+    if (window) SDL_Vulkan_GetDrawableSize(window, &w, &h);
+    if (window && (!w || !h)) return stats;
+    check(vkDeviceWaitIdle(device), "Resize");
+    destroyScreen();
+    if (!createScreen()) return stats;
+  }
+  Frame& f = frames[number % flight];
+  auto wait = [&]() { check(vkWaitForFences(device, 1, &f.finished, true, UINT64_MAX), "Wait for frame"); };
+  wait();
+  // All earlier frames that could still reference retired meshes are now done.
+  std::erase_if(garbage, [&](Retired& entry) {
+    if (entry.frame > number) return false;
+    destroy(entry.storage);
+    return true;
+  });
+  if (f.measured) {
+    uint64_t ticks[4]{};
+    check(vkGetQueryPoolResults(device, f.queries, 0, 4, sizeof(ticks), ticks, sizeof(uint64_t),
+                                VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT),
+          "Read GPU timestamps");
+    auto ms = [&](int first, int last) {
+      auto d = (ticks[last] - ticks[first]) & (UINT64_MAX >> (64 - validBits));
+      return double(d) * properties.limits.timestampPeriod / 1e6;
+    };
+    stats.total = ms(0, 3);
+    stats.shadow = ms(0, 1);
+    stats.scene = ms(1, 2);
+    stats.post = ms(2, 3);
+    f.measured = false;
+  }
+  stats.fence = interval();
+  uint32_t id = 0;
+  if (surface) {
+    auto result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, f.acquired, {}, &id);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+      rebuild = true;
+      return stats;
+    }
+    if (result == VK_SUBOPTIMAL_KHR)
+      rebuild = true;
+    else
+      check(result, "Acquire presentation buffer");
+  }
+  stats.acquire = interval();
+  auto& target = targets.at(id);
+  bindFrame(f, data);
+  check(vkResetCommandPool(device, f.pool, 0), "Reset frame pool");
+  record(f, target, data, stats);
+  check(vkResetFences(device, 1, &f.finished), "Reset frame fence");
+  VkPipelineStageFlags start = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+  VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+  submit.commandBufferCount = 1;
+  submit.pCommandBuffers = &f.cmd;
+  if (surface) {
+    submit.waitSemaphoreCount = submit.signalSemaphoreCount = 1;
+    submit.pWaitSemaphores = &f.acquired;
+    submit.pWaitDstStageMask = &start;
+    submit.pSignalSemaphores = &target.ready;
+  }
+  check(vkQueueSubmit(queue, 1, &submit, f.finished), "Submit native frame");
+  stats.submit = interval();
+  f.measured = timings;
+  if (surface) {
+    // A presentation semaphore belongs to the acquired swap image.
+    // A signalled graphics fence alone does not imply the display waited.
+    VkPresentInfoKHR present{VK_STRUCTURE_TYPE_PRESENT_INFO_KHR};
+    present.waitSemaphoreCount = present.swapchainCount = 1;
+    present.pSwapchains = &swapchain;
+    present.pImageIndices = &id;
+    present.pWaitSemaphores = &target.ready;
+    auto result = vkQueuePresentKHR(queue, &present);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR)
+      rebuild = true;
+    else
+      check(result, "Present native frame");
+  }
+  stats.present = interval();
+  if (data.capture) {
+    wait();
+    capture.assign(readback.data, readback.data + readback.bytes);
+    if (screenFormat == VK_FORMAT_B8G8R8A8_UNORM)
+      for (size_t i = 0; i < capture.size(); i += 4) std::swap(capture[i], capture[i + 2]);
+  }
+  stats.drawn = true;
+  ++number;
+  return stats;
+}
+}  // namespace sky

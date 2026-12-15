@@ -1,0 +1,153 @@
+import { clamp } from '../shared/geometry.js'
+import type { Shortcut } from './input.js'
+import type { Session } from './session.js'
+import { toggleAudio, type Prefs } from './profile.js'
+
+// Native SDL events, browser controls and the HUD all dispatch the same actions.
+type Target = Pick<
+  Session,
+  | 'update'
+  | 'panel'
+  | 'show'
+  | 'log'
+  | 'zoom'
+  | 'scroll'
+  | 'group'
+  | 'change'
+  | 'watching'
+  | 'practice'
+  | 'chatStart'
+  | 'menuCommands'
+  | 'frame'
+  | 'welcome'
+  | 'to'
+  | 'lastFrom'
+  | 'nemesis'
+  | 'teamChat'
+  | 'send'
+  | 'selected'
+  | 'fullscreen'
+  | 'takeSnapshot'
+> & {
+  engine: { prefs: Prefs }
+  field: Pick<Session['field'], 'roam'>
+}
+export function executeShortcut(s: Target, key: Shortcut) {
+  const prefs = s.engine.prefs
+  switch (key) {
+    case 'menu':
+      s.show(s.panel === 'race' ? 'menu' : 'race')
+      break
+    case 'scores':
+      s.show(s.panel === 'scores' ? 'race' : 'scores')
+      break
+    case 'roster':
+      s.update({ scores: !prefs.scores })
+      break
+    case 'radar':
+      s.update({ showRadar: !prefs.showRadar })
+      break
+    case 'console':
+      s.update({ showConsole: !prefs.showConsole })
+      break
+    case 'near':
+    case 'mid':
+    case 'far':
+      s.update({ showRadar: true, radar: ['near', 'mid', 'far'].indexOf(key) })
+      break
+    case 'closer':
+    case 'farther':
+      s.update({ showRadar: true, radar: clamp(prefs.radar + (key === 'closer' ? -0.25 : 0.25), -2, 2) })
+      break
+    case 'radarFlags':
+      s.update({ radarFlags: !prefs.radarFlags })
+      break
+    case 'worldFlags':
+      s.update({ worldFlags: !prefs.worldFlags })
+      break
+    case 'labels':
+      s.update({ labels: !prefs.labels })
+      break
+    case 'flagHelp':
+      s.update({ help: !prefs.help })
+      break
+    case 'slow':
+      s.update({ slow: !prefs.slow })
+      s.log('Half-speed keys ' + (!prefs.slow ? 'on' : 'off'), '#f6df98', 'server')
+      break
+    case 'binoculars':
+      s.zoom = s.zoom === 1 ? 3 : 1
+      break
+    case 'zoomIn':
+    case 'zoomOut':
+      s.zoom = clamp(s.zoom * (key === 'zoomIn' ? 1.25 : 0.8), 1, 6)
+      break
+    case 'zoomReset':
+      s.zoom = 1
+      break
+    case 'upPage':
+    case 'downPage':
+    case 'up':
+    case 'down':
+    case 'bottom':
+      s.scroll({ upPage: -10, downPage: 10, up: -3, down: 3, bottom: Infinity }[key])
+      break
+    case 'allLog':
+    case 'chatLog':
+    case 'hostLog':
+    case 'gameLog':
+      s.group = ({ allLog: 'all', chatLog: 'chat', hostLog: 'server', gameLog: 'game' } as const)[key]
+      if (!prefs.showConsole) s.update({ showConsole: true })
+      s.change()
+      break
+    case 'fullscreen':
+      s.fullscreen()
+      break
+    case 'snapshot':
+      s.takeSnapshot()
+      break
+    case 'slash':
+    case 'commands':
+    case 'chat':
+    case 'teamchat':
+    case 'private':
+    case 'nemesis': {
+      const command = key === 'slash' || key === 'commands'
+      if (!command && key !== 'chat' && (!prefs.chat || s.watching || s.practice)) break
+      s.chatStart = command || !prefs.chat || s.practice ? '/' : ''
+      s.menuCommands = key === 'commands'
+      const others = s.frame.pilots.filter((p) => !p.bot && p.id !== s.welcome.id)
+      s.to = ''
+      if (key === 'private' || key === 'nemesis') {
+        const chosen = key === 'private' ? s.lastFrom : s.nemesis
+        const other = others.find((p) => p.id === chosen) ?? (key === 'private' ? others[0] : undefined)
+        if (!other) {
+          s.log('No player available for that message.', '#f1dc9c', 'server')
+          break
+        }
+        s.to = other.id
+      }
+      s.teamChat = key === 'teamchat'
+      s.show('chat')
+      break
+    }
+    case 'refill':
+      if (s.practice) s.send({ op: 'refill' })
+      break
+    case 'previous':
+    case 'next': {
+      if (!s.watching) break
+      s.field.roam = undefined
+      const list = s.frame.pilots
+      s.selected =
+        list[
+          (list.findIndex((p) => p.id === s.selected) + (key === 'next' ? 1 : -1) + list.length) % list.length
+        ]?.id ?? ''
+      s.change()
+      break
+    }
+    case 'mute':
+      s.update(toggleAudio(prefs))
+      break
+  }
+}

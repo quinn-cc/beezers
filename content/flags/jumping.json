@@ -1,0 +1,11 @@
+{
+  "id": "jumping",
+  "code": "JP",
+  "name": "Jumping",
+  "family": "drive",
+  "description": "Jump even when a room has ordinary jumping turned off.",
+  "color": "#aee8b4",
+  "motion": {
+    "lift": 1
+  }
+}

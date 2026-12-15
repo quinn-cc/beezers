@@ -1,0 +1,178 @@
+{
+  "id": "seer",
+  "code": "SE",
+  "name": "Seer",
+  "family": "signal",
+  "description": "See cloaked tanks in the world and hidden tanks and shots on radar.",
+  "color": "#59e0da",
+  "sight": {
+    "reveal": true
+  },
+  "appearance": {
+    "modules": [
+      {
+        "id": "gimbal",
+        "parts": [
+          {
+            "name": "Mount",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0, 2.357, -0.271],
+            "size": [0.992, 0.337, 0.992]
+          },
+          {
+            "name": "Rotary base",
+            "shape": "drum",
+            "paint": "body",
+            "at": [0, 2.511, -0.271],
+            "size": [1.028, 0.147, 1.028]
+          },
+          {
+            "name": "Bearing",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 2.621, -0.271],
+            "size": [0.786, 0.108, 0.786]
+          },
+          {
+            "name": "Yaw trim",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 2.681, -0.271],
+            "size": [0.803, 0.046, 0.803]
+          },
+          {
+            "name": "Support",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 2.841, -0.271],
+            "size": [0.208, 0.329, 0.208]
+          }
+        ],
+        "anchor": "turret"
+      },
+      {
+        "id": "scanner",
+        "parts": [
+          {
+            "name": "Counterweight",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, -0.221, 0.157],
+            "size": [0.586, 0.403, 0.452],
+            "radius": 0.045
+          },
+          {
+            "name": "Bracket",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.24, -0.121, 0.139],
+            "size": [0.101, 0.464, 0.291],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Side hinge",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.307, -0.04, 0.141],
+            "size": [0.177, 0.084, 0.177],
+            "rotate": [0, 0, -90],
+            "mirror": true
+          },
+          {
+            "name": "Parabolic reflector",
+            "shape": "lathe",
+            "paint": "#73938e",
+            "at": [0, 0, 0],
+            "size": [1.72, 0.458, 1.263],
+            "rotate": [-72, 0, 0],
+            "profile": [
+              [0, -0.5],
+              [0.138, -0.459],
+              [0.278, -0.283],
+              [0.398, 0.037],
+              [0.5, 0.396],
+              [0.486, 0.486],
+              [0.407, 0.19],
+              [0.288, -0.11],
+              [0.122, -0.317],
+              [0, -0.344]
+            ]
+          },
+          {
+            "name": "Outer rim",
+            "shape": "hoop",
+            "paint": "gold",
+            "at": [0, 0.057, -0.178],
+            "size": [1.735, 1.277, 0.342],
+            "rotate": [18, 0, 0]
+          },
+          {
+            "name": "Inner bead",
+            "shape": "hoop",
+            "paint": "body",
+            "at": [0, 0.068, -0.22],
+            "size": [1.582, 1.166, 0.263],
+            "rotate": [18, 0, 0]
+          },
+          {
+            "name": "Receiver stem",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 0.013, -0.041],
+            "size": [0.078, 0.739, 0.078],
+            "rotate": [-72, 0, 0]
+          },
+          {
+            "name": "Receiver",
+            "shape": "drum",
+            "paint": "body",
+            "at": [0, 0.124, -0.389],
+            "size": [0.248, 0.187, 0.248],
+            "rotate": [-72, 0, 0]
+          },
+          {
+            "name": "Optical disc",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0, 0.151, -0.476],
+            "size": [0.17, 0.048, 0.17],
+            "rotate": [-72, 0, 0]
+          },
+          {
+            "name": "Feed brace",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.327, 0.064, -0.264],
+            "size": [0.024, 0.627, 0.024],
+            "rotate": [2, 0, -67],
+            "mirror": true
+          },
+          {
+            "name": "Servo cover",
+            "shape": "round",
+            "paint": "body",
+            "at": [0, -0.084, 0.218],
+            "size": [0.49, 0.369, 0.294],
+            "radius": 0.074
+          },
+          {
+            "name": "Return sensor",
+            "shape": "light",
+            "paint": "#54ddff",
+            "at": [0, -0.094, 0.374],
+            "size": [0.278, 0.078, 0.037]
+          }
+        ],
+        "anchor": "turret",
+        "pivot": [0, 3.237, -0.271],
+        "motion": {
+          "source": "time",
+          "axis": "y",
+          "degrees": 83
+        }
+      }
+    ]
+  }
+}

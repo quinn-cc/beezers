@@ -1,0 +1,13 @@
+{
+  "id": "trigger-happy",
+  "code": "TR",
+  "name": "Trigger Happy",
+  "family": "squall",
+  "description": "Each available slot fires on its own.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "shot": {
+    "automatic": true
+  }
+}

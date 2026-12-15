@@ -1,0 +1,300 @@
+import { Playback, Suspensions } from './presentation.js'
+import { displayShot } from './projectiles.js'
+import { aimPoint } from '../shared/vision.js'
+import { clamp, dist, lerpPos, mix, wrap, clear } from '../shared/geometry.js'
+import { move, refit, insideCover } from '../shared/motion.js'
+import { DT, type Arena, type Commands, type ControlPacket, type Frame, type Pilot } from '../shared/types.js'
+
+interface Sample {
+  run: number
+  localTick: number
+  seq: number
+  input: Commands
+}
+function interpolate(next: Pilot, prev: Pilot | undefined, k: number) {
+  if (!prev || prev.hp <= 0 || next.hp <= 0 || dist(next, prev) > 6) return next
+  return {
+    ...next,
+    ...lerpPos(prev, next, k),
+    pitch: mix(prev.pitch, next.pitch, k),
+    bank: mix(prev.bank, next.bank, k),
+    buried: mix(prev.buried, next.buried, k),
+    yaw: wrap(prev.yaw + wrap(next.yaw - prev.yaw) * k),
+  }
+}
+
+const emptyPose = () => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0 })
+const axes = ['x', 'y', 'z', 'yaw', 'pitch', 'bank'] as const
+
+export class Prediction {
+  onCorrection?: (distance: number, radians: number) => void
+  private history: Sample[] = []
+  private snapshots: Frame[] = []
+  private local?: Pilot
+  private offset = emptyPose()
+  private stepDelta = emptyPose()
+  private rest?: { x: number; z: number }
+  private heading?: number
+  private playback = new Playback()
+  private suspensions: Suspensions
+  private localTick = 0
+  private seq = 0
+  private leftover = 0
+  private sent?: Commands
+  private lastSent = 0
+  private run = 0
+  private ahead?: { tick: number; state: Pilot }
+  private alignment?: { run: number; offset: number }
+  constructor(
+    readonly arena: Arena,
+    readonly id: string,
+    public latest: Frame,
+    private readonly transmit: (packet: ControlPacket) => void,
+    private readonly paced = false,
+  ) {
+    this.suspensions = new Suspensions(arena)
+    this.receive(latest, performance.now())
+  }
+  receive(f: Frame, time: number) {
+    if (f.tick < this.latest.tick) return
+    const fresh = f.round !== this.latest.round || f.stage !== this.latest.stage
+    if (fresh) {
+      this.history.length = 0
+      this.snapshots.length = 0
+      this.suspensions.reset()
+      this.zero()
+      this.sent = undefined
+      this.alignment = undefined
+    }
+    this.latest = f
+    this.playback.observe(f.tick, time, fresh)
+    this.snapshots.push(f)
+    if (this.snapshots.length > 10) this.snapshots.shift()
+    const authoritative = f.pilots.find((p) => p.id === this.id)
+    if (!authoritative) return
+    this.ahead = undefined
+    const predicted = { ...authoritative }
+    const ack = this.history.find((h) => h.seq === authoritative.seq)
+    if (predicted.hp > 0 && f.stage === 'play' && ack) {
+      // age counts host steps using the same input. Don't replay those held
+      // steps a second time, even if the next command hasn't arrived yet.
+      // A refresh of identical input can reach the host one tick earlier
+      // or later. It did not change the motion. Preserve the tick mapping
+      // for this stretch of driving to avoid a periodic speed correction.
+      const offset = f.tick - ack.localTick - Math.max(0, authoritative.age - 1)
+      // While both peers are parked, allow the host to retime the next
+      // command. Keeping the old offset here would drop one tick of the
+      // next movement, then put it back at the following snapshot.
+      const idle =
+        !ack.input.drive &&
+        !ack.input.turn &&
+        predicted.grounded &&
+        !predicted.vx &&
+        !predicted.vz &&
+        !predicted.spin
+      if (
+        idle ||
+        !this.alignment ||
+        this.alignment.run !== ack.run ||
+        Math.abs(offset - this.alignment.offset) > 2
+      ) {
+        this.alignment = { run: ack.run, offset }
+      }
+      let applied = f.tick - this.alignment.offset
+      if (idle) {
+        // A late first press can leave the host repeating a parked input.
+        // Those extra idle steps cannot acknowledge the start of a new run.
+        // Also keep an idle snapshot out of a future catch-up tick.
+        const start = this.history.find((h) => h.localTick > ack.localTick && h.run !== ack.run)
+        applied = Math.min(applied, start ? start.localTick - 1 : this.localTick)
+      }
+      // At a lower display rate the next render may run multiple ticks.
+      // Install each server pose at its own step, never one frame early.
+      if (applied > this.localTick && applied <= this.localTick + 5) {
+        this.ahead = { tick: applied, state: predicted }
+        return
+      }
+      for (const h of this.history) if (h.localTick > applied) this.predict(predicted, h.input)
+    } else if (predicted.hp > 0 && !authoritative.seq && !fresh) {
+      for (const h of this.history.slice(-48)) this.predict(predicted, h.input)
+    }
+    this.reconcile(predicted, fresh)
+  }
+  private reconcile(predicted: Pilot, fresh = false) {
+    if (
+      this.local &&
+      this.local.hp > 0 &&
+      predicted.hp > 0 &&
+      !fresh &&
+      dist(this.local, predicted) < 3.6 &&
+      Math.abs(this.local.y - predicted.y) < 3
+    ) {
+      this.onCorrection?.(
+        Math.hypot(predicted.x - this.local.x, predicted.y - this.local.y, predicted.z - this.local.z),
+        wrap(predicted.yaw - this.local.yaw),
+      )
+      for (const key of axes) this.offset[key] += this.local[key] - predicted[key]
+      this.offset.yaw = wrap(this.offset.yaw)
+      if (Math.hypot(this.offset.x, this.offset.z) > 4 || Math.abs(this.offset.yaw) > 1.4) this.zero()
+    } else this.zero()
+    this.local = predicted
+  }
+  private zero() {
+    this.offset = emptyPose()
+    this.stepDelta = emptyPose()
+    this.rest = this.heading = undefined
+  }
+
+  private predict(body: Pilot, input: Commands) {
+    const event = move(body, input, this.arena)
+    // The host applies Q after this tick's movement. Replay the known
+    // release at that same boundary, including on unacknowledged steps.
+    if (input.drop && !body.handoff && !insideCover(body, this.arena)) {
+      const old = this.arena.catalog.flags[body.flag]
+      if (old && !old.sticky) {
+        body.flag = ''
+        delete body.door
+        refit(body, this.arena.map, old.motion)
+      } else if (body.banner) body.banner = ''
+    }
+    return event
+  }
+  private step(input: Commands) {
+    if (!this.local || this.latest.stage !== 'play') return
+    const prev = this.sent
+    this.localTick++
+    if (
+      !prev ||
+      input.drive !== prev.drive ||
+      input.turn !== prev.turn ||
+      input.dash ||
+      input.jump ||
+      input.use ||
+      input.drop
+    ) {
+      this.run = this.localTick
+    }
+    if (
+      !prev ||
+      this.localTick - this.lastSent >= 2 ||
+      input.fire ||
+      input.fire !== prev.fire ||
+      input.held !== prev.held ||
+      input.use ||
+      input.identify ||
+      input.drive !== prev.drive ||
+      input.turn !== prev.turn ||
+      input.dash ||
+      input.jump ||
+      input.pass ||
+      input.drop
+    ) {
+      this.sent = { ...input }
+      this.lastSent = this.localTick
+      this.transmit({
+        op: 'input',
+        seq: ++this.seq,
+        ...(this.paced ? { step: this.localTick } : {}),
+        ...input,
+      })
+    }
+    this.history.push({ run: this.run, input: { ...input }, localTick: this.localTick, seq: this.seq })
+    if (this.history.length > 72) this.history.shift()
+    if (this.local.hp > 0) {
+      const body = this.local
+      for (const key of axes) this.stepDelta[key] = body[key]
+      const event = this.predict(body, input)
+      if (event.warp || dist(body, this.stepDelta) > 3.6) this.zero()
+      else {
+        for (const key of axes) this.stepDelta[key] = body[key] - this.stepDelta[key]
+        this.stepDelta.yaw = wrap(this.stepDelta.yaw)
+      }
+    }
+    if (this.ahead && this.ahead.tick === this.localTick) {
+      this.reconcile(this.ahead.state)
+      this.ahead = undefined
+    }
+  }
+
+  sample(time: number, dt: number, read: (until: number) => Commands): Frame {
+    this.leftover = Math.min(this.leftover + dt, 0.1)
+    while (this.leftover + 1e-10 >= DT) {
+      // Only the last tick takes the latest available input. Earlier
+      // steps must not apply a new release to time before the event.
+      const remaining = this.leftover - DT
+      this.step(read(remaining + 1e-10 >= DT ? time - remaining * 1000 : Infinity))
+      this.leftover = Math.max(0, this.leftover - DT)
+    }
+    const f = this.latest
+    const target = this.playback.at(time)
+    const queue = this.snapshots
+    while (queue.length > 2 && queue[1].tick <= target) queue.shift()
+    const a = queue[0],
+      b = queue[1] ?? a
+    const k = clamp((target - a.tick) / (b.tick - a.tick || 1), 0, 1)
+    const result: Frame = { ...f, presentationTick: a.tick + (b.tick - a.tick) * k }
+    result.pilots = b.pilots.map((p) => {
+      if (p.id !== this.id || !this.local)
+        return interpolate(
+          p,
+          a.pilots.find((o) => o.id === p.id),
+          k,
+        )
+      // Interpolate the last complete step at the display refresh rate, keeping
+      // a separate decaying correction for packets received between draws.
+      const v = this.local
+      const pose = { ...v }
+      const fade = Math.exp(-dt * 14),
+        remaining = 1 - this.leftover / DT
+      // A newly revealed speed modifier can leave several host steps
+      // to reconcile. Bound the extra speed instead of adding the whole
+      // correction to the pickup frame.
+      const gap = Math.hypot(this.offset.x, this.offset.z)
+      const travel = gap > 0.002 ? Math.max(fade, 1 - (3.4 * dt) / gap) : fade
+      for (const key of axes) {
+        this.offset[key] *= key === 'x' || key === 'z' ? travel : fade
+        pose[key] = v[key] - this.stepDelta[key] * remaining + this.offset[key]
+      }
+      // Stop motion and rotation independently. Do not drag sub-millimetre
+      // network rounding through a long series of idle frames.
+      if (
+        v.grounded &&
+        Math.abs(v.vx) + Math.abs(v.vz) < 1e-7 &&
+        Math.hypot(this.offset.x, this.offset.z) < 0.002
+      ) {
+        this.offset.x = this.offset.z = 0
+        if (!this.rest || dist(v, this.rest) > 0.002) this.rest = { x: v.x, z: v.z }
+        pose.x = this.rest.x
+        pose.z = this.rest.z
+      } else this.rest = undefined
+      if (Math.abs(v.spin) < 1e-7 && Math.abs(this.offset.yaw) < 0.00003) {
+        this.offset.yaw = 0
+        if (this.heading === undefined || Math.abs(wrap(v.yaw - this.heading)) > 0.00003) this.heading = v.yaw
+        pose.yaw = this.heading
+      } else this.heading = undefined
+      pose.yaw = wrap(pose.yaw)
+      pose.y = v.grounded && Math.abs(v.y - pose.y) < 0.0005 ? v.y : Math.max(0, pose.y)
+      // Never smooth the eye through solid cover after a network correction.
+      if (
+        !v.zoned &&
+        this.arena.catalog.flags[v.flag]?.motion.traverse !== 'forward' &&
+        !clear(this.arena.map, aimPoint(pose, this.arena), 0.06, 0.11)
+      ) {
+        this.zero()
+        return { ...v }
+      }
+      return pose
+    })
+    for (let i = 0; i < result.pilots.length; i++)
+      result.pilots[i] = this.suspensions.settle(result.pilots[i], dt)
+    this.suspensions.prune(result.pilots)
+    const viewer = result.pilots.find((p) => p.id === this.id)
+    const previous = new Map(a.shots.map((q) => [q.id, q]))
+    result.shots = b.shots.map((q) => displayShot(q, previous.get(q.id), k, b.events, this.arena, viewer))
+    result.banners = f.banners.map((item) => {
+      const holder = result.pilots.find((p) => p.id === item.owner)
+      return holder ? { ...item, x: holder.x, y: holder.y, z: holder.z } : item
+    })
+    return result
+  }
+}

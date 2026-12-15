@@ -1,0 +1,11 @@
+{
+  "id": "genocide",
+  "code": "G",
+  "name": "Genocide",
+  "family": "shot",
+  "description": "A knockout sends a second hit to the other members of the defeated team. Shields and spawn protection still work.",
+  "color": "#fa8079",
+  "shot": {
+    "teamCascade": true
+  }
+}

@@ -1,0 +1,591 @@
+import { keyName, type Action } from '../bindings.js'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Menu,
+  MessageSquare,
+  ListOrdered,
+  Shield,
+  Zap,
+  VolumeX,
+} from 'lucide-preact'
+import { countLabel } from '../../shared/flag-guide.js'
+import {
+  HZ,
+  bannerCode,
+  goalLabel,
+  individual,
+  modeInfo,
+  paletteFor,
+  type Pilot,
+} from '../../shared/types.js'
+import { angleTo, dist, wrap } from '../../shared/geometry.js'
+import { nearestFlag, standings } from '../../shared/vision.js'
+import type { Group } from '../session.js'
+import type { MatchView as Session } from './contract.js'
+import { wantsTouch, silenced, toggleAudio } from '../profile.js'
+import { panelLayout, scoreLayout } from '../render/instruments.js'
+import { clock } from './common.js'
+import { Chat, MatchPanels, type MatchProps } from './match-panels.js'
+import { Touch } from './touch.js'
+
+type Props = { s: Session }
+function held(s: Session, p: Pilot) {
+  const c = s.arena.catalog
+  return p.banner ? bannerCode(c, p.banner) : (c.flags[p.flag]?.code ?? '')
+}
+
+function Scores({ s }: { s: Session }) {
+  const { prefs } = s.engine
+  const { compact, slots, font, top } = scoreLayout(
+    innerWidth,
+    innerHeight,
+    prefs,
+    s.watching,
+    s.frame.pilots.length,
+    !!s.timings,
+  )
+  return (
+    <div class="live-scores" style={{ '--board-font': font + 'px', '--board-top': top + 'px' }}>
+      {!compact && <Roster s={s} slots={slots} />}
+      <Teams s={s} />
+    </div>
+  )
+}
+
+function Roster({ s, slots }: Props & { slots: number }) {
+  const {
+    frame: f,
+    viewer: p,
+    arena: { catalog: c },
+  } = s
+  const stats = (v: Pilot) => v.kills - v.losses - v.teamKills
+  const rows = f.pilots
+    .slice()
+    .sort((a, b) => stats(b) - stats(a) || b.kills - a.kills || a.name.localeCompare(b.name))
+  if (p && !rows.slice(0, slots).some((v) => v.id === p.id)) {
+    const replacement = rows.find((v) => v.id === p.id)
+    if (replacement) rows[slots - 1] = replacement
+  }
+  return (
+    <section class="field-roster" aria-label="Live scoreboard">
+      <div class="roster-line heading">
+        <span>Score</span>
+        <span>W / L</span>
+        <span>Vs</span>
+        <span>Callsign</span>
+      </div>
+      {rows.slice(0, slots).map((v) => {
+        const same = v.id === p?.id
+        return (
+          <div
+            key={v.id}
+            class={'roster-line' + (same ? ' mine' : '') + (!v.hp ? ' out' : '')}
+            style={{ color: paletteFor(c, v.team).hud }}
+          >
+            <b>{stats(v)}</b>
+            <span>
+              {v.kills}/{v.losses}
+              {v.teamKills > 0 ? ' [' + v.teamKills + ']' : ''}
+            </span>
+            <span>
+              {same ? v.versus[v.id] || '·' : (p?.versus[v.id] ?? 0) + '/' + (v.versus[p?.id] ?? 0)}
+            </span>
+            <span class="callsign">
+              <span>{v.name}</span>
+              {held(s, v) && <em>/{held(s, v)}</em>}
+            </span>
+          </div>
+        )
+      })}
+      {slots < rows.length && <div class="roster-more">+{rows.length - slots} more</div>}
+    </section>
+  )
+}
+
+function Teams({ s }: Props) {
+  const { frame: f, arena: a } = s,
+    { catalog: c, rules: r } = a
+  const solo = individual(r.mode)
+  return (
+    <section class={'field-teams' + (solo ? ' individual' : '')} aria-label="Team scores">
+      <div class="team-line heading">
+        <span>{solo ? 'Leaders' : 'Team'}</span>
+        <span>{r.mode === 'capture' ? 'Caps' : 'Pts'}</span>
+        {!solo && <span>Pilots</span>}
+      </div>
+      {standings(f, a)
+        .slice(0, solo ? 4 : 6)
+        .map((entry) => {
+          const banner = f.banners.find((b) => b.team === entry.team)
+          return (
+            <div class="team-line" key={entry.id} style={{ color: paletteFor(c, entry.team).hud }}>
+              <span>
+                {banner?.owner ? '◆ ' : banner?.reset ? '◇ ' : ''}
+                {entry.name}
+              </span>
+              <b>{entry.score}</b>
+              {!solo && <span>{f.pilots.filter((p) => p.team === entry.team).length}</span>}
+            </div>
+          )
+        })}
+    </section>
+  )
+}
+
+function Actions({ s }: Props) {
+  return (
+    <div class="hud-buttons">
+      {(silenced(s.engine.prefs) || s.engine.sound.state === 'Audio paused') && (
+        <button
+          aria-label="Resume sound"
+          title={'Resume sound · ' + keyName(s.engine.prefs.bindings, 'mute')}
+          onClick={() => {
+            if (silenced(s.engine.prefs)) s.update(toggleAudio(s.engine.prefs))
+            s.engine.sound.unlock()
+          }}
+        >
+          <VolumeX />
+        </button>
+      )}
+      {(!s.engine.prefs.worldFlags || !s.engine.prefs.radarFlags) && (
+        <button
+          class="restore-flags"
+          title="Show world and radar flags"
+          aria-label="Show flags"
+          onClick={() => s.update({ worldFlags: true, radarFlags: true })}
+        >
+          Show flags
+        </button>
+      )}
+      {!s.watching && s.engine.prefs.chat && !s.practice && (
+        <button
+          onClick={() => s.shortcut('chat')}
+          aria-label="Chat"
+          title={'Chat · ' + keyName(s.engine.prefs.bindings, 'chat')}
+        >
+          <MessageSquare />
+        </button>
+      )}
+      <button onClick={() => s.shortcut('scores')} aria-label="Scoreboard" title="Detailed scores">
+        <ListOrdered />
+      </button>
+      <button onClick={() => s.show('menu')} aria-label="Match menu" title="Menu · Esc">
+        <Menu />
+      </button>
+    </div>
+  )
+}
+
+/** Peak submitted frame intervals. Use one SVG path per severity so the
+ * diagnostics themselves need very few DOM updates. */
+function TimingGraph({ s }: Props) {
+  const history = s.timings?.history
+  if (!history) return null
+  const stats = history.summary()
+  const { pacing } = s.engine
+  const scale = pacing.budget || Math.max(4, s.engine.counter.p95 || 16)
+  const last = history.columns.at(-1)?.stamp ?? 0
+  const paths = ['', '', '']
+  for (const c of history.columns) {
+    if (!c.peak) continue
+    const height = Math.min(27, Math.max(1, Math.round((8 * c.peak) / scale)))
+    const x = 198 - (last - c.stamp) * 4
+    const severity = c.ratio > 2.48 ? 2 : c.ratio > 1.48 ? 1 : 0
+    paths[severity] += 'M' + x + ' 28v-' + height
+  }
+  return (
+    <span class="field-trace" aria-label="Frame timing history">
+      <span>{pacing.hz ? pacing.hz + ' Hz · ' + scale.toFixed(1) + ' ms budget' : 'Variable cadence'}</span>
+      <svg aria-hidden="true" viewBox="0 0 200 28" preserveAspectRatio="none">
+        <path stroke="#fff7" d="M0 20H200" />
+        {paths.map((d, i) => (
+          <path key={i} stroke={['#94ebd1', '#ffca6a', '#ff826f'][i]} d={d} strokeWidth="3" />
+        ))}
+      </svg>
+      <span>
+        {stats.frames ? stats.misses + ' late' : '5 s'} · {stats.peak.toFixed(1)} ms peak
+      </span>
+      <span class="gpu-sample">
+        GPU {stats.gpu ? stats.gpu.toFixed(1) + ' ms' : '–'} · {s.ping} ms ping
+      </span>
+      {s.commands.debug === 4 && (
+        <>
+          <span>Draw peak {stats.submit.toFixed(1)} ms</span>
+          <span>
+            Rays {s.engine.canvas.dataset.rayBudget === 'off' ? 'off' : 'on'} ·{' '}
+            {s.engine.canvas.dataset.fire === 'volume'
+              ? 'Volumes ' + (s.engine.canvas.dataset.plumes ?? 0)
+              : 'Particles'}
+          </span>
+          {!s.watching && (
+            <span>
+              Correction {(stats.correction * 100).toFixed(1)} cm · {stats.turn.toFixed(2)}°
+            </span>
+          )}
+        </>
+      )}
+    </span>
+  )
+}
+function Tools({ s }: Props) {
+  const p = s.viewer
+  const { catalog: c, rules } = s.arena
+  const current = p && c.flags[p.flag]
+  const { prefs } = s.engine
+  const docked = prefs.showConsole && !panelLayout(innerWidth, innerHeight, prefs, s.watching).compact
+  const name = p?.banner
+    ? p.banner === '*'
+      ? rules.mode === 'relay'
+        ? 'Baton'
+        : 'Crown'
+      : c.teams[p.banner].name
+    : current?.name
+  const hue = p?.banner ? paletteFor(c, p.banner).hud : current?.color
+  return (
+    <>
+      {prefs.showFps && (
+        <span class="field-fps" aria-label="Frames per second">
+          {s.engine.counter.fps || '–'} FPS
+          {prefs.showFrameTime && s.timings ? (
+            <TimingGraph s={s} />
+          ) : (
+            prefs.showFrameTime &&
+            s.engine.counter.p95 > 0 && (
+              <>
+                {' · '}
+                {s.engine.counter.p95.toFixed(1)} ms p95 · {s.engine.counter.peak.toFixed(1)} max
+                {s.engine.pacing.divisor > 1 ? ' · 1/' + s.engine.pacing.divisor : ''}
+              </>
+            )
+          )}
+        </span>
+      )}
+      <div class="hud-title">
+        <span class="field-name" style={{ color: p ? paletteFor(c, p.team).hud : '#ffffff' }}>
+          <span>{p?.name ?? 'Observer'}</span>
+          {p && <b>{p.kills - p.losses - p.teamKills}</b>}
+        </span>
+        <span
+          class="flag-status"
+          aria-label={p?.banner === '*' ? 'Current objective' : name ? 'Current flag' : undefined}
+          style={{ color: hue }}
+        >
+          {name ? (
+            <>
+              <span>
+                {p.zoned
+                  ? 'Out of phase'
+                  : p.door
+                    ? wantsTouch(s.engine.prefs)
+                      ? 'Tap ◇ to warp'
+                      : keyName(s.engine.prefs.bindings, 'use') + ' to warp'
+                    : name}
+              </span>{' '}
+              <b>{held(s, p)}</b>
+              {p.door ? (
+                <small>{(Math.max(0, p.door.expires - s.frame.tick) / HZ).toFixed(1)}s</small>
+              ) : (
+                p.duration > 0 && <small>{Math.ceil(p.duration)}s</small>
+              )}
+              {p.shield > 0 && (
+                <small class="flag-hits" aria-label={countLabel(p.shield, 'shield hit') + ' left'}>
+                  <Shield aria-hidden="true" />
+                  {p.shield}
+                </small>
+              )}
+              {p.charges > 0 && (
+                <small class="flag-uses" aria-label={countLabel(p.charges, 'use') + ' left'}>
+                  <Zap aria-hidden="true" />
+                  {p.charges}
+                </small>
+              )}
+            </>
+          ) : (
+            <time>{new Date().toTimeString().slice(0, 5)}</time>
+          )}
+        </span>
+        {!docked && <Actions s={s} />}
+      </div>
+      {p && (
+        <div class="field-timer">
+          <strong>{clock(s.frame.stage === 'ready' ? rules.minutes * 60 : s.frame.remaining)}</strong>
+          <span class={s.delayed ? 'late' : ''}>
+            {s.delayed
+              ? 'Connecting'
+              : !p.hp
+                ? 'Out'
+                : p.protected > 0
+                  ? 'Protected'
+                  : p.cooldown > 0
+                    ? 'Loading ' + p.cooldown.toFixed(1)
+                    : p.lock
+                      ? 'Locked'
+                      : 'Ready'}
+          </span>
+        </div>
+      )}
+    </>
+  )
+}
+const sections: [Group, string][] = [
+  ['all', 'All'],
+  ['chat', 'Chat'],
+  ['server', 'Server'],
+  ['game', 'Match'],
+]
+function Console({ s }: Props) {
+  const element = useRef<HTMLDivElement>(null)
+  const scrolled = useRef(false)
+  const {
+    arena: { catalog: c, rules: r },
+    viewer: p,
+  } = s
+  const key = (a: Action) => keyName(s.engine.prefs.bindings, a)
+  const group = s.group
+  const touch = wantsTouch(s.engine.prefs)
+  const docked = !panelLayout(innerWidth, innerHeight, s.engine.prefs, s.watching).compact
+  const entries = s.feed.filter(
+    (e) => (e.group !== 'chat' || s.engine.prefs.chat) && (group === 'all' || e.group === group),
+  )
+  const end = entries.at(-1)?.id
+  useLayoutEffect(() => {
+    const node = element.current!
+    node.scrollTop = node.scrollHeight
+    scrolled.current = false
+    const follow = new ResizeObserver(() => {
+      if (!scrolled.current) node.scrollTop = node.scrollHeight
+    })
+    follow.observe(node)
+    s.scroll = (n) => {
+      node.scrollTop = Number.isFinite(n)
+        ? node.scrollTop + parseFloat(getComputedStyle(node).lineHeight) * n
+        : node.scrollHeight
+      scrolled.current = node.scrollTop + node.clientHeight < node.scrollHeight - 3
+    }
+    return () => {
+      follow.disconnect()
+      s.scroll = () => {}
+    }
+  }, [s, group])
+  useLayoutEffect(() => {
+    const node = element.current!
+    if (!scrolled.current) node.scrollTop = node.scrollHeight
+  }, [end])
+  const flag = p && c.flags[p.flag]
+  const nearby = p && nearestFlag(p, s.frame, s.arena)
+  const hint = () => {
+    if (!p) return 'Waiting for players'
+    if (s.watching) return 'Spectator   /   ' + key('previous') + ' and ' + key('next') + ' change driver'
+    if (!p.hp)
+      return p.queued
+        ? 'Restart queued'
+        : touch
+          ? 'Tap to restart'
+          : 'Restart with ' + key('restart') + ' or right click'
+    if (nearby) {
+      const bearing = wrap(angleTo(p, nearby.item) - p.yaw)
+      const cue =
+        Math.abs(bearing) < 0.07
+          ? 'ahead'
+          : Math.abs(bearing) > 3
+            ? 'behind'
+            : Math.round((Math.abs(bearing) * 180) / Math.PI) + '° ' + (bearing > 0 ? 'right' : 'left')
+      return 'Nearest flag   ·   ' + Math.round(nearby.distance) + ' m   ·   ' + cue
+    }
+    if (p.flag && s.frame.banners.some((b) => b.team !== p.team && !b.owner && dist(b, p) < 10))
+      return flag.sticky
+        ? 'Sticky flag blocks pickup.'
+        : 'Drop ' + flag.code + (touch ? ' with ×' : ' with ' + key('drop')) + ' to take the objective.'
+    if (flag && s.engine.prefs.help)
+      return (
+        flag.description +
+        '   ' +
+        (flag.sticky ? 'Sticky' : touch ? 'Tap × to drop' : key('drop') + ' to drop')
+      )
+    if (p.banner) {
+      if (r.mode === 'crown') return 'Keep possession to score.'
+      if (r.mode === 'relay' && !s.frame.banners[0].charged)
+        return touch
+          ? 'Visit a beacon. Tap the arrow to pass.'
+          : 'Visit a beacon. Use ' + key('pass') + ' to pass.'
+      return 'Return to your base and touch down.'
+    }
+    return s.practice
+      ? touch
+        ? 'Tap Refill to restore your flag.'
+        : 'Use ' + key('refill') + ' to restore your practice flag.'
+      : modeInfo[r.mode].name + '   /   ' + goalLabel(r)
+  }
+  return (
+    <section class="field-log" aria-label="Console">
+      <div class="console-tabs">
+        {sections.map(([g, label]) => (
+          <button
+            key={g}
+            title={key(({ all: 'allLog', chat: 'chatLog', server: 'hostLog', game: 'gameLog' } as const)[g])}
+            aria-pressed={g === group}
+            onClick={() => {
+              s.group = g
+              s.change()
+            }}
+          >
+            {label}
+          </button>
+        ))}
+        <span>
+          {s.practice ? 'Practice' : s.welcome.quick ? 'Quick Play' : s.welcome.code} · {s.ping} ms
+        </span>
+        {docked && <Actions s={s} />}
+      </div>
+      <div ref={element} class="console-lines" role="log" aria-live="polite">
+        {entries.map((e) => (
+          <div key={e.id} style={{ color: e.prefix ? '#fffaef' : e.color }}>
+            {e.prefix && <b style={{ color: e.color }}>{e.prefix} </b>}
+            {e.text}
+          </div>
+        ))}
+        {!entries.length && <div class="no-log">No messages yet.</div>}
+      </div>
+      <div class="console-status">
+        <span>{hint()}</span>
+        {p && (
+          <b>
+            {Math.round(Math.hypot(p.vx, p.vz))} m/s · {Math.round(p.y)} m
+          </b>
+        )}
+      </div>
+    </section>
+  )
+}
+function Intro({ s }: Props) {
+  const {
+    viewer: p,
+    frame: f,
+    arena: { catalog: c, rules },
+  } = s
+  if (f.stage === 'ready')
+    return (
+      <div class="center-title countdown">
+        <span>{s.practice ? c.flags[s.practice].name : modeInfo[rules.mode].name}</span>
+        <b key={Math.ceil(f.remaining)}>{Math.max(1, Math.ceil(f.remaining))}</b>
+      </div>
+    )
+  if (!p.hp)
+    return (
+      <div class="center-title knockout">
+        <span>{s.lastKnockout ? 'Defeated by ' + s.lastKnockout : 'Knocked out'}</span>
+        {s.watching ? (
+          <strong>Waiting for restart</strong>
+        ) : c.physics.manualRestart && !p.queued ? (
+          <button onClick={() => s.controls.tap('restart')} class="respawn" aria-label="Restart">
+            {s.engine.prefs.touch === 'always' || matchMedia('(pointer: coarse)').matches
+              ? 'Tap to restart'
+              : 'Press ' + keyName(s.engine.prefs.bindings, 'restart') + ' or right click to restart'}
+          </button>
+        ) : (
+          <strong>Restarting in {Math.ceil(p.respawn)}s</strong>
+        )}
+      </div>
+    )
+  if (s.notice && s.notice.time > performance.now())
+    return (
+      <div key={s.notice.id} class="notice" style={{ color: s.notice.color }}>
+        {s.notice.text}
+      </div>
+    )
+  return null
+}
+function Spectate({ s }: Props) {
+  return (
+    <div class="spectate">
+      <button onClick={() => s.shortcut('previous')} aria-label="Previous driver">
+        <ChevronLeft />
+      </button>
+      <div>
+        <span>Spectating</span>
+        <b>
+          {s.review
+            ? 'Replay · ' + s.review.name + ' · ' + s.review.status
+            : (s.viewer?.name ?? 'Waiting for drivers')}
+        </b>
+      </div>
+      <button onClick={() => s.shortcut('next')} aria-label="Next driver">
+        <ChevronRight />
+      </button>
+    </div>
+  )
+}
+export function Hud(props: MatchProps) {
+  const { session: s, leave } = props
+  const [, tick] = useState(0)
+  useEffect(() => {
+    s.left = leave
+    s.change = () => tick((t) => (t + 1) % 1000)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || s.panel === 'race') return
+      e.preventDefault()
+      e.stopPropagation()
+      if (s.error) leave()
+      else s.show(s.panel === 'controls' || s.panel === 'settings' ? 'menu' : 'race')
+    }
+    document.addEventListener('keydown', escape)
+    return () => {
+      s.left = () => {}
+      s.change = () => {}
+      document.removeEventListener('keydown', escape)
+    }
+  }, [s])
+  const prefs = s.engine.prefs,
+    watch = s.watching
+  const { x, gap, height, compact, touch, side } = panelLayout(innerWidth, innerHeight, prefs, watch)
+  const racing = s.panel === 'race' && s.frame.stage !== 'over'
+  const me = s.viewer
+  const style = {
+    '--gap': gap + 'px',
+    '--log-left': x + 'px',
+    '--size': side + 'px',
+    '--log-height': height + 'px',
+    '--opacity': prefs.opacity,
+    '--scale': prefs.hudScale,
+  }
+  return (
+    <>
+      <main
+        class={
+          'hud ' +
+          (touch ? 'mobile ' : '') +
+          (watch ? 'observer ' : '') +
+          (compact ? 'compact-hud ' : '') +
+          (prefs.showRadar ? 'has-radar ' : '') +
+          (prefs.showConsole ? 'has-log' : '')
+        }
+        style={style}
+      >
+        <Tools s={s} />
+        {prefs.scores && <Scores s={s} />}
+        {prefs.showConsole && <Console s={s} />}
+        {me && s.frame.stage !== 'over' && (
+          <>
+            <Intro s={s} />
+            {touch && racing && !watch && !!me.hp && <Touch session={s} />}
+            {s.practice && (
+              <button
+                class="refill"
+                onClick={() => s.shortcut('refill')}
+                disabled={!me.hp || s.frame.stage !== 'play'}
+              >
+                {!touch && <kbd>{keyName(prefs.bindings, 'refill')}</kbd>}Refill{' '}
+                {s.arena.catalog.flags[s.practice].name}
+              </button>
+            )}
+          </>
+        )}
+        {watch && <Spectate s={s} />}
+        <Chat session={s} />
+      </main>
+      <MatchPanels {...props} />
+    </>
+  )
+}

@@ -1,0 +1,11 @@
+{
+  "id": "agility",
+  "code": "A",
+  "name": "Agility",
+  "family": "drive",
+  "description": "Accelerate from a stop or change direction sharply for a brief burst of speed.",
+  "color": "#44e6ca",
+  "motion": {
+    "agility": true
+  }
+}

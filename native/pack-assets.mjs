@@ -1,0 +1,54 @@
+import { readFileSync, writeFileSync, readdirSync, lstatSync, existsSync } from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
+import { createHash } from 'node:crypto'
+
+export function pack(tmp) {
+  const files = Object.create(null)
+  function add(name, input, keep) {
+    const stat = lstatSync(input)
+    if (stat.isDirectory()) {
+      for (const path of readdirSync(input).sort()) add(name + '/' + path, join(input, path), keep)
+      return
+    }
+    if (!stat.isFile()) throw Error('Unexpected file in package ' + input)
+    if (!keep || keep.test(name)) files[name] = resolve(input)
+  }
+  // Include the game and local browser entry point. The standalone gallery
+  // and effects preview live in their separate downloads.
+  add('content', 'content', /\.json$/)
+  add(
+    'web',
+    'dist/web',
+    /^web\/(?:assets\/.+\.(?:js|css|woff2?)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|index\.html)$/,
+  )
+  add('shaders', join(tmp, 'shaders'), /\.spv$/)
+  for (const name of ['hud.cjs', 'sky-ui', 'view.js', 'view.css', 'sky.node']) add(name, join(tmp, name))
+  for (const packageName of ['canvas', 'canvas-linux-x64-gnu']) {
+    const name = 'node_modules/@napi-rs/' + packageName
+    add(name, join('native', name), /(?:\.js|\.node|\/package\.json|\/LICENSE)$/)
+  }
+  const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
+  const licenses = ['SkyTreads · software notices\n']
+  const nodeLicense = [
+    process.env.NODE_LICENSE,
+    resolve(dirname(process.execPath), '../LICENSE'),
+    '/usr/share/doc/nodejs/LICENSE',
+  ].find((file) => file && existsSync(file))
+  if (!nodeLicense) throw Error('Set NODE_LICENSE to the license file supplied with your Node distribution.')
+  licenses.push('Node.js ' + process.version, readFileSync(nodeLicense, 'utf8'))
+  for (const name of Object.keys(manifest.dependencies))
+    licenses.push(
+      name + ' ' + manifest.dependencies[name],
+      readFileSync('node_modules/' + name + '/LICENSE', 'utf8'),
+    )
+  licenses.push('@napi-rs/canvas', readFileSync('native/node_modules/@napi-rs/canvas/LICENSE', 'utf8'))
+  writeFileSync(join(tmp, 'LICENSES.txt'), licenses.join('\n\n'))
+  add('LICENSES.txt', join(tmp, 'LICENSES.txt'))
+  const index = Object.entries(files).map(([path, input]) => {
+    const data = readFileSync(input)
+    return { path, size: data.length, sha256: createHash('sha256').update(data).digest('hex') }
+  })
+  writeFileSync(join(tmp, 'assets.json'), JSON.stringify(index))
+  files.index = join(tmp, 'assets.json')
+  return files
+}

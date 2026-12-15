@@ -1,0 +1,59 @@
+import type { Pacing } from '../../src/client/frame-rate.js'
+
+// Mailbox can accept several frames per scan even when the panel displays
+// only one. Schedule on a monotonic grid, keeping the fractional period and
+// dropping missed deadlines instead of replaying old frames.
+export class DisplayPacer {
+  private mode?: Pacing
+  private next = 0
+  private samples: number[] = []
+  private votes = 0
+  hz = 0
+  divisor = 1
+  get budget() {
+    return this.hz ? (1000 * this.divisor) / this.hz : 0
+  }
+  reset() {
+    this.mode = undefined
+    this.hz = 0
+    this.next = this.votes = 0
+    this.samples.length = 0
+    this.divisor = 1
+  }
+  private adapt(work: number) {
+    if (this.mode !== 'auto' || this.hz < 90 || work <= 0 || work > 100) return
+    this.samples.push(work)
+    if (this.samples.length < Math.max(36, (this.hz * 0.4) / this.divisor)) return
+    this.samples.sort((a, b) => a - b)
+    const typical = this.samples[Math.floor(0.8 * this.samples.length)]
+    this.samples.length = 0
+    const periods = typical * 0.001 * this.hz
+    const limit = Math.min(4, Math.floor(this.hz / 45))
+    // Require repeated overruns to step down and ample headroom to step up.
+    if (periods > this.divisor * 1.04 && this.divisor < limit) this.votes = Math.max(0, this.votes) + 1
+    else if (this.divisor > 1 && periods < (this.divisor - 1) * 0.82) this.votes = Math.min(0, this.votes) - 1
+    else this.votes = 0
+    if (this.votes >= 2 || this.votes <= -3) {
+      this.divisor += Math.sign(this.votes)
+      this.votes = 0
+    }
+  }
+  deadline(start: number, work: number, hz: number, mode: Pacing) {
+    if (!Number.isFinite(hz) || hz < 24 || hz > 1000) {
+      this.reset()
+      return start
+    }
+    if (this.mode !== mode || this.hz !== hz || Math.abs(start - this.next) > 200) {
+      this.reset()
+      this.hz = hz
+      this.mode = mode
+      this.divisor = mode === 'half' ? 2 : 1
+      this.next = start
+    }
+    this.adapt(work)
+    const period = this.budget
+    const missed = Math.max(1, Math.floor((start - this.next) / period) + 1)
+    this.next += missed * period
+    return this.next
+  }
+}

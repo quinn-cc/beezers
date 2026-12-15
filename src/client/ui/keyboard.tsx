@@ -1,0 +1,203 @@
+import { useLayoutEffect, useState } from 'preact/hooks'
+import { RotateCcw, X } from 'lucide-preact'
+import {
+  actions,
+  allActions,
+  changeBinding,
+  defaultBindings,
+  headings,
+  labelKey,
+  type Action,
+  type Slot,
+} from '../bindings.js'
+import type { Prefs, Update } from '../profile.js'
+import { Picker } from './common.js'
+
+type Selection = { id: Action; slot: Slot }
+export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update }) {
+  const [listening, listen] = useState<Selection>()
+  const [message, notify] = useState('')
+  const [confirm, ask] = useState(false)
+  function assign(id: Action, slot: Slot, code: string) {
+    const next = changeBinding(prefs.bindings, id, slot, code)
+    if (!next.map) {
+      notify(next.error)
+      return
+    }
+    const edges = { ...prefs.keyEdges }
+    for (const key of Object.keys(edges))
+      if (
+        Object.entries(prefs.bindings).some(
+          ([action, keys]) => keys.includes(key) && !next.map[action as Action].includes(key),
+        )
+      )
+        delete edges[key]
+    update({ bindings: next.map, keyEdges: edges })
+    listen(undefined)
+    notify(next.note)
+  }
+  useLayoutEffect(() => {
+    if (!listening) return
+    const { id, slot } = listening
+    let shift = ''
+    function capture(e: KeyboardEvent) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (e.repeat) return
+      if (e.code === 'Escape') {
+        listen(undefined)
+        notify('')
+        return
+      }
+      if (e.code.startsWith('Shift')) {
+        shift = e.code
+        return
+      }
+      shift = ''
+      if (e.altKey || e.metaKey || (e.ctrlKey && !e.code.startsWith('Control'))) {
+        notify('Use a single key or Shift and a key.')
+        return
+      }
+      assign(id, slot, (e.shiftKey ? 'Shift+' : '') + e.code)
+    }
+    function released(e: KeyboardEvent) {
+      if (shift && e.code === shift) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        assign(id, slot, shift)
+      }
+    }
+    const cancel = () => {
+      listen(undefined)
+      notify('')
+    }
+    window.addEventListener('keydown', capture, true)
+    window.addEventListener('keyup', released, true)
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('keydown', capture, true)
+      window.removeEventListener('keyup', released, true)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [listening, prefs.bindings])
+  return (
+    <div class="key-editor">
+      <div class="key-tools">
+        <div class="key-response">
+          <strong>Key response</strong>
+          <Picker
+            label="Key response"
+            options={[
+              ['smooth', 'Smooth'],
+              ['direct', 'Direct'],
+            ]}
+            value={prefs.response}
+            change={(response) => update({ response })}
+          />
+        </div>
+        <div class="key-response">
+          <span role="status" aria-live="polite">
+            {message ||
+              (listening
+                ? 'Press a key for ' + actions[listening.id][0] + '. Esc cancels.'
+                : 'Select a key to change it. Used keys swap places.')}
+          </span>
+          {listening ? (
+            <button
+              class="key-reset"
+              onClick={() => {
+                listen(undefined)
+                notify('')
+              }}
+            >
+              Cancel
+            </button>
+          ) : confirm ? (
+            <>
+              <button
+                class="key-reset"
+                onClick={() => {
+                  update({ bindings: defaultBindings(), keyEdges: {}, response: 'direct' })
+                  ask(false)
+                  notify('Default bindings restored.')
+                }}
+              >
+                Reset all
+              </button>
+              <button
+                class="key-reset"
+                onClick={() => {
+                  ask(false)
+                  notify('')
+                }}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              class="key-reset"
+              onClick={() => {
+                ask(true)
+                notify('Reset every keyboard binding?')
+              }}
+            >
+              <RotateCcw size={14} />
+              Defaults
+            </button>
+          )}
+        </div>
+      </div>
+      {allActions.map((id) => (
+        <div key={id} class="bind-action">
+          {headings[id] && (
+            <div class="bind-line bind-head">
+              <strong>{headings[id]}</strong>
+              <span>Primary</span>
+              <span>Alternate</span>
+            </div>
+          )}
+          <div class="bind-line">
+            <span>{actions[id][0]}</span>
+            {([0, 1] as const).map((slot) => {
+              const code = prefs.bindings[id][slot]
+              const active = listening?.id === id && listening.slot === slot
+              return (
+                <div key={slot} class="key-slot">
+                  <button
+                    class={'bind-key' + (active ? ' listening' : '')}
+                    aria-label={actions[id][0] + (slot ? ' alternate' : ' primary')}
+                    aria-pressed={active}
+                    onClick={() => {
+                      listen(active ? undefined : { id, slot })
+                      notify('')
+                      ask(false)
+                    }}
+                  >
+                    {active ? 'Press key' : labelKey(code) || '+'}
+                  </button>
+                  {slot === 1 && code && (
+                    <button
+                      class="clear-key"
+                      aria-label={'Clear ' + actions[id][0] + ' alternate'}
+                      onClick={() => {
+                        ask(false)
+                        assign(id, 1, '')
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+      <p>
+        Esc always opens the match menu. Your bindings are saved on this device. Some browser shortcuts may
+        take priority.
+      </p>
+    </div>
+  )
+}

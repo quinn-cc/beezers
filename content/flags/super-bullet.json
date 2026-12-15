@@ -1,0 +1,21 @@
+{
+  "id": "super-bullet",
+  "code": "SB",
+  "name": "Super Bullet",
+  "family": "shot",
+  "description": "Your shots cross solid cover. The arena boundary still reflects them in ricochet rooms.",
+  "color": "#f5ae53",
+  "shot": {
+    "through": true,
+    "crossZone": true,
+    "visual": {
+      "body": "filament",
+      "tint": "paint",
+      "trail": 5.3,
+      "facets": 9,
+      "refraction": 0.55,
+      "sparks": 94,
+      "entryShimmer": true
+    }
+  }
+}

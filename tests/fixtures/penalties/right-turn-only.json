@@ -1,0 +1,13 @@
+{
+  "id": "right-turn-only",
+  "code": "RT",
+  "name": "Right Turn Only",
+  "family": "squall",
+  "description": "You can only steer to the right.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "motion": {
+    "lock": "right"
+  }
+}

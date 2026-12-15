@@ -1,0 +1,11 @@
+{
+  "id": "cloaking",
+  "code": "CL",
+  "name": "Cloaking",
+  "family": "signal",
+  "description": "Disappear from the other teams’ view. Their radar still shows your position.",
+  "color": "#d6b2f6",
+  "sight": {
+    "cloak": "always"
+  }
+}

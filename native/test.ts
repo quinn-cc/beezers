@@ -1,0 +1,425 @@
+import { createCanvas, loadImage } from '@napi-rs/canvas'
+import { spawn, execFileSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { setTimeout as delay } from 'node:timers/promises'
+import { mkdir, rename, readdir, mkdtemp, rm } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve, join } from 'node:path'
+import assert from 'node:assert/strict'
+import { launchBrowser } from '../scripts/chromium.js'
+import { createHost } from '../src/server/host.js'
+import { initialMotion } from '../src/shared/motion.js'
+import { HZ, pos } from '../src/shared/types.js'
+import { flight } from '../src/shared/shots.js'
+
+const env = process.env
+const sdk = resolve('artifacts/.native/sdk/usr')
+const root = resolve('dist/web')
+const path = resolve(env.VULKAN_OUT ?? 'artifacts/SkyTreads-Vulkan', 'SkyTreads')
+const out = resolve('artifacts/checks/vulkan')
+await mkdir(out, { recursive: true })
+const temp = await mkdtemp(join(out, '.home-'))
+const host = await createHost({ root })
+const url = 'http://127.0.0.1:' + (await host.listen(0))
+const browser = env.MENU === '1' ? undefined : await launchBrowser()
+const nativeEnv = {
+  ...env,
+  LIBGL_ALWAYS_SOFTWARE: '1',
+  HOME: temp,
+  XDG_CONFIG_HOME: temp,
+  SDL_VIDEODRIVER: 'x11',
+  SDL_AUDIODRIVER: 'dummy',
+  LD_LIBRARY_PATH: [sdk + '/lib/x86_64-linux-gnu', env.LD_LIBRARY_PATH].filter(Boolean).join(':'),
+  ...(existsSync(sdk + '/share/vulkan/explicit_layer.d')
+    ? { VK_LAYER_PATH: sdk + '/share/vulkan/explicit_layer.d' }
+    : {}),
+}
+const xvfb = spawn(
+  existsSync(sdk + '/bin/Xvfb') ? sdk + '/bin/Xvfb' : 'Xvfb',
+  ['-displayfd', '1', '-screen', '0', '1600x1000x24', '-nolisten', 'tcp'],
+  { env: nativeEnv, stdio: ['ignore', 'pipe', 'inherit'] },
+)
+let proc: ReturnType<typeof spawn> | undefined
+const lines: string[] = []
+const errors: string[] = []
+async function until(check: () => boolean | Promise<boolean>, label: string, allowExit = false) {
+  const deadline = Date.now() + 25000
+  while (!(await check())) {
+    if (Date.now() > deadline || (!allowExit && proc?.exitCode != null))
+      throw Error('Waiting for ' + label + ' · ' + lines.slice(-3).join(' '))
+    await delay(13)
+  }
+}
+try {
+  const display = (await once(xvfb.stdout, 'data'))[0].toString().trim()
+  assert.match(display, /^[0-9]+$/)
+  const isolated = { ...nativeEnv, DISPLAY: ':' + display, SKY_TEST_DISPLAY: display }
+  const input = (...keys: string[]) =>
+    execFileSync(
+      'python3',
+      ['native/check-input.py', ...keys.map((k) => (k.includes(':') ? k : 'key:' + k))],
+      { env: isolated },
+    )
+  const client = spawn(
+    path,
+    [
+      '--server',
+      url,
+      ...(browser ? ['--create'] : []),
+      '--name',
+      'Ember',
+      '--team',
+      'kites',
+      '--bots',
+      '0',
+      '--width',
+      env.WIDTH ?? '1280',
+      '--height',
+      env.HEIGHT ?? '720',
+      '--shadow',
+      env.SHADOW ?? '1536',
+      '--msaa',
+      env.MSAA ?? '4',
+      ...(env.VALIDATE === '0' ? [] : ['--validate']),
+      ...(env.DEVICE ? ['--gpu', env.DEVICE] : []),
+    ],
+    { cwd: temp, env: isolated, stdio: ['ignore', 'pipe', 'pipe'] },
+  )
+  proc = client
+  createInterface({ input: client.stderr }).on('line', (line) => {
+    errors.push(line)
+    console.error(line)
+  })
+  createInterface({ input: client.stdout }).on('line', (line) => {
+    lines.push(line)
+    console.log(line)
+  })
+  const log = (tag: string) => lines.find((line) => line.startsWith(tag + ' '))?.slice(tag.length + 1)
+  const capture = async (label: string) => {
+    input('F5')
+    let img = ''
+    await until(
+      async () => !!(img = (await readdir(temp)).find((n) => /^SkyTreads-.*\.png$/.test(n)) ?? ''),
+      'screenshot',
+    )
+    await delay(115)
+    await rename(join(temp, img), join(out, label + '.png'))
+  }
+  // The desktop and the browser share the same 1280x720 layout. Test
+  // both keyboard capture and real pointer events in a private display.
+  const click = async (x: number, y: number) => {
+    input('click:' + (x + 160) + ',' + (y + 140))
+    await delay(500)
+  }
+  const wheel = async (x: number, y: number, ticks: number, label: string) => {
+    input('wheel:' + (x + 160) + ',' + (y + 140) + ',' + ticks)
+    await delay(560)
+    await capture(label)
+  }
+  const verifyScroll = async (before: string, down: string, up: string) => {
+    const frame = createCanvas(1280, 720).getContext('2d')
+    const region = async (name: string) => {
+      frame.drawImage(await loadImage(join(out, name + '.png')), 0, 0)
+      return frame.getImageData(406, 318, 343, 201).data
+    }
+    const first = await region(before)
+    const distance = (next: Uint8ClampedArray) => {
+      let diff = 0
+      for (let i = 1; i < first.length; i += 4) {
+        // A selected row may start at the cursor and extend a whole row
+        // below it. Compare the text in all the *other* rows.
+        if (Math.abs(318 + Math.floor(i / 4 / 343) - 396) <= 34) continue
+        if (Math.abs(first[i] - next[i]) > 38) diff++
+      }
+      return diff
+    }
+    const moved = distance(await region(down))
+    const returned = distance(await region(up))
+    console.log('Wheel', before, moved, returned)
+    assert.ok(moved > 440 && returned < moved * 0.8, 'Wheel must scroll and restore ' + before)
+  }
+  const profile = join(temp, 'SkyTreads/profile.json')
+  if (!browser) {
+    await until(() => !!log('LOBBY'), 'intro screen')
+    await delay(660)
+    await capture('intro')
+    await click(198, 377)
+    await capture('rooms')
+    await click(887, 196)
+    await capture('host')
+    await click(781, 505)
+    await capture('team-editor')
+    // Choose the fourth stock color and add it under its default name.
+    await click(718, 419)
+    await capture('team-green')
+    await click(845, 599)
+    await capture('first-team')
+    input('Escape')
+    await delay(460)
+    await click(206, 445)
+    await capture('garage')
+    await click(322, 555)
+    input('End', 'Return')
+    await until(
+      () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).previewFlag === 'wings',
+      'wings preview',
+    )
+    await delay(875)
+    await capture('wingPreview')
+    input('Escape')
+    await delay(440)
+    await click(204, 509)
+    await capture('guide')
+    await wheel(742, 462, -5, 'guide-down')
+    await wheel(742, 462, 9, 'guide-up')
+    await verifyScroll('guide', 'guide-down', 'guide-up')
+    input('Escape')
+    await delay(460)
+    await click(1230, 42)
+    await capture('graphics')
+    await click(833, 173)
+    await capture('audio')
+    await click(712, 589)
+    await capture('sample-list')
+    await wheel(592, 396, -7, 'sample-down')
+    await wheel(592, 396, 12, 'sample-up')
+    await verifyScroll('sample-list', 'sample-down', 'sample-up')
+    input('Home', 'Down', 'Return')
+    await delay(360)
+    await click(864, 590)
+    await capture('preview')
+    input('Escape')
+    await delay(510)
+    await click(1184, 676)
+    await capture('bindings')
+    await wheel(572, 455, -5, 'keys-down')
+    await wheel(572, 455, 9, 'keys-up')
+    await verifyScroll('bindings', 'keys-down', 'keys-up')
+    await click(681, 463)
+    input('w')
+    await until(
+      () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).bindings.forward[0] === 'KeyW',
+      'new binding',
+    )
+    await capture('remapped')
+    input('Escape')
+    await delay(510)
+    await click(222, 311)
+  }
+  await until(() => !!log('READY'), 'native room')
+  const { code } = JSON.parse(log('ROOM')!)
+  const room = Array.from(host.rooms.rooms.values())[0]
+  assert.equal(code, room.code)
+  const g = room.match
+  if (!browser) {
+    const driver = g.humans[0]
+    const first = driver.z,
+      firstX = driver.x
+    await delay(350)
+    await capture('hud')
+    await until(() => g.frame.stage === 'play', 'solo match')
+    input('down:w')
+    await delay(290)
+    console.log('DRIVING', first, driver.z, driver.vz, driver.seq)
+    await until(() => Math.hypot(driver.z - first, driver.x - firstX) > 1, 'new key accepted')
+    input('up:w')
+    await until(() => !driver.vz, 'new key released')
+    const issue = async (s: string) => {
+      input('slash')
+      await delay(640)
+      input(...[...s].map((c) => (c === ' ' ? 'space' : c)), 'Return')
+    }
+    assert.ok(room.quick && !room.joinable)
+    const current = () => JSON.parse(readFileSync(profile, 'utf8'))
+    input('h')
+    await until(() => current().radarFlags === false, 'H hides radar flags')
+    input('h')
+    await until(() => current().radarFlags === true, 'H restores radar flags')
+    await issue('set respawntime 3')
+    await until(() => g.catalog.physics.respawn === 3, 'Quick Play admin command')
+    await issue('debug 4')
+    await until(() => JSON.parse(readFileSync(profile, 'utf8')).showFrameTime, 'debug command')
+    await issue('saveworld layout')
+    const saved = join(temp, 'SkyTreads/Exports/layout.json')
+    await until(() => existsSync(saved), 'export command')
+    assert.equal(JSON.parse(readFileSync(saved, 'utf8')).id, g.map.id)
+    await issue('help')
+    await delay(500)
+    await capture('command')
+    input('Escape')
+    await delay(590)
+    await capture('menu')
+    await click(545, 442)
+    await capture('match-settings')
+    input('Escape')
+    await delay(530)
+    await capture('menu-return')
+    await click(643, 604)
+    await until(() => lines.filter((s) => s.startsWith('LOBBY ')).length >= 2, 'back to lobby')
+    await delay(450)
+    await click(216, 570)
+    await capture('picker')
+    await click(960, 430)
+    await click(916, 605)
+    await until(() => lines.filter((s) => s.startsWith('READY ')).length === 2, 'change map')
+    assert.equal(
+      JSON.parse(
+        lines
+          .filter((s) => s.startsWith('ROOM '))
+          .at(-1)!
+          .slice(5),
+      ).map,
+      'scarwall',
+    )
+    await capture('scarwall')
+    const done = once(client, 'close')
+    client.kill('SIGINT')
+    const [exit] = await done
+    assert.equal(exit, 0)
+    assert.equal(JSON.parse(log('RESULT')!).errors, 0)
+    assert.deepEqual(errors, [])
+    console.log('Verified menu, key swap, steering, local and server commands, exports and change of arena.')
+  } else {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 300))
+    })
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'skytreads.profile.v3',
+        JSON.stringify({
+          name: 'Azure',
+          team: 'rays',
+          model: 'osprey',
+          steering: 'keys',
+          muted: true,
+          quality: 'low',
+        }),
+      ),
+    )
+    await page.goto(url + '/?room=' + code, { waitUntil: 'networkidle' })
+    await page.getByRole('button', { name: 'Join', exact: true }).click()
+    await page.getByRole('button', { name: 'Match menu' }).waitFor()
+    await until(() => g.humans.length === 2 && g.frame.stage === 'play', 'both drivers')
+    const [a, b] = g.humans
+    assert.equal(a.name, 'Ember')
+    assert.equal(b.name, 'Azure')
+    assert.notEqual(a.team, b.team)
+    const start = a.z,
+      startX = a.x
+    input('down:i')
+    await until(() => Math.hypot(a.z - start, a.x - startX) > 3, 'native drive')
+    input('up:i')
+    await until(() => !a.vz, 'native stop')
+    await delay(210)
+    const stopped = a.z
+    await delay(230)
+    assert.equal(a.z, stopped)
+    const arrange = async () => {
+      // Cross the centre at an angle so a reflected beam doesn't hit its owner.
+      const offset = Math.atan2(3, 16)
+      Object.assign(a, initialMotion(pos(-1.5, 8), offset), { protected: 0 })
+      Object.assign(b, initialMotion(pos(1.5, -8), Math.PI + offset), { protected: 0 })
+      await delay(395)
+    }
+    await arrange()
+    await capture('ready')
+    input('r')
+    g.flags.equip(a, g.catalog.flags.laser)
+    g.flags.equip(b, g.catalog.flags['quick-turn'])
+    await delay(270)
+    input('e')
+    await until(() => !b.hp, 'native laser')
+    await delay(315)
+    await capture('melt')
+    assert.equal(a.kills, 1)
+    assert.ok(a.hp, 'shooting pilot should still be in the match')
+    await page.getByRole('button', { name: 'Restart', exact: true }).waitFor()
+    await page.keyboard.press('u')
+    await delay(750)
+    await capture('pool')
+    await until(() => !!b.hp, 'browser restart')
+    await arrange()
+    g.flags.equip(b, g.catalog.flags['shock-wave'])
+    await delay(235)
+    await page.keyboard.press('f')
+    await until(() => !a.hp, 'browser wave')
+    await page.screenshot({ path: join(out, 'browser-wave.png') })
+    await delay(450)
+    await capture('wave')
+    assert.equal(b.kills, 1)
+    input('u')
+    await until(() => !!a.hp, 'native restart')
+    await arrange()
+    const house = g.map.blocks.find((b) => !b.floor && b.kind !== 'ramp' && b.height > 4)!
+    g.flags.equip(a, g.catalog.flags.overthruster)
+    const roof = house.height + house.floor
+    Object.assign(a, initialMotion(pos(...house.at, roof), 0))
+    await delay(360)
+    assert.equal(a.y, roof)
+    input('d')
+    await until(() => a.y < roof - 0.1, 'native Use sinks through the roof')
+    await until(() => a.grounded && a.y < roof, 'native lands in cover')
+    assert.equal(a.flag, 'overthruster')
+    assert.equal(a.y, 0)
+    await delay(250)
+    g.emit('blast', { x: a.x + 25, y: a.y, z: a.z }, 'outside', { team: b.team })
+    await delay(285)
+    await capture('phase')
+    await arrange()
+    input('q')
+    await until(() => !a.flag, 'native drop')
+    Object.assign(a, initialMotion(pos(0, 120), 0))
+    Object.assign(b, initialMotion(pos(30, 120), 0))
+    g.flags.equip(a, g.catalog.flags['dimension-door'])
+    await delay(460)
+    const slots = [...a.slots]
+    input('d')
+    await until(() => !!a.door, 'native launches portal')
+    const marker = a.door!
+    assert.equal(marker.expires - marker.start, Math.ceil(flight(g.catalog.physics, {}, false).life * HZ))
+    await delay(95)
+    await capture('portal')
+    await until(() => g.frame.tick >= marker.stop, 'native portal at map edge')
+    input('d')
+    await until(() => !a.door && a.z < -100, 'native warps to portal')
+    assert.deepEqual(a.slots, slots)
+    assert(a.hp && b.hp)
+    input('q')
+    await until(() => !a.flag, 'native drops Dimension Door')
+    // The plaza at the centre is too open for an early echo. Test the same
+    // short, unobstructed street with nearby walls as the Web Audio suite.
+    Object.assign(a, initialMotion(pos(0, 84), 0), { protected: 0 })
+    await delay(390)
+    g.emit('fire', { x: 0, y: 1.57, z: 67 }, b.id, { team: b.team })
+    await delay(390)
+    await page.screenshot({ path: join(out, 'browser-score.png') })
+    const closed = once(client, 'close')
+    client.kill('SIGINT')
+    const [exit] = await closed
+    assert.equal(exit, 0)
+    const report = JSON.parse(log('RESULT')!)
+    assert.equal(report.errors, 0)
+    if (env.REQUIRE_ALL === '1') assert.equal(report.audio.loaded, 34)
+    if (report.audio?.loaded === 34) {
+      assert.ok(report.audio.peak > 0.01 && report.audio.peak <= 1 && report.audio.filtered > 0)
+      assert.ok(report.audio.returns > 0, 'No stereo reflections were submitted to SDL')
+      assert.ok(
+        report.audio.layers === 4 && report.audio.loopFrames > 4800,
+        'Expected a cut, hum and two exit layers from one wall crossing',
+      )
+    }
+    assert.deepEqual(errors, [])
+    console.log(
+      'Browser and native client joined one match. Both scored, both restarted. OO, Dimension Door and audio verified.',
+    )
+  }
+} finally {
+  if (proc && proc.exitCode === null) proc.kill('SIGTERM')
+  await browser?.close()
+  await host.close()
+  xvfb.kill()
+  await rm(temp, { recursive: true, force: true })
+}

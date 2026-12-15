@@ -1,0 +1,254 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "map": {
+          "$ref": "#/definitions/__schema0"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "capture",
+            "relay",
+            "skirmish",
+            "solo",
+            "crown"
+          ]
+        },
+        "teams": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema0"
+          }
+        },
+        "teamDesigns": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema1"
+          }
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 24
+        },
+        "fill": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "goal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "rookie",
+            "pilot",
+            "ace"
+          ]
+        },
+        "flags": {
+          "type": "string",
+          "enum": [
+            "all",
+            "boosts",
+            "none"
+          ]
+        },
+        "jump": {
+          "type": "boolean"
+        },
+        "ricochet": {
+          "type": "boolean"
+        },
+        "friendlyFire": {
+          "type": "boolean"
+        },
+        "randomSpawn": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "map",
+        "mode",
+        "teams",
+        "capacity",
+        "fill",
+        "minutes",
+        "goal",
+        "difficulty",
+        "flags",
+        "jump",
+        "ricochet",
+        "friendlyFire"
+      ],
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {
+        "rooms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 128
+        },
+        "clients": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 500
+        },
+        "observers": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "rooms",
+        "clients",
+        "observers"
+      ],
+      "additionalProperties": false
+    },
+    "physics": {
+      "type": "object",
+      "properties": {
+        "speed": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 35
+        },
+        "turn": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 5
+        },
+        "jump": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 24
+        },
+        "dashCooldown": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 15
+        },
+        "slots": {
+          "default": 3,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "manualRestart": {
+          "default": true,
+          "type": "boolean"
+        },
+        "respawn": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "protection": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "shotSpeed": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 150
+        },
+        "shotRange": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 800
+        },
+        "reload": {
+          "type": "number",
+          "minimum": 0.15,
+          "maximum": 4
+        },
+        "health": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "returnTime": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 60
+        },
+        "carrySpeed": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        }
+      },
+      "required": [
+        "speed",
+        "turn",
+        "jump",
+        "respawn",
+        "protection",
+        "shotSpeed",
+        "shotRange",
+        "reload",
+        "health",
+        "returnTime",
+        "carrySpeed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "version",
+    "defaults",
+    "limits",
+    "physics"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "__schema0": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "__schema1": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "$ref": "#/definitions/__schema0"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 28,
+          "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$"
+        }
+      },
+      "required": [
+        "palette"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

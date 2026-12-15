@@ -1,0 +1,16 @@
+node_modules/
+dist/
+artifacts/
+.env
+*.log
+.DS_Store
+sites/skytreads/dist/
+
+# Local Sites checkout and private settings
+sites/
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+*.wav

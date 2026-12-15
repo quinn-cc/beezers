@@ -1,0 +1,281 @@
+{
+  "id": "steamroller",
+  "code": "SR",
+  "name": "Steamroller",
+  "family": "guard",
+  "description": "Crush nearby rivals. Elevated tanks can escape your reach.",
+  "color": "#db9d62",
+  "chassis": {
+    "ram": 1,
+    "ramDefeat": "fracture"
+  },
+  "appearance": {
+    "modules": [
+      {
+        "id": "yoke",
+        "parts": [
+          {
+            "name": "Suspension shoe",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.41, 0.706, -2.29],
+            "size": [0.355, 0.348, 0.69],
+            "mirror": true,
+            "radius": 0.055
+          },
+          {
+            "name": "Folding arm",
+            "shape": "round",
+            "paint": "body",
+            "at": [1.666, 0.67, -2.99],
+            "size": [0.159, 0.278, 1.519],
+            "rotate": [-7, 0, 0],
+            "mirror": true,
+            "radius": 0.065
+          },
+          {
+            "name": "Gold pinline",
+            "shape": "round",
+            "paint": "gold",
+            "at": [1.748, 0.678, -2.934],
+            "size": [0.024, 0.055, 1.173],
+            "rotate": [-7, 0, 0],
+            "mirror": true,
+            "radius": 0.01
+          },
+          {
+            "name": "Axle cap",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [1.683, 0.604, -3.591],
+            "size": [0.363, 0.178, 0.363],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Cap bolt",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [1.787, 0.604, -3.591],
+            "size": [0.167, 0.1, 0.167],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Cross brace",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 1.225, -3.259],
+            "size": [3.36, 0.109, 0.225],
+            "rotate": [-21, 0, 0],
+            "radius": 0.039
+          },
+          {
+            "name": "Strut",
+            "shape": "round",
+            "paint": "body",
+            "at": [1.651, 0.948, -3.343],
+            "size": [0.14, 0.179, 0.953],
+            "rotate": [-45, 0, 0],
+            "mirror": true,
+            "radius": 0.037
+          }
+        ]
+      },
+      {
+        "id": "compactor",
+        "pivot": [0, 0.606, -3.59],
+        "motion": {
+          "source": "travel",
+          "axis": "x",
+          "degrees": -95.493
+        },
+        "parts": [
+          {
+            "name": "Spindle",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 0, 0],
+            "size": [0.31, 3.42, 0.31],
+            "rotate": [0, 0, 90]
+          },
+          {
+            "name": "Steel drum",
+            "shape": "drum",
+            "paint": "#66757a",
+            "at": [0.782, 0, 0],
+            "size": [1.183, 1.525, 1.183],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Outer rim",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [1.52, 0, 0],
+            "size": [1.211, 0.103, 1.211],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Rolled edge",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.08, 0, 0],
+            "size": [1.209, 0.112, 1.209],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "End plate",
+            "shape": "drum",
+            "paint": "body",
+            "at": [1.575, 0, 0],
+            "size": [1.069, 0.066, 1.069],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Hub",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [1.61, 0, 0],
+            "size": [0.78, 0.082, 0.78],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Recess",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [1.646, 0, 0],
+            "size": [0.676, 0.078, 0.676],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Contact band 1",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.368, 0, 0],
+            "size": [1.204, 0.041, 1.204],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Contact band 2",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.974, 0, 0],
+            "size": [1.204, 0.041, 1.204],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Contact band 3",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [1.258, 0, 0],
+            "size": [1.204, 0.041, 1.204],
+            "rotate": [0, 0, 90],
+            "mirror": true
+          },
+          {
+            "name": "Diagonal stripe 1",
+            "shape": "round",
+            "paint": "gold",
+            "at": [0.26, 0, -0.592],
+            "size": [0.084, 0.145, 0.035],
+            "rotate": [0, 0, -30],
+            "mirror": true,
+            "radius": 0.014
+          },
+          {
+            "name": "Diagonal stripe 2",
+            "shape": "round",
+            "paint": "ink",
+            "at": [0.41, 0, -0.592],
+            "size": [0.084, 0.145, 0.035],
+            "rotate": [0, 0, -30],
+            "mirror": true,
+            "radius": 0.014
+          },
+          {
+            "name": "Diagonal stripe 3",
+            "shape": "round",
+            "paint": "gold",
+            "at": [0.565, 0, -0.592],
+            "size": [0.084, 0.145, 0.035],
+            "rotate": [0, 0, -30],
+            "mirror": true,
+            "radius": 0.014
+          },
+          {
+            "name": "End rivet 1",
+            "shape": "drum",
+            "paint": "cream",
+            "at": [1.626, 0.46, 0],
+            "size": [0.059, 0.066, 0.059],
+            "rotate": [0, 0, 90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "End rivet 2",
+            "shape": "drum",
+            "paint": "cream",
+            "at": [1.626, 0.23000000000000007, 0.39837168574084175],
+            "size": [0.059, 0.066, 0.059],
+            "rotate": [0, 0, 90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "End rivet 3",
+            "shape": "drum",
+            "paint": "cream",
+            "at": [1.626, -0.2299999999999999, 0.3983716857408418],
+            "size": [0.059, 0.066, 0.059],
+            "rotate": [0, 0, 90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "End rivet 4",
+            "shape": "drum",
+            "paint": "cream",
+            "at": [
+              1.626,
+              -0.46,
+              5.633375276077825e-17
+            ],
+            "size": [0.059, 0.066, 0.059],
+            "rotate": [0, 0, 90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "End rivet 5",
+            "shape": "drum",
+            "paint": "cream",
+            "at": [1.626, -0.2300000000000002, -0.3983716857408417],
+            "size": [0.059, 0.066, 0.059],
+            "rotate": [0, 0, 90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "End rivet 6",
+            "shape": "drum",
+            "paint": "cream",
+            "at": [1.626, 0.23000000000000007, -0.39837168574084175],
+            "size": [0.059, 0.066, 0.059],
+            "rotate": [0, 0, 90],
+            "mirror": true,
+            "detail": true
+          }
+        ]
+      }
+    ]
+  }
+}

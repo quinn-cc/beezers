@@ -1,0 +1,12 @@
+{
+  "id": "imposter",
+  "code": "IM",
+  "name": "Imposter",
+  "family": "signal",
+  "description": "Rivals see their own colors on both your tank and radar blip. Your shots still give you away.",
+  "color": "#c5acef",
+  "sight": {
+    "disguise": true,
+    "radarDisguise": true
+  }
+}

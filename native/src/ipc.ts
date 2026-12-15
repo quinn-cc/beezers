@@ -1,0 +1,79 @@
+import type { Catalog, Rules } from '../../src/shared/content.js'
+import type { CommandInfo, Rank } from '../../src/shared/commands.js'
+import type { ClientPacket, Frame, JoinRequest } from '../../src/shared/types.js'
+import type { Cue } from '../../src/shared/samples.js'
+import type { Adapter } from '../../src/client/render/gpu/profile.js'
+import type { FrameHistory } from '../../src/client/frame-rate.js'
+import type { Prefs } from '../../src/client/profile.js'
+import type { Message, Feed, Group, Panel } from '../../src/client/session.js'
+import type { Shortcut } from '../../src/client/input.js'
+import type { Screen } from '../../src/client/ui/home.js'
+import type { Welcome } from './network.js'
+
+export type Bounds = [number, number, number, number]
+export interface Library {
+  installed: Cue[]
+  replaced: Partial<Record<Cue, string>>
+  connected: boolean
+  peak: number
+}
+export interface Live {
+  frame: Frame
+  selected: string
+  ping: number
+  group: Group
+  feed?: Feed[]
+  chat?: Message[]
+  notice?: Feed
+  lastKnockout: string
+  delayed: boolean
+  fps: number
+  peak: number
+  p95: number
+  hz: number
+  divisor: number
+  debug: number
+  rays: string
+  fire: string
+  plumes: number
+  timings?: { stats: ReturnType<FrameHistory['summary']>; columns: FrameHistory['columns'] }
+}
+export type ToView =
+  | {
+      type: 'hello'
+      catalog: Catalog
+      prefs: Prefs
+      server: string
+      alternate: boolean
+      gpu: Adapter
+      audio: Library
+      fullscreen: boolean
+    }
+  | { type: 'begin'; welcome: Welcome; rules: Rules; practice: string; live: Live }
+  | { type: 'options'; prefs: Prefs; gpu: Adapter }
+  | { type: 'commands'; list: CommandInfo[]; rank: Rank; history: string[] }
+  | { type: 'full'; value: boolean }
+  | { type: 'audio'; status: Library; id?: number; error?: string }
+  | { type: 'panel'; panel: Panel; initial?: string; commands?: boolean; team?: boolean; to?: string }
+  | { type: 'wheel'; x: number; y: number; dx: number; dy: number }
+  | { type: 'scroll'; lines: number }
+  | { type: 'live'; live: Live }
+  | { type: 'lobby'; error?: string }
+  | { type: 'offline'; error: string }
+export type FromView =
+  | { type: 'ready' | 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' }
+  | { type: 'screen'; screen: Screen }
+  | { type: 'join'; request: JoinRequest }
+  | { type: 'options'; patch: Partial<Prefs> }
+  | { type: 'layout'; boxes: Bounds[]; cursor: string }
+  | { type: 'panel'; panel: Panel }
+  | { type: 'tab'; group: Group }
+  | { type: 'client'; packet: ClientPacket }
+  | { type: 'command'; text: string }
+  | { type: 'tap'; key: string }
+  | { type: 'touch'; drive: number; turn: number; fire: boolean }
+  | { type: 'shortcut'; key: Shortcut }
+  | { type: 'preview'; cue: Cue }
+  | { type: 'library'; id: number; cue?: Cue; data?: string; name?: string }
+  | { type: 'health' }
+  | { type: 'failure'; message: string }

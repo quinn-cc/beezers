@@ -1,0 +1,241 @@
+import * as T from 'three'
+import { writeFile, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { gunzip } from 'node:zlib'
+import { PlumeFrame } from '../../src/client/render/gpu/fire.js'
+import { combustion } from '../../src/client/render/gpu/soot.js'
+import { Field } from '../../src/client/render/arena.js'
+import { renderPlan, type Adapter } from '../../src/client/render/gpu/profile.js'
+import { WaveOptics } from '../../src/client/render/gpu/waves.js'
+import { sunVector } from '../../src/client/render/gpu/environment.js'
+import type { Frame, Arena, Pilot } from '../../src/shared/types.js'
+import type { Prefs } from '../../src/client/profile.js'
+import { gpu, emptySurface, type GraphicsInfo, type Surface } from './gpu.js'
+import { Materials } from './materials.js'
+import { maxBursts } from '../../src/client/render/gpu/lamps.js'
+import { frameFloats, gasOffset, tubeOffset, RayScene } from './rays.js'
+import { Meshes } from './meshes.js'
+import { assetsReady, assets, canvas } from './platform.js'
+
+let plumeReady: Promise<void> | undefined
+export function loadPlume() {
+  return (plumeReady ??= readFile(join(assets, 'art/plume.bin'))
+    .then((data) => promisify(gunzip)(data))
+    .then((field) => gpu.plume(field, combustion().image.data as Uint8Array)))
+}
+
+export function nativeAdapter(info: GraphicsInfo): Adapter {
+  const samples = info.maxSamples > 1 ? info.maxSamples : 0
+  const software = /llvmpipe|lavapipe|software/i.test(info.device)
+  const discrete = !software && /nvidia|amd|radeon|arc/i.test(info.device)
+  return {
+    name: info.device,
+    software,
+    discrete,
+    hdr: true,
+    tracing: info.rayQuery,
+    samples,
+    colorSamples: samples,
+    pressure: 0,
+    maxTexture: 8192,
+  }
+}
+export class Scene {
+  readonly field: Field
+  private adapter: Adapter
+  private msaa?: boolean
+  private meshes: Meshes
+  private rays = new RayScene()
+  private u = new Float32Array(frameFloats)
+  private plumes: PlumeFrame
+  volumeCount = 0
+  marchSteps = 0
+  get queryCapable() {
+    return this.adapter.tracing
+  }
+  get plan() {
+    return renderPlan(this.adapter, this.prefs)
+  }
+  get volumetric() {
+    return this.plan.volumes
+  }
+  private optics = new WaveOptics()
+  private pv = new T.Matrix4()
+  private sky = 0
+  private lamps: number = 0
+  constructor(
+    arena: Arena,
+    info: GraphicsInfo,
+    readonly prefs: Prefs,
+    readonly shadows: number,
+  ) {
+    this.adapter = nativeAdapter(info)
+    this.field = new Field(arena, renderPlan(this.adapter, prefs).low)
+    this.field.resize(info.width, info.height)
+    this.meshes = new Meshes(new Materials(arena.map))
+    const { map } = arena,
+      { style } = map
+    const w = this.u
+    this.plumes = new PlumeFrame(sunVector(map))
+    sunVector(map).toArray(w, 29 * 4)
+    w[29 * 4 + 3] = style.sunIntensity
+    new T.Color(style.sun).toArray(w, 30 * 4)
+    new T.Color(style.sky).toArray(w, 31 * 4)
+    new T.Color(style.mist).toArray(w, 32 * 4)
+    this.field.lighting.sky.material.uniforms.skyPlacement.value.toArray(w, 33 * 4)
+    w.set(map.size, 38 * 4)
+    w[38 * 4 + 2] = style.wetness ?? { coast: 0.21, blossom: 0.75, alpine: 0.61, mesa: 0 }[style.biome]
+    new T.Color(style.grass).lerp(new T.Color('#fff6ec'), 0.87).toArray(w, 39 * 4)
+    new T.Color(style.lane).lerp(new T.Color('#fffae8'), 0.55).toArray(w, 40 * 4)
+  }
+  async ready() {
+    await Promise.all([assetsReady(), loadPlume()])
+    this.sky = this.meshes.materials.texture(this.field.lighting.sky.material.uniforms.sky.value)
+  }
+  private light(at: T.Vector3, range: number, r: number, g: number, b: number, energy: number) {
+    if (this.lamps >= 96 || energy < 0.0001) return
+    const idx = 256 + 8 * this.lamps++
+    at.toArray(this.u, idx)
+    this.u[idx + 3] = range
+    this.u[idx + 4] = r
+    this.u[idx + 5] = g
+    this.u[idx + 6] = b
+    this.u[idx + 7] = energy
+  }
+  advance(frame: Frame, viewer: Pilot, dt: number, height: number) {
+    const { prefs, field, u: w, pv } = this
+    const { scene, camera } = field,
+      plan = renderPlan(this.adapter, prefs)
+    const multi = !!(plan.samples || plan.colorSamples)
+    if (multi !== this.msaa) {
+      gpu.multisample(multi)
+      this.msaa = multi
+    }
+    plan.shadowSize = this.shadows
+    field.advance(frame, viewer, prefs, dt, plan, height)
+    scene.updateMatrixWorld()
+    const { sky, waves, shutter, fixtures, wind, visor, lamps } = field.lighting
+    this.marchSteps = this.volumeCount = w[1056] = 0
+    if (plan.volumes && lamps.bursts.length) {
+      const screen = { height, width: Math.round(height * camera.aspect) }
+      const {
+        used,
+        lit,
+        steps,
+        width,
+        height: h,
+      } = this.plumes.layout(
+        camera,
+        lamps.bursts,
+        prefs.quality === 'ultra',
+        screen,
+        plan.low || prefs.reduced,
+        plan.prelight,
+      )
+      w.set([lit, Number(prefs.reduced)], 1024)
+      for (let i = 0; i < lit; i++) this.plumes.litPhases[i].toArray(w, 1040 + 4 * i)
+      for (let i = 0; i < used; i++) {
+        this.plumes.events[i].toArray(w, gasOffset + 4 * i)
+        this.plumes.phases[i].toArray(w, gasOffset + 4 * maxBursts + 4 * i)
+      }
+      this.volumeCount = used
+      this.marchSteps = used ? steps : 0
+      w.set([used, steps, width, h], 1056)
+    }
+    pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).toArray(w, 0)
+    pv.invert().toArray(w, 16)
+    shutter.uniforms.previousClip.value.toArray(w, 32)
+    this.lamps = 0
+    let count = 0
+    for (const o of scene.children) {
+      if (o instanceof T.DirectionalLight && count < 2) {
+        o.shadow.updateMatrices(o)
+        const cam = o.shadow.camera
+        pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).toArray(w, 48 + count++ * 16)
+      } else if (o instanceof T.PointLight && o.visible && prefs.lights) {
+        this.light(o.position, o.distance, o.color.r, o.color.g, o.color.b, o.intensity)
+      }
+    }
+    if (count === 1) w.copyWithin(64, 48, 64)
+    if (prefs.lights)
+      for (const item of fixtures.sources) {
+        this.light(item.center, 6, 1, 0.465, 0.14, 6.25 * item.power)
+      }
+    camera.matrixWorld.toArray(w, 80)
+    camera.projectionMatrixInverse.toArray(w, 96)
+    camera.position.toArray(w, 112)
+    w[115] = wind
+    const fog = scene.fog as T.Fog
+    w[127] = fog.far
+    w[131] = fog.near
+    w[138] = height * camera.aspect
+    w[139] = height
+    w[136] = this.lamps
+    w[137] = prefs.exposure
+    w[140] = shutter.uniforms.shutter.value
+    w[141] = prefs.clarity
+    w[142] = Number(plan.fxaa)
+    w[143] = prefs.bloom ? (prefs.reduced ? 0.063 : 0.145) : 0
+    field.phase.lens.toArray(w, 144)
+    visor.state.toArray(w, 148)
+    w[164] = camera.near
+    w[165] = camera.far
+    w[166] = plan.shafts ? (plan.ultra ? 24 : plan.high ? 16 : 10) : 0
+    w[167] = plan.ambient && !plan.tracing ? 1 : 0
+    this.optics.bind(waves, camera, prefs.reduced, field.fx.beams, field.fx.bolts)
+    const optics = this.optics.uniforms
+    w[168] = optics.frontCount.value
+    w[169] = optics.ripples.value
+    w[170] = optics.waveMotion.value
+    w[171] = optics.tubeCount.value
+    for (let i = 0; i < w[171]; i++) {
+      optics.tubeStart.value[i].toArray(w, tubeOffset + 4 * i)
+      optics.tubeAxis.value[i].toArray(w, tubeOffset + 4 * (optics.tubeStart.value.length + i))
+    }
+    for (let i = 0; i < w[168]; i++) {
+      optics.fronts.value[i].toArray(w, 176 + 4 * i)
+      optics.tints.value[i].toArray(w, 200 + 4 * i)
+      w[224 + 4 * i] = optics.widths.value[i]
+    }
+    this.rays.update(field, w, plan)
+    return this.meshes.gather(scene, camera, sky)
+  }
+  draw(batch: ReturnType<Scene['advance']>, overlay: Surface, capture = false, menu = emptySurface) {
+    const { pixels, width, height, serial } = overlay
+    const stats = gpu.render(
+      this.u,
+      batch.draws,
+      batch.instances,
+      batch.dynamic,
+      pixels,
+      width,
+      height,
+      serial,
+      this.sky,
+      capture,
+      menu.pixels,
+      menu.width,
+      menu.height,
+      menu.serial,
+    )
+    if (stats.drawn) this.field.resize(stats.width, stats.height)
+    return stats
+  }
+  dispose() {
+    this.field.dispose()
+    gpu.unload()
+  }
+}
+export async function saveScreen(filename: string, width: number, height: number) {
+  const pixels = gpu.capture()
+  const output = canvas.createCanvas(width, height)
+  const decoded = new canvas.ImageData(
+    new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength),
+    width,
+    height,
+  )
+  output.getContext('2d').putImageData(decoded, 0, 0)
+  await writeFile(filename, await output.encode('png'))
+  return pixels
+}

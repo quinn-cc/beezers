@@ -1,0 +1,435 @@
+import {
+  outline,
+  type Outline,
+  hullContact,
+  hullRamp,
+  hullSupport,
+  currentFloor,
+  hullClear,
+  noseHeight,
+} from './hull.js'
+import { basePosition } from './layout.js'
+import type { Flight, Layout } from './content.js'
+import {
+  angleTo,
+  approach,
+  blockTop,
+  clamp,
+  distanceTo,
+  local,
+  rotate,
+  travelGate,
+  wrap,
+} from './geometry.js'
+import {
+  LENGTH,
+  WIDTH,
+  TANK_RADIUS,
+  DT,
+  HEIGHT,
+  position,
+  type Arena,
+  type Commands,
+  type Motion,
+  type Pilot,
+  type Position,
+} from './types.js'
+
+export function initialMotion(at: Position, yaw = angleTo(at, { x: 0, z: 0 })): Motion {
+  return {
+    ...position(at),
+    yaw,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    spin: 0,
+    pitch: 0,
+    bank: 0,
+    grounded: true,
+    jumps: 0,
+    gateCd: 0,
+    padCd: 0,
+    boost: 0,
+    dashCd: 0,
+    zoned: false,
+    buried: 0,
+    passingFloor: undefined,
+    phaseX: at.x,
+    phaseY: at.y,
+    phaseZ: at.z,
+    slow: 0,
+    surge: 0,
+    jam: 0,
+    marked: 0,
+    hidden: 0,
+  }
+}
+export const tickDown = (n: number) => (n <= DT + 1e-7 ? 0 : n - DT)
+export function extents(mod?: Flight) {
+  const scale = mod?.size ?? 1
+  const height = mod?.height ?? scale
+  return {
+    r: WIDTH * 0.5 * scale * (mod?.width ?? 1),
+    length: LENGTH * 0.5 * scale,
+    radius: TANK_RADIUS * scale,
+    blade: mod?.hitShape === 'blade',
+    h: HEIGHT * height,
+    height,
+    scale,
+    width: mod?.width ?? 1,
+  }
+}
+
+// Project the hull out along the nearest separating axis. Remove only
+// velocity into the wall. Shared by client prediction and authority.
+function slide(body: Motion, map: Layout, hull: Outline, phase: boolean, origin?: Position, lift = 0) {
+  const maxX = map.size[0] * 0.5 - hull.hx,
+    maxZ = map.size[1] * 0.5 - hull.hz
+  for (let iteration = 0; iteration < 14; iteration++) {
+    let pushed = false
+    if (Math.abs(body.x) > maxX) {
+      body.x = clamp(body.x, -maxX, maxX)
+      body.vx = 0
+    }
+    if (Math.abs(body.z) > maxZ) {
+      body.z = clamp(body.z, -maxZ, maxZ)
+      body.vz = 0
+    }
+    if (phase) return
+    let ramp = body.grounded ? hullRamp(map, body, hull) : undefined
+    if (ramp && origin && Math.abs(blockTop(ramp.block, local(origin, ramp.block).z) - origin.y) > 0.025)
+      ramp = undefined
+    if (ramp) body.y = ramp.center
+    const clearance =
+      ramp?.leading ?? (body.grounded ? body.y : noseHeight(map, { ...body, y: body.y + lift }, hull))
+    for (const b of map.blocks) {
+      if (body.y + hull.h <= b.floor + 0.001 || body.y >= b.floor + b.height - 0.001) continue
+      const hit = hullContact(body, b, hull)
+      if (!hit || hit.depth <= 0.000001) continue
+      const height = blockTop(b, hit.v)
+      if (clearance >= height - 0.001) continue
+      if (
+        b.kind === 'ramp' &&
+        origin &&
+        !body.grounded &&
+        origin.y >= blockTop(b, local(origin, b).z) - 0.01
+      ) {
+        body.y = Math.max(body.y, height - lift)
+        continue
+      }
+      const { nx, nz, depth } = hit
+      body.x += nx * (depth + 0.00001)
+      body.z += nz * (depth + 0.00001)
+      const closing = Math.min(0, body.vx * nx + body.vz * nz)
+      body.vx -= closing * nx
+      body.vz -= closing * nz
+      pushed = true
+    }
+    if (!pushed) return
+  }
+  // Acute wedges can alternate between two projections. Resolve them
+  // to the last free substep, without an oscillation on the next tick.
+  if (origin && !hullClear(map, body, hull) && hullClear(map, origin, hull)) {
+    Object.assign(body, origin)
+    body.vx = body.vz = 0
+  }
+}
+
+// If an expiring size or traversal effect would leave the player embedded,
+// search the immediate area, then fall back to a known clear position.
+export function unstick(p: Motion, map: Layout, m?: Flight) {
+  const hull = outline(p.yaw, extents(m))
+  if (hullClear(map, p, hull)) return
+  const origin = position(p)
+  slide(p, map, hull, false, origin)
+  if (hullClear(map, p, hull)) return
+  for (let radius = 0.5; radius <= 12; radius += 0.5)
+    for (let i = 0; i < 16; i++) {
+      const q = {
+        x: origin.x + Math.cos((i * Math.PI) / 8) * radius,
+        z: origin.z + Math.sin((i * Math.PI) / 8) * radius,
+        y: origin.y,
+      }
+      if (hullClear(map, q, hull)) {
+        Object.assign(p, q)
+        return
+      }
+    }
+  const last = { x: p.phaseX, y: p.phaseY, z: p.phaseZ }
+  if (hullClear(map, last, hull)) {
+    Object.assign(p, last)
+    return
+  }
+  Object.assign(p, basePosition(map, 0))
+}
+
+// Changing a cosmetic, sensor or shot effect must never move the chassis.
+// The same release step runs on predicted drops and on the host.
+export function refit(p: Motion, map: Layout, before?: Flight, after?: Flight) {
+  const previous = extents(before),
+    next = extents(after),
+    hull = outline(p.yaw, next)
+  p.passingFloor = undefined
+  if (after?.traverse !== 'gate') p.zoned = false
+  if (!after?.bury) p.buried = 0
+  if (before?.traverse && !after?.traverse && !hullClear(map, p, hull)) {
+    const last = { x: p.phaseX, y: p.phaseY, z: p.phaseZ }
+    if (hullClear(map, last, hull)) {
+      Object.assign(p, last)
+      p.vx = p.vz = p.vy = 0
+      p.grounded = p.y <= hullSupport(map, p, hull) + 0.001
+    } else unstick(p, map, after)
+  }
+  if (before?.agility && !after?.agility) p.surge = 0
+  if (
+    next.r > previous.r ||
+    next.length > previous.length ||
+    next.h > previous.h ||
+    (before?.phaseDash && p.boost && !after?.phaseDash)
+  )
+    unstick(p, map, after)
+}
+
+// Measure the rise across the vehicle, so the sight transitions at both ends
+// of a ramp. Both renderer and shot creation use this fixed-step pose.
+function alignToGround(p: Motion, map: Layout, hull: Outline) {
+  const plane = p.grounded ? hullRamp(map, p, hull, 0.025) : undefined
+  let pitch = 0,
+    bank = 0
+  if (plane) {
+    const { block: b, depth: z } = plane
+    const reach = Math.max(0.001, plane.span * 0.883333)
+    const gradient = (blockTop(b, z - reach) - blockTop(b, z + reach)) / (2 * reach)
+    const angle = plane.yaw - p.yaw
+    pitch = Math.atan(gradient * Math.cos(angle))
+    bank = Math.atan(gradient * Math.sin(angle) * Math.cos(pitch))
+  }
+  // The suspension settles in a fraction of a second after a jump or crest.
+  const settle = (a: number, b: number) => (Math.abs(a - b) < 0.00002 ? b : a + (b - a) * 0.32)
+  p.pitch = settle(p.pitch, pitch)
+  p.bank = settle(p.bank, bank)
+}
+
+export interface MotionEvents {
+  jump?: boolean
+  dash?: boolean
+  land?: number
+  warp?: boolean
+  sink?: boolean
+  pad?: Layout['pads'][number]['kind']
+}
+// The host integrates this once per tick. The client runs the same function
+// on a copy of its acknowledged pose to hide round-trip steering delay.
+export function insideCover(p: Pilot, arena: Arena) {
+  const m = arena.catalog.flags[p.flag]?.motion
+  if (m?.traverse !== 'forward') return false
+  return !hullClear(arena.map, p, outline(p.yaw, extents(m)))
+}
+
+export function move(p: Pilot, input: Commands, arena: Arena): MotionEvents {
+  const { map, catalog, rules } = arena
+  const tune = catalog.physics,
+    flag = catalog.flags[p.flag],
+    m = flag?.motion ?? {}
+  const e: MotionEvents = {}
+  const size = extents(m),
+    { r, h } = size
+  const start = position(p),
+    wasGrounded = p.grounded
+  const phasing = !!m.phaseDash && p.boost > 0
+  const enclosed = insideCover(p, arena)
+  if (m.traverse && !enclosed && !p.zoned) {
+    p.phaseX = p.x
+    p.phaseY = p.y
+    p.phaseZ = p.z
+  }
+  const dug = p.buried > 0
+  for (const key of [
+    'gateCd',
+    'padCd',
+    'boost',
+    'dashCd',
+    'slow',
+    'surge',
+    'marked',
+    'jam',
+    'hidden',
+  ] as const)
+    p[key] = tickDown(p[key])
+
+  const sign = m.invert ? -1 : 1
+  let drive = clamp(input.drive, -1, 1) * sign,
+    turn = clamp(input.turn, -1, 1) * sign
+  if ((m.lock === 'forward' && drive < 0) || (m.lock === 'reverse' && drive > 0)) drive = 0
+  if ((m.lock === 'right' && turn < 0) || (m.lock === 'left' && turn > 0)) turn = 0
+  if (enclosed) drive = Math.max(0, drive)
+  const grip = p.grounded ? 1 : (m.air ?? 0)
+  const dash = tune.dashCooldown > 0 && p.grounded && input.dash && p.dashCd === 0 && p.boost === 0 && !p.slow
+  if (dash) {
+    p.dashCd = tune.dashCooldown / (m.dashRate ?? 1)
+    p.boost = 0.32
+    p.phaseX = p.x
+    p.phaseY = p.y
+    p.phaseZ = p.z
+    e.dash = true
+  }
+  // Ground commands set velocity directly. In flight the velocity vector
+  // travels independently of the yaw angle. Only a flight modifier can steer.
+  if (grip > 0) {
+    const traction = m.traction ?? 1
+    const desired = tune.turn * turn * (m.turn ?? 1) * (dug ? 0.55 : 1)
+    p.spin =
+      m.traction !== undefined
+        ? approach(p.spin, desired, DT * 2 * traction * grip)
+        : p.spin + (desired - p.spin) * grip
+    if (m.agility && !p.surge && p.grounded) {
+      const along = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw)
+      const request = Math.max(-0.5, drive)
+      if (Math.abs(request) > 0.12 && (Math.abs(along) < 0.12 || along * request < -2)) p.surge = 0.53
+    }
+    const top =
+      tune.speed *
+      (m.speed ?? 1) *
+      (dug ? 0.52 : 1) *
+      (p.slow ? 0.52 : 1) *
+      (p.surge ? 1.38 : 1) *
+      (p.banner ? tune.carrySpeed : 1)
+    const speed = p.boost ? Math.min(64, top * 2.25 * (m.dashPower ?? 1)) : top * Math.max(-0.5, drive)
+    // Evaluate heading halfway through the tick for equal left and right arcs.
+    const bearing = p.yaw + p.spin * DT * 0.5
+    const dx = Math.sin(bearing) * speed - p.vx
+    const dz = -Math.cos(bearing) * speed - p.vz
+    const factor =
+      m.accel !== undefined || m.traction !== undefined
+        ? Math.min(grip, (65 * DT * (m.accel ?? 1) * grip * traction) / (Math.hypot(dx, dz) || 1))
+        : grip
+    p.vx += dx * factor
+    p.vz += dz * factor
+  }
+  const oldYaw = p.yaw
+  if (p.spin) p.yaw = wrap(p.yaw + p.spin * DT)
+  let hull = outline(p.yaw, size)
+
+  // Use is a press, never queued in midair. Keep the launch velocity
+  // in the horizontal plane and let ordinary gravity take over from here.
+  if (input.use && flag?.use?.kind === 'descend' && p.grounded) {
+    const deck = currentFloor(map, p, outline(oldYaw, size))
+    if (deck.length) {
+      p.passingFloor = deck
+      p.grounded = false
+      p.vy = -1.5
+    }
+  }
+  if (
+    !p.passingFloor &&
+    (input.jump || (m.bounce && p.grounded)) &&
+    (p.grounded || p.jumps < (m.jumps ?? 0)) &&
+    (rules.jump || m.lift !== undefined || m.bounce) &&
+    !enclosed &&
+    m.lift !== 0
+  ) {
+    if (!p.grounded) p.jumps++
+    const impulse = tune.jump * (m.lift ?? 1)
+    p.vy = !p.grounded && m.air ? Math.max(p.vy, impulse + Math.min(0, p.vy)) : impulse
+    p.grounded = false
+    e.jump = true
+  }
+  // Keep the outer walls solid. Forward traversal stays on accessible
+  // floors and ramps. A gate shift ignores solids until the next crossing.
+  const through = m.traverse === 'forward' && (enclosed || drive > 0 || !p.grounded)
+  const phase = (!!m.phaseDash && p.boost > 0) || p.zoned || through
+  // A blocked turn stops precisely at contact. Do not push a stationary
+  // driver sideways just because one corner swept through a wall.
+  if (p.spin && !phase && !hullClear(map, p, hull) && hullClear(map, p, outline(oldYaw, size))) {
+    let lo = 0,
+      hi = 1
+    for (let i = 0; i < 10; i++) {
+      const k = (lo + hi) / 2
+      if (hullClear(map, p, outline(oldYaw + p.spin * DT * k, size))) lo = k
+      else hi = k
+    }
+    p.yaw = wrap(oldYaw + p.spin * DT * lo)
+    p.spin = 0
+    hull = outline(p.yaw, size)
+  }
+  if (phasing && !phase && !hullClear(map, p, hull)) {
+    p.x = p.phaseX
+    p.y = p.phaseY
+    p.z = p.phaseZ
+    p.vx = p.vz = 0
+  }
+  const acceleration = map.gravity * (m.gravity ?? 1)
+  let rise = p.vy * DT - 0.5 * acceleration * DT * DT
+  // Bound displacement even for an authored dash or a paper-thin hull.
+  const steps = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * DT) / 0.48))
+  for (let i = 0; i < steps; i++) {
+    const before = i ? position(p) : start
+    p.x += (p.vx * DT) / steps
+    p.z += (p.vz * DT) / steps
+    slide(p, map, hull, phase, phasing ? undefined : before, Math.max(0, rise))
+  }
+  p.vy -= acceleration * DT
+  const floor = phase && !through ? 0 : hullSupport(map, p, hull, p.passingFloor)
+  if (!phase && rise > 0)
+    for (const b of map.blocks) {
+      if (
+        b.floor > 0 &&
+        p.y + h <= b.floor + 0.001 &&
+        p.y + h + rise > b.floor &&
+        (hullContact(p, b, hull)?.depth ?? 0) > 0.00001
+      ) {
+        p.vy = 0
+        rise = b.floor - h - p.y
+      }
+    }
+  p.y += rise
+  // Follow descending ramps for a short step. Full drops still become jumps.
+  p.grounded = p.y <= floor + 0.0001 || (p.grounded && p.vy <= 0 && p.y < floor + 0.38)
+  if (p.grounded) {
+    p.passingFloor = undefined
+    if (!wasGrounded) e.land = -p.vy
+    p.vy = 0
+    p.y = floor
+    p.jumps = 0
+  }
+  if (!p.gateCd) {
+    const gate = travelGate(map, start, p, r)
+    if (gate && m.traverse === 'gate' && hullClear(map, p, hull)) {
+      p.zoned = !p.zoned
+      p.gateCd = 0.46
+      e.warp = true
+    } else if (gate && m.traverse !== 'gate' && hullClear(map, gate.next, outline(p.yaw + gate.turn, size))) {
+      const v = rotate(p.vx, p.vz, gate.turn)
+      p.passingFloor = undefined
+      Object.assign(p, gate.next)
+      hull = outline(p.yaw + gate.turn, size)
+      p.grounded = p.vy <= 0 && Math.abs(p.y - hullSupport(map, p, hull)) < 0.001
+      p.vx = v.x
+      p.vz = v.z
+      p.yaw = wrap(p.yaw + gate.turn)
+      p.gateCd = 0.46
+      e.warp = true
+    }
+  }
+  if (p.padCd === 0 && p.y < 0.35)
+    for (const pad of map.pads) {
+      if (distanceTo(p, pad.at) > pad.radius) continue
+      if (pad.kind === 'lift') {
+        p.vy = tune.jump * 1.4
+        p.grounded = false
+      }
+      if (pad.kind === 'sprint') p.surge = 1.8
+      if (pad.kind === 'wash') {
+        p.jam = 0
+        p.slow = 0
+        p.marked = 0
+      }
+      p.padCd = pad.kind === 'repair' ? 5 : 1.25
+      e.pad = pad.kind
+      break
+    }
+  p.buried = approach(p.buried, (m.bury ?? 0) * Math.min(1, h / HEIGHT), DT * 3)
+  if (!dug && p.buried > 0) e.sink = true
+  alignToGround(p, map, hull)
+  return e
+}

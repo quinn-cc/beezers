@@ -1,0 +1,22 @@
+{
+  "pages": {
+    "welcome": [
+      "Pick a team and cross the arena. White flags carry an unknown power until pickup.",
+      "The command browser shows the current command list and finds players by slot."
+    ],
+    "controls": [
+      "Drive with I, J, K and L. Fire with F, jump with Space and drop a flag with Q.",
+      "Press U to restart after a knockout. Open Settings to change your key bindings."
+    ],
+    "flags": [
+      "Each arena starts with the full non-penalty set. Powers can be released at any time.",
+      "Use the Flag Guide in the garage for a private test drive."
+    ]
+  },
+  "words": [],
+  "master": [],
+  "users": {},
+  "groups": {
+    "moderator": "admin"
+  }
+}

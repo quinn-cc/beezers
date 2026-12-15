@@ -1,0 +1,13 @@
+{
+  "id": "reverse-only",
+  "code": "RO",
+  "name": "Reverse Only",
+  "family": "squall",
+  "description": "Back up or turn in place. Forward drive is disabled.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "motion": {
+    "lock": "reverse"
+  }
+}

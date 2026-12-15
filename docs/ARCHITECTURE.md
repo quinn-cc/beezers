@@ -1,0 +1,92 @@
+# How SkyTreads works
+
+A driver opens a URL, chooses a livery and joins a room. The browser draws the game and predicts the driver’s motion. The Node.js host runs the match, owns every score and decides where each vehicle ends up. A single set of JSON blueprints describes the island, team badges, paint, vehicles and powers on both sides.
+
+## A tour from the Play button to the next frame
+
+1. [The host](../src/server/host.ts) loads [the catalog](../src/server/catalog.ts) from disk and serves the browser bundle, read-only JSON endpoints and a WebSocket endpoint. Each process owns its own rooms. The game runs without a database, a separate art service or an account provider.
+2. [The browser entry point](../src/client/main.tsx) reads the catalog and saved profile, mounts a Preact interface and creates a Three.js renderer. Garage choices refer to catalog IDs. The browser can ask for a particular team. The server balances human drivers, so the final assignment can change.
+3. [The session](../src/client/session.ts) connects to `/arena`. [The packet schema](../src/server/protocol.ts) checks the protocol version and the shape of each message. The host compares the submitted catalog revision with the fingerprint of its validated blueprints before admitting a driver or spectator. A stale tab gets a reload prompt instead of starting with different collision or physics data. [Rooms](../src/server/rooms.ts) chooses an existing match or creates one. A welcome message contains the assigned identity, room code, rules and first full frame.
+4. [The input layer](../src/client/input.ts) turns keyboard, mouse, touch and gamepad events into two normalized axes, held fire and momentary actions. A client sends a sequence number and commands. There is no client field for a position, a hit, a power award or a score.
+5. [The match](../src/server/match.ts) advances in 1/60-second steps. Every third step the server compresses a complete snapshot once per room and sends it to each connection in that room. The client reconciles its prediction and draws at the display’s refresh rate.
+6. When the last participant leaves, the host discards that room. A driver who disconnects loses their seat, drops their objective and may be replaced by a bot.
+
+The standalone host and the [native Vulkan client](../native/README.md) share the same simulation, input packets and room rules. The [public site](https://skytreads.sarevok222.chatgpt.site) runs the room code in a browser worker. Its room directory is scoped to the current browser profile. Quick Play gives one human driver an isolated match and room-owner privileges in each edition.
+
+Private room hosts select teams from the catalog, with one unique color and an optional display name per slot. [Room team resolution](../src/shared/teams.ts) applies the names to a new per-match catalog, leaving the base catalog unchanged. The server, drivers and spectators use the same resolution rules.
+
+## What happens in a server tick
+
+The host limits catch-up to six ticks per scheduler pass. In a sustained overload, matches can slow down. A three-second countdown precedes play. When a goal or time limit ends the round, an intermission displays results for 12 seconds. A fresh round keeps the same participants and room code.
+
+During play the host rotates which driver goes first each tick. This avoids giving the first seat permanent priority over a contested pickup. The browser labels inputs with a local step number. The host maps those steps to its own clock with two extra steps of scheduling slack. While both the queued and incoming controls are neutral it can restore slack lost to transport jitter. A press and release can arrive in one WebSocket batch and retain distinct simulation times. A late command cannot grant extra movement. Taps are retained when multiple inputs still share a tick. Old sequence numbers are ignored. Held input goes neutral after 450 ms without an update.
+
+| Module | Responsibility |
+| --- | --- |
+| [State](../src/server/state.ts) | Owns the mutable frame, event records and seeded random choices for one match. |
+| [Bots](../src/server/bots.ts) | [Perception](../src/server/perception.ts) buffers cockpit, radar and public objective observations. [Navigation](../src/server/navigation.ts) plans routes around obstacles. [Tactics](../src/server/tactics.ts) estimates intercepts from observed motion, checks allies and evaluates visible threats. Bots submit the same controls as drivers. |
+| [Motion](../src/shared/motion.ts) | Updates acceleration, turn rate, traction, gravity, air control, jumps, dashes, pads and gates. |
+| [Geometry](../src/shared/geometry.ts) | Handles rotated footprints, ramps, roof support, bridge clearance, segment contact, vehicle bounds and gate transforms. |
+| [Power flags](../src/server/flags.ts) | Selects eligible pennants, applies blueprints, advances timers and returns pads to use. |
+| [Combat](../src/server/combat.ts) | Resolves arcade effects, moving projectiles, beams, pulses, decoys, shields, assists and knockouts. It tracks prior contacts so one wave cannot score a hit every tick. |
+| [Objectives](../src/server/objectives.ts) | Tracks possession, passes, resets, relay charge, crown time and banner delivery. |
+| [Vision](../src/shared/vision.ts) | Supplies the cockpit pose, centered launch point, identification cone, visibility and ranking rules. Ordinary shots follow the sightline. |
+
+One slot holds either an objective or a power. Dropping a benefit before touching a banner frees the slot. The private server state tracks which power is assigned to each site. The public catalog omits site pools and neither welcome messages nor regular snapshots carry an unclaimed type. A pickup announces its power when someone claims it. Vehicle artwork is cosmetic. Changing the height of a painted fin cannot change the server’s contact bounds. A gameplay flag can explicitly change those bounds.
+
+### Extending an effect
+
+[The blueprint helpers](../src/shared/blueprints.ts) compose ordinary data for the pack loader. The [shared shot functions](../src/shared/shots.ts) resolve launch, lifetime, tint and visibility. The host selects a moving bolt, instantaneous beam, expanding wave or stationary pod. Motion, impact, presentation and audio are independent properties. The hit and rendering paths read the source ID carried by the shot or event, even if a power has changed hands in the meantime. The game does not dispatch on a particular flag ID, code or team name.
+
+The host sweeps from the cockpit to the nominal launch point first. A beam then resolves its remaining path in that tick. Each segment carries the same shot ID and its own endpoints. The [beam renderer](../src/client/render/gpu/beams.ts) and radar draw the segments independently, leaving the space between paired gates empty. Only the trigger plays the launch cue. See the [blueprint guide](BLUEPRINTS.md#composing-data-in-typescript) for a working example and [tests](../tests/blueprints.test.ts) for a fully replaced pack.
+
+The Use action is independent of Identify. Overthruster resolves Use inside [shared movement](../src/shared/motion.ts). A press on a raised surface records all supporting map blocks, including seams. Normal gravity and horizontal velocity continue. The solver ignores just those blocks until touchdown, a portal crossing or an equipment change. The wire format includes that temporary list for prediction. Guided Missile uses the same action to lock, and [Dimension Door](../src/server/doors.ts) uses it to launch and enter a portal. The shot launch calculation supplies the velocity and lifetime. An immutable flight segment lets the renderer advance the ring, lamp and radar marker together between snapshots. The host rechecks hull clearance and player occupancy on the second press.
+
+Proximity cascades resolve on the host. For each lethal hit, [combat](../src/server/combat.ts) captures the center, owner, interaction plane, radius and a set shared across the chain. An 11-tick delay lets the dust front reach the affected distance. A reflected self-hit can start the chain. It counts as a loss for the shooter, and opponents hit later still count toward their score. Shields, invulnerability and team rules are evaluated at the instant each blast reaches full radius.
+
+### Private test drives
+
+The host attaches a [practice session](../src/server/practice.ts) only to a private room opened from the guide. An optional blueprint section sets the opening angle and places an existing bot in a clear lane. That bot can hold another power from the pack. Its controls pause for the configured time. Contacts, cooldowns, transfers and scoring run through the ordinary match simulation. The server validates the second flag at startup. A refill never resets the driver’s heading.
+
+## Room commands
+
+Protocol 8 includes a per-room [command registry](../src/shared/commands.ts). The [host](../src/server/commands/console.ts) creates a registry for each room and sends the menu and effective role on entry or a permission change. It authorizes each room command again on receipt. [Local handlers](../src/client/commands.ts) handle view, binding and download operations. The command definitions, policy, server extension points and browser adaptations are documented in the [API guide](COMMANDS.md).
+
+## Latency and network representation
+
+[Prediction](../src/client/prediction.ts) samples motion at the same fixed step as the host. It sends changes immediately and renews a steady command every second step. A rolling history of 72 steps lets it start with its latest acknowledged pose and replay pending commands. The host includes the age of its held input, so the browser can skip the ticks that command has already affected. Direct keys respond on the next input step. Smooth eases the press. Both return a released axis to neutral immediately. Small position corrections ease out during movement. A settled pose ignores sub-millimetre rounding, and the camera rejects smoothing into a solid. Respawns, large jumps and stage changes reset smoothing. Other tanks and shots interpolate from nearby snapshots with about 55 ms of presentation delay. The [flight renderer](../src/client/projectiles.ts) connects a new shot to its firing event by ID and uses real contact positions at a rebound. The camera may have moved between the input and the first snapshot. A small on-screen offset fades out over the initial segment. Gates remain discontinuous.
+
+[Playback](../src/client/presentation.ts) measures the phase of arriving snapshots over roughly a second. It adjusts the presentation clock gradually and holds at the most recent genuine sample when the buffer runs dry. This keeps the 20 Hz snapshot cadence out of steady camera movement. Input and the authoritative match keep their own fixed clocks.
+
+[Display pacing](../src/client/frame-rate.ts) decides which browser callbacks need a fresh scene. The client keeps sampling the predictor and controls on skipped draws. The [timing guide](PACING.md) covers the fixed simulation clock, browser cadence, graphics timer, correction measurements and test cases.
+
+A size change refits the contact volume once. A transfer refits directly to the new size so a small tank can swap powers under a low roof. Q is predicted on the same side of the movement step as a server drop. The former holder has to leave the pickup radius before picking it up again. The cockpit eases the change in eye height over 215 ms, skipping this interpolation when a roof would obstruct the eye. This only changes the view. The driver stays on the support surface and the server uses the new launch height immediately.
+
+Control messages are text JSON. For frequent frames, [the wire codec](../src/shared/wire.ts) packs repeated fields into ordered arrays and rounds positions to thousandths. Orientation and spin retain five decimal places. The host applies raw DEFLATE at level 1. The client uses fflate to decode. Each update is self-contained. A slow connection can skip a frame and recover from the next one, although it may miss a transient effect. Update the shared protocol version when making incompatible changes to these messages.
+
+All viewers currently receive the same room snapshot. The renderer hides concealed opponents and the host respects visibility when identifying targets. A modified viewer can read more than the HUD shows. This design is intended for friendly matches. Read the [hosting guide](HOSTING.md) before sharing a host beyond a trusted group.
+
+## Graphics and the model pipeline
+
+The arenas combine painted mountain horizons with modeled stone buildings, glass, fabric and sunlit metal. Each model uses an independently selected livery. See the [art notes](ART.md) for image sources and the [rendering guide](GRAPHICS.md) for shadow coverage, GPU ray queries, lighting and fallbacks.
+
+| Layer | Implementation |
+| --- | --- |
+| Display | [Engine](../src/client/engine.ts) uses Three.js on WebGL 2. It shares a renderer between [the garage](../src/client/render/garage.ts) and [the arena](../src/client/render/arena.ts), limits render resolution and toggles shadows by quality setting. |
+| Models | [Tank](../src/client/render/tank.ts) and [shapes](../src/client/render/shapes.ts) build a hierarchy from JSON. Static surfaces are batched by moving group. Tread instances, rotating wheels, recoil, crest decals and cloth move with their assemblies. A driver’s compact and detailed meshes share animation state. [Wreckage](../src/client/render/wreckage.ts) separates named groups on a knockout. |
+| World | [Terrain](../src/client/render/terrain.ts), [signs](../src/client/render/wayfinding.ts) and [sky](../src/client/render/sky.ts) turn map data into an arena. The lobby preview, radar, server collision and scenery share the same layout. |
+| Feedback | [Effects](../src/client/render/effects.ts), [markers](../src/client/render/markers.ts) and [instruments](../src/client/render/instruments.ts) supply trails, bursts, radar, aim and objective cues. [Web Audio](../src/client/sound.ts) mixes only [local WAV recordings](../src/client/clips.ts), with distance attenuation and stereo positioning. Absent recordings stay silent. |
+| Knockouts | The host sends the configured defeat effect with the event. [Incineration](../src/client/render/incineration.ts) uses the vehicle surfaces as the source of ash. A fracture separates the original parts and raises dust. Laser uses a [molten hull and pool](../src/client/render/melt.ts). A mushroom cloud adds a pressure front tied to the server radius. Other knockouts use the usual explosion. |
+| Interface | [Preact views](../src/client/ui/) present the room browser, garage, guide, preferences, scores and touch controls. [Profile](../src/client/profile.ts) persists local choices. |
+
+**Why JSON and GLB coexist** · A model blueprint is the editable source. A new team can reuse every vehicle, and the game can animate a part or change a decal without producing a new asset file for every combination. Profiles allow curved and asymmetric shapes. Blender is optional.
+
+For interchange, `npm run models` uses the same high-detail builder. [The exporter](../scripts/studio/bake.ts) recovers individual named parts from the batches and converts instances to meshes. [The animation baker](../scripts/studio/animate.ts) turns the moving assemblies into two looping, four-second clips. The Idle clip contains gentle movement and cloth motion. Drive adds individual tread paths and wheel rotation in place. The spinning parts use whole turns to close the loops. The runtime can vary speed continuously, change pennants and react to hits. These interactive behaviors remain in the game. A GLB is an export in one livery and edits to it do not flow back into the JSON.
+
+[The export test](../scripts/models.ts) runs Khronos validation. [A separate viewer](../scripts/studio/view.ts) loads each GLB, plays both clips, checks the moving links and cloth, and measures the seam between first and final poses. [The standalone garage](../scripts/studio/showroom.ts) uses the GLBs directly. It bundles geometry, textures, animation clips, libraries and fonts into a single offline HTML page.
+
+## Where to change something
+
+Start with the [blueprint guide](BLUEPRINTS.md) for a map, vehicle, team, palette, tuning value or a flag that combines existing effects. For a new behavior, add a typed setting in [the schema](../src/shared/content.ts), implement the server rule and any shared movement or visibility logic, then add its client feedback and a focused test. Regenerate the editor schemas. Adding a game mode also requires scoring, objective logic, bot priorities, HUD text and a lobby entry.
+
+Run `npm test` for rule, input, simulation, prediction and network checks. `npm run playtest` runs bot matches for every stock island and mode. `npm run test:browser` exercises the built browser client against a real host. `npm run benchmark` measures two loopback room sizes. [The main guide](../README.md) contains setup and packaging commands.

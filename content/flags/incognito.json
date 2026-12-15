@@ -1,0 +1,11 @@
+{
+  "id": "incognito",
+  "code": "IC",
+  "name": "Incognito",
+  "family": "signal",
+  "description": "Your radar blip takes each rival’s team color. They can still see your real paint in the field.",
+  "color": "#90dcd3",
+  "sight": {
+    "radarDisguise": true
+  }
+}

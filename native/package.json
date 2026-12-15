@@ -1,0 +1,10 @@
+{
+  "name": "skytreads-native-tools",
+  "private": true,
+  "type": "module",
+  "description": "Build-only dependencies for the standalone Linux Vulkan client.",
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "postject": "1.0.0-alpha.6"
+  }
+}

@@ -1,0 +1,915 @@
+{
+  "id": "osprey",
+  "name": "Osprey",
+  "number": "18",
+  "summary": "Low swept shoulders, a faceted canopy and brass rails.",
+  "order": 1,
+  "emitter": [0, 1.675, -4.682],
+  "parts": [
+    {
+      "name": "Lower shell",
+      "shape": "loft",
+      "paint": "#323a37",
+      "at": [0, 0.605, 0.015],
+      "size": [2, 0.75, 5.2846],
+      "sections": [
+        [-0.5, 0.84, 0.87, 0, 0.11],
+        [-0.18, 0.985, 0.965, 0, 0.079],
+        [0.21, 1, 1, 0, 0.076],
+        [0.45, 0.97, 0.94, 0.018, 0.056],
+        [0.5, 0.93, 0.92, 0.018, 0.061]
+      ]
+    },
+    {
+      "name": "Track carriage",
+      "shape": "tracks",
+      "paint": "rubber",
+      "at": [1.08, 0.55, 0],
+      "size": [0.54, 1.02, 5.82],
+      "mirror": true,
+      "assembly": "track"
+    },
+    {
+      "name": "Sloped glacis",
+      "shape": "loft",
+      "paint": "deep",
+      "at": [0, 0.943, -0.018],
+      "size": [2.3, 0.65, 5.5872],
+      "sections": [
+        [-0.5, 0.84, 0.87, 0, 0.11],
+        [-0.18, 0.985, 0.965, 0, 0.079],
+        [0.21, 1, 1, 0, 0.076],
+        [0.45, 0.97, 0.94, 0.018, 0.056],
+        [0.5, 0.93, 0.92, 0.018, 0.061]
+      ],
+      "assembly": "deck"
+    },
+    {
+      "name": "Main deck",
+      "shape": "loft",
+      "paint": "body",
+      "at": [0, 1.096, -0.03],
+      "size": [2.46, 0.37, 5.7327],
+      "sections": [
+        [-0.5, 0.84, 0.87, 0, 0.11],
+        [-0.18, 0.985, 0.965, 0, 0.079],
+        [0.21, 1, 1, 0, 0.076],
+        [0.45, 0.97, 0.94, 0.018, 0.056],
+        [0.5, 0.93, 0.92, 0.018, 0.061]
+      ],
+      "assembly": "deck"
+    },
+    {
+      "name": "Front crossbar",
+      "shape": "round",
+      "paint": "#343936",
+      "at": [0, 0.74, -2.782],
+      "size": [1.64, 0.121, 0.13],
+      "radius": 0.026,
+      "assembly": "front"
+    },
+    {
+      "name": "Nose plating",
+      "shape": "box",
+      "paint": "body",
+      "at": [0, 0.925, -2.75],
+      "size": [1.78, 0.3, 0.082],
+      "rotate": [-22, 0, 0],
+      "assembly": "front"
+    },
+    {
+      "name": "Bumper team flag",
+      "shape": "flag-plate",
+      "paint": "steel",
+      "at": [-0.297, 0.9, -2.799],
+      "size": [0.379, 0.202, 0.045],
+      "rotate": [-22, 0, 0],
+      "assembly": "front"
+    },
+    {
+      "name": "Foreward brass edge",
+      "shape": "box",
+      "paint": "gold",
+      "at": [0, 1.025, -2.8023],
+      "size": [1.68, 0.065, 0.048],
+      "rotate": [-22, 0, 0],
+      "detail": true,
+      "assembly": "front"
+    },
+    {
+      "name": "Deck lip",
+      "shape": "loft",
+      "paint": "steel",
+      "at": [1.08, 1.055, 0],
+      "size": [0.676, 0.129, 5.895],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "mirror": true,
+      "assembly": "deck"
+    },
+    {
+      "name": "Mudguard",
+      "shape": "loft",
+      "paint": "body",
+      "at": [1.08, 1.125, 0.065],
+      "size": [0.645, 0.147, 5.918],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "mirror": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Inset side panel",
+      "shape": "round",
+      "paint": "deep",
+      "at": [1.389, 0.96, 0.11],
+      "size": [0.115, 0.279, 4.5978],
+      "radius": 0.025,
+      "mirror": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt 1",
+      "shape": "loft",
+      "paint": "body",
+      "at": [1.419, 0.972, -1.6273],
+      "size": [0.129, 0.29, 1.1292],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "mirror": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Cleat 1",
+      "shape": "box",
+      "paint": "#8e825f",
+      "at": [1.464, 1.123, -1.6273],
+      "size": [0.086, 0.068, 0.3011],
+      "mirror": true,
+      "detail": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 1 A",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, -2.0211],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 1 B",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, -1.2335],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt 2",
+      "shape": "loft",
+      "paint": "cream",
+      "at": [1.419, 0.972, -0.4691],
+      "size": [0.129, 0.29, 1.1292],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "mirror": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Cleat 2",
+      "shape": "box",
+      "paint": "#8e825f",
+      "at": [1.464, 1.123, -0.4691],
+      "size": [0.086, 0.068, 0.3011],
+      "mirror": true,
+      "detail": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 2 A",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, -0.8629],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 2 B",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, -0.0753],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt 3",
+      "shape": "loft",
+      "paint": "body",
+      "at": [1.419, 0.972, 0.6891],
+      "size": [0.129, 0.29, 1.1292],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "mirror": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Cleat 3",
+      "shape": "box",
+      "paint": "#8e825f",
+      "at": [1.464, 1.123, 0.6891],
+      "size": [0.086, 0.068, 0.3011],
+      "mirror": true,
+      "detail": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 3 A",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, 0.2953],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 3 B",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, 1.0829],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt 4",
+      "shape": "loft",
+      "paint": "body",
+      "at": [1.419, 0.972, 1.8473],
+      "size": [0.129, 0.29, 1.1292],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "mirror": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Cleat 4",
+      "shape": "box",
+      "paint": "#8e825f",
+      "at": [1.464, 1.123, 1.8473],
+      "size": [0.086, 0.068, 0.3011],
+      "mirror": true,
+      "detail": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 4 A",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, 1.4535],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Skirt rivet 4 B",
+      "shape": "drum",
+      "paint": "#d5b77b",
+      "at": [1.491, 1.035, 2.2411],
+      "size": [0.048, 0.025, 0.048],
+      "mirror": true,
+      "detail": true,
+      "rotate": [0, 0, 90],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Stowage box",
+      "shape": "round",
+      "paint": "#394642",
+      "at": [1.08, 1.288, 1.6587],
+      "size": [0.4536, 0.24, 0.95],
+      "radius": 0.043,
+      "mirror": true,
+      "assembly": "stowage"
+    },
+    {
+      "name": "Stowage lid",
+      "shape": "round",
+      "paint": "#5b6860",
+      "at": [1.08, 1.423, 1.6587],
+      "size": [0.4752, 0.048, 0.971],
+      "radius": 0.019,
+      "mirror": true,
+      "assembly": "stowage"
+    },
+    {
+      "name": "Leather strap A",
+      "shape": "round",
+      "paint": "#342d22",
+      "at": [1.08, 1.301, 1.3637],
+      "size": [0.486, 0.317, 0.055],
+      "radius": 0.021,
+      "mirror": true,
+      "detail": true,
+      "assembly": "stowage"
+    },
+    {
+      "name": "Leather strap B",
+      "shape": "round",
+      "paint": "#342d22",
+      "at": [1.08, 1.301, 1.9537],
+      "size": [0.486, 0.317, 0.055],
+      "radius": 0.021,
+      "mirror": true,
+      "detail": true,
+      "assembly": "stowage"
+    },
+    {
+      "name": "Upper deck inset",
+      "shape": "box",
+      "paint": "ink",
+      "at": [0, 1.28, 2.1418],
+      "size": [1.433, 0.028, 0.606],
+      "assembly": "deck"
+    },
+    {
+      "name": "Cooling fins",
+      "shape": "vent",
+      "paint": "steel",
+      "at": [0, 1.326, 2.1418],
+      "size": [1.46, 0.069, 0.55],
+      "assembly": "deck"
+    },
+    {
+      "name": "Rear lip",
+      "shape": "box",
+      "paint": "deep",
+      "at": [0, 1.294, 2.5463],
+      "size": [1.79, 0.098, 0.08],
+      "detail": true,
+      "assembly": "rear"
+    },
+    {
+      "name": "Tail lights",
+      "shape": "light",
+      "paint": "#fa5938",
+      "at": [0.895, 1.034, 2.7965],
+      "size": [0.226, 0.081, 0.059],
+      "mirror": true,
+      "assembly": "rear"
+    },
+    {
+      "name": "Rear rack",
+      "shape": "round",
+      "paint": "#313e3b",
+      "at": [0, 0.81, 2.7878],
+      "size": [1.287, 0.267, 0.276],
+      "radius": 0.037,
+      "assembly": "rear"
+    },
+    {
+      "name": "Rear slats",
+      "shape": "vent",
+      "paint": "steel",
+      "at": [0, 0.86, 2.9391],
+      "size": [1.181, 0.22, 0.026],
+      "assembly": "rear"
+    },
+    {
+      "name": "Engine emblem",
+      "shape": "badge",
+      "paint": "cream",
+      "at": [0, 1.173, 2.814],
+      "size": [0.28, 0.24, 0.04],
+      "rotate": [0, 180, 0],
+      "detail": true,
+      "assembly": "rear"
+    },
+    {
+      "name": "Primary lamps",
+      "shape": "drum",
+      "paint": "ink",
+      "at": [1.08, 1.26, -2.3571],
+      "size": [0.232, 0.235, 0.232],
+      "mirror": true,
+      "rotate": [90, 0, 0],
+      "assembly": "front"
+    },
+    {
+      "name": "Lamp mounts",
+      "shape": "drum",
+      "paint": "gold",
+      "at": [1.08, 1.26, -2.4581],
+      "size": [0.223, 0.086, 0.223],
+      "mirror": true,
+      "rotate": [90, 0, 0],
+      "assembly": "front"
+    },
+    {
+      "name": "Lamp glass",
+      "shape": "drum",
+      "paint": "glow",
+      "at": [1.08, 1.26, -2.5081],
+      "size": [0.16, 0.02, 0.16],
+      "mirror": true,
+      "rotate": [90, 0, 0],
+      "assembly": "front"
+    },
+    {
+      "name": "Running lamps",
+      "shape": "light",
+      "paint": "lamp",
+      "at": [1.08, 1.255, -2.5241],
+      "size": [0.141, 0.088, 0.019],
+      "mirror": true,
+      "assembly": "front"
+    },
+    {
+      "name": "Tow ring",
+      "shape": "hoop",
+      "paint": "steel",
+      "at": [0.629, 0.676, -2.8052],
+      "size": [0.195, 0.208, 0.167],
+      "mirror": true,
+      "detail": true,
+      "assembly": "front"
+    },
+    {
+      "name": "Ring bracket",
+      "shape": "box",
+      "paint": "ink",
+      "at": [0.629, 0.772, -2.8373],
+      "size": [0.1, 0.089, 0.083],
+      "mirror": true,
+      "detail": true,
+      "assembly": "front"
+    },
+    {
+      "name": "Hatch on deck",
+      "shape": "loft",
+      "paint": "deep",
+      "at": [0, 1.28, -1.7751],
+      "size": [1.18, 0.088, 0.824],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "assembly": "hatch"
+    },
+    {
+      "name": "Hatch lid",
+      "shape": "loft",
+      "paint": "body",
+      "at": [0, 1.335, -1.7751],
+      "size": [1.119, 0.06, 0.78],
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "assembly": "hatch"
+    },
+    {
+      "name": "Driver prism",
+      "shape": "round",
+      "paint": "#324345",
+      "at": [0, 1.385, -1.9352],
+      "size": [0.507, 0.105, 0.233],
+      "radius": 0.029,
+      "assembly": "deck"
+    },
+    {
+      "name": "Driver lens",
+      "shape": "box",
+      "paint": "#568289",
+      "at": [0, 1.396, -2.0552],
+      "size": [0.355, 0.059, 0.039],
+      "detail": true,
+      "assembly": "deck"
+    },
+    {
+      "name": "Hull stripe",
+      "shape": "box",
+      "paint": "cream",
+      "at": [0.742, 1.288, -1.7693],
+      "size": [0.177, 0.02, 1.4259],
+      "mirror": true
+    },
+    {
+      "name": "Side deck rail",
+      "shape": "box",
+      "paint": "gold",
+      "at": [1.306, 1.197, -1.3066],
+      "size": [0.032, 0.035, 2.5841],
+      "mirror": true,
+      "detail": true,
+      "assembly": "skirt"
+    },
+    {
+      "name": "Turret race",
+      "shape": "drum",
+      "paint": "ink",
+      "at": [0, 1.331, 0.081],
+      "size": [1.89, 0.137, 1.86],
+      "assembly": "deck"
+    },
+    {
+      "name": "Race band",
+      "shape": "drum",
+      "paint": "gold",
+      "at": [0, 1.39, 0.081],
+      "size": [1.86, 0.058, 1.84],
+      "assembly": "deck"
+    },
+    {
+      "name": "Turret mantle",
+      "shape": "loft",
+      "paint": "body",
+      "at": [0, 1.675, 0.239],
+      "size": [2.27, 0.69, 3.06],
+      "mount": "turret",
+      "sections": [
+        [-0.5, 0.77, 0.72, 0, 0.26],
+        [-0.21, 1, 1, -0.01, 0.23],
+        [0.08, 1, 1, -0.01, 0.23],
+        [0.45, 0.61, 0.71, 0.075, 0.22],
+        [0.5, 0.54, 0.69, 0.08, 0.22]
+      ]
+    },
+    {
+      "name": "Roof rim",
+      "shape": "loft",
+      "paint": "deep",
+      "at": [0, 2.033, 0.32],
+      "size": [1.2485, 0.062, 1.888],
+      "mount": "turret",
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "assembly": "roof"
+    },
+    {
+      "name": "Roof plate",
+      "shape": "loft",
+      "paint": "body",
+      "at": [0, 2.059, 0.321],
+      "size": [1.194, 0.049, 1.836],
+      "mount": "turret",
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "assembly": "roof"
+    },
+    {
+      "name": "Shoulder flares",
+      "shape": "loft",
+      "paint": "deep",
+      "at": [0.925, 1.631, 0.571],
+      "size": [0.582, 0.392, 1.199],
+      "mount": "turret",
+      "mirror": true,
+      "sections": [
+        [-0.5, 0.77, 0.72, 0, 0.26],
+        [-0.21, 1, 1, -0.01, 0.23],
+        [0.08, 1, 1, -0.01, 0.23],
+        [0.45, 0.61, 0.71, 0.075, 0.22],
+        [0.5, 0.54, 0.69, 0.08, 0.22]
+      ],
+      "assembly": "shoulder"
+    },
+    {
+      "name": "Shoulder fins",
+      "shape": "loft",
+      "paint": "gold",
+      "at": [0.945, 1.693, 0.524],
+      "size": [0.568, 0.069, 1.38],
+      "mount": "turret",
+      "mirror": true,
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "assembly": "shoulder"
+    },
+    {
+      "name": "Side team flag",
+      "shape": "flag-plate",
+      "paint": "steel",
+      "at": [1.185, 1.657, -0.23],
+      "size": [1.39, 0.54, 0.104],
+      "numbered": true,
+      "mirror": true,
+      "rotate": [0, -90, 0],
+      "mount": "turret"
+    },
+    {
+      "name": "Plate bolt A",
+      "shape": "drum",
+      "paint": "gold",
+      "at": [1.24, 1.657, -0.887],
+      "size": [0.039, 0.015, 0.039],
+      "mirror": true,
+      "detail": true,
+      "mount": "turret",
+      "rotate": [0, 0, 90]
+    },
+    {
+      "name": "Plate bolt B",
+      "shape": "drum",
+      "paint": "gold",
+      "at": [1.24, 1.657, 0.427],
+      "size": [0.039, 0.015, 0.039],
+      "mirror": true,
+      "detail": true,
+      "mount": "turret",
+      "rotate": [0, 0, 90]
+    },
+    {
+      "name": "Stowage basket",
+      "shape": "round",
+      "paint": "#36453f",
+      "at": [0, 1.65, 1.6741],
+      "size": [1.589, 0.424, 0.428],
+      "radius": 0.025,
+      "mount": "turret"
+    },
+    {
+      "name": "Basket rails",
+      "shape": "box",
+      "paint": "steel",
+      "at": [0, 1.8, 1.9021],
+      "size": [1.6616, 0.046, 0.055],
+      "mount": "turret",
+      "detail": true
+    },
+    {
+      "name": "Rear vent",
+      "shape": "vent",
+      "paint": "ink",
+      "at": [0, 1.639, 1.8771],
+      "size": [1.4301, 0.267, 0.063],
+      "mount": "turret"
+    },
+    {
+      "name": "Brasswork",
+      "shape": "drum",
+      "paint": "gold",
+      "at": [0.322, 2.121, 0.384],
+      "size": [0.735, 0.093, 0.735],
+      "mount": "turret"
+    },
+    {
+      "name": "Hatch",
+      "shape": "drum",
+      "paint": "deep",
+      "at": [0.322, 2.181, 0.384],
+      "size": [0.711, 0.092, 0.711],
+      "mount": "turret",
+      "assembly": "roof"
+    },
+    {
+      "name": "Hatch top",
+      "shape": "drum",
+      "paint": "body",
+      "at": [0.322, 2.241, 0.384],
+      "size": [0.654, 0.07, 0.654],
+      "mount": "turret",
+      "assembly": "roof"
+    },
+    {
+      "name": "Hatch handle",
+      "shape": "round",
+      "paint": "#56584e",
+      "at": [0.317, 2.294, 0.463],
+      "size": [0.258, 0.075, 0.071],
+      "mount": "turret",
+      "radius": 0.02,
+      "assembly": "roof"
+    },
+    {
+      "name": "Viewfinder",
+      "shape": "loft",
+      "paint": "deep",
+      "at": [-0.402, 2.159, -0.134],
+      "size": [0.387, 0.173, 0.46],
+      "mount": "turret",
+      "sections": [
+        [-0.5, 0.95, 0.9, 0, 0.04],
+        [-0.3, 1, 0.96, 0, 0.036],
+        [0.14, 1, 1, 0, 0.044],
+        [0.5, 0.92, 0.975, 0, 0.05]
+      ],
+      "assembly": "roof"
+    },
+    {
+      "name": "Viewfinder hood",
+      "shape": "round",
+      "paint": "steel",
+      "at": [-0.402, 2.259, -0.134],
+      "size": [0.38, 0.055, 0.47],
+      "mount": "turret",
+      "radius": 0.013,
+      "assembly": "roof"
+    },
+    {
+      "name": "Viewfinder glass",
+      "shape": "light",
+      "paint": "#74bdc7",
+      "at": [-0.402, 2.177, -0.367],
+      "size": [0.275, 0.071, 0.021],
+      "mount": "turret",
+      "assembly": "roof"
+    },
+    {
+      "name": "Aerial foot",
+      "shape": "drum",
+      "paint": "#47493a",
+      "at": [0.495, 2.133, 0.837],
+      "size": [0.19, 0.245, 0.19],
+      "mount": "turret",
+      "assembly": "roof"
+    },
+    {
+      "name": "Aerial",
+      "shape": "drum",
+      "paint": "ink",
+      "at": [0.495, 2.685, 0.891],
+      "size": [0.019, 1.15, 0.019],
+      "rotate": [5, 0, 0],
+      "mount": "turret",
+      "assembly": "roof"
+    },
+    {
+      "name": "Standard",
+      "shape": "mast",
+      "paint": "body",
+      "at": [-0.796, 1.463, 1.654],
+      "size": [1.011, 1.924, 0.613],
+      "assembly": "mast"
+    },
+    {
+      "name": "Mantle block",
+      "shape": "loft",
+      "paint": "deep",
+      "at": [0, 1.675, -1.203],
+      "size": [0.905, 0.6141, 0.821],
+      "mount": "turret",
+      "sections": [
+        [-0.5, 0.89, 0.86, 0.02, 0.14],
+        [-0.37, 1, 1, 0, 0.13],
+        [0.21, 1, 1, 0, 0.13],
+        [0.4, 0.95, 0.97, 0, 0.12],
+        [0.5, 0.875, 0.91, 0.013, 0.139]
+      ]
+    },
+    {
+      "name": "Collar",
+      "shape": "drum",
+      "paint": "#384442",
+      "at": [0, 1.675, -1.454],
+      "size": [0.606, 0.643, 0.606],
+      "mount": "turret",
+      "rotate": [90, 0, 0]
+    },
+    {
+      "name": "Collar seam",
+      "shape": "drum",
+      "paint": "gold",
+      "at": [0, 1.675, -1.768],
+      "size": [0.487, 0.08, 0.487],
+      "mount": "turret",
+      "rotate": [90, 0, 0]
+    },
+    {
+      "name": "Projector",
+      "shape": "lathe",
+      "paint": "#465350",
+      "at": [0, 1.675, -2.9405],
+      "size": [0.38, 3.299, 0.38],
+      "mount": "nose",
+      "rotate": [-90, 0, 0],
+      "profile": [
+        [0.473, -0.5],
+        [0.448, -0.186],
+        [0.383, -0.092],
+        [0.31, 0.45],
+        [0.287, 0.5]
+      ]
+    },
+    {
+      "name": "Painted sleeve",
+      "shape": "drum",
+      "paint": "body",
+      "at": [0, 1.675, -2.14],
+      "size": [0.435, 1.016, 0.435],
+      "mount": "nose",
+      "rotate": [90, 0, 0]
+    },
+    {
+      "name": "Sleeve band A",
+      "shape": "drum",
+      "paint": "cream",
+      "at": [0, 1.675, -2.428],
+      "size": [0.445, 0.096, 0.445],
+      "mount": "nose",
+      "rotate": [90, 0, 0]
+    },
+    {
+      "name": "Sleeve band B",
+      "shape": "drum",
+      "paint": "cream",
+      "at": [0, 1.675, -2.236],
+      "size": [0.445, 0.096, 0.445],
+      "mount": "nose",
+      "rotate": [90, 0, 0]
+    },
+    {
+      "name": "End piece",
+      "shape": "lathe",
+      "paint": "steel",
+      "at": [0, 1.675, -4.422],
+      "size": [0.35, 0.52, 0.35],
+      "mount": "nose",
+      "rotate": [-90, 0, 0],
+      "profile": [
+        [0.28, -0.5],
+        [0.428, -0.31],
+        [0.441, 0.427],
+        [0.391, 0.49],
+        [0.263, 0.49],
+        [0.263, 0.104]
+      ]
+    },
+    {
+      "name": "Inner edge",
+      "shape": "drum",
+      "paint": "ink",
+      "at": [0, 1.675, -4.489],
+      "size": [0.203, 0.101, 0.203],
+      "mount": "nose",
+      "rotate": [90, 0, 0]
+    },
+    {
+      "name": "End band",
+      "shape": "drum",
+      "paint": "gold",
+      "at": [0, 1.675, -4.587],
+      "size": [0.313, 0.058, 0.313],
+      "mount": "nose",
+      "rotate": [90, 0, 0]
+    }
+  ]
+}

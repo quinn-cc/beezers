@@ -1,0 +1,11 @@
+{
+  "id": "ricochet",
+  "code": "R",
+  "name": "Ricochet",
+  "family": "shot",
+  "description": "Extend a shot to eight rebounds, even when room ricochets are off. Watch the return path.",
+  "color": "#e8b279",
+  "shot": {
+    "bounces": 8
+  }
+}

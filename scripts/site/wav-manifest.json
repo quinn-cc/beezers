@@ -1,0 +1,172 @@
+{
+  "fire": {
+    "name": "fire.wav",
+    "size": 88220,
+    "sha256": "533954c27ae1900bb3e8494195d10fb6f5903b4779dfcc48d6f271a910f2b691"
+  },
+  "jump": {
+    "name": "jump.wav",
+    "size": 45444,
+    "sha256": "842e44bc027d18443517be5c6d69d52ba0d29e48ce414fd080602c77bf4a6b3c"
+  },
+  "land": {
+    "name": "land.wav",
+    "size": 3326,
+    "sha256": "bc1e9aec65af8a96d2f0c55e86a396251b84aa434f6dd7b761ca279d04c1c380"
+  },
+  "ricochet": {
+    "name": "ricochet.wav",
+    "size": 32456,
+    "sha256": "8b8631a7a2ed470fb3185d94bcc673dbf91a2fc3d6c47a19c123cba54990e8e3"
+  },
+  "blast": {
+    "name": "explosion.wav",
+    "size": 168272,
+    "sha256": "3e24c5de9e6643890ff3e85b985cfaaa4a439fd8651b18ab5fc678ef4c01878d"
+  },
+  "hit": {
+    "name": "boom.wav",
+    "size": 70516,
+    "sha256": "8b26d8cb7b408000c92fc95dcf9dd3ac57326b638262726be140d0533e47dfe9"
+  },
+  "spawn": {
+    "name": "pop.wav",
+    "size": 14180,
+    "sha256": "bdce8c0c16eb6b9507169db423e0cd8dab6943da38fc4a4af2bba016bb856cfd"
+  },
+  "pickup": {
+    "name": "flag_grab.wav",
+    "size": 10416,
+    "sha256": "03306e91ddad5eb17287b30f475cee174b62679d51e89395431f8c89027ecbef"
+  },
+  "drop": {
+    "name": "flag_drop.wav",
+    "size": 42644,
+    "sha256": "559059fafcb9e4eaaee892fb0ab820e339d16423e9bd99a690a0cef0ad8dddc3"
+  },
+  "laser": {
+    "name": "laser.wav",
+    "size": 20184,
+    "sha256": "74ea29d9607785c3aafcd0a6c803e400845802cc49d79a9fa491999679c56c7c"
+  },
+  "missile": {
+    "name": "missile.wav",
+    "size": 51756,
+    "sha256": "1c44ace04d2e6883c250fd43a2cf70768328117412994eeb6dad9e194fff7562"
+  },
+  "wave": {
+    "name": "shock.wav",
+    "size": 35368,
+    "sha256": "9a21a2296d301f1048a87a90e95e25bec30a341e0f72039f7df29b3e3044ec78"
+  },
+  "warp": {
+    "name": "teleport.wav",
+    "size": 100060,
+    "sha256": "8bce99e77d6a1dcc53e640b96aace676e6a7901a24bb6b6610c11dd5f10a5600"
+  },
+  "take": {
+    "name": "teamgrab.wav",
+    "size": 50862,
+    "sha256": "c1b7dc807ca2ffa849fda63d0cf5f9889648eee9d1c5d6ebfc88c0010771cdac"
+  },
+  "alert": {
+    "name": "flag_alert.wav",
+    "size": 170564,
+    "sha256": "cf9f8802467a3de421aed1aa5bc1d646b1a6bbdd8e1ffb87fd8bc13efc79658a"
+  },
+  "score": {
+    "name": "flag_won.wav",
+    "size": 423716,
+    "sha256": "fe99986dd291dfaace20817741ed86bfe3aa3a8e2f5ad3695364fd0d8349ab61"
+  },
+  "lost": {
+    "name": "flag_lost.wav",
+    "size": 241108,
+    "sha256": "ecc8bd1d70b78d7c83c35724942bea0089ad3a9eb9dbd16ad4e6be9c0dd61efd"
+  },
+  "lock": {
+    "name": "lock.wav",
+    "size": 82728,
+    "sha256": "6a9a4b5d6a30d969d5ce814978871685219ae4c9932c4b0a2073661e00e7e1a9"
+  },
+  "thief": {
+    "name": "thief.wav",
+    "size": 26228,
+    "sha256": "47161590201332b104cf386d81d0ca3184f1d8425a62d753ff778e5fae680412"
+  },
+  "flap": {
+    "name": "flap.wav",
+    "size": 38690,
+    "sha256": "8d30cb161599dcd4cf425347a52bec5196d53a6a17311dc6f2d3e020c4641fc3"
+  },
+  "roller": {
+    "name": "steamroller.wav",
+    "size": 71584,
+    "sha256": "8d9ed24cdaed6e955a024a7d5eed95f0e14d3b21be06b4c91f2730547341a6e1"
+  },
+  "friendly": {
+    "name": "killteam.wav",
+    "size": 104348,
+    "sha256": "7ce8430ae741d8354acc3d773baacf77acbb393f2292f39629c72074b0f785bd"
+  },
+  "identify": {
+    "name": "hunt_select.wav",
+    "size": 43220,
+    "sha256": "a728215bbaebb13b55c614d26af64e6a5c3c1d79e4bef5c028c7b420d62ba59a"
+  },
+  "hunt": {
+    "name": "hunt.wav",
+    "size": 84524,
+    "sha256": "cf21b2fb844c5a9fb6b5e06006e5da99660148dada65f7e7083283b91ad40bad"
+  },
+  "chat": {
+    "name": "message_admin.wav",
+    "size": 40176,
+    "sha256": "7c55e328f89f36b33a1342e5b5b57b12d0e82714f5b9324b4e956a9aae596332"
+  },
+  "teamchat": {
+    "name": "message_team.wav",
+    "size": 8876,
+    "sha256": "31b7bf82bbd61a6986814dc8fd255d7400bd91dde7bf96705ca4da8bd23825b0"
+  },
+  "privatechat": {
+    "name": "message_private.wav",
+    "size": 8876,
+    "sha256": "8a5a8f45098b7cf523bf76709971b2c0ae1c25f83d9c32c3cf222f3a8e3f22a5"
+  },
+  "reflection": {
+    "name": "bounce.wav",
+    "size": 15842,
+    "sha256": "16bd3633e488f692e5e011892f5182d288a3b42be902b4d28f16d96df370cb4b"
+  },
+  "burrow": {
+    "name": "burrow.wav",
+    "size": 232284,
+    "sha256": "6fca8efe90466387929c5c8f0e8d02281beb687d64db6bda76dfc24395311076"
+  },
+  "phantom": {
+    "name": "phantom.wav",
+    "size": 143172,
+    "sha256": "61c059166d39eb50d277d77d68246a2a349e451213dece59a1b99c8d2e8b4b54"
+  },
+  "spree1": {
+    "name": "spree1.wav",
+    "size": 1119276,
+    "sha256": "3b01009ac6f64007bc3337c4c190b86f6168d36952eceafa11605401740bd47e"
+  },
+  "spree2": {
+    "name": "spree2.wav",
+    "size": 355372,
+    "sha256": "ed366ca72c8187b4b746d330f20594dd5f633417b2db7cfb687b058fc7095fe0"
+  },
+  "spree3": {
+    "name": "spree3.wav",
+    "size": 1119276,
+    "sha256": "3b01009ac6f64007bc3337c4c190b86f6168d36952eceafa11605401740bd47e"
+  },
+  "spree4": {
+    "name": "spree4.wav",
+    "size": 381996,
+    "sha256": "49ab62a60a16e78ed6bd5bf7aab9562d2492c503c0e0c9683559bb39a538f21c"
+  }
+}

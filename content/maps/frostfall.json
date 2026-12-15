@@ -1,0 +1,877 @@
+{
+  "id": "frostfall",
+  "name": "Frostfall",
+  "order": 2,
+  "description": "Four mountain passes, icy courtyards and sheltered ramp approaches.",
+  "size": [
+    490,
+    490
+  ],
+  "gravity": 9.8,
+  "style": {
+    "biome": "alpine",
+    "panorama": {
+      "texture": "alpine",
+      "heading": 4,
+      "horizon": 0.396,
+      "verticalScale": 1.52
+    },
+    "sky": "#315cb3",
+    "horizon": "#c6f2ff",
+    "mist": "#dff3ff",
+    "cloud": "#fafaff",
+    "cloudShade": "#bdcffa",
+    "cliff": "#6382a3",
+    "grass": "#d7f5ff",
+    "tile": "#d0e0e9",
+    "lane": "#799fbe",
+    "trim": "#415e8e",
+    "paint": "#ef7155",
+    "sun": "#ffe9d9",
+    "sunAzimuth": 38,
+    "sunElevation": 28,
+    "sunIntensity": 3.91,
+    "atmosphere": 0.86
+  },
+  "bases": [
+    [
+      0,
+      203
+    ],
+    [
+      0,
+      -203
+    ],
+    [
+      -203,
+      0
+    ],
+    [
+      203,
+      0
+    ]
+  ],
+  "relay": [
+    0,
+    0
+  ],
+  "beacons": [
+    [
+      80.5,
+      150.5
+    ],
+    [
+      -150.5,
+      80.5
+    ],
+    [
+      -80.5,
+      -150.5
+    ],
+    [
+      150.5,
+      -80.5
+    ]
+  ],
+  "blocks": [
+    {
+      "at": [
+        52.5,
+        175
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -20
+    },
+    {
+      "at": [
+        -52.5,
+        175
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 20
+    },
+    {
+      "at": [
+        0,
+        119
+      ],
+      "size": [
+        56,
+        31.5
+      ],
+      "height": 8.16,
+      "kind": "hangar",
+      "yaw": 0
+    },
+    {
+      "at": [
+        0,
+        155.75
+      ],
+      "size": [
+        56,
+        42
+      ],
+      "height": 8.16,
+      "kind": "ramp",
+      "yaw": 0
+    },
+    {
+      "at": [
+        70,
+        70
+      ],
+      "size": [
+        84,
+        21
+      ],
+      "height": 6.24,
+      "kind": "glass",
+      "yaw": 45,
+      "reflect": true
+    },
+    {
+      "at": [
+        0,
+        42
+      ],
+      "size": [
+        63,
+        14
+      ],
+      "height": 4.8,
+      "kind": "bridge",
+      "yaw": 0,
+      "floor": 14.4
+    },
+    {
+      "at": [
+        35,
+        42
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 0
+    },
+    {
+      "at": [
+        -35,
+        42
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 0
+    },
+    {
+      "at": [
+        147,
+        147
+      ],
+      "size": [
+        70,
+        31.5
+      ],
+      "height": 14.4,
+      "kind": "rock",
+      "yaw": -45
+    },
+    {
+      "at": [
+        192.5,
+        101.5
+      ],
+      "size": [
+        35,
+        21
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": -8
+    },
+    {
+      "at": [
+        -175,
+        52.5
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 70
+    },
+    {
+      "at": [
+        -175,
+        -52.5
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 110
+    },
+    {
+      "at": [
+        -119,
+        0
+      ],
+      "size": [
+        56,
+        31.5
+      ],
+      "height": 8.16,
+      "kind": "hangar",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -155.75,
+        0
+      ],
+      "size": [
+        56,
+        42
+      ],
+      "height": 8.16,
+      "kind": "ramp",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -70,
+        70
+      ],
+      "size": [
+        84,
+        21
+      ],
+      "height": 6.24,
+      "kind": "glass",
+      "yaw": 135,
+      "reflect": true
+    },
+    {
+      "at": [
+        -42,
+        0
+      ],
+      "size": [
+        63,
+        14
+      ],
+      "height": 4.8,
+      "kind": "bridge",
+      "yaw": 90,
+      "floor": 14.4
+    },
+    {
+      "at": [
+        -42,
+        35
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -42,
+        -35
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -147,
+        147
+      ],
+      "size": [
+        70,
+        31.5
+      ],
+      "height": 14.4,
+      "kind": "rock",
+      "yaw": 45
+    },
+    {
+      "at": [
+        -101.5,
+        192.5
+      ],
+      "size": [
+        35,
+        21
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": 82
+    },
+    {
+      "at": [
+        -52.5,
+        -175
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": 160
+    },
+    {
+      "at": [
+        52.5,
+        -175
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -160
+    },
+    {
+      "at": [
+        0,
+        -119
+      ],
+      "size": [
+        56,
+        31.5
+      ],
+      "height": 8.16,
+      "kind": "hangar",
+      "yaw": -180
+    },
+    {
+      "at": [
+        0,
+        -155.75
+      ],
+      "size": [
+        56,
+        42
+      ],
+      "height": 8.16,
+      "kind": "ramp",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -70,
+        -70
+      ],
+      "size": [
+        84,
+        21
+      ],
+      "height": 6.24,
+      "kind": "glass",
+      "yaw": -135,
+      "reflect": true
+    },
+    {
+      "at": [
+        0,
+        -42
+      ],
+      "size": [
+        63,
+        14
+      ],
+      "height": 4.8,
+      "kind": "bridge",
+      "yaw": -180,
+      "floor": 14.4
+    },
+    {
+      "at": [
+        -35,
+        -42
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -180
+    },
+    {
+      "at": [
+        35,
+        -42
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -147,
+        -147
+      ],
+      "size": [
+        70,
+        31.5
+      ],
+      "height": 14.4,
+      "kind": "rock",
+      "yaw": 135
+    },
+    {
+      "at": [
+        -192.5,
+        -101.5
+      ],
+      "size": [
+        35,
+        21
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": 172
+    },
+    {
+      "at": [
+        175,
+        -52.5
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -110
+    },
+    {
+      "at": [
+        175,
+        52.5
+      ],
+      "size": [
+        35,
+        52.5
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -70
+    },
+    {
+      "at": [
+        119,
+        0
+      ],
+      "size": [
+        56,
+        31.5
+      ],
+      "height": 8.16,
+      "kind": "hangar",
+      "yaw": -90
+    },
+    {
+      "at": [
+        155.75,
+        0
+      ],
+      "size": [
+        56,
+        42
+      ],
+      "height": 8.16,
+      "kind": "ramp",
+      "yaw": -90
+    },
+    {
+      "at": [
+        70,
+        -70
+      ],
+      "size": [
+        84,
+        21
+      ],
+      "height": 6.24,
+      "kind": "glass",
+      "yaw": -45,
+      "reflect": true
+    },
+    {
+      "at": [
+        42,
+        0
+      ],
+      "size": [
+        63,
+        14
+      ],
+      "height": 4.8,
+      "kind": "bridge",
+      "yaw": -90,
+      "floor": 14.4
+    },
+    {
+      "at": [
+        42,
+        -35
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -90
+    },
+    {
+      "at": [
+        42,
+        35
+      ],
+      "size": [
+        14,
+        14
+      ],
+      "height": 19.2,
+      "kind": "tower",
+      "yaw": -90
+    },
+    {
+      "at": [
+        147,
+        -147
+      ],
+      "size": [
+        70,
+        31.5
+      ],
+      "height": 14.4,
+      "kind": "rock",
+      "yaw": -135
+    },
+    {
+      "at": [
+        101.5,
+        -192.5
+      ],
+      "size": [
+        35,
+        21
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": -98
+    }
+  ],
+  "pickups": [
+    { "at": [182,182] },
+    { "at": [-182,182] },
+    { "at": [-182,-182] },
+    { "at": [182,-182] },
+    {
+      "at": [
+        0,
+        185.5
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        77
+      ]
+    },
+    {
+      "at": [
+        101.5,
+        115.5
+      ]
+    },
+    {
+      "at": [
+        133,
+        189
+      ]
+    },
+    {
+      "at": [
+        192.5,
+        140
+      ]
+    },
+    {
+      "at": [
+        -185.5,
+        0
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        -77,
+        0
+      ]
+    },
+    {
+      "at": [
+        -115.5,
+        101.5
+      ]
+    },
+    {
+      "at": [
+        -189,
+        133
+      ]
+    },
+    {
+      "at": [
+        -140,
+        192.5
+      ]
+    },
+    {
+      "at": [
+        0,
+        -185.5
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        -77
+      ]
+    },
+    {
+      "at": [
+        -101.5,
+        -115.5
+      ]
+    },
+    {
+      "at": [
+        -133,
+        -189
+      ]
+    },
+    {
+      "at": [
+        -192.5,
+        -140
+      ]
+    },
+    {
+      "at": [
+        185.5,
+        0
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        77,
+        0
+      ]
+    },
+    {
+      "at": [
+        115.5,
+        -101.5
+      ]
+    },
+    {
+      "at": [
+        189,
+        -133
+      ]
+    },
+    {
+      "at": [
+        140,
+        -192.5
+      ]
+    },
+    {
+      "at": [
+        114,
+        58
+      ]
+    },
+    {
+      "at": [
+        -58,
+        114
+      ]
+    },
+    {
+      "at": [
+        -114,
+        -58
+      ]
+    },
+    {
+      "at": [
+        58,
+        -114
+      ]
+    },
+    {
+      "at": [
+        54,
+        106
+      ]
+    },
+    {
+      "at": [
+        -106,
+        54
+      ]
+    },
+    {
+      "at": [
+        -54,
+        -106
+      ]
+    },
+    {
+      "at": [
+        106,
+        -54
+      ]
+    },
+    {
+      "at": [
+        142,
+        90
+      ]
+    },
+    {
+      "at": [
+        -90,
+        142
+      ]
+    },
+    {
+      "at": [
+        -142,
+        -90
+      ]
+    },
+    {
+      "at": [
+        90,
+        -142
+      ]
+    }
+  ],
+  "pads": [],
+  "gates": [
+    [
+      {
+        "at": [
+          213.5,
+          213.5
+        ],
+        "yaw": -45
+      },
+      {
+        "at": [
+          -213.5,
+          -213.5
+        ],
+        "yaw": 135
+      }
+    ],
+    [
+      {
+        "at": [
+          -213.5,
+          213.5
+        ],
+        "yaw": 45
+      },
+      {
+        "at": [
+          213.5,
+          -213.5
+        ],
+        "yaw": -135
+      }
+    ]
+  ],
+  "respawnSpread": 23,
+  "balancedPickups": true
+}

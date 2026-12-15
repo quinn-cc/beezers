@@ -1,0 +1,454 @@
+{
+  "id": "machine-gun",
+  "code": "MG",
+  "name": "Machine Gun",
+  "family": "shot",
+  "description": "Hold fire for short bursts of instant tracer hits. Each shot reaches 52.5 m from the tip.",
+  "color": "#e8b279",
+  "shot": {
+    "kind": "beam",
+    "cooldown": 0.1,
+    "range": 0.15,
+    "reflectionLimit": 2,
+    "repeat": true,
+    "visual": {
+      "core": "tracer",
+      "flash": 2.05,
+      "width": 0.47,
+      "seconds": 0.078,
+      "brightness": 1.82,
+      "tint": "#ffbd54"
+    }
+  },
+  "appearance": {
+    "hideNose": true,
+    "transition": 0.149,
+    "emitter": [0, 1.786, -4.42],
+    "modules": [
+      {
+        "id": "motor",
+        "parts": [
+          {
+            "name": "Motor shroud",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 1.786, -1.479],
+            "size": [1.193, 0.853, 0.913],
+            "radius": 0.125
+          },
+          {
+            "name": "Trunnion",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.786, -1.624],
+            "size": [1.007, 0.877, 1.007],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Red casing",
+            "shape": "drum",
+            "paint": "body",
+            "at": [0, 1.786, -1.704],
+            "size": [1.049, 0.561, 1.049],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Brass band",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 1.786, -1.855],
+            "size": [1.064, 0.105, 1.064],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Coupling",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 1.786, -2.08],
+            "size": [1.008, 0.219, 1.008],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Housing",
+            "shape": "round",
+            "paint": "body",
+            "at": [0.529, 1.786, -1.386],
+            "size": [0.276, 0.588, 0.907],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Relief",
+            "shape": "round",
+            "paint": "ink",
+            "at": [0.666, 1.786, -1.425],
+            "size": [0.082, 0.286, 0.489],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Inset",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.71, 1.786, -1.588],
+            "size": [0.029, 0.215, 0.062],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Inset",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.71, 1.786, -1.44],
+            "size": [0.029, 0.215, 0.062],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Inset",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.71, 1.786, -1.292],
+            "size": [0.029, 0.215, 0.062],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          }
+        ],
+        "anchor": "nose"
+      },
+      {
+        "id": "revolver",
+        "parts": [
+          {
+            "name": "Central shaft",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 0, -1.894],
+            "size": [0.269, 1.973, 0.269],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Flywheel",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 0, -1.197],
+            "size": [0.932, 0.268, 0.932],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Front collar",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 0, -1.324],
+            "size": [0.94, 0.072, 0.94],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Spacer",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 0, -2.014],
+            "size": [0.888, 0.184, 0.888],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Gold stripe",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 0, -2.008],
+            "size": [0.893, 0.061, 0.893],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Guide",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 0, -2.796],
+            "size": [0.905, 0.196, 0.905],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Worn lip",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 0, -2.883],
+            "size": [0.914, 0.068, 0.914],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Front boss",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 0, -2.94],
+            "size": [0.247, 0.131, 0.247],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Front cap",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0, 0, -3.043],
+            "size": [0.203, 0.078, 0.203],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Spindle 0",
+            "shape": "drum",
+            "paint": "#616d75",
+            "at": [0, 0.312, -2.015],
+            "size": [0.183, 2.351, 0.183],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Sleeve 0",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 0.312, -3.114],
+            "size": [0.206, 0.315, 0.206],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Alloy rim 0",
+            "shape": "drum",
+            "paint": "#a4a594",
+            "at": [0, 0.312, -3.264],
+            "size": [0.211, 0.067, 0.211],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Opening 0",
+            "shape": "drum",
+            "paint": "#0b141d",
+            "at": [0, 0.312, -3.301],
+            "size": [0.14, 0.026, 0.14],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Spindle 1",
+            "shape": "drum",
+            "paint": "#616d75",
+            "at": [0.2702, 0.156, -2.015],
+            "size": [0.183, 2.351, 0.183],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Sleeve 1",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0.2702, 0.156, -3.114],
+            "size": [0.206, 0.315, 0.206],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Alloy rim 1",
+            "shape": "drum",
+            "paint": "#a4a594",
+            "at": [0.2702, 0.156, -3.264],
+            "size": [0.211, 0.067, 0.211],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Opening 1",
+            "shape": "drum",
+            "paint": "#0b141d",
+            "at": [0.2702, 0.156, -3.301],
+            "size": [0.14, 0.026, 0.14],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Spindle 2",
+            "shape": "drum",
+            "paint": "#616d75",
+            "at": [0.2702, -0.156, -2.015],
+            "size": [0.183, 2.351, 0.183],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Sleeve 2",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0.2702, -0.156, -3.114],
+            "size": [0.206, 0.315, 0.206],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Alloy rim 2",
+            "shape": "drum",
+            "paint": "#a4a594",
+            "at": [0.2702, -0.156, -3.264],
+            "size": [0.211, 0.067, 0.211],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Opening 2",
+            "shape": "drum",
+            "paint": "#0b141d",
+            "at": [0.2702, -0.156, -3.301],
+            "size": [0.14, 0.026, 0.14],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Spindle 3",
+            "shape": "drum",
+            "paint": "#616d75",
+            "at": [0, -0.312, -2.015],
+            "size": [0.183, 2.351, 0.183],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Sleeve 3",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, -0.312, -3.114],
+            "size": [0.206, 0.315, 0.206],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Alloy rim 3",
+            "shape": "drum",
+            "paint": "#a4a594",
+            "at": [0, -0.312, -3.264],
+            "size": [0.211, 0.067, 0.211],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Opening 3",
+            "shape": "drum",
+            "paint": "#0b141d",
+            "at": [0, -0.312, -3.301],
+            "size": [0.14, 0.026, 0.14],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Spindle 4",
+            "shape": "drum",
+            "paint": "#616d75",
+            "at": [-0.2702, -0.156, -2.015],
+            "size": [0.183, 2.351, 0.183],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Sleeve 4",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [-0.2702, -0.156, -3.114],
+            "size": [0.206, 0.315, 0.206],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Alloy rim 4",
+            "shape": "drum",
+            "paint": "#a4a594",
+            "at": [-0.2702, -0.156, -3.264],
+            "size": [0.211, 0.067, 0.211],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Opening 4",
+            "shape": "drum",
+            "paint": "#0b141d",
+            "at": [-0.2702, -0.156, -3.301],
+            "size": [0.14, 0.026, 0.14],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Spindle 5",
+            "shape": "drum",
+            "paint": "#616d75",
+            "at": [-0.2702, 0.156, -2.015],
+            "size": [0.183, 2.351, 0.183],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Sleeve 5",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [-0.2702, 0.156, -3.114],
+            "size": [0.206, 0.315, 0.206],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Alloy rim 5",
+            "shape": "drum",
+            "paint": "#a4a594",
+            "at": [-0.2702, 0.156, -3.264],
+            "size": [0.211, 0.067, 0.211],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Opening 5",
+            "shape": "drum",
+            "paint": "#0b141d",
+            "at": [-0.2702, 0.156, -3.301],
+            "size": [0.14, 0.026, 0.14],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Rivet",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.1145, 0.1983, -2.897],
+            "size": [0.057, 0.069, 0.057],
+            "rotate": [-90, 0, 0],
+            "detail": true
+          },
+          {
+            "name": "Rivet",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.229, 0, -2.897],
+            "size": [0.057, 0.069, 0.057],
+            "rotate": [-90, 0, 0],
+            "detail": true
+          },
+          {
+            "name": "Rivet",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.1145, -0.1983, -2.897],
+            "size": [0.057, 0.069, 0.057],
+            "rotate": [-90, 0, 0],
+            "detail": true
+          },
+          {
+            "name": "Rivet",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [-0.1145, -0.1983, -2.897],
+            "size": [0.057, 0.069, 0.057],
+            "rotate": [-90, 0, 0],
+            "detail": true
+          },
+          {
+            "name": "Rivet",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [-0.229, 0, -2.897],
+            "size": [0.057, 0.069, 0.057],
+            "rotate": [-90, 0, 0],
+            "detail": true
+          },
+          {
+            "name": "Rivet",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [-0.1145, 0.1983, -2.897],
+            "size": [0.057, 0.069, 0.057],
+            "rotate": [-90, 0, 0],
+            "detail": true
+          }
+        ],
+        "anchor": "nose",
+        "pivot": [0, 1.786, -1.113],
+        "motion": {
+          "source": "fire",
+          "axis": "z",
+          "degrees": 756
+        }
+      }
+    ]
+  }
+}

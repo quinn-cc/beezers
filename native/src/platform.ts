@@ -1,0 +1,57 @@
+import { createRequire } from 'node:module'
+import { isSea } from 'node:sea'
+import { unpack } from './resources.js'
+import { resolve, join } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import * as THREE from 'three'
+
+export const bundled = isSea()
+export const home = unpack()
+export const assets = bundled ? join(home, 'web') : resolve('public')
+export const content = process.env.CONTENT_DIR
+  ? resolve(process.env.CONTENT_DIR)
+  : bundled
+    ? join(home, 'content')
+    : resolve('content')
+export const loadLocal = createRequire(join(bundled ? home : resolve('native'), 'package.json'))
+export const canvas = loadLocal('@napi-rs/canvas') as typeof import('@napi-rs/canvas')
+
+// Reuse the game's procedural mask, flag cloth and sign builders. Skia
+// supplies 2D drawing and image decoding only. Vulkan draws the world.
+Object.assign(globalThis, {
+  window: { devicePixelRatio: 1, matchMedia: () => ({ matches: false }) },
+  document: {
+    createElement: (name: string) => {
+      if (name !== 'canvas') throw Error('Unsupported drawing element ' + name)
+      return canvas.createCanvas(1, 1)
+    },
+  },
+  Path2D: canvas.Path2D,
+  ImageData: canvas.ImageData,
+})
+const pending = new Set<Promise<void>>()
+const errors: string[] = []
+const origins = new WeakMap<object, string>()
+export const assetOf = (image: object) => origins.get(image)
+THREE.ImageLoader.prototype.load = function (url, onLoad, _onProgress, onError) {
+  // The catalog may come from a remote host. Never load its paths directly.
+  if (!/^\/art\/(?:sky\/)?[a-z0-9-]{1,48}\.webp$/.test(url)) throw Error('Unexpected art path')
+  const result = new canvas.Image()
+  const task = readFile(join(assets, url))
+    .then(async (data) => {
+      const image = await canvas.loadImage(data)
+      origins.set(image, url)
+      onLoad?.(image as unknown as HTMLImageElement)
+    })
+    .catch((error: Error) => {
+      errors.push(url + ' ' + error.message)
+      onError?.(error)
+    })
+  pending.add(task)
+  void task.finally(() => pending.delete(task))
+  return result as unknown as HTMLImageElement
+}
+export async function assetsReady() {
+  while (pending.size) await Promise.all([...pending])
+  if (errors.length) throw Error('Missing local artwork ' + errors.splice(0).join(', '))
+}

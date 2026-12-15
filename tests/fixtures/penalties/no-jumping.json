@@ -1,0 +1,13 @@
+{
+  "id": "no-jumping",
+  "code": "NJ",
+  "name": "No Jumping",
+  "family": "squall",
+  "description": "Keep your tracks on the ground. You can still climb ramps.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "motion": {
+    "lift": 0
+  }
+}

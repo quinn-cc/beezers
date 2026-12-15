@@ -1,0 +1,276 @@
+import { insideCover } from '../../shared/motion.js'
+import { allowed, requireValue, syntax, wildcard } from '../../shared/commands.js'
+import { configSchema, mapSchema, rulesSchema, type Physics, type Rules } from '../../shared/content.js'
+import { alive, bannerCode, ROUND_READY } from '../../shared/types.js'
+import type { Room } from '../rooms.js'
+import type { RoomConsole } from './console.js'
+import type { ServerAPI } from './pack.js'
+import { member } from './users.js'
+
+type Setting = {
+  name: string
+  initial: number | boolean
+  current: () => number | boolean
+  prepare: (text?: string) => () => void
+}
+// Whitelist individual tunables. Never use an arbitrary client-supplied
+// property name to write to the room, catalog or an environment variable.
+export class Variables {
+  readonly items: Setting[] = []
+  constructor(private readonly control: RoomConsole) {
+    const {
+      map,
+      catalog: { physics },
+      rules,
+      frame,
+    } = control.room.match
+    const bind = <T extends object, K extends keyof T>(
+      name: string,
+      obj: T,
+      key: K,
+      check: { safeParse: (n: unknown) => { success: boolean } },
+      scale = 1,
+    ) => {
+      const initial = obj[key] as number | boolean
+      const current = () => (typeof initial === 'boolean' ? (obj[key] as boolean) : Number(obj[key]) * scale)
+      const prepare = (text?: string) => {
+        const n =
+          text === undefined
+            ? initial
+            : typeof initial === 'boolean'
+              ? /^(on|true|yes|1)$/i.test(text)
+                ? true
+                : /^(off|false|no|0)$/i.test(text)
+                  ? false
+                  : null
+              : Number(text) / scale
+        requireValue(
+          n !== null && text !== '' && check.safeParse(n).success,
+          'Value is out of range for ' + name + '.',
+        )
+        return () => {
+          obj[key] = n as T[K]
+          for (const pilot of frame.pilots) {
+            if (key === 'slots') {
+              pilot.slots.length = Math.min(physics.slots, pilot.slots.length)
+              while (pilot.slots.length < physics.slots) pilot.slots.push(0)
+              pilot.cooldown = Math.min(...pilot.slots)
+            }
+            if (key === 'health') pilot.hp = Math.min(pilot.hp, physics.health)
+          }
+        }
+      }
+      this.items.push({
+        name,
+        current,
+        initial: typeof initial === 'boolean' ? initial : initial * scale,
+        prepare,
+      })
+    }
+    const physicsKeys: Record<keyof Physics, string> = {
+      speed: '_tankSpeed',
+      turn: '_tankAngVel',
+      jump: '_jumpVelocity',
+      dashCooldown: '_dashCooldown',
+      slots: '_maxShots',
+      manualRestart: '_manualRestart',
+      respawn: '_respawnTime',
+      protection: '_spawnProtection',
+      shotSpeed: '_shotSpeed',
+      shotRange: '_shotRange',
+      reload: '_reloadTime',
+      health: '_tankHealth',
+      returnTime: '_flagReturnTime',
+      carrySpeed: '_flagSpeed',
+    }
+    for (const k of Object.keys(physicsKeys) as (keyof Physics)[])
+      bind(physicsKeys[k], physics, k, configSchema.shape.physics.shape[k])
+    const rule = (name: string, k: keyof Rules, scale = 1) =>
+      bind(name, rules, k, rulesSchema.shape[k], scale)
+    rule('_randomSpawn', 'randomSpawn')
+    rule('_jumping', 'jump')
+    rule('_friendlyFire', 'friendlyFire')
+    rule('_ricochet', 'ricochet')
+    rule('_scoreLimit', 'goal')
+    rule('_timeLimit', 'minutes', 60)
+    bind('_gravity', map, 'gravity', mapSchema.shape.gravity, -1)
+  }
+  match(key = '*') {
+    const s = key.toLowerCase()
+    const hits = this.items.filter((d) => wildcard(d.name, s) || wildcard(d.name, '_' + s))
+    requireValue(hits.length, 'No matching room variables.')
+    return hits
+  }
+  prepare(key: string, text?: string) {
+    const hits = this.match(key)
+    requireValue((text === undefined && key === '*') || hits.length === 1, 'Select one variable.')
+    const changes = hits.map((d) => d.prepare(text))
+    return () => {
+      for (const apply of changes) apply()
+      for (const c of this.control.room.clients) c.send({ op: 'settings', ...this.control.settings() })
+      this.control.broadcast([
+        'Room settings · ' +
+          (hits.length === 1 ? hits[0].name + ' = ' + hits[0].current() : 'defaults restored'),
+      ])
+    }
+  }
+}
+export function resetFlags(room: Room, key = 'all', noTeam = false) {
+  const { frame, flags, goals, catalog } = room.match
+  const all = key === 'all' || key === '*',
+    free = key === 'unused'
+  const banner = frame.banners.filter(
+    (b) =>
+      !noTeam &&
+      (all ||
+        key === 'team' ||
+        (free && !b.owner) ||
+        key === bannerCode(catalog, b.team).toLowerCase() ||
+        key === b.team),
+  )
+  const match = (id: string) => id === key || catalog.flags[id]?.code.toLowerCase() === key
+  const spots = frame.pickups.filter(
+    (x) => all || free || match(x.flag) || String(x.id) === key.replace(/^#/, ''),
+  )
+  const held = frame.pilots.filter((p) => p.flag && (all || match(p.flag)))
+  requireValue(all || free || spots.length + held.length + banner.length, 'No matching flags in play.')
+  for (const p of held) {
+    flags.clear(p)
+    p.handoff = 0.5
+  }
+  for (const b of banner) goals.home(b)
+  if (all) flags.reset()
+  else
+    for (const site of spots) {
+      if (site.expires !== undefined) frame.pickups.splice(frame.pickups.indexOf(site), 1)
+      else site.cooldown = 0
+    }
+}
+export function game(api: ServerAPI) {
+  api.provide('variables', ({ context: { control, peer }, args, definition }) => {
+    const [key, value] = args
+    const reset = definition.option === 'reset'
+    if (!reset && !value && args.length < 2)
+      return control.variables
+        .match(key)
+        .map(
+          (d) => d.name + ' = ' + d.current() + (d.current() === d.initial ? '' : ' · default ' + d.initial),
+        )
+    requireValue(allowed(control.rank(peer), 'owner'), 'Requires owner access to change room variables.')
+    requireValue(key && args.length === (reset ? 1 : 2), syntax(definition))
+    control.variables.prepare(key, value)()
+  })
+  api.provide('clock', ({ context: { control, room }, definition, args }) => {
+    const m = room.match,
+      f = m.frame,
+      op = (definition.option === 'modify' ? args.join('') : (args[0] ?? '')).toLowerCase()
+    if (definition.option === 'finish') {
+      m.finishRound()
+      control.broadcast(['The owner ended this round.'])
+      return
+    }
+    if (definition.option === 'modify') {
+      requireValue(/^[+-]\d{1,4}$/.test(op) && f.stage !== 'over', syntax(definition))
+      f.remaining = Math.min(7200, Math.max(0, f.remaining + Number(op)))
+    } else if (op === 'pause' || op === 'resume') {
+      requireValue(f.stage !== 'over', 'The round has ended.')
+      m.paused = op === 'pause'
+    } else if (op === 'cancel') {
+      requireValue(f.stage === 'ready', 'There is no countdown to cancel.')
+      f.stage = 'play'
+      f.remaining = m.rules.minutes * 60
+      m.paused = true
+      control.broadcast(['Countdown cancelled. Practice continues with the clock stopped.'])
+      return
+    } else {
+      const n = op ? Number(op) : ROUND_READY
+      requireValue(Number.isInteger(n) && n >= 0 && n <= 120, syntax(definition))
+      m.countdown(n)
+    }
+    control.broadcast([
+      (f.stage === 'ready' ? 'Countdown' : 'Round clock') +
+        (m.paused ? ' paused' : '') +
+        ' · ' +
+        Math.ceil(f.remaining) +
+        ' seconds',
+    ])
+  })
+  api.provide('handicap', ({ context: { room } }) => [
+    'Handicap mode is off. All drivers start with the same performance.',
+    ...room.match.frame.pilots.map((p) => p.name + ' · ' + (p.kills - p.losses) + ' net · 0% handicap'),
+  ])
+  api.provide('flags', ({ context: { room }, args, definition }) => {
+    const { frame, goals, catalog, flags } = room.match
+    const [op, key, code, last] = args.map((s) => s.toLowerCase())
+    if (op === 'show') {
+      const rows = [
+        ...frame.banners.map(
+          (b) =>
+            bannerCode(catalog, b.team) +
+            ' · ' +
+            (room.match.player(b.owner)?.name ?? (b.reset ? 'returning' : 'home')),
+        ),
+        ...frame.pickups.map(
+          (p) =>
+            '#' +
+            p.id +
+            ' ' +
+            catalog.flags[p.flag].code +
+            ' · ' +
+            [p.x, p.z, p.y].map(Math.round).join(' ') +
+            (p.cooldown ? ' · cooling' : ''),
+        ),
+        ...frame.pilots.filter((p) => p.flag).map((p) => p.name + ' · ' + catalog.flags[p.flag].code),
+      ]
+      return rows.length ? rows : 'No flags in this room.'
+    }
+    if (op === 'reset') {
+      resetFlags(room, key, code === 'noteam')
+      return 'Flags reset · ' + (key ?? 'all')
+    }
+    if (op === 'up') {
+      for (const p of frame.pilots) if (p.flag) flags.clear(p)
+      frame.pickups = frame.pickups.filter((i) => i.expires === undefined)
+      for (const i of frame.pickups) i.cooldown = room.match.map.pickups[i.id].cooldown
+      return 'Power flags lifted. Each will return after its cooldown.'
+    }
+    requireValue(key && ['give', 'take', 'drop'].includes(op), syntax(definition))
+    const pilot = member(room, args[1]).pilot
+    requireValue(pilot && alive(pilot), 'Choose a living tank.')
+    const current = frame.banners.find((b) => b.owner === pilot.id)
+    const clear = (drop = false) => {
+      if (current) {
+        if (drop) goals.release(pilot)
+        else goals.home(current)
+      }
+      flags.clear(pilot, drop)
+      pilot.handoff = 0.75
+    }
+    if (op !== 'give') {
+      requireValue(current || pilot.flag, 'That tank carries no flag.')
+      requireValue(
+        op !== 'drop' || !insideCover(pilot, room.match),
+        'Drive clear of the building before dropping the flag.',
+      )
+      clear(op === 'drop')
+      return pilot.name + (op === 'drop' ? ' dropped the flag.' : ' released the flag.')
+    }
+    requireValue(code, 'Choose a flag code or #ID.')
+    const item = frame.pickups.find((i) => '#' + i.id === code)
+    const f = Object.values(catalog.flags).find(
+      (f) => !f.sticky && (f.code.toLowerCase() === code || f.id === code || f.id === item?.flag),
+    )
+    const banner = frame.banners.find((b) => bannerCode(catalog, b.team).toLowerCase() === code)
+    requireValue(f || banner, 'Unknown or unavailable flag.')
+    requireValue(!banner?.owner || last === 'force', 'The flag is held. Use force to transfer it.')
+    clear()
+    if (f) {
+      flags.equip(pilot, f)
+      if (item) {
+        if (item.expires !== undefined) frame.pickups.splice(frame.pickups.indexOf(item), 1)
+        else item.cooldown = room.match.map.pickups[item.id].cooldown
+      }
+    } else if (banner) goals.assign(banner, pilot)
+    return 'Gave ' + code.toUpperCase() + ' to ' + pilot.name + '.'
+  })
+}

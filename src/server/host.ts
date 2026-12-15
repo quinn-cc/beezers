@@ -1,0 +1,171 @@
+import { soundLibrary } from './sound-library.js'
+import { createServer, type ServerResponse } from 'node:http'
+import { createReadStream, statSync } from 'node:fs'
+import { extname, resolve, sep } from 'node:path'
+import { WebSocketServer } from 'ws'
+import { loadCatalog } from './catalog.js'
+import { Rooms } from './rooms.js'
+import { CommandPack, type CommandOptions } from './commands/pack.js'
+import { createRegistry } from './commands/console.js'
+import { codePattern } from './protocol.js'
+import { HZ, PROTOCOL } from '../shared/types.js'
+
+const types: Record<string, string> = {
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.bin': 'application/octet-stream',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+}
+function json(r: ServerResponse, value: unknown, code = 200) {
+  r.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
+    JSON.stringify(value),
+  )
+}
+function staticResponse(root: string, url: string, r: ServerResponse) {
+  const name = resolve(root, '.' + (url === '/' ? '/index.html' : url))
+  if (!name.startsWith(root + sep) || !Object.hasOwn(types, extname(name))) {
+    r.writeHead(404).end()
+    return
+  }
+  const f = statSync(name, { throwIfNoEntry: false })
+  if (!f?.isFile()) {
+    r.writeHead(404).end()
+    return
+  }
+  r.writeHead(200, {
+    'Content-Type': types[extname(name)],
+    'Content-Length': f.size,
+    'Cache-Control': url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+  })
+  createReadStream(name)
+    .on('error', () => r.destroy())
+    .pipe(r)
+}
+
+export async function createHost(
+  options: {
+    development?: boolean
+    root?: string
+    content?: string
+    soundDir?: string
+    commands?: CommandOptions
+  } = {},
+) {
+  const { catalog, limits } = loadCatalog(options.content)
+  const commands = new CommandPack(
+    options.content ?? process.env.CONTENT_DIR ?? resolve('content'),
+    options.commands,
+  )
+  const available = createRegistry(commands).describe()
+  const rooms = new Rooms(catalog, limits, commands)
+  // A site's allowed effect pool (even a pool of one) is host-only.
+  const publicCatalog = {
+    ...catalog,
+    maps: Object.fromEntries(
+      Object.entries(catalog.maps).map(([id, map]) => [
+        id,
+        { ...map, pickups: map.pickups.map(({ at, cooldown, floor }) => ({ at, cooldown, floor })) },
+      ]),
+    ),
+  }
+  const root = resolve(options.root ?? 'dist/web')
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false })
+  const server = createServer()
+  const localAudio = soundLibrary(options.soundDir)
+  const vite = options.development
+    ? await (
+        await import('vite')
+      ).createServer({
+        server: { middlewareMode: true, hmr: { server, path: '/__vite' } },
+        appType: 'spa',
+      })
+    : undefined
+  server.on('request', (req, res) => {
+    const path = (req.url ?? '').split('?')[0]
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Referrer-Policy', 'same-origin')
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405).end()
+      return
+    }
+    if (path === '/health')
+      return json(res, {
+        status: 'up',
+        protocol: PROTOCOL,
+        revision: catalog.revision,
+        hz: HZ,
+        rooms: rooms.rooms.size,
+        clients: rooms.clients.size,
+      })
+    if (path === '/api/sounds' || path.startsWith('/api/sounds/')) {
+      const bind = server.address()
+      return localAudio(req, res, path, typeof bind === 'object' && bind ? bind.address : '')
+    }
+    if (path === '/api/commands') return json(res, available)
+    if (path === '/api/catalog') {
+      commands.cookie(req, res)
+      return json(res, publicCatalog)
+    }
+    if (path === '/api/rooms') return json(res, rooms.list())
+    if (path.startsWith('/api/rooms/')) {
+      const code = path.slice(11).toUpperCase()
+      const room = codePattern.test(code) ? rooms.rooms.get(code) : null
+      return room?.joinable ? json(res, room.info()) : json(res, { message: 'Room not found' }, 404)
+    }
+    if (vite) {
+      vite.middlewares(req, res)
+      return
+    }
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; connect-src 'self' ws: wss: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+    )
+    staticResponse(root, path, res)
+  })
+  server.on('upgrade', (req, socket, head) => {
+    if (req.url !== '/arena') {
+      if (!vite || !req.url?.startsWith('/__vite')) socket.destroy()
+      return
+    }
+    const origin = req.headers.origin
+    if (origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+      return
+    }
+    if (rooms.clients.size >= limits.clients) {
+      socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
+      return
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => rooms.connect(ws, commands.peer(req)))
+  })
+  return {
+    rooms,
+    server,
+    listen(port = 4173, host = '127.0.0.1') {
+      return new Promise<number>((resolve, reject) => {
+        server.once('error', reject)
+        server.listen(port, host, () => {
+          server.removeListener('error', reject)
+          const address = server.address()
+          resolve(typeof address === 'object' && address ? address.port : port)
+        })
+      })
+    },
+    async close() {
+      rooms.close()
+      wss.close()
+      await vite?.close()
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve())
+        server.closeAllConnections()
+      })
+    },
+  }
+}

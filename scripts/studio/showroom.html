@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#102427" />
+  <title>SkyTreads · 3D garage</title>
+  <link rel="icon" href="data:image/svg+xml;base64,CREST_B64" />
+  <style>
+    @font-face {font-family:Display;font-style:normal;font-weight:700;src:url('data:font/woff2;base64,DISPLAY_B64') format('woff2')}
+    @font-face {font-family:Body;font-weight:600;src:url('data:font/woff2;base64,BODY_B64') format('woff2')}
+    SHOWROOM_CSS
+  </style>
+</head>
+<body>
+  <header>
+    <img alt="SkyTreads" src="data:image/svg+xml;base64,LOGO_B64"/>
+    <a id="download" role="button">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4"/></svg>
+      Download GLB
+    </a>
+  </header>
+  <main>
+    <div id="viewport" aria-label="Interactive 3D model">
+      <div class="hint">Drag to orbit · Scroll or pinch to zoom</div>
+    </div>
+    <section aria-live="polite">
+      <div class="kicker"><b id="number"></b><span id="team"></span></div>
+      <h1 id="name">Garage</h1>
+      <p id="summary">Loading the fleet…</p>
+      <div class="actions">
+        <div class="clips">
+          <button id="idle" aria-pressed="true">Idle</button>
+          <button id="drive" aria-pressed="false">Drive</button>
+        </div>
+        <button id="pause" aria-label="Pause" title="Pause">
+          <svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" style="stroke-width:5"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7Z" style="fill:currentColor"/></svg>
+        </button>
+        <button id="reset" aria-label="Reset camera" title="Reset camera">
+          <svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 1.3 7"/></svg>
+        </button>
+      </div>
+      <div class="details" id="details"></div>
+    </section>
+  </main>
+  <nav id="fleet" aria-label="Select tank"></nav>
+  <div id="error" hidden>Enable WebGL 2 and reopen this file to view the fleet.</div>
+  <script id="assets" type="application/json">FLEET_JSON</script>
+  <script id="licenses" type="application/json">NOTICES_JSON</script>
+  <script>SHOWROOM_JS</script>
+</body>
+</html>

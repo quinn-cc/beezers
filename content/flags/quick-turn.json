@@ -1,0 +1,11 @@
+{
+  "id": "quick-turn",
+  "code": "QT",
+  "name": "Quick Turn",
+  "family": "drive",
+  "description": "Turn through a full circle in four seconds.",
+  "color": "#aee8b4",
+  "motion": {
+    "turn": 2
+  }
+}

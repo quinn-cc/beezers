@@ -1,0 +1,11 @@
+{
+  "id": "high-speed",
+  "code": "V",
+  "name": "High Speed",
+  "family": "drive",
+  "description": "Travel fifty percent faster in either direction.",
+  "color": "#aee8b4",
+  "motion": {
+    "speed": 1.5
+  }
+}

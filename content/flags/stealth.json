@@ -1,0 +1,11 @@
+{
+  "id": "stealth",
+  "code": "ST",
+  "name": "Stealth",
+  "family": "signal",
+  "description": "Stay off enemy radar and break guided locks. You are still visible in the field.",
+  "color": "#d6b2f6",
+  "sight": {
+    "noBlip": true
+  }
+}

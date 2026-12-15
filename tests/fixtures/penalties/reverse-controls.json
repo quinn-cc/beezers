@@ -1,0 +1,13 @@
+{
+  "id": "reverse-controls",
+  "code": "RC",
+  "name": "Reverse Controls",
+  "family": "squall",
+  "description": "Both steering and drive inputs are reversed.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "motion": {
+    "invert": true
+  }
+}

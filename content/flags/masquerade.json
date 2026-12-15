@@ -1,0 +1,11 @@
+{
+  "id": "masquerade",
+  "code": "MQ",
+  "name": "Masquerade",
+  "family": "signal",
+  "description": "Rivals see their own colors on your hull. Radar, the roster and a revealing sensor still give you away.",
+  "color": "#dea3ec",
+  "sight": {
+    "disguise": true
+  }
+}

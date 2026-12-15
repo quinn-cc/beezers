@@ -1,0 +1,469 @@
+{
+  "id": "laser",
+  "code": "L",
+  "name": "Laser",
+  "family": "shot",
+  "description": "Fire a piercing ray that remains visible for 0.35 seconds. Cloaked tanks are immune. Each slot takes twice as long to reload.",
+  "color": "#e8b279",
+  "practice": {
+    "turn": 16,
+    "distance": 36,
+    "hold": 10
+  },
+  "shot": {
+    "kind": "beam",
+    "defeat": "melt",
+    "speed": 1000,
+    "range": 100,
+    "cooldown": 2,
+    "pierce": true,
+    "passCloaked": true,
+    "visual": {
+      "core": "hot",
+      "tint": "team",
+      "seconds": 0.35
+    }
+  },
+  "audio": {
+    "fire": "laser"
+  },
+  "appearance": {
+    "hideNose": true,
+    "hideTurret": true,
+    "emitter": [0, 1.774, -4.42],
+    "transition": 0.18,
+    "modules": [
+      {
+        "id": "optical-bench",
+        "parts": [
+          {
+            "name": "Race",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 1.491, 0.125],
+            "size": [1.979, 0.168, 1.979]
+          },
+          {
+            "name": "Reflector mount",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.626, 0.125],
+            "size": [1.824, 0.176, 1.824]
+          },
+          {
+            "name": "Broad shroud",
+            "shape": "loft",
+            "paint": "deep",
+            "at": [0, 1.813, 0.166],
+            "size": [2.186, 0.803, 2.762],
+            "sections": [
+              [-0.5, 0.82, 0.89, 0, 0.09],
+              [-0.28, 1, 1, 0, 0.1],
+              [0.21, 0.96, 0.98, 0, 0.14],
+              [0.5, 0.77, 0.8, 0.028, 0.145]
+            ]
+          },
+          {
+            "name": "Split mantle",
+            "shape": "loft",
+            "paint": "body",
+            "at": [0, 1.994, 0.226],
+            "size": [2.152, 0.753, 2.68],
+            "sections": [
+              [-0.5, 0.82, 0.89, 0, 0.09],
+              [-0.28, 1, 1, 0, 0.1],
+              [0.21, 0.96, 0.98, 0, 0.14],
+              [0.5, 0.77, 0.8, 0.028, 0.145]
+            ]
+          },
+          {
+            "name": "Conduit",
+            "shape": "round",
+            "paint": "ink",
+            "at": [1.039, 1.898, 0.149],
+            "size": [0.223, 0.347, 1.55],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Beam counter",
+            "shape": "light",
+            "paint": "#58ffcd",
+            "at": [1.151, 1.898, 0.127],
+            "size": [0.026, 0.102, 1.192],
+            "mirror": true
+          },
+          {
+            "name": "Exchange hood",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 2.385, 0.554],
+            "size": [1.124, 0.189, 1.178],
+            "radius": 0.045
+          },
+          {
+            "name": "Radiator",
+            "shape": "vent",
+            "paint": "steel",
+            "at": [0, 2.481, 0.594],
+            "size": [0.911, 0.077, 0.942]
+          },
+          {
+            "name": "Central flange",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0, 1.774, -1.16],
+            "size": [1.02, 0.68, 1.02],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Rotating prism",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 1.774, -1.526],
+            "size": [0.919, 0.132, 0.919],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Aperture cowling",
+            "shape": "round",
+            "paint": "body",
+            "at": [0.786, 2.071, -0.601],
+            "size": [0.381, 0.321, 0.805],
+            "rotate": [0, 16, 0],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Gold clip",
+            "shape": "round",
+            "paint": "gold",
+            "at": [1.142, 1.898, -0.54],
+            "size": [0.058, 0.333, 0.058],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Gold clip",
+            "shape": "round",
+            "paint": "gold",
+            "at": [1.142, 1.898, 0.12],
+            "size": [0.058, 0.333, 0.058],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Gold clip",
+            "shape": "round",
+            "paint": "gold",
+            "at": [1.142, 1.898, 0.8],
+            "size": [0.058, 0.333, 0.058],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Side team flag",
+            "shape": "flag-plate",
+            "paint": "steel",
+            "at": [1.08, 1.627, 0.113],
+            "size": [0.474, 0.259, 0.116],
+            "mirror": true,
+            "rotate": [0, -90, 0]
+          }
+        ],
+        "anchor": "turret"
+      },
+      {
+        "id": "sun-lens",
+        "parts": [
+          {
+            "name": "Coupler",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.774, -1.845],
+            "size": [0.747, 0.621, 0.747],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Insulator",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 1.774, -2.421],
+            "size": [0.668, 0.739, 0.668],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Collector core",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0, 1.774, -2.51],
+            "size": [0.561, 1.808, 0.561],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Breathing ring",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 1.774, -2.061],
+            "size": [0.809, 0.126, 0.809],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Cooling band",
+            "shape": "drum",
+            "paint": "body",
+            "at": [0, 1.774, -2.446],
+            "size": [0.767, 0.514, 0.767],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Reinforcing ring",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.774, -2.858],
+            "size": [0.735, 0.088, 0.735],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Throat",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.774, -3.211],
+            "size": [0.797, 0.184, 0.797],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Threshold",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 1.774, -3.324],
+            "size": [0.878, 0.057, 0.878],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Reflector foot",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0, 1.774, -3.487],
+            "size": [1.013, 0.314, 1.013],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.484, 1.774, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 0],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.3422, 2.1162, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 45],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0, 2.258, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 90],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.3422, 2.1162, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 135],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.484, 1.774, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 180],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.3422, 1.4318, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 225],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0, 1.29, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 270],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing vane",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.3422, 1.4318, -3.641],
+            "size": [0.143, 0.093, 0.866],
+            "rotate": [0, -14, 315],
+            "radius": 0.045
+          },
+          {
+            "name": "Parabolic lens",
+            "shape": "lathe",
+            "paint": "ink",
+            "at": [0, 1.774, -3.897],
+            "size": [1.48, 0.79, 1.48],
+            "rotate": [-90, 0, 0],
+            "profile": [
+              [0, -0.498],
+              [0.17, -0.474],
+              [0.31, -0.311],
+              [0.428, -0.113],
+              [0.496, 0.156],
+              [0.5, 0.441],
+              [0.465, 0.49],
+              [0.434, 0.441],
+              [0.329, 0.137],
+              [0.189, -0.042],
+              [0.129, -0.054],
+              [0, -0.044]
+            ]
+          },
+          {
+            "name": "Aperture lip",
+            "shape": "hoop",
+            "paint": "gold",
+            "at": [0, 1.774, -4.233],
+            "size": [1.47, 1.47, 0.459]
+          },
+          {
+            "name": "Focusing hoop",
+            "shape": "hoop",
+            "paint": "body",
+            "at": [0, 1.774, -4.191],
+            "size": [1.544, 1.544, 0.548]
+          },
+          {
+            "name": "Phase ring",
+            "shape": "hoop",
+            "paint": "glow",
+            "at": [0, 1.774, -4.225],
+            "size": [1.156, 1.156, 0.297]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0.447, 1.774, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0.3161, 2.0901, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0, 2.221, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [-0.3161, 2.0901, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [-0.447, 1.774, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [-0.3161, 1.4579, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0, 1.327, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Prism node",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0.3161, 1.4579, -4.231],
+            "size": [0.071, 0.075, 0.071],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Crystal mount",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.774, -4.043],
+            "size": [0.47, 0.364, 0.47],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Brass end",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 1.774, -4.236],
+            "size": [0.457, 0.089, 0.457],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Crystal",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0, 1.774, -4.32],
+            "size": [0.307, 0.12, 0.307],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Luminous spot",
+            "shape": "light",
+            "paint": "#e9faff",
+            "at": [0, 1.774, -4.398],
+            "size": [0.152, 0.157, 0.052]
+          }
+        ],
+        "anchor": "nose"
+      }
+    ]
+  }
+}

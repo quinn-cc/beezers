@@ -1,0 +1,98 @@
+import * as T from 'three'
+import { Garage } from '../../src/client/render/garage.js'
+import type { Catalog } from '../../src/shared/content.js'
+import type { Prefs } from '../../src/client/profile.js'
+import { gpu, emptySurface, type Surface } from './gpu.js'
+import { Materials } from './materials.js'
+import { Meshes } from './meshes.js'
+import { assetsReady } from './platform.js'
+import { loadPlume } from './scene.js'
+import { frameFloats } from './rays.js'
+
+export class Terrace {
+  readonly place: Garage
+  private backdrop = new T.TextureLoader().load('/art/highlands.webp')
+  private sky = 0
+  private uniforms = new Float32Array(frameFloats)
+  private matrix = new T.Matrix4()
+  private meshes: Meshes
+  private t = 0
+
+  constructor(
+    c: Catalog,
+    private p: Prefs,
+  ) {
+    this.place = new Garage(c, true)
+    this.meshes = new Meshes(new Materials(c.maps[c.defaults.map]))
+    this.place.select(p.model, p.team, p.previewFlag)
+    this.backdrop.colorSpace = T.SRGBColorSpace
+  }
+  async ready() {
+    await Promise.all([assetsReady(), loadPlume()])
+    this.sky = this.meshes.materials.texture(this.backdrop)
+  }
+  draw(width: number, height: number, dt: number, focus: boolean, menu: Surface, capture = false) {
+    const { place, p, uniforms: w, matrix: m } = this
+    const { camera, mainLight: light, scene } = place
+    place.select(p.model, p.team, p.previewFlag)
+    place.setFocus(focus, width, height)
+    place.resize(width, height)
+    place.advance((this.t += dt), dt, p.reduced)
+    light.shadow.updateMatrices(light)
+    const sun = light.shadow.camera
+    m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).toArray(w, 0)
+    m.invert().toArray(w, 16)
+    m.identity().toArray(w, 32)
+    m.multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse).toArray(w, 48)
+    w.copyWithin(64, 48, 64)
+    camera.matrixWorld.toArray(w, 80)
+    camera.projectionMatrixInverse.toArray(w, 96)
+    camera.position.toArray(w, 112)
+    w[115] = this.t
+    light.position.clone().normalize().toArray(w, 116)
+    w[119] = light.intensity
+    light.color.toArray(w, 120)
+    const mist = scene.fog as T.Fog
+    mist.color.toArray(w, 124)
+    w[127] = mist.far
+    mist.color.toArray(w, 128)
+    w[131] = mist.near
+    w.set([0, 1, width, height], 136)
+    for (const light of place.hoverLights) {
+      if (light.intensity <= 0) continue
+      const start = 256 + 8 * w[136]++
+      light.position.toArray(w, start)
+      w[start + 3] = light.distance
+      light.color.toArray(w, start + 4)
+      w[start + 7] = light.intensity
+    }
+    w.set([1, 1, 1], 156)
+    w.set([camera.near, camera.far], 164)
+    gpu.multisample(this.p.antialias === 'auto' || this.p.antialias === 'msaa')
+    w[142] = Number(this.p.antialias === 'fxaa')
+    w[172] = 1
+    w[173] = width / height / (this.backdrop.image.width / this.backdrop.image.height)
+    const batch = this.meshes.gather(scene, camera)
+    return gpu.render(
+      w,
+      batch.draws,
+      batch.instances,
+      batch.dynamic,
+      emptySurface.pixels,
+      1,
+      1,
+      emptySurface.serial,
+      this.sky,
+      capture,
+      menu.pixels,
+      menu.width,
+      menu.height,
+      menu.serial,
+    )
+  }
+  dispose() {
+    this.place.dispose()
+    this.backdrop.dispose()
+    gpu.unload()
+  }
+}

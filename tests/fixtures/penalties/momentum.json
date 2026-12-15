@@ -1,0 +1,14 @@
+{
+  "id": "momentum",
+  "code": "M",
+  "name": "Momentum",
+  "family": "squall",
+  "description": "Changes in speed and turning take longer to take effect.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "motion": {
+    "traction": 0.55,
+    "accel": 0.65
+  }
+}

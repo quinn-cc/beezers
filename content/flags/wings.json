@@ -1,0 +1,439 @@
+{
+  "id": "wings",
+  "code": "WG",
+  "name": "Wings",
+  "family": "drive",
+  "description": "Steer above the ground and tap jump once more to extend your flight.",
+  "color": "#aee8b4",
+  "motion": {
+    "air": 1,
+    "jumps": 1,
+    "lift": 1
+  },
+  "audio": {
+    "jump": "flap"
+  },
+  "appearance": {
+    "treads": {
+      "roll": 90,
+      "spread": 0.682,
+      "lift": 0.321
+    },
+    "flightOnly": true,
+    "transition": 0.235,
+    "modules": [
+      {
+        "id": "outriggers",
+        "parts": [
+          {
+            "name": "Forward hinge",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.36, 0.67, -1.695],
+            "size": [0.982, 0.234, 0.394],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Rear hinge",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.36, 0.67, 1.695],
+            "size": [0.982, 0.234, 0.394],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Power rail",
+            "shape": "round",
+            "paint": "deep",
+            "at": [1.417, 0.618, 0],
+            "size": [0.272, 0.316, 4.48],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Conducting edge",
+            "shape": "round",
+            "paint": "gold",
+            "at": [1.543, 0.644, 0],
+            "size": [0.048, 0.126, 4.32],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Flight status",
+            "shape": "light",
+            "paint": "#54dfff",
+            "at": [1.423, 0.65, -2.238],
+            "size": [0.183, 0.172, 0.03],
+            "mirror": true
+          }
+        ]
+      },
+      {
+        "id": "turbines",
+        "parts": [
+          {
+            "name": "Suspended frame",
+            "shape": "round",
+            "paint": "deep",
+            "at": [-0.166, 0, 0],
+            "size": [0.282, 0.865, 4.834],
+            "radius": 0.045
+          },
+          {
+            "name": "Ceramic fairing",
+            "shape": "round",
+            "paint": "body",
+            "at": [-0.33, 0, 0],
+            "size": [0.142, 0.921, 4.464],
+            "radius": 0.065
+          },
+          {
+            "name": "Shoulder inlay",
+            "shape": "round",
+            "paint": "cream",
+            "at": [-0.401, 0.276, 0],
+            "size": [0.022, 0.082, 4.196],
+            "radius": 0.045
+          },
+          {
+            "name": "Grip",
+            "shape": "round",
+            "paint": "ink",
+            "at": [-0.405, 0, 0.125],
+            "size": [0.028, 0.337, 2.574],
+            "radius": 0.045
+          },
+          {
+            "name": "Access door",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.406, 0, -1.72],
+            "size": [0.03, 0.312, 0.61],
+            "radius": 0.045
+          },
+          {
+            "name": "Access door",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.406, 0, 1.72],
+            "size": [0.03, 0.312, 0.61],
+            "radius": 0.045
+          },
+          {
+            "name": "Heat rib",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.435, 0, -1.033],
+            "size": [0.078, 0.308, 0.112],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Heat rib",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.435, 0, -0.584],
+            "size": [0.078, 0.308, 0.112],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Heat rib",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.435, 0, -0.132],
+            "size": [0.078, 0.308, 0.112],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Heat rib",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.435, 0, 0.318],
+            "size": [0.078, 0.308, 0.112],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Heat rib",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.435, 0, 0.767],
+            "size": [0.078, 0.308, 0.112],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Heat rib",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.435, 0, 1.216],
+            "size": [0.078, 0.308, 0.112],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Edge frame",
+            "shape": "round",
+            "paint": "deep",
+            "at": [-0.149, 0.51, 0],
+            "size": [0.326, 0.087, 4.64],
+            "radius": 0.045
+          },
+          {
+            "name": "Conduit",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.112, 0.577, 0],
+            "size": [0.211, 0.049, 4.439],
+            "radius": 0.045
+          },
+          {
+            "name": "End bracket",
+            "shape": "round",
+            "paint": "gold",
+            "at": [-0.112, 0.608, -2.162],
+            "size": [0.24, 0.063, 0.102],
+            "radius": 0.045
+          },
+          {
+            "name": "End bracket",
+            "shape": "round",
+            "paint": "gold",
+            "at": [-0.112, 0.608, 2.162],
+            "size": [0.24, 0.063, 0.102],
+            "radius": 0.045
+          },
+          {
+            "name": "Outboard ion strip",
+            "shape": "light",
+            "paint": "#31bcff",
+            "at": [-0.112, 0.611, -1.596],
+            "size": [0.073, 0.029, 0.994]
+          },
+          {
+            "name": "Outboard ion strip",
+            "shape": "light",
+            "paint": "#31bcff",
+            "at": [-0.112, 0.611, -0.532],
+            "size": [0.073, 0.029, 0.994]
+          },
+          {
+            "name": "Outboard ion strip",
+            "shape": "light",
+            "paint": "#31bcff",
+            "at": [-0.112, 0.611, 0.532],
+            "size": [0.073, 0.029, 0.994]
+          },
+          {
+            "name": "Outboard ion strip",
+            "shape": "light",
+            "paint": "#31bcff",
+            "at": [-0.112, 0.611, 1.596],
+            "size": [0.073, 0.029, 0.994]
+          },
+          {
+            "name": "Clamp",
+            "shape": "round",
+            "paint": "ink",
+            "at": [-0.112, 0.601, -1.064],
+            "size": [0.218, 0.038, 0.056],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Clamp",
+            "shape": "round",
+            "paint": "ink",
+            "at": [-0.112, 0.601, 0],
+            "size": [0.218, 0.038, 0.056],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Clamp",
+            "shape": "round",
+            "paint": "ink",
+            "at": [-0.112, 0.601, 1.064],
+            "size": [0.218, 0.038, 0.056],
+            "radius": 0.045,
+            "detail": true
+          },
+          {
+            "name": "Front ion strip",
+            "shape": "light",
+            "paint": "#61e7ff",
+            "at": [-0.01, 0, -2.847],
+            "size": [0.091, 0.676, 0.106]
+          },
+          {
+            "name": "Swivel 0",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0.249, 0, -1.81],
+            "size": [0.738, 0.16, 0.738],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Alloy socket 0",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.328, 0, -1.81],
+            "size": [0.66, 0.094, 0.66],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Ceramic shield 0",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0.367, 0, -1.81],
+            "size": [0.574, 0.08, 0.574],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Ion collar 0",
+            "shape": "hoop",
+            "paint": "gold",
+            "at": [0.419, 0, -1.81],
+            "size": [0.523, 0.523, 0.35],
+            "rotate": [0, 90, 0]
+          },
+          {
+            "name": "Emitter 0",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0.419, 0, -1.81],
+            "size": [0.403, 0.025, 0.403],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Pilot light 0",
+            "shape": "light",
+            "paint": "#dbfcff",
+            "at": [0.434, 0, -1.81],
+            "size": [0.035, 0.129, 0.129]
+          },
+          {
+            "name": "Swivel 1",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0.249, 0, 0],
+            "size": [0.738, 0.16, 0.738],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Alloy socket 1",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.328, 0, 0],
+            "size": [0.66, 0.094, 0.66],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Ceramic shield 1",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0.367, 0, 0],
+            "size": [0.574, 0.08, 0.574],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Ion collar 1",
+            "shape": "hoop",
+            "paint": "gold",
+            "at": [0.419, 0, 0],
+            "size": [0.523, 0.523, 0.35],
+            "rotate": [0, 90, 0]
+          },
+          {
+            "name": "Emitter 1",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0.419, 0, 0],
+            "size": [0.403, 0.025, 0.403],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Pilot light 1",
+            "shape": "light",
+            "paint": "#dbfcff",
+            "at": [0.434, 0, 0],
+            "size": [0.035, 0.129, 0.129]
+          },
+          {
+            "name": "Swivel 2",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0.249, 0, 1.81],
+            "size": [0.738, 0.16, 0.738],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Alloy socket 2",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.328, 0, 1.81],
+            "size": [0.66, 0.094, 0.66],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Ceramic shield 2",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0.367, 0, 1.81],
+            "size": [0.574, 0.08, 0.574],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Ion collar 2",
+            "shape": "hoop",
+            "paint": "gold",
+            "at": [0.419, 0, 1.81],
+            "size": [0.523, 0.523, 0.35],
+            "rotate": [0, 90, 0]
+          },
+          {
+            "name": "Emitter 2",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0.419, 0, 1.81],
+            "size": [0.403, 0.025, 0.403],
+            "rotate": [0, 0, -90]
+          },
+          {
+            "name": "Pilot light 2",
+            "shape": "light",
+            "paint": "#dbfcff",
+            "at": [0.434, 0, 1.81],
+            "size": [0.035, 0.129, 0.129]
+          }
+        ],
+        "anchor": "tread",
+        "jets": [
+          {
+            "at": [0.481, 0, -1.81],
+            "color": "#308bff",
+            "length": 0.78,
+            "radius": 0.375
+          },
+          {
+            "at": [0.481, 0, 0],
+            "color": "#308bff",
+            "length": 0.78,
+            "radius": 0.375
+          },
+          {
+            "at": [0.481, 0, 1.81],
+            "color": "#308bff",
+            "length": 0.78,
+            "radius": 0.375
+          }
+        ]
+      }
+    ]
+  }
+}

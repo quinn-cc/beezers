@@ -1,0 +1,13 @@
+{
+  "id": "left-turn-only",
+  "code": "LT",
+  "name": "Left Turn Only",
+  "family": "squall",
+  "description": "You can only steer to the left.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "motion": {
+    "lock": "left"
+  }
+}

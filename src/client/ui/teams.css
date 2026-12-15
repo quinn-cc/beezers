@@ -1,0 +1,213 @@
+.team-list,
+.team-editor,
+.team-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.team-count,
+.team-heading,
+.team-save,
+.lineup-team,
+.edit-team,
+.swatches button,
+.room-choices .team-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.team-count {
+  justify-content: space-between;
+}
+.team-count small,
+.team-editor small,
+.lineup-team small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.lineup-team,
+.team-editor input,
+.swatches button {
+  border: 1px solid var(--edge);
+  background: #071b1dc2;
+  border-radius: 5px;
+}
+.team-list {
+  gap: 7px;
+}
+.team-list p {
+  margin: 0;
+}
+.lineup-team {
+  gap: 0;
+  min-width: 0;
+}
+.team-chip {
+  display: block;
+  width: 36px;
+  height: 25px;
+  flex-shrink: 0;
+  box-shadow:
+    inset 0 0 0 1px #ffffff2e,
+    0 1px 4px #0006;
+  border-radius: 3px;
+}
+.lineup-team button {
+  background: transparent;
+  color: inherit;
+  padding: 9px 10px;
+  border: 0;
+}
+.edit-team {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.15;
+}
+.edit-team div {
+  min-width: 0;
+  flex: 1;
+}
+.edit-team b,
+.edit-team small,
+.room-choices .team-option small,
+.room-choices .team-option b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edit-team small {
+  margin-top: 4px;
+}
+.lineup-team .remove-team {
+  align-self: stretch;
+  color: var(--muted);
+  border-left: 1px solid var(--edge);
+}
+.lineup-team button:hover {
+  background: #ffffff14;
+}
+.make-team {
+  width: 100%;
+  justify-content: center;
+}
+.team-heading h3 {
+  font-family: var(--display);
+  font-size: 26px;
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
+  margin: 0;
+}
+.team-fields {
+  width: 100%;
+  max-width: 540px;
+  gap: 21px;
+  align-self: center;
+  margin: 12px 0 9px;
+}
+.team-editor {
+  gap: 15px;
+}
+.team-editor input {
+  min-width: 0;
+  color: inherit;
+  padding: 11px 12px;
+  user-select: text;
+}
+.team-editor input::placeholder {
+  color: #b4ccc9;
+}
+.swatches {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.swatches button {
+  min-height: 60px;
+  color: inherit;
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0;
+  padding: 10px 14px;
+  min-width: 0;
+}
+.swatches button span {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.swatches button svg {
+  color: var(--yellow);
+}
+.swatches button:disabled {
+  opacity: 0.48;
+}
+.swatches button[aria-pressed='true'] {
+  border-color: var(--yellow);
+  box-shadow: inset 0 0 0 1px var(--yellow);
+  background: #fae1a111;
+}
+.swatches button:enabled:hover {
+  border-color: #fff9;
+}
+.team-save {
+  border-top: 1px solid var(--edge);
+  padding-top: 16px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.team-save span {
+  flex: 1;
+  min-width: 150px;
+}
+.team-save button {
+  width: auto;
+  margin: 0 !important;
+}
+.room-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+.room-choices .team-option {
+  text-align: left;
+  min-width: 0;
+}
+.room-choices .team-option span {
+  min-width: 0;
+}
+@media (max-width: 550px) {
+  .team-fields {
+    gap: 16px;
+  }
+  .team-save {
+    gap: 6px;
+  }
+  .team-save span {
+    flex-basis: 100%;
+  }
+  .swatches button {
+    padding: 8px;
+    gap: 7px;
+    font-size: 15px;
+    min-height: 51px;
+  }
+  .swatches .team-chip {
+    width: 25px;
+    height: 21px;
+  }
+  .swatches small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 372px) {
+  .swatches button {
+    font-size: 14px;
+  }
+  .swatches button small {
+    display: none;
+  }
+}

@@ -1,0 +1,236 @@
+import { useLayoutEffect, useState, useRef } from 'preact/hooks'
+import { Send, X, Terminal } from 'lucide-preact'
+import { individual } from '../../shared/types.js'
+import { syntax, type CommandInfo } from '../../shared/commands.js'
+import { suggestions } from '../commands.js'
+import type { MatchView as Session } from './contract.js'
+
+export function Chat({ session: s }: { session: Session }) {
+  return s.panel === 'chat' ? <Composer s={s} /> : null
+}
+function Composer({ s }: { s: Session }) {
+  const [text, setText] = useState(s.chatStart)
+  const [index, select] = useState(0)
+  const [target, setTarget] = useState(-1)
+  const [history, recall] = useState(s.commands.history.length)
+  const [browsing, browse] = useState(s.menuCommands)
+  const input = useRef<HTMLInputElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const line = text.trimStart()
+  const slash = line.startsWith('/') && !line.startsWith('//')
+  const definition = slash ? s.commands.lookup(line) : undefined
+  const entries = slash && !/\s/.test(line) ? suggestions(s.commands.visible(), line) : []
+  const selected = entries[index] ?? entries[0]
+  const team = !s.to && !individual(s.arena.rules.mode) && s.teamChat
+  const people = s.frame.pilots
+  const targetName = target >= 0 ? people[target]?.name : undefined
+  const close = () => s.show('race')
+  useLayoutEffect(() => {
+    input.current?.focus()
+  }, [])
+  useLayoutEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [s.chat, slash])
+  useLayoutEffect(() => {
+    const panel = list.current,
+      button = panel?.querySelector<HTMLElement>('[aria-selected=true]')
+    if (!panel || !button) return
+    const delta = button.getBoundingClientRect().top - panel.getBoundingClientRect().top
+    if (delta < 0) panel.scrollTop += delta
+    else if (delta + button.offsetHeight > panel.clientHeight)
+      panel.scrollTop += delta + button.offsetHeight - panel.clientHeight
+  }, [index, line])
+  const fill = (d: CommandInfo) => {
+    const slot = d.target === 0 && targetName ? '"' + targetName.replace(/(["\\])/g, '\\$1') + '" ' : ''
+    setText('/' + d.name + ' ' + slot)
+    browse(false)
+    select(0)
+    setTarget(-1)
+    input.current?.focus()
+  }
+  const submit = () => {
+    if (slash) {
+      if (
+        selected &&
+        (browsing || !definition) &&
+        (!definition || selected !== definition || !!selected.usage)
+      ) {
+        fill(selected)
+        return
+      }
+      if (line.trim() !== '/') s.commands.run(line.trim())
+    } else if (line.trim() && s.engine.prefs.chat)
+      s.send({ op: 'chat', text: line.trim().slice(0, 140), team, to: s.to || undefined })
+    close()
+  }
+  return (
+    <div class={'chat active' + (slash ? ' command-line' : '')}>
+      {slash ? (
+        <div class="command-box">
+          <header>
+            <b>{browsing ? 'Commands' : 'Command'}</b>
+            <span>
+              {s.commands.rank} · {s.welcome.quick ? 'Quick Play' : s.welcome.code}
+            </span>
+          </header>
+          {entries.length > 0 ? (
+            <div role="listbox" ref={list} aria-label="Commands" class="command-items">
+              {entries.map((d) => (
+                <button
+                  role="option"
+                  type="button"
+                  key={d.name}
+                  aria-selected={selected === d}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => fill(d)}
+                >
+                  <b>/{d.name}</b>
+                  <span>{d.summary}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div class="command-description">
+            {selected || definition ? (
+              <>
+                <b>{syntax(selected ?? definition!)}</b>
+                {selected?.target === 0 ? <span>← → {targetName ?? 'Player'}</span> : null}
+                {!selected ? <small>{definition?.summary}</small> : null}
+              </>
+            ) : (
+              <span>Unknown command. Use /? to list commands.</span>
+            )}
+          </div>
+          {entries.length > 0 && <footer>↑ ↓ Browse　 Tab Complete　 Enter Select　 Esc Close</footer>}
+        </div>
+      ) : (
+        <div ref={log} class="message-list">
+          {!s.chat.length && <p>Message the room or enter / for commands.</p>}
+          {s.chat.map((m, i) => (
+            <div key={i}>
+              <b>
+                {m.to ? '[Direct] ' : m.team ? '[Team] ' : ''}
+                {m.name}
+              </b>{' '}
+              {m.text}
+            </div>
+          ))}
+        </div>
+      )}
+      <form
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        {slash ? (
+          <button
+            class="chat-channel"
+            type="button"
+            aria-label="Browse commands"
+            onClick={() => {
+              setText('/')
+              select(0)
+              browse(true)
+              input.current?.focus()
+            }}
+          >
+            <Terminal />
+          </button>
+        ) : s.to ? (
+          <select
+            aria-label="Message recipient"
+            value={s.to}
+            onChange={(e) => {
+              s.to = e.currentTarget.value
+              s.change()
+            }}
+          >
+            {people
+              .filter((p) => !p.bot && p.id !== s.welcome.id)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+        ) : (
+          <button
+            class="chat-channel"
+            type="button"
+            disabled={individual(s.arena.rules.mode)}
+            onClick={() => {
+              s.teamChat = !team
+              s.change()
+              input.current?.focus()
+            }}
+          >
+            {team ? 'Team' : 'All'}
+          </button>
+        )}
+        <input
+          ref={input}
+          value={text}
+          aria-label="Chat message"
+          placeholder="Say something…"
+          maxLength={slash ? 500 : 140}
+          {...(definition?.sensitive && line.includes(' ')
+            ? { type: 'password' as const }
+            : { type: 'text' as const })}
+          autoComplete={definition?.sensitive ? 'new-password' : 'off'}
+          autoCapitalize="off"
+          spellcheck={false}
+          onInput={(e) => {
+            setText(e.currentTarget.value.replace(/[\p{Cc}\p{Cf}]/gu, ''))
+            select(0)
+            setTarget(-1)
+            browse(false)
+            recall(s.commands.history.length)
+          }}
+          onKeyDown={(e) => {
+            if (e.isComposing) return
+            if (e.key === 'Tab' && selected) {
+              e.preventDefault()
+              fill(selected)
+              return
+            }
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault()
+              const dir = e.key === 'ArrowUp' ? -1 : 1
+              if (entries.length && !e.shiftKey) {
+                select((index + dir + entries.length) % entries.length)
+                browse(true)
+                setTarget(-1)
+              } else {
+                const h = s.commands.history
+                const next = Math.min(h.length, Math.max(0, history + dir))
+                setText(h[next] ?? s.chatStart)
+                select(0)
+                recall(next)
+                browse(false)
+              }
+            }
+            if (
+              selected?.target === 0 &&
+              people.length &&
+              (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+            ) {
+              e.preventDefault()
+              const dir = e.key === 'ArrowLeft' ? -1 : 1
+              setTarget(((target === -1 ? (dir > 0 ? -1 : 0) : target) + dir + people.length) % people.length)
+              browse(true)
+            }
+          }}
+        />
+        <button type="submit" aria-label="Send">
+          <Send />
+        </button>
+        <button type="button" aria-label="Cancel chat" onClick={close}>
+          <X />
+        </button>
+      </form>
+    </div>
+  )
+}

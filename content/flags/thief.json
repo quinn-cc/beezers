@@ -1,0 +1,400 @@
+{
+  "id": "thief",
+  "code": "TH",
+  "name": "Thief",
+  "family": "signal",
+  "description": "Drive a smaller, faster tank. A short, white-centered cyan ray trades your flag for another tank’s power or banner.",
+  "color": "#d7b3ff",
+  "release": {
+    "grabs": 1
+  },
+  "practice": {
+    "turn": 12,
+    "distance": 25,
+    "hold": 10,
+    "carry": "shield"
+  },
+  "motion": {
+    "speed": 1.15,
+    "size": 0.5,
+    "height": 1
+  },
+  "shot": {
+    "kind": "beam",
+    "speed": 8,
+    "damage": 0,
+    "effect": "steal",
+    "range": 0.4,
+    "cooldown": 0.08333333333333333,
+    "allowFriendlyTransfer": true,
+    "recovery": 0.87,
+    "visual": {
+      "core": "soft",
+      "refraction": 0.62,
+      "tint": "#22faff",
+      "width": 1.15,
+      "seconds": 0.175
+    }
+  },
+  "audio": {
+    "fire": "thief"
+  },
+  "appearance": {
+    "hideNose": true,
+    "hideTurret": true,
+    "hideHull": true,
+    "transition": 0.38,
+    "height": 0.59,
+    "emitter": [0, 2.122, -4.424],
+    "modules": [
+      {
+        "id": "recessed-deck",
+        "parts": [
+          {
+            "name": "Belly plate",
+            "shape": "loft",
+            "paint": "ink",
+            "at": [0, 0.629, 0],
+            "size": [1.889, 0.774, 4.933],
+            "sections": [
+              [-0.5, 0.82, 0.89, 0, 0.09],
+              [-0.28, 1, 1, 0, 0.1],
+              [0.21, 0.96, 0.98, 0, 0.14],
+              [0.5, 0.77, 0.8, 0.028, 0.145]
+            ]
+          },
+          {
+            "name": "Lower composite",
+            "shape": "loft",
+            "paint": "deep",
+            "at": [0, 0.977, 0],
+            "size": [2.619, 0.694, 5.389],
+            "sections": [
+              [-0.5, 0.77, 0.86, 0, 0.18],
+              [-0.19, 1, 1, 0, 0.16],
+              [0.08, 1, 0.95, 0.02, 0.17],
+              [0.5, 0.63, 0.64, 0.072, 0.23]
+            ]
+          },
+          {
+            "name": "Shoulder plate",
+            "shape": "loft",
+            "paint": "body",
+            "at": [0, 1.166, -0.041],
+            "size": [2.897, 0.322, 5.52],
+            "sections": [
+              [-0.5, 0.77, 0.86, 0, 0.18],
+              [-0.19, 1, 1, 0, 0.16],
+              [0.08, 1, 0.95, 0.02, 0.17],
+              [0.5, 0.63, 0.64, 0.072, 0.23]
+            ]
+          },
+          {
+            "name": "Arc fairing",
+            "shape": "loft",
+            "paint": "ink",
+            "at": [1.119, 1.13, 0.08],
+            "size": [0.742, 0.424, 5.617],
+            "sections": [
+              [-0.5, 0.77, 0.86, 0, 0.18],
+              [-0.19, 1, 1, 0, 0.16],
+              [0.08, 1, 0.95, 0.02, 0.17],
+              [0.5, 0.63, 0.64, 0.072, 0.23]
+            ],
+            "mirror": true
+          },
+          {
+            "name": "Edge inlay",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.467, 1.079, 0.06],
+            "size": [0.066, 0.127, 4.073],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Intake",
+            "shape": "loft",
+            "paint": "deep",
+            "at": [0.877, 1.351, 1.751],
+            "size": [0.932, 0.429, 1.576],
+            "sections": [
+              [-0.5, 0.77, 0.86, 0, 0.18],
+              [-0.19, 1, 1, 0, 0.16],
+              [0.08, 1, 0.95, 0.02, 0.17],
+              [0.5, 0.63, 0.64, 0.072, 0.23]
+            ],
+            "mirror": true
+          },
+          {
+            "name": "Aft runner",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0, 1.334, 2.038],
+            "size": [0.663, 0.199, 0.968],
+            "radius": 0.045
+          },
+          {
+            "name": "Sill light",
+            "shape": "round",
+            "paint": "ink",
+            "at": [0.861, 1.077, -2.383],
+            "size": [0.753, 0.282, 0.44],
+            "rotate": [0, -12, 0],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Sidelight",
+            "shape": "light",
+            "paint": "#4ef2ff",
+            "at": [0.856, 1.106, -2.613],
+            "size": [0.632, 0.105, 0.06],
+            "rotate": [0, -12, 0],
+            "mirror": true
+          },
+          {
+            "name": "Cable housing",
+            "shape": "round",
+            "paint": "body",
+            "at": [0, 1.291, -1.64],
+            "size": [0.833, 0.185, 1.111],
+            "radius": 0.045
+          },
+          {
+            "name": "Guide",
+            "shape": "light",
+            "paint": "#56f2ff",
+            "at": [0, 1.389, -1.649],
+            "size": [0.093, 0.056, 0.95]
+          },
+          {
+            "name": "Side vent",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.358, 1.273, -1.656],
+            "size": [0.162, 0.108, 0.302],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Side vent",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.358, 1.273, -1.045],
+            "size": [0.162, 0.108, 0.302],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Side vent",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.358, 1.273, -0.44],
+            "size": [0.162, 0.108, 0.302],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Side vent",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.358, 1.273, 0.165],
+            "size": [0.162, 0.108, 0.302],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Side vent",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.358, 1.273, 0.77],
+            "size": [0.162, 0.108, 0.302],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Side vent",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.358, 1.273, 1.375],
+            "size": [0.162, 0.108, 0.302],
+            "radius": 0.045,
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Bearing race",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.372, 0.079],
+            "size": [1.799, 0.178, 1.799]
+          },
+          {
+            "name": "Bumper team flag",
+            "shape": "flag-plate",
+            "paint": "steel",
+            "at": [0, 0.9, -2.748],
+            "size": [0.483, 0.203, 0.125]
+          }
+        ]
+      },
+      {
+        "id": "prism-cab",
+        "parts": [
+          {
+            "name": "Dark chine",
+            "shape": "loft",
+            "paint": "ink",
+            "at": [0, 1.782, 0.134],
+            "size": [2.361, 0.969, 2.931],
+            "sections": [
+              [-0.5, 0.77, 0.86, 0, 0.18],
+              [-0.19, 1, 1, 0, 0.16],
+              [0.08, 1, 0.95, 0.02, 0.17],
+              [0.5, 0.63, 0.64, 0.072, 0.23]
+            ]
+          },
+          {
+            "name": "Angular roof",
+            "shape": "loft",
+            "paint": "body",
+            "at": [0, 2.035, 0.136],
+            "size": [2.15, 0.739, 2.631],
+            "sections": [
+              [-0.5, 0.77, 0.86, 0, 0.18],
+              [-0.19, 1, 1, 0, 0.16],
+              [0.08, 1, 0.95, 0.02, 0.17],
+              [0.5, 0.63, 0.64, 0.072, 0.23]
+            ]
+          },
+          {
+            "name": "Recessed canopy",
+            "shape": "loft",
+            "paint": "glass",
+            "at": [0, 2.38, 0.21],
+            "size": [1.426, 0.383, 1.569],
+            "sections": [
+              [-0.5, 0.77, 0.86, 0, 0.18],
+              [-0.19, 1, 1, 0, 0.16],
+              [0.08, 1, 0.95, 0.02, 0.17],
+              [0.5, 0.63, 0.64, 0.072, 0.23]
+            ]
+          },
+          {
+            "name": "Scanning slit",
+            "shape": "round",
+            "paint": "glass",
+            "at": [1.067, 1.892, 0.106],
+            "size": [0.158, 0.238, 1.439],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Running seam",
+            "shape": "light",
+            "paint": "#49dfff",
+            "at": [1.161, 1.874, 0.092],
+            "size": [0.038, 0.072, 1.304],
+            "mirror": true
+          },
+          {
+            "name": "Clasp",
+            "shape": "round",
+            "paint": "body",
+            "at": [0, 1.949, -1.107],
+            "size": [1.142, 0.78, 0.699],
+            "radius": 0.045
+          },
+          {
+            "name": "Ceramic shroud",
+            "shape": "round",
+            "paint": "ink",
+            "at": [0, 2.122, -1.532],
+            "size": [0.969, 0.486, 0.558],
+            "radius": 0.045
+          },
+          {
+            "name": "Side team flag",
+            "shape": "flag-plate",
+            "paint": "steel",
+            "at": [1.155, 1.62, 0.092],
+            "size": [0.962, 0.352, 0.105],
+            "mirror": true,
+            "rotate": [0, -90, 0]
+          }
+        ],
+        "anchor": "turret"
+      },
+      {
+        "id": "fork",
+        "parts": [
+          {
+            "name": "Emitter housing",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 2.122, -2.107],
+            "size": [0.815, 0.374, 1.12],
+            "radius": 0.045
+          },
+          {
+            "name": "Focusing rail",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0.237, 2.122, -3.29],
+            "size": [0.192, 0.25, 2.193],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Tine",
+            "shape": "round",
+            "paint": "ink",
+            "at": [0.237, 2.122, -4.123],
+            "size": [0.243, 0.301, 0.543],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Cyan tip",
+            "shape": "light",
+            "paint": "#62f6ff",
+            "at": [0.237, 2.122, -4.414],
+            "size": [0.171, 0.238, 0.044],
+            "mirror": true
+          },
+          {
+            "name": "Energy filament",
+            "shape": "light",
+            "paint": "#2eeafc",
+            "at": [0.151, 2.122, -3.28],
+            "size": [0.072, 0.141, 1.728],
+            "mirror": true
+          },
+          {
+            "name": "Front ring",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 2.122, -3.656],
+            "size": [0.834, 0.127, 0.834],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Light coil",
+            "shape": "drum",
+            "paint": "glow",
+            "at": [0, 2.122, -3.667],
+            "size": [0.842, 0.049, 0.842],
+            "rotate": [-90, 0, 0]
+          }
+        ],
+        "anchor": "nose"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "id": "rapid-fire",
+  "code": "F",
+  "name": "Rapid Fire",
+  "family": "shot",
+  "description": "Shorter recharge and faster travel at the cost of range.",
+  "color": "#e8b279",
+  "shot": {
+    "speed": 1.5,
+    "cooldown": 0.5,
+    "range": 0.75
+  }
+}

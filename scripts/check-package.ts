@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve, sep } from 'node:path'
+import { unzipSync } from 'fflate'
+import { WebSocket } from 'ws'
+import { PROTOCOL } from '../src/shared/types.js'
+import { decode } from '../src/shared/wire.js'
+import { cueIds } from '../src/shared/samples.js'
+
+const dir = mkdtempSync(join(tmpdir(), 'sky-release-'))
+try {
+  const entries = unzipSync(readFileSync('artifacts/SkyTreads.zip'))
+  assert.ok(entries['SkyTreads/Play-RTX.mjs'])
+  const stock = JSON.parse(readFileSync('content/commands.json', 'utf8')) as { name: string }[]
+  for (const [name, file] of Object.entries(entries)) {
+    assert.doesNotMatch(name, /\.(wav|ogg|mp3|flac|aac)$/i, 'No sound files should be distributed')
+    const path = resolve(dir, name)
+    assert.ok(path.startsWith(dir + sep))
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, file)
+  }
+  // Intentionally run with no installed packages and a different working directory.
+  const server = spawn(process.execPath, [join(dir, 'SkyTreads', 'SkyTreads.mjs')], {
+    cwd: dir,
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, HOST: '127.0.0.1', PORT: '0', CONTENT_DIR: undefined, NODE_PATH: undefined },
+  })
+  try {
+    const signal = AbortSignal.timeout(15000)
+    const [line] = await once(server.stdout, 'data', { signal })
+    const port = String(line).match(/127\.0\.0\.1:(\d+)/)?.[1]
+    assert.ok(port)
+    const url = 'http://127.0.0.1:' + port
+    const get = (path: string) => fetch(url + path, { signal })
+    const health = await get('/health').then((r) => r.json())
+    assert.equal(health.protocol, PROTOCOL)
+    assert.equal(health.rooms, 0)
+    assert.equal(health.clients, 0)
+    const menu = (await get('/api/commands').then((r) => r.json())) as { name: string }[]
+    assert.deepEqual(menu.map((d) => d.name).sort(), stock.map((d) => d.name).sort())
+    for (const file of ['coast', 'alpine', 'blossom', 'mesa']) {
+      for (const resolution of ['4k', '8k']) {
+        const path = '/art/sky/' + file + '-' + resolution + '.webp'
+        const response = await get(path)
+        assert.equal(response.headers.get('content-type'), 'image/webp')
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), readFileSync('public' + path))
+      }
+    }
+    const html = await get('/').then((r) => r.text())
+    assert.ok(html.includes('SkyTreads'))
+    for (const match of html.matchAll(/(?:href|src)="(\/[^"]+)"/g))
+      assert.equal((await get(match[1])).status, 200)
+    const worker = await get('/sky-worker.js')
+    assert.match(worker.headers.get('content-type') ?? '', /javascript/)
+    assert.deepEqual(Buffer.from(await worker.arrayBuffer()), readFileSync('public/sky-worker.js'))
+    const plume = await get('/art/plume.bin')
+    assert.equal(plume.status, 200)
+    assert.equal(plume.headers.get('content-type'), 'application/octet-stream')
+    assert.deepEqual(Buffer.from(await plume.arrayBuffer()), readFileSync('public/art/plume.bin'))
+    for (const page of ['garage', 'graphics'])
+      if (entries['SkyTreads/dist/web/' + page + '.html']) {
+        const gallery = await get('/' + page + '.html').then((r) => r.text())
+        assert.ok(gallery.includes('<script src="/' + page + '.js"></script>'))
+        assert.equal((await get('/' + page + '.js')).status, 200)
+      }
+    assert.equal((await get('/api/sounds')).status, 404)
+    const headers = { 'X-SkyTreads': 'audio', Origin: url }
+    const loaded = await fetch(url + '/api/sounds', { headers, signal }).then((r) => r.json())
+    assert.ok(Array.isArray(loaded) && loaded.every((id) => cueIds.includes(id)))
+    if (process.env.REQUIRE_ALL === '1') {
+      assert.deepEqual(loaded, cueIds)
+      for (const id of cueIds) {
+        const clip = await fetch(url + '/api/sounds/' + id, { method: 'HEAD', headers, signal })
+        assert.equal(clip.status, 200, id + ' failed to load')
+        assert.match(clip.headers.get('cache-control') ?? '', /no-store/)
+        assert.equal(clip.headers.get('content-type'), 'audio/wav')
+        assert.ok(Number(clip.headers.get('content-length')) > 44)
+      }
+      console.log(loaded.length + ' private local WAVs available after extraction.')
+    }
+    const c = await get('/api/catalog').then((r) => r.json())
+    assert.equal(health.revision, c.revision)
+    assert.equal(Object.keys(c.maps).length, 5)
+    assert.equal(Object.keys(c.flags).length, 33)
+    const ws = new WebSocket('ws://127.0.0.1:' + port + '/arena')
+    try {
+      await once(ws, 'open', { signal })
+      ws.send(
+        JSON.stringify({
+          op: 'join',
+          action: 'quick',
+          name: 'Ready',
+          team: c.defaults.teams[0],
+          model: Object.keys(c.models)[0],
+          version: PROTOCOL,
+          revision: c.revision,
+        }),
+      )
+      const [welcome] = await once(ws, 'message', { signal })
+      const handshake = decode(welcome.toString())
+      assert.ok(handshake.op === 'welcome')
+      assert.deepEqual(handshake.console?.commands, menu)
+      assert.equal(handshake.console?.level, 'owner')
+      assert.equal(handshake.quick, true)
+      const [bytes, isBinary] = await once(ws, 'message', { signal })
+      assert.ok(isBinary)
+      const frame = decode(bytes)
+      assert.ok(frame.op === 'frame' && frame.frame.pilots.some((p) => p.name === 'Ready'))
+      const active = await get('/health').then((r) => r.json())
+      assert.equal(active.rooms, 1)
+      assert.equal(active.clients, 1)
+      console.log(
+        'Fresh extraction passed. Both sky resolutions, command index, catalog, room, handshake and compressed live update verified.',
+      )
+    } finally {
+      ws.terminate()
+    }
+  } finally {
+    if (server.exitCode === null) {
+      const stopped = once(server, 'exit')
+      server.kill('SIGTERM')
+      await stopped
+    }
+  }
+} finally {
+  rmSync(dir, { recursive: true, force: true })
+}

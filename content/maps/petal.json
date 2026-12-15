@@ -1,0 +1,717 @@
+{
+  "id": "petal",
+  "name": "Petal Plaza",
+  "order": 3,
+  "description": "A garden of pale stone and flowering trees. Close turns lead into open lanes.",
+  "size": [
+    310,
+    310
+  ],
+  "gravity": 9.8,
+  "style": {
+    "biome": "blossom",
+    "panorama": {
+      "texture": "blossom",
+      "heading": 6,
+      "horizon": 0.337,
+      "verticalScale": 1.4
+    },
+    "sky": "#3e90cb",
+    "horizon": "#ffe4dd",
+    "mist": "#ffe5e2",
+    "cloud": "#fff8f2",
+    "cloudShade": "#ddc2df",
+    "cliff": "#98747d",
+    "grass": "#8ac167",
+    "tile": "#efe0cd",
+    "lane": "#ac9196",
+    "trim": "#bc5765",
+    "paint": "#ffc570",
+    "sun": "#ffecd1",
+    "sunAzimuth": 21,
+    "sunElevation": 19,
+    "sunIntensity": 4.8,
+    "atmosphere": 1.11
+  },
+  "bases": [
+    [
+      0,
+      125
+    ],
+    [
+      0,
+      -125
+    ],
+    [
+      -125,
+      0
+    ],
+    [
+      125,
+      0
+    ]
+  ],
+  "relay": [
+    0,
+    0
+  ],
+  "beacons": [
+    [
+      67.5,
+      27.5
+    ],
+    [
+      -27.5,
+      67.5
+    ],
+    [
+      -67.5,
+      -27.5
+    ],
+    [
+      27.5,
+      -67.5
+    ]
+  ],
+  "blocks": [
+    {
+      "at": [
+        -42.5,
+        110
+      ],
+      "size": [
+        25,
+        37.5
+      ],
+      "height": 14.4,
+      "kind": "hangar",
+      "yaw": -8
+    },
+    {
+      "at": [
+        32.5,
+        112.5
+      ],
+      "size": [
+        12.5,
+        22.5
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": 0
+    },
+    {
+      "at": [
+        12.5,
+        62.5
+      ],
+      "size": [
+        40,
+        15
+      ],
+      "height": 9.6,
+      "kind": "barrier",
+      "yaw": -18
+    },
+    {
+      "at": [
+        -27.5,
+        37.5
+      ],
+      "size": [
+        27.5,
+        12.5
+      ],
+      "height": 7.2,
+      "kind": "glass",
+      "yaw": 45,
+      "reflect": true
+    },
+    {
+      "at": [
+        75,
+        80
+      ],
+      "size": [
+        32.5,
+        35
+      ],
+      "height": 9.6,
+      "kind": "hangar",
+      "yaw": 0
+    },
+    {
+      "at": [
+        75,
+        110
+      ],
+      "size": [
+        32.5,
+        25
+      ],
+      "height": 9.6,
+      "kind": "ramp",
+      "yaw": 0
+    },
+    {
+      "at": [
+        125,
+        75
+      ],
+      "size": [
+        15,
+        35
+      ],
+      "height": 14.4,
+      "kind": "tower",
+      "yaw": 15
+    },
+    {
+      "at": [
+        -110,
+        -42.5
+      ],
+      "size": [
+        25,
+        37.5
+      ],
+      "height": 14.4,
+      "kind": "hangar",
+      "yaw": 82
+    },
+    {
+      "at": [
+        -112.5,
+        32.5
+      ],
+      "size": [
+        12.5,
+        22.5
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -62.5,
+        12.5
+      ],
+      "size": [
+        40,
+        15
+      ],
+      "height": 9.6,
+      "kind": "barrier",
+      "yaw": 72
+    },
+    {
+      "at": [
+        -37.5,
+        -27.5
+      ],
+      "size": [
+        27.5,
+        12.5
+      ],
+      "height": 7.2,
+      "kind": "glass",
+      "yaw": 135,
+      "reflect": true
+    },
+    {
+      "at": [
+        -80,
+        75
+      ],
+      "size": [
+        32.5,
+        35
+      ],
+      "height": 9.6,
+      "kind": "hangar",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -110,
+        75
+      ],
+      "size": [
+        32.5,
+        25
+      ],
+      "height": 9.6,
+      "kind": "ramp",
+      "yaw": 90
+    },
+    {
+      "at": [
+        -75,
+        125
+      ],
+      "size": [
+        15,
+        35
+      ],
+      "height": 14.4,
+      "kind": "tower",
+      "yaw": 105
+    },
+    {
+      "at": [
+        42.5,
+        -110
+      ],
+      "size": [
+        25,
+        37.5
+      ],
+      "height": 14.4,
+      "kind": "hangar",
+      "yaw": 172
+    },
+    {
+      "at": [
+        -32.5,
+        -112.5
+      ],
+      "size": [
+        12.5,
+        22.5
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -12.5,
+        -62.5
+      ],
+      "size": [
+        40,
+        15
+      ],
+      "height": 9.6,
+      "kind": "barrier",
+      "yaw": 162
+    },
+    {
+      "at": [
+        27.5,
+        -37.5
+      ],
+      "size": [
+        27.5,
+        12.5
+      ],
+      "height": 7.2,
+      "kind": "glass",
+      "yaw": -135,
+      "reflect": true
+    },
+    {
+      "at": [
+        -75,
+        -80
+      ],
+      "size": [
+        32.5,
+        35
+      ],
+      "height": 9.6,
+      "kind": "hangar",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -75,
+        -110
+      ],
+      "size": [
+        32.5,
+        25
+      ],
+      "height": 9.6,
+      "kind": "ramp",
+      "yaw": -180
+    },
+    {
+      "at": [
+        -125,
+        -75
+      ],
+      "size": [
+        15,
+        35
+      ],
+      "height": 14.4,
+      "kind": "tower",
+      "yaw": -165
+    },
+    {
+      "at": [
+        110,
+        42.5
+      ],
+      "size": [
+        25,
+        37.5
+      ],
+      "height": 14.4,
+      "kind": "hangar",
+      "yaw": -98
+    },
+    {
+      "at": [
+        112.5,
+        -32.5
+      ],
+      "size": [
+        12.5,
+        22.5
+      ],
+      "height": 7.2,
+      "kind": "crate",
+      "yaw": -90
+    },
+    {
+      "at": [
+        62.5,
+        -12.5
+      ],
+      "size": [
+        40,
+        15
+      ],
+      "height": 9.6,
+      "kind": "barrier",
+      "yaw": -108
+    },
+    {
+      "at": [
+        37.5,
+        27.5
+      ],
+      "size": [
+        27.5,
+        12.5
+      ],
+      "height": 7.2,
+      "kind": "glass",
+      "yaw": -45,
+      "reflect": true
+    },
+    {
+      "at": [
+        80,
+        -75
+      ],
+      "size": [
+        32.5,
+        35
+      ],
+      "height": 9.6,
+      "kind": "hangar",
+      "yaw": -90
+    },
+    {
+      "at": [
+        110,
+        -75
+      ],
+      "size": [
+        32.5,
+        25
+      ],
+      "height": 9.6,
+      "kind": "ramp",
+      "yaw": -90
+    },
+    {
+      "at": [
+        75,
+        -125
+      ],
+      "size": [
+        15,
+        35
+      ],
+      "height": 14.4,
+      "kind": "tower",
+      "yaw": -75
+    }
+  ],
+  "pickups": [
+    { "at": [20,108] },
+    { "at": [-20,108] },
+    { "at": [-20,-108] },
+    { "at": [20,-108] },
+    {
+      "at": [
+        0,
+        90
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        32.5
+      ]
+    },
+    {
+      "at": [
+        105,
+        80
+      ]
+    },
+    {
+      "at": [
+        55,
+        52.5
+      ]
+    },
+    {
+      "at": [
+        107.5,
+        112.5
+      ]
+    },
+    {
+      "at": [
+        -90,
+        0
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        -32.5,
+        0
+      ]
+    },
+    {
+      "at": [
+        -80,
+        105
+      ]
+    },
+    {
+      "at": [
+        -52.5,
+        55
+      ]
+    },
+    {
+      "at": [
+        -112.5,
+        107.5
+      ]
+    },
+    {
+      "at": [
+        0,
+        -90
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        -32.5
+      ]
+    },
+    {
+      "at": [
+        -105,
+        -80
+      ]
+    },
+    {
+      "at": [
+        -55,
+        -52.5
+      ]
+    },
+    {
+      "at": [
+        -107.5,
+        -112.5
+      ]
+    },
+    {
+      "at": [
+        90,
+        0
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "ricochet",
+        "shield",
+        "quick-turn",
+        "guided-missile",
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        32.5,
+        0
+      ]
+    },
+    {
+      "at": [
+        80,
+        -105
+      ]
+    },
+    {
+      "at": [
+        52.5,
+        -55
+      ]
+    },
+    {
+      "at": [
+        112.5,
+        -107.5
+      ]
+    },
+    {
+      "at": [
+        38,
+        82
+      ]
+    },
+    {
+      "at": [
+        -82,
+        38
+      ]
+    },
+    {
+      "at": [
+        -38,
+        -82
+      ]
+    },
+    {
+      "at": [
+        82,
+        -38
+      ]
+    },
+    {
+      "at": [
+        18,
+        18
+      ]
+    },
+    {
+      "at": [
+        -18,
+        18
+      ]
+    },
+    {
+      "at": [
+        -18,
+        -18
+      ]
+    },
+    {
+      "at": [
+        18,
+        -18
+      ]
+    },
+    {
+      "at": [
+        50,
+        138
+      ]
+    },
+    {
+      "at": [
+        -138,
+        50
+      ]
+    },
+    {
+      "at": [
+        -50,
+        -138
+      ]
+    },
+    {
+      "at": [
+        138,
+        -50
+      ]
+    }
+  ],
+  "pads": [],
+  "gates": [
+    [
+      {
+        "at": [
+          132.5,
+          132.5
+        ],
+        "yaw": -45
+      },
+      {
+        "at": [
+          -132.5,
+          -132.5
+        ],
+        "yaw": 135
+      }
+    ],
+    [
+      {
+        "at": [
+          -132.5,
+          132.5
+        ],
+        "yaw": 45
+      },
+      {
+        "at": [
+          132.5,
+          -132.5
+        ],
+        "yaw": -135
+      }
+    ]
+  ],
+  "respawnSpread": 23,
+  "balancedPickups": true
+}

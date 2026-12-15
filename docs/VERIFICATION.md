@@ -1,0 +1,101 @@
+# Verification record
+
+SkyTreads 2.2.0 was exercised on Linux x86-64 with Node.js 22.23.5 and the locked dependencies. The graphics numbers below come from Playwright Chromium on an NVIDIA GeForce RTX 5080 Laptop GPU through ANGLE and WebGL 2. All multiplayer tests ran on loopback. These runs do not measure a physical monitor, speaker output, a physical phone or the quality of a remote internet connection.
+
+## Close explosions and frame timing
+
+A 60 Hz display interval lasts 16.67 ms. [The graphics test](../scripts/graphics.ts) times GPU passes separately from browser callbacks. Each row gives the 95th percentile of 125 frames in the same scripted scene. The earlier build used the prior panorama and marched the gas lighting for each pixel. The later run included the 8K panorama and a shared voxel illumination pass. Both used 4× MSAA. The [rendering notes](GRAPHICS.md) give the reproduction commands and active ray budgets.
+
+| Configuration | Scenario | Earlier GPU time | Updated GPU time |
+| --- | --- | ---: | ---: |
+| Ultra at 2726 × 1533 | One nearby explosion | 8.85 ms | 5.46 ms |
+| Ultra at 2726 × 1533 | Seven overlapping explosions near windows | 19.95 ms | 13.58 ms |
+| Auto at 1920 × 1080 | One nearby explosion | 3.58 ms | 3.29 ms |
+| Auto at 1920 × 1080 | Seven overlapping explosions near windows | 11.36 ms | 8.44 ms |
+
+In the final Ultra run, the view inside an explosion had a 4.52 ms p95. A distant explosion cost 2.76 ms for the timed passes, with no volume pass submitted. In the seven-explosion view, the gas lighting and integration passes individually had 0.06 and 3.45 ms p95 times. Percentiles of different passes can fall on different frames.
+
+The [hosted match test](../scripts/session-load.ts) played a real match with 23 bots and one browser driver at a 1920 × 1200 viewport. The host introduced twelve bursts during each 42-second window, rotating through a nearby explosion, a reflection-heavy view, an explosion at the cockpit and a seven-explosion group. Ordinary gameplay continued. The test recorded completed scene submissions separately from animation callbacks.
+
+| Mode | Internal resolution | Draw intervals | With one volume | With multiple volumes | Draw FPS | Longest interval |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Ultra | 2726 × 1704 | 2,520 | 1,808 | 594 | 60.00 | 16.8 ms |
+| Auto | 1920 × 1200 | 2,520 | 1,585 | 825 | 60.00 | 16.8 ms |
+
+Neither test linked a shader or reduced the graphics budget in the measured window. Both reached four simultaneous volumes. The Ultra run used three specular and two diffuse rays per lighting sample. The Auto run used one of each. Different views, background GPU activity, browser limits and thermal state can all change these numbers. The [frame pacing guide](PACING.md) covers high-refresh sensitivity and the on-screen diagnostics.
+
+Two further 31-second runs disabled the browser frame limit and vertical sync for profiling. Both used the same 24-seat setup, 1920 × 1200 viewport and nine bursts. The table groups intervals by the number of visible or shadow-casting volumes on the preceding submission. The rates are throughput under load. An actual screen can present fewer images.
+
+| Mode | Draw intervals | Draw FPS | One volume | 2–4 volumes | p95 | p99 | Longest interval | Intervals above 25 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ultra | 4,391 | 141.67 | 144.15 | 117.79 | 11.1 ms | 13.6 ms | 28.4 ms | 1 |
+| Auto | 6,045 | 195.02 | 199.88 | 173.75 | 8.3 ms | 10.7 ms | 24.3 ms | 0 |
+
+As a control, half-rate pacing delivered 30 draws per second on 60 browser callbacks per second. This verifies that the match test can distinguish a requested frame from a submitted one. Neither the capped nor uncapped results establish a particular monitor refresh rate.
+
+A second browser build, the installed Ubuntu Chromium 158 Snap, also reported the RTX 5080 Laptop GPU through ANGLE. At Ultra's 2726 × 1704 resolution the p95 GPU timings over 125 frames were 5.74 ms close, 4.87 ms inside, 13.88 ms for the group of seven and 3.22 ms at a distance. No far-volume pass ran. Known [test rays](../scripts/graphics/proof.ts) hit geometry behind the camera and returned the expected distances and normals within the test's 0.05 unit tolerance.
+
+In a 42-second run of the 24-seat test on this browser, Ultra averaged 59.84 submitted frames per second and Auto averaged 59.93. Both had a 16.8 ms p99 and no new shader links. Ultra recorded five intervals over 25 ms among 2,512 draws, including one of 66.6 ms. Auto had three among 2,516 and a worst interval of 33.4 ms. These slower frames are why the mean alone is insufficient.
+
+## Sky and lighting
+
+The [sky checks](../scripts/sky-check.ts) used 64 views around potential discontinuities. Re-rendering the same ray with an offset projection changed individual color channels by at most 1 out of 255. Mean error in the worst view was 0.003 levels. Reinstating the earlier implicit derivative on the same 8K panoramas produced mean errors of 20.13 to 27.38 levels around the south meridian. The tests also check the poles, fallbacks and texture disposal. The direct and interrupted uploads produced identical rendered images.
+
+A test that withheld the panorama until after play started initially measured a 374 ms gap. The first sky reflection triggered 22 late shader queries. The renderer now prepares the lighting with the procedural sky and streams the full texture into the same lighting setup. In the 60 Hz Ultra repeat, 641 sampled frames had a maximum interval of 16.8 ms, zero late shader queries and no vertical body displacement. With the browser frame limit disabled, a repeat covering 2,269 draws showed an 8.1 ms p95 and a 17.0 ms maximum interval. The test checks a single delayed load. It cannot predict the time taken to download an image on another network.
+
+## Rules and networking
+
+The pack validates with 33 non-penalty flags, five maps, four vehicle models, four teams, four palettes and 84 registered slash commands. The automated tests include strict TypeScript checks, [room-specific names and four team colors](../tests/teams.test.ts), [single-floor drops](../tests/descend.test.ts), [disguises, portals and chain reactions](../tests/abilities.test.ts), and [beam distortion and duration](../tests/blueprints.test.ts).
+
+- [Field allocation](../tests/positive-powers.test.ts) covers the 36 sites on each standard map and 68 on Castle Scarwall, filters and resets. [Flag behavior](../tests/flags.test.ts) and [visibility](../tests/field.test.ts) cover interactions and concealed pickups. The public room catalog omits pickup assignments.
+- [Driving](../tests/driving.test.ts), [prediction](../tests/prediction.test.ts), [collision](../tests/physics.test.ts) and [launch](../tests/launch.test.ts) cover simultaneous inputs, stop and turn, ramps, ground and roof support, size changes, sightline alignment and rebounds.
+- [Network tests](../tests/network.test.ts) connect real sockets. [Command tests](../tests/commands.test.ts) cover access control, custom handlers, sensitive traffic, administration, voting and recordings. The [API guide](COMMANDS.md) describes the differences from legacy server commands. [Loopback traffic](HOSTING.md#measured-traffic) covers both small rooms and 24 connected clients.
+- [Content](../tests/content.test.ts) and [documentation](../tests/docs.test.ts) tests validate the expanded pack, local links and generated command and power indexes. The browser suite also replaces stock identifiers to check that the client can use a new pack.
+
+[Portal tests](../tests/abilities.test.ts) exercise a muzzle inside a wall, a full hangar crossing, diagonal edge clearance, a falling shot above a raised deck and both vertical directions. They also cover blocked destinations, expiry, reloading and preserving momentum after a warp. The release check sampled 25,000 launches across five maps. Two muzzle positions reached the ground on a steep downward slope. The other 24,998 shots kept their expected launch vector. Every successful warp left the hull clear of solid geometry.
+
+## Bot matches
+
+[Bot tests](../tests/bots.test.ts) check observation delays, occlusion, radar visibility, anonymous pickups, aiming from observations and reactions to visible projectiles. [The playtest](../scripts/playtest.ts) ran eight bots per map and mode with fixed seeds. All 25 matches reached a result after 315,703 simulation steps in total. The two highest scores are shown for each round.
+
+| Arena | Capture | Sky Relay | Team Battle | Free-for-All | Crown Run |
+| --- | --- | --- | --- | --- | --- |
+| Frostfall | 4–2 | 1–1 | 20–15 | 12–11 | 47–28 |
+| Petal Plaza | 5–3 | 3–1 | 20–19 | 12–7 | 30–27 |
+| Red Rock Ridge | 4–3 | 1–1 | 20–19 | 12–10 | 40–31 |
+| Castle Scarwall | 5–3 | 2–2 | 20–16 | 12–11 | 26–21 |
+| Windward Isle | 3–3 | 2–0 | 20–15 | 12–10 | 38–35 |
+
+Twenty-one rounds had a winner. Sky Relay ended in a draw on Frostfall, Red Rock Ridge and Castle Scarwall. The capture round on Windward Isle was also a draw. These runs establish that bots can complete objectives. Human play is still necessary to assess map balance and difficulty.
+
+The [soak test](../scripts/soak.ts) uses 24 seats with repeated replacements, alternating Pilot and Ace opponents, scoring, compressed snapshots and round transitions. With seed `20261215` the five-map run covered 30 simulated minutes, 360 replacements, all 33 flags and 2,272,031 live vehicle poses. In the earlier four-map pack, seeds 90210, 155, 42, 888, 12056 and 90701 covered 144 simulated minutes, 1,728 guest arrivals and departures, and 10,725,800 live vehicle poses.
+
+## Native and browser compatibility
+
+[The native test](../native/test.ts) launched a packaged Vulkan client and a browser against a private host. Each player scored and restarted. The native driver pressed Use on a roof, descended into the building and retained Overthruster. With Dimension Door the driver fired a portal, waited for it to reach the far side of the map, then warped there with all shot slots intact. The menu check selected Green Team, scrolled the guide, audio list and bindings, changed a key and reopened the menu. The [Vulkan visual tests](../native/visuals.ts) checked the portal glow against a reference frame with no portal, the soft ray with and without its lens effect, the cloud, booster hardware, reflections, alternate deaths, and phase filters on an RTX 5080 Laptop GPU.
+
+The [public site smoke test](../scripts/site/smoke.ts) checked the four color choices, a solo match, the Dimension Door practice timer, then two tabs in one profile sharing a room. The public browser edition has a separate room directory from the dedicated host.
+
+## Browser, controls and sound
+
+- [Live menu and room flows](../scripts/browser.ts) included Quick Play, private rooms, invitations, chat, spectator changes, touch controls, the guide, practice and a custom pack. [The duel](../scripts/duel.ts) used two browser drivers, two defeats and two restarts. It checked the solid cyan radar marker beyond radar range, teleportation and a reflected chain reaction. [HUD checks](../scripts/hud.ts) covered 11 viewports from 320 × 568 to 2560 × 1080.
+- [The command UI](../scripts/commands.ts) covered completion, authentication, settings, binding a key release, local downloads, replay and mobile layout. A focus regression test replaces a selected callsign before saving.
+- The [keyboard drive](../scripts/steering.ts) recorded 13 releases. The longest interval until a stopped pose was 14 ms. The largest subsequent translation measured 0.63 mm. The [timing guide](PACING.md) gives simulated refresh and delay results. [The pickup drive](../scripts/cadence.ts) includes size and speed changes, a moving remote pilot, repeated drops and an optional delayed panorama.
+- In the initial four-map graphics check on port 4173, each map loaded its full-resolution sky, GPU tracing, volumetric fire and 4× MSAA. The [audio test](../scripts/audio.ts) checked the 34 installed WAVs at native playback speed and compared in-game cues with the preview buffers. With automatic lookup disabled and no imports, the game stayed silent. A separate loopback playback check measured a nonzero signal after ordinary startup, resuming a suspended audio context, restoring volume from zero and recovering from a failed library request. Audio is local to each browser or loopback installation.
+
+## Model exports and effects
+
+The [composition checks](../tests/blueprints.test.ts) exercise both ray types, lost power recovery, friendly transfers, an exchange in a low passage and equivalent custom radial effects. [Projection tests](../tests/lighting.test.ts) cover window alignment, obstructions, lamps and renderer state restoration. [Track tests](../tests/prints.test.ts) check slope, spacing, visibility and capacity. [Plume checks](../tests/plume.test.ts) decode the actual shipped flow field.
+
+The [graphics suite](../scripts/graphics.ts) exercises real WebGL rendering. [The ray test](../scripts/graphics/proof.ts) checks measured distances for known rays. [The breakup test](../scripts/graphics/parts.ts) verifies component transforms, tread separation, paint and disposal at both levels of detail. Each chassis has 14 wheels. Compact models use 80 track links and 41–43 moving groups. Detailed versions use 116 links and 49–51 groups.
+
+[The model checks](../scripts/models.ts) exported the four detailed vehicles. Khronos validation returned zero errors and zero warnings for each. The independent viewer loaded every binary GLB and sampled the two four-second clips, including moving tread links and loop continuity.
+
+| Model | Livery | Triangles including repeated meshes | Animated nodes in Idle | Animated nodes in Drive |
+| --- | --- | ---: | ---: | ---: |
+| Comet | Red Team | 54,602 | 3 | 133 |
+| Osprey | Blue Team | 54,082 | 3 | 133 |
+| Badger | Purple Team | 54,906 | 3 | 133 |
+| Bumble | Green Team | 54,354 | 3 | 133 |
+
+The standalone gallery ran in a network-disabled browser context. The test switched models and animation clips, paused and resumed, reset the camera and compared a downloaded GLB byte for byte with its source. The hosted gallery was also checked under the production content policy. See [rendering and reproduction steps](GRAPHICS.md) for quality settings and test commands.

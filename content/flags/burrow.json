@@ -1,0 +1,235 @@
+{
+  "id": "burrow",
+  "code": "BU",
+  "name": "Burrow",
+  "family": "drive",
+  "description": "Lower the cab to tread level to dodge level shots. Handling slows, jumping is disabled and other tanks can crush you.",
+  "color": "#c3aa82",
+  "motion": {
+    "bury": 1.14,
+    "lift": 0
+  },
+  "audio": {
+    "sink": "burrow"
+  },
+  "appearance": {
+    "hideHull": true,
+    "transition": 0.295,
+    "modules": [
+      {
+        "id": "low-deck",
+        "parts": [
+          {
+            "name": "Belly plate",
+            "shape": "loft",
+            "paint": "ink",
+            "at": [0, 0.169, 0],
+            "size": [1.93, 0.285, 5.317],
+            "sections": [
+              [-0.5, 0.82, 0.89, 0, 0.09],
+              [-0.28, 1, 1, 0, 0.1],
+              [0.21, 0.96, 0.98, 0, 0.14],
+              [0.5, 0.77, 0.8, 0.028, 0.145]
+            ]
+          },
+          {
+            "name": "Flat housing",
+            "shape": "loft",
+            "paint": "body",
+            "at": [0, 0.304, -0.022],
+            "size": [2.149, 0.16, 5.413],
+            "sections": [
+              [-0.5, 0.82, 0.89, 0, 0.09],
+              [-0.28, 1, 1, 0, 0.1],
+              [0.21, 0.96, 0.98, 0, 0.14],
+              [0.5, 0.77, 0.8, 0.028, 0.145]
+            ]
+          },
+          {
+            "name": "Cab pivot",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 0.375, 0.145],
+            "size": [1.893, 0.092, 1.893]
+          },
+          {
+            "name": "Rear vent",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0, 0.426, 2.023],
+            "size": [1.228, 0.113, 0.68],
+            "radius": 0.045
+          },
+          {
+            "name": "Cooling vanes",
+            "shape": "vent",
+            "paint": "ink",
+            "at": [0, 0.486, 2.045],
+            "size": [1.141, 0.052, 0.572]
+          },
+          {
+            "name": "Mast boot",
+            "shape": "round",
+            "paint": "steel",
+            "at": [-0.796, 0.449, 1.664],
+            "size": [0.267, 0.154, 0.301],
+            "radius": 0.045
+          },
+          {
+            "name": "Tail marker",
+            "shape": "light",
+            "paint": "#ff6245",
+            "at": [0.71, 0.321, 2.695],
+            "size": [0.193, 0.065, 0.025]
+          },
+          {
+            "name": "Tail marker",
+            "shape": "light",
+            "paint": "#ff6245",
+            "at": [-0.71, 0.321, 2.695],
+            "size": [0.193, 0.065, 0.025]
+          },
+          {
+            "name": "Hatch",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 0.409, -1.828],
+            "size": [1.203, 0.074, 0.661],
+            "radius": 0.045
+          },
+          {
+            "name": "Sight strip",
+            "shape": "round",
+            "paint": "glass",
+            "at": [0, 0.446, -2.003],
+            "size": [0.942, 0.062, 0.204],
+            "radius": 0.045
+          }
+        ]
+      },
+      {
+        "id": "skids",
+        "parts": [
+          {
+            "name": "Low skirt",
+            "shape": "round",
+            "paint": "deep",
+            "at": [1.278, 0.672, 0],
+            "size": [0.473, 0.202, 4.86],
+            "radius": 0.055,
+            "mirror": true
+          },
+          {
+            "name": "Skid cap",
+            "shape": "round",
+            "paint": "body",
+            "at": [1.295, 0.782, 0],
+            "size": [0.469, 0.071, 4.76],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Brass rim",
+            "shape": "round",
+            "paint": "gold",
+            "at": [1.531, 0.685, 0],
+            "size": [0.028, 0.036, 4.57],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Folded guard",
+            "shape": "round",
+            "paint": "steel",
+            "at": [1.305, 0.552, -2.42],
+            "size": [0.43, 0.29, 0.39],
+            "rotate": [20, 0, 0],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Low lamp",
+            "shape": "light",
+            "paint": "#ffe9a4",
+            "at": [1.291, 0.657, -2.626],
+            "size": [0.308, 0.094, 0.031],
+            "mirror": true
+          },
+          {
+            "name": "Ground shield",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 0.28, -2.605],
+            "size": [2.051, 0.217, 0.26],
+            "radius": 0.045
+          },
+          {
+            "name": "Shield edge",
+            "shape": "round",
+            "paint": "steel",
+            "at": [0, 0.207, -2.774],
+            "size": [2.143, 0.138, 0.225],
+            "rotate": [28, 0, 0],
+            "radius": 0.045
+          },
+          {
+            "name": "Inset",
+            "shape": "box",
+            "paint": "gold",
+            "at": [-0.834, 0.254, -2.888],
+            "size": [0.066, 0.071, 0.018],
+            "detail": true
+          },
+          {
+            "name": "Inset",
+            "shape": "box",
+            "paint": "gold",
+            "at": [-0.417, 0.254, -2.888],
+            "size": [0.066, 0.071, 0.018],
+            "detail": true
+          },
+          {
+            "name": "Inset",
+            "shape": "box",
+            "paint": "gold",
+            "at": [0, 0.254, -2.888],
+            "size": [0.066, 0.071, 0.018],
+            "detail": true
+          },
+          {
+            "name": "Inset",
+            "shape": "box",
+            "paint": "gold",
+            "at": [0.417, 0.254, -2.888],
+            "size": [0.066, 0.071, 0.018],
+            "detail": true
+          },
+          {
+            "name": "Inset",
+            "shape": "box",
+            "paint": "gold",
+            "at": [0.834, 0.254, -2.888],
+            "size": [0.066, 0.071, 0.018],
+            "detail": true
+          },
+          {
+            "name": "Bumper team flag",
+            "shape": "flag-plate",
+            "paint": "steel",
+            "at": [-0.24, 0.3, -2.872],
+            "size": [0.351, 0.179, 0.068]
+          },
+          {
+            "name": "Skid team flag",
+            "shape": "flag-plate",
+            "paint": "steel",
+            "at": [1.549, 0.682, -0.63],
+            "size": [0.447, 0.237, 0.068],
+            "mirror": true,
+            "rotate": [0, -90, 0]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,260 @@
+{
+  "id": "guided-missile",
+  "code": "GM",
+  "name": "Guided Missile",
+  "family": "shot",
+  "description": "Press Use to lock on or retarget in flight. Missiles arm after half a second and do not ricochet.",
+  "color": "#e8b279",
+  "practice": {"distance":100,"turn":0,"hold":12},
+  "use": { "kind": "lock" },
+  "shot": {
+    "seek": 1.6,
+    "armingDelay": 0.5,
+    "bounces": 0,
+    "range": 0.95,
+    "visual": {
+      "body": "flare",
+      "trail": 3.4,
+      "smoke": true,
+      "shell": "missile"
+    }
+  },
+  "audio": {
+    "fire": "missile"
+  },
+  "appearance": {
+    "hideNose": true,
+    "transition": 0.128,
+    "emitter": [0, 1.825, -4.416],
+    "modules": [
+      {
+        "id": "pod",
+        "parts": [
+          {
+            "name": "Launch cradle",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 1.825, -1.642],
+            "size": [1.106, 0.878, 1.247],
+            "radius": 0.144
+          },
+          {
+            "name": "Launch pivot",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0.571, 1.825, -1.63],
+            "size": [0.697, 0.17, 0.697],
+            "rotate": [0, 0, -90],
+            "mirror": true
+          },
+          {
+            "name": "Cover plate",
+            "shape": "drum",
+            "paint": "body",
+            "at": [0.689, 1.825, -1.63],
+            "size": [0.558, 0.113, 0.558],
+            "rotate": [0, 0, -90],
+            "mirror": true
+          },
+          {
+            "name": "Pivot pin",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.749, 1.825, -1.63],
+            "size": [0.262, 0.042, 0.262],
+            "rotate": [0, 0, -90],
+            "mirror": true
+          },
+          {
+            "name": "Ceramic jacket",
+            "shape": "lathe",
+            "paint": "ink",
+            "at": [0, 1.825, -3.202],
+            "size": [1.064, 2.365, 1.064],
+            "rotate": [-90, 0, 0],
+            "profile": [
+              [0.497, 0.5],
+              [0.5, 0.401],
+              [0.458, 0.319],
+              [0.456, -0.333],
+              [0.499, -0.392],
+              [0.499, -0.5],
+              [0.37, -0.485],
+              [0.364, 0.428],
+              [0.397, 0.49]
+            ]
+          },
+          {
+            "name": "Backplate",
+            "shape": "drum",
+            "paint": "deep",
+            "at": [0, 1.825, -2.179],
+            "size": [1.092, 0.412, 1.092],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Painted fairing",
+            "shape": "drum",
+            "paint": "body",
+            "at": [0, 1.825, -2.774],
+            "size": [1.069, 0.938, 1.069],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Gold inlay",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0, 1.825, -2.46],
+            "size": [1.084, 0.112, 1.084],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Signal band",
+            "shape": "drum",
+            "paint": "cream",
+            "at": [0, 1.825, -3.106],
+            "size": [1.086, 0.132, 1.086],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Outer sleeve",
+            "shape": "drum",
+            "paint": "steel",
+            "at": [0, 1.825, -3.554],
+            "size": [1.082, 0.545, 1.082],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Terminal lip",
+            "shape": "drum",
+            "paint": "ink",
+            "at": [0, 1.825, -3.86],
+            "size": [1.128, 0.19, 1.128],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Mouth",
+            "shape": "lathe",
+            "paint": "steel",
+            "at": [0, 1.825, -4.157],
+            "size": [1.124, 0.526, 1.124],
+            "rotate": [-90, 0, 0],
+            "profile": [
+              [0.497, 0.5],
+              [0.5, 0.401],
+              [0.458, 0.319],
+              [0.456, -0.333],
+              [0.499, -0.392],
+              [0.499, -0.5],
+              [0.37, -0.485],
+              [0.364, 0.428],
+              [0.397, 0.49]
+            ]
+          },
+          {
+            "name": "Black guard",
+            "shape": "hoop",
+            "paint": "ink",
+            "at": [0, 1.825, -4.392],
+            "size": [1.084, 1.084, 0.376]
+          },
+          {
+            "name": "Locator",
+            "shape": "hoop",
+            "paint": "gold",
+            "at": [0, 1.825, -4.442],
+            "size": [0.944, 0.944, 0.26]
+          },
+          {
+            "name": "Indicator cone",
+            "shape": "oval",
+            "paint": "cream",
+            "at": [0, 1.825, -4.091],
+            "size": [0.612, 0.612, 0.592]
+          },
+          {
+            "name": "Locator point",
+            "shape": "drum",
+            "paint": "body",
+            "at": [0, 1.825, -4.381],
+            "size": [0.227, 0.071, 0.227],
+            "rotate": [-90, 0, 0]
+          },
+          {
+            "name": "Sighting rail",
+            "shape": "round",
+            "paint": "ink",
+            "at": [0, 2.389, -2.928],
+            "size": [0.218, 0.146, 1.908],
+            "radius": 0.045
+          },
+          {
+            "name": "Optical head",
+            "shape": "round",
+            "paint": "deep",
+            "at": [0, 2.534, -2.583],
+            "size": [0.452, 0.319, 0.782],
+            "radius": 0.08
+          },
+          {
+            "name": "Tracking light",
+            "shape": "light",
+            "paint": "#ff7353",
+            "at": [0, 2.529, -2.976],
+            "size": [0.242, 0.129, 0.024]
+          },
+          {
+            "name": "Side vane",
+            "shape": "round",
+            "paint": "body",
+            "at": [0.484, 1.825, -2.995],
+            "size": [0.208, 0.252, 1.57],
+            "radius": 0.045,
+            "mirror": true
+          },
+          {
+            "name": "Fixing",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.587, 1.825, -2.466],
+            "size": [0.075, 0.045, 0.075],
+            "rotate": [0, 0, -90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Fixing",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.587, 1.825, -2.887],
+            "size": [0.075, 0.045, 0.075],
+            "rotate": [0, 0, -90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Fixing",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.587, 1.825, -3.308],
+            "size": [0.075, 0.045, 0.075],
+            "rotate": [0, 0, -90],
+            "mirror": true,
+            "detail": true
+          },
+          {
+            "name": "Fixing",
+            "shape": "drum",
+            "paint": "gold",
+            "at": [0.587, 1.825, -3.631],
+            "size": [0.075, 0.045, 0.075],
+            "rotate": [0, 0, -90],
+            "mirror": true,
+            "detail": true
+          }
+        ],
+        "anchor": "nose"
+      }
+    ]
+  }
+}

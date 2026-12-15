@@ -1,0 +1,557 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "#/definitions/__schema0"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 99
+    },
+    "size": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 1000
+        },
+        {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 1000
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "biome": {
+          "type": "string",
+          "enum": [
+            "coast",
+            "mesa",
+            "alpine",
+            "blossom"
+          ]
+        },
+        "panorama": {
+          "type": "object",
+          "properties": {
+            "texture": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema0"
+                }
+              ]
+            },
+            "heading": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "horizon": {
+              "type": "number",
+              "minimum": 0.22,
+              "maximum": 0.57
+            },
+            "verticalScale": {
+              "type": "number",
+              "minimum": 0.7,
+              "maximum": 2.3
+            }
+          },
+          "additionalProperties": false
+        },
+        "sky": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "horizon": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "mist": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "cloud": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "cloudShade": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "cliff": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "grass": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "tile": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "lane": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "trim": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "paint": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "sun": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "sunAzimuth": {
+          "default": -26,
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "sunElevation": {
+          "default": 26,
+          "type": "number",
+          "minimum": 10,
+          "maximum": 80
+        },
+        "sunIntensity": {
+          "default": 4.1,
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 12
+        },
+        "atmosphere": {
+          "default": 1,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "wetness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "biome",
+        "sky",
+        "horizon",
+        "mist",
+        "cloud",
+        "cloudShade",
+        "cliff",
+        "grass",
+        "tile",
+        "lane",
+        "trim",
+        "paint",
+        "sun"
+      ],
+      "additionalProperties": false
+    },
+    "bases": {
+      "minItems": 2,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema2"
+      }
+    },
+    "basePlatforms": {
+      "minItems": 2,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema4"
+      }
+    },
+    "lineup": {
+      "minItems": 2,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema0"
+      }
+    },
+    "relay": {
+      "$ref": "#/definitions/__schema2"
+    },
+    "beacons": {
+      "minItems": 1,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema2"
+      }
+    },
+    "blocks": {
+      "maxItems": 256,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema7"
+      }
+    },
+    "pickups": {
+      "maxItems": 80,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema8"
+      }
+    },
+    "balancedPickups": {
+      "default": false,
+      "type": "boolean"
+    },
+    "respawnSpread": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "pads": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema9"
+      }
+    },
+    "gates": {
+      "default": [],
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema10"
+      }
+    },
+    "gravity": {
+      "default": 9.8,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 50
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "description",
+    "order",
+    "size",
+    "style",
+    "bases",
+    "relay",
+    "beacons",
+    "blocks",
+    "pickups"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "__schema0": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "__schema1": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "__schema2": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema3"
+        },
+        {
+          "$ref": "#/definitions/__schema3"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "__schema3": {
+      "type": "number",
+      "minimum": -500,
+      "maximum": 500
+    },
+    "__schema4": {
+      "type": "object",
+      "properties": {
+        "floor": {
+          "$ref": "#/definitions/__schema5"
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 80
+            },
+            {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 80
+            }
+          ],
+          "additionalItems": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "spawn": {
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/definitions/__schema2"
+            },
+            "floor": {
+              "$ref": "#/definitions/__schema5"
+            },
+            "yaw": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema6"
+                }
+              ]
+            }
+          },
+          "required": [
+            "at",
+            "floor"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "floor",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "__schema5": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "__schema6": {
+      "type": "number",
+      "minimum": -360,
+      "maximum": 360
+    },
+    "__schema7": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema2"
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 360
+            },
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 360
+            }
+          ],
+          "additionalItems": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 120
+        },
+        "kind": {
+          "default": "barrier",
+          "type": "string",
+          "enum": [
+            "hangar",
+            "crate",
+            "barrier",
+            "rock",
+            "glass",
+            "ramp",
+            "tower",
+            "bridge"
+          ]
+        },
+        "floor": {
+          "default": 0,
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema5"
+            }
+          ]
+        },
+        "yaw": {
+          "default": 0,
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "reflect": {
+          "default": false,
+          "type": "boolean"
+        },
+        "shootThrough": {
+          "default": false,
+          "type": "boolean"
+        },
+        "finish": {
+          "type": "string",
+          "const": "crystal"
+        }
+      },
+      "required": [
+        "at",
+        "size",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "__schema8": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema2"
+        },
+        "floor": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema5"
+            }
+          ]
+        },
+        "pool": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema0"
+          }
+        },
+        "cooldown": {
+          "default": 8,
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "__schema9": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema2"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "lift",
+            "sprint",
+            "wash",
+            "repair"
+          ]
+        },
+        "radius": {
+          "default": 2.5,
+          "type": "number",
+          "minimum": 1.2,
+          "maximum": 8
+        }
+      },
+      "required": [
+        "at",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "__schema10": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema11"
+        },
+        {
+          "$ref": "#/definitions/__schema11"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "__schema11": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema2"
+        },
+        "yaw": {
+          "$ref": "#/definitions/__schema6"
+        },
+        "floor": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema5"
+            }
+          ]
+        },
+        "halfWidth": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 35
+        },
+        "height": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 60
+        },
+        "entry": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema12"
+            }
+          ]
+        },
+        "exit": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema12"
+            }
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "yaw"
+      ],
+      "additionalProperties": false
+    },
+    "__schema12": {
+      "type": "string",
+      "enum": [
+        "front",
+        "back"
+      ]
+    }
+  }
+}

@@ -1,0 +1,177 @@
+import { readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { build } from 'esbuild'
+import { zipSync } from 'fflate'
+import { loadCatalog } from '../src/server/catalog.js'
+
+loadCatalog('content')
+const folder = 'artifacts/SkyTreads'
+const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
+const licenses = ['SkyTreads · Third-party software notices']
+for (const name of Object.keys(manifest.dependencies)) {
+  licenses.push(
+    '\n' + name + ' ' + manifest.dependencies[name] + '\n',
+    readFileSync('node_modules/' + name + '/LICENSE', 'utf8'),
+  )
+}
+const source = (root: string, match: RegExp = /.*/) => {
+  const entries: Record<string, Uint8Array> = {}
+  function gather(path: string) {
+    if (statSync(path).isDirectory()) {
+      for (const f of readdirSync(path).sort()) gather(join(path, f))
+    } else if (match.test(path)) entries[path.replaceAll('\\', '/')] = new Uint8Array(readFileSync(path))
+  }
+  gather(root)
+  return entries
+}
+const directory = (root: string, files: Record<string, Uint8Array>) => {
+  const out: Record<string, Uint8Array> = {}
+  for (const [name, data] of Object.entries(files)) out[root + '/' + name] = data
+  return out
+}
+function archive(name: string, files: Record<string, Uint8Array>) {
+  const zipped = zipSync(directory(name, files), { level: 6 })
+  const path = 'artifacts/' + name + '.zip'
+  writeFileSync(path, zipped)
+  console.log(path, (zipped.length / 1048576).toFixed(1) + ' MiB')
+}
+const skyArt = 'artifacts/art/sky'
+const banner =
+  [
+    "import { createRequire as nodeRequire } from 'node:module'",
+    "import { fileURLToPath as localPath } from 'node:url'",
+    'const require = nodeRequire(import.meta.url)',
+    "process.chdir(localPath(new URL('.', import.meta.url)))",
+  ].join('\n') + '\n'
+const host = await build({
+  entryPoints: ['src/server/main.ts'],
+  platform: 'node',
+  target: 'node22',
+  bundle: true,
+  format: 'esm',
+  external: ['vite', 'bufferutil', 'utf-8-validate'],
+  banner: { js: banner },
+  write: false,
+})
+const encode = (v: string) => new TextEncoder().encode(v)
+const files = {
+  ...source('dist/web'),
+  ...source('content', /\.json$/),
+  'SkyTreads.mjs': host.outputFiles[0].contents,
+  'Play-RTX.mjs': readFileSync('Play-RTX.mjs'),
+  'START HERE.txt': encode(
+    [
+      'SkyTreads  ' + manifest.version,
+      '',
+      'Requires Node.js 22.13 or newer and a browser with WebGL 2.',
+      'Extract the entire folder. In a terminal in this folder run',
+      '',
+      '    node SkyTreads.mjs',
+      '',
+      'Visit http://127.0.0.1:4173/ and choose Quick Play.',
+      'On Linux with NVIDIA PRIME, node Play-RTX.mjs opens a separate Chromium profile.',
+      'Use node Play-RTX.mjs --check to test the graphics adapter without starting a match.',
+      'The launcher starts a local game for that window if port 4173 is free.',
+      'For a LAN match, stop the server with Ctrl+C and run',
+      '',
+      '    node SkyTreads.mjs --lan',
+      '',
+      'Open the printed Network address on each device.',
+      'For an unlisted match, choose Multiplayer, Create, add two or more teams, then Create private room.',
+      'Share the six-character room code. Anyone with the code on this host can join.',
+      '',
+      'The camera stays in the cockpit. Move with I J K L, arrows or mouse.',
+      'F, E or left click fires. Space jumps. Q or middle click drops a flag.',
+      'D uses the flag. R identifies. U queues a restart. Right click identifies or restarts.',
+      'C toggles the console. S toggles scores. Shift + R toggles the radar. H shows or hides radar flags.',
+      'X passes an objective. Esc opens the menu. N and M open room and team chat.',
+      'Press O to browse commands or / to start one. Try /help, /lagstats and /flaghistory.',
+      'Use /debug 4 for performance details and /debug 1 to return to the FPS counter.',
+      'Change keys in Controls. Check the active GPU in Settings, Graphics.',
+      'High and Ultra use volumetric fire up close on capable devices.',
+      'Low uses 4K skies. Other modes request 8K where the graphics adapter supports it.',
+      'Only local WAV recordings play. No audio files are included.',
+      'On loopback the game looks for a local BZFlag installation.',
+      'On LAN or another machine use Settings, Audio, Import folder on each browser.',
+      'Use SKYTREADS_SOUND_DIR=off to disable lookup or give an absolute data folder.',
+      'Loose white flags reveal their effect on pickup. G refills a practice flag.',
+      'The Flag Guide offers a test drive for every power.',
+      ...(statSync('dist/web/garage.html', { throwIfNoEntry: false })
+        ? ['Open http://127.0.0.1:4173/garage.html to inspect and download the animated GLBs.']
+        : []),
+      '',
+      ...(statSync('dist/web/graphics.html', { throwIfNoEntry: false })
+        ? ['Open http://127.0.0.1:4173/graphics.html to compare the rendering settings.', '']
+        : []),
+      'Keep the content folder beside the server. Restart after changing blueprints.',
+      'Existing rooms and scores live in memory and end when the process stops.',
+      'The development tools and full documentation are in the separate source package.',
+    ].join('\n') + '\n',
+  ),
+  'THIRD-PARTY.txt': encode(licenses.join('\n')),
+}
+mkdirSync('artifacts', { recursive: true })
+// Replace only the generated distribution tree. User packs can live anywhere via CONTENT_DIR.
+rmSync(folder, { recursive: true, force: true })
+for (const [name, bytes] of Object.entries(files)) {
+  const path = join(folder, name)
+  mkdirSync(join(path, '..'), { recursive: true })
+  writeFileSync(path, bytes)
+}
+archive(basename(folder), files)
+const code: Record<string, Uint8Array> = {}
+for (const path of [
+  '.gitignore',
+  '.vscode/settings.json',
+  'tsconfig.json',
+  'tsconfig.server.json',
+  'index.html',
+  'package.json',
+  'package-lock.json',
+  'Play-RTX.mjs',
+  'vite.config.ts',
+  'README.md',
+  'Dockerfile',
+  '.dockerignore',
+  '.prettierrc.json',
+  'content',
+  'native/src',
+  'native/shaders',
+  'native/gpu',
+  ...readdirSync('native')
+    .filter((name) => /\.(ts|mjs|json|py|md|cpp)$/.test(name))
+    .map((name) => 'native/' + name),
+  'public',
+  'scripts',
+  'src',
+  'tests',
+  'docs',
+]) {
+  if (statSync(path, { throwIfNoEntry: false })) Object.assign(code, source(path))
+}
+archive('SkyTreads-source', code)
+if (statSync('artifacts/models', { throwIfNoEntry: false })) {
+  const models = source('artifacts/models', /\.(glb|png)$/)
+  const garage = 'artifacts/SkyTreads-garage.html'
+  if (statSync(garage, { throwIfNoEntry: false })) models[garage] = readFileSync(garage)
+  archive(
+    'SkyTreads-models',
+    Object.fromEntries(Object.entries(models).map(([name, data]) => [basename(name), data])),
+  )
+}
+if (statSync(skyArt, { throwIfNoEntry: false })) {
+  const inputs = source(skyArt, /[\\/](?:wind|ice|red|petal)-(?:north|east|south|west|ridge)\.png$/)
+  if (Object.keys(inputs).length === 20) {
+    archive('SkyTreads-sky-art', {
+      ...inputs,
+      ...Object.fromEntries(
+        ['highlands', 'summit', 'canyon', 'spring'].flatMap((stem) => {
+          const reference = 'artifacts/art/' + stem + '.png'
+          return statSync(reference, { throwIfNoEntry: false }) ? [[reference, readFileSync(reference)]] : []
+        }),
+      ),
+      'docs/sky-prompts.json': readFileSync('docs/sky-prompts.json'),
+      'docs/ART.md': readFileSync('docs/ART.md'),
+    })
+  }
+}

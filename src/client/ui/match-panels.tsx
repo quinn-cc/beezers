@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState } from 'preact/hooks'
+import {
+  Check,
+  Copy,
+  Flag,
+  Crown,
+  Route,
+  Keyboard,
+  LogOut,
+  Play,
+  Terminal,
+  Settings as Cog,
+  Trophy,
+} from 'lucide-preact'
+import { goalLabel, individual, modeInfo, paletteFor } from '../../shared/types.js'
+import { standings } from '../../shared/vision.js'
+import { invite } from '../profile.js'
+import type { MatchView as Session } from './contract.js'
+import { Emblem, Popup } from './common.js'
+import { ControlsHelp, Settings } from './options.js'
+
+export { Chat } from './chat.js'
+export interface MatchProps {
+  session: Session
+  leave: () => void
+}
+
+export function RoomLink({ code }: { code: string }) {
+  const [state, set] = useState<'link' | 'copied' | 'manual'>('link')
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (state === 'copied') {
+      const id = setTimeout(() => set('link'), 2300)
+      return () => clearTimeout(id)
+    }
+    if (state === 'manual') {
+      field.current?.focus()
+      field.current?.select()
+    }
+  }, [state])
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(invite(code))
+      set('copied')
+    } catch {
+      set('manual')
+    }
+  }
+  return (
+    <div class="share">
+      <div class="copy-row">
+        <span>
+          Room <b>{code}</b>
+        </span>
+        <button class="secondary compact" onClick={copy}>
+          {state === 'copied' ? (
+            <>
+              <Check />
+              Copied
+            </>
+          ) : (
+            <>
+              <Copy />
+              Copy invite
+            </>
+          )}
+        </button>
+      </div>
+      {state === 'manual' && (
+        <input
+          title="Select and copy this invite"
+          readOnly
+          ref={field}
+          value={invite(code)}
+          onClick={(e) => e.currentTarget.select()}
+        />
+      )}
+    </div>
+  )
+}
+function Menu({ session: s, leave }: MatchProps) {
+  const {
+    welcome: w,
+    arena: { rules, map },
+  } = s
+  const resume = () => s.show('race')
+  return (
+    <Popup
+      title={s.practice ? 'Practice' : map.name}
+      tag={s.practice ? undefined : w.quick ? 'Quick Play' : w.private ? 'Private' : 'Public'}
+      close={resume}
+      extra="match-menu"
+    >
+      <div class="stack">
+        <div class="stack tight">
+          <h3>{modeInfo[rules.mode].name}</h3>
+          <p>{modeInfo[rules.mode].description}</p>
+          {w.quick && <p class="small">Solo match with bots. You have all room commands.</p>}
+          <p class="small">The match continues while this menu is open.</p>
+        </div>
+        {!s.practice && !w.quick && <RoomLink code={w.code} />}
+        <div class="stack tight">
+          <button class="primary" onClick={resume}>
+            <Play fill="currentColor" />
+            Resume
+          </button>
+          <div class="menu-pair">
+            <button class="secondary" onClick={() => s.show('settings')}>
+              <Cog />
+              Settings
+            </button>
+            <button class="secondary" onClick={() => s.show('controls')}>
+              <Keyboard />
+              Controls
+            </button>
+            <button class="secondary" onClick={() => s.show('scores')}>
+              <Trophy />
+              Scores
+            </button>
+          </div>
+          <button class="secondary" onClick={() => s.shortcut('commands')}>
+            <Terminal />
+            Commands
+          </button>
+          <button class="exit-match" onClick={leave}>
+            <LogOut />
+            Leave match
+          </button>
+        </div>
+      </div>
+    </Popup>
+  )
+}
+function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps) {
+  const { frame: f, arena: a, welcome: w } = s
+  const { catalog: c, rules: r } = a
+  const sorted = standings(f, a)
+  const winner = sorted.find((t) => t.id === f.winner)
+  const pilots = f.pilots
+    .slice()
+    .sort((a, b) => b.points - a.points || b.kills - a.kills || a.losses - b.losses || b.assists - a.assists)
+  const close = () => s.show(over ? 'menu' : 'race')
+  return (
+    <Popup
+      title={
+        over ? (winner ? winner.name + (individual(r.mode) ? ' wins!' : ' win!') : 'Draw') : 'Scoreboard'
+      }
+      tag={'Round ' + f.round}
+      close={close}
+      wide
+      extra="score-popup"
+    >
+      <div class="stack">
+        <div class="score-context">
+          <span>
+            {a.map.name} · {modeInfo[r.mode].name}
+          </span>
+          <span>First to {goalLabel(r)}</span>
+        </div>
+        {!individual(r.mode) && (
+          <div class="score-teams">
+            {sorted.map(({ team, name, score }) => (
+              <div key={team}>
+                <Emblem team={c.teams[team]} catalog={c} />
+                <span>{name}</span>
+                <b>{score}</b>
+              </div>
+            ))}
+          </div>
+        )}
+        <table>
+          <thead>
+            <tr>
+              <th>Pilot</th>
+              <th class="held-col">Power</th>
+              <th>Pts</th>
+              <th title="Knockouts">KOs</th>
+              <th title="Times knocked out">Out</th>
+              <th class="assist-col">Assists</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pilots.map((p) => (
+              <tr key={p.id} class={p.id === w.id ? 'me' : ''}>
+                <td>
+                  <div class="roster-name">
+                    <Emblem team={c.teams[p.team]} catalog={c} />
+                    <strong>{p.name}</strong>
+                    {p.id === w.id && <i>You</i>}
+                    {p.bot && <i>Bot</i>}
+                    {p.banner === '*' ? (
+                      r.mode === 'crown' ? (
+                        <Crown size={16} color="#ffdc7a" />
+                      ) : (
+                        <Route size={16} color="#ffdc7a" />
+                      )
+                    ) : (
+                      p.banner && <Flag size={16} fill={paletteFor(c, p.banner).hud} />
+                    )}
+                  </div>
+                </td>
+                <td class="held-col">
+                  {p.flag ? <b style={{ color: c.flags[p.flag].color }}>{c.flags[p.flag].code}</b> : '–'}
+                </td>
+                <td>
+                  <b>{p.points}</b>
+                </td>
+                <td>{p.kills}</td>
+                <td>{p.losses}</td>
+                <td class="assist-col">{p.assists}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div class="result-foot">
+          <span>
+            {over
+              ? 'Next round in ' + Math.ceil(f.remaining) + 's'
+              : s.ping + ' ms · ' + pilots.length + (pilots.length === 1 ? ' driver' : ' drivers')}
+          </span>
+          {over ? (
+            <button class="secondary compact" onClick={leave}>
+              Leave match
+            </button>
+          ) : (
+            <button class="primary compact" onClick={close}>
+              Back to match
+            </button>
+          )}
+        </div>
+      </div>
+    </Popup>
+  )
+}
+
+export function MatchPanels(props: MatchProps) {
+  const s = props.session
+  if (s.error)
+    return (
+      <Popup title="Disconnected" close={props.leave}>
+        <div class="stack">
+          <p>{s.error}</p>
+          <button class="primary" onClick={props.leave}>
+            Main menu
+          </button>
+        </div>
+      </Popup>
+    )
+  const back = () => s.show('menu')
+  if (s.panel === 'controls') return <ControlsHelp close={back} prefs={s.engine.prefs} update={s.update} />
+  if (s.panel === 'settings')
+    return (
+      <Settings
+        gpu={s.engine.gpu}
+        sound={s.engine.sound}
+        prefs={s.engine.prefs}
+        update={s.update}
+        close={back}
+      />
+    )
+  if (s.panel === 'menu') return <Menu {...props} />
+  if (s.panel === 'scores' || (s.frame.stage === 'over' && s.panel !== 'chat'))
+    return <Scoreboard {...props} over={s.frame.stage === 'over'} />
+  return null
+}

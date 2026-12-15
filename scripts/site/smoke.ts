@@ -1,0 +1,132 @@
+import { launchBrowser } from '../chromium.js'
+import { mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const base = process.argv[2]
+const dir = 'artifacts/checks/site'
+await mkdir(dir, { recursive: true })
+const browser = await launchBrowser()
+const errors: string[] = []
+try {
+  const context = await browser.newContext({ viewport: { width: 960, height: 540 }, serviceWorkers: 'block' })
+  const p = await context.newPage()
+  p.setDefaultTimeout(40000)
+  p.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.log('page', e.message)
+  })
+  p.on('response', (r) => {
+    if (r.status() >= 400) console.log('asset', r.status(), r.url().slice(0, 135))
+  })
+  p.on('console', (m) => {
+    if (m.type() === 'error') console.log('console', m.text().slice(0, 290))
+  })
+  await p.goto(base + '/', { waitUntil: 'domcontentloaded' })
+  const button = (name: string) => p.getByRole('button', { name, exact: true })
+  await button('Quick Play').waitFor()
+  await p.waitForTimeout(500)
+  await p.screenshot({ path: dir + '/intro.png' })
+  console.log('Home loaded.')
+  await button('Multiplayer').click()
+  await button('Create').click()
+  await button('Create team').click()
+  const options = p.getByRole('group', { name: 'Team color' }).getByRole('button')
+  assert.deepEqual(await options.allInnerTexts(), ['Red', 'Blue', 'Purple', 'Green'])
+  await button('Purple').click()
+  assert.equal(await p.getByLabel('Team name').getAttribute('placeholder'), 'Purple Team')
+  assert.equal(await button('Country').count(), 0)
+  await p.screenshot({ path: dir + '/teams.png' })
+  await button('Add team').click()
+  await button('Edit Purple Team').waitFor()
+  await button('Close').click()
+  await button('Quick Play').click()
+  await p.locator('.hud').waitFor()
+  await p.waitForTimeout(1200)
+  console.log('Joined match.', (await p.locator('.hud').innerText()).slice(0, 135))
+  await p.screenshot({ path: dir + '/play.png' })
+  await p.keyboard.press('Escape')
+  await p.getByText('Solo match with bots.', { exact: false }).waitFor()
+  await button('Leave match').click()
+  await button('Flag Guide').click()
+  await p.getByLabel('Search flags').fill('Dimension Door')
+  await button('Test drive Dimension Door').click()
+  const status = p.locator('.flag-status')
+  await status.getByText('Dimension Door', { exact: true }).waitFor()
+  await p.locator('.countdown').waitFor({ state: 'hidden' })
+  await p.locator('.instruments').waitFor()
+  await p.keyboard.press('d')
+  await status.getByText(/to warp/).waitFor({ timeout: 8000 })
+  const time = await status.locator('small').first().innerText()
+  assert.ok(parseFloat(time) > 0 && parseFloat(time) <= 3.5)
+  await p.screenshot({ path: dir + '/door.png' })
+  await p.keyboard.press('d')
+  await status.getByText('Dimension Door', { exact: true }).waitFor()
+  await p.keyboard.press('Escape')
+  await button('Leave match').click()
+  console.log('Opened Dimension Door in practice and read its timer', time)
+  await button('Multiplayer').click()
+  await button('Start shared match').click()
+  await p.locator('.hud').waitFor()
+  const peer = await context.newPage()
+  await peer.goto(base + '/sound-library', { waitUntil: 'domcontentloaded' })
+  peer.setDefaultTimeout(45000)
+  peer.on('pageerror', (e) => errors.push(e.message))
+  await peer
+    .getByText(/\d+ of 34/)
+    .first()
+    .waitFor()
+  const result = await peer.evaluate(async () => {
+    const mod = await fetch('/').then((r) => r.text())
+    const path = /src="(\/assets\/game-.*?\.js)"/.exec(mod)![1]
+    const js = await fetch(path).then((r) => r.text())
+    const link = /\/link-[a-f0-9]+\.js/.exec(js)![0]
+    const api = await import(link)
+    const rooms = await (await api.arenaData('/api/rooms')).json()
+    const catalog = await (await api.arenaData('/api/catalog')).json()
+    const flags = Object.keys(catalog.flags)
+    return {
+      rooms,
+      count: flags.length,
+      door: catalog.flags['dimension-door'].use,
+      revision: catalog.revision,
+    }
+  })
+  assert.equal(result.count, 33)
+  assert.equal(result.door.speedScale, 2.5)
+  assert.equal(result.door.through, true)
+  assert.equal(result.door.inheritVertical, true)
+  assert.ok(result.door.radius < 1 && result.door.glow > 0)
+  console.log('Verified Dimension Door in', result.revision)
+  assert.ok(result.rooms[0]?.code, 'Shared match visible')
+  const code = result.rooms[0].code
+  await peer.addInitScript(() =>
+    localStorage.setItem(
+      'skytreads.profile.v3',
+      JSON.stringify({ name: 'Visitor', quality: 'low', muted: true }),
+    ),
+  )
+  await peer.goto(base + '/?room=' + code, { waitUntil: 'domcontentloaded' })
+  const second = (name: string) => peer.getByRole('button', { name, exact: true })
+  await second('Join').last().click()
+  await peer.locator('.hud').waitFor()
+  await peer.locator('.field-roster').getByText('Maverick', { exact: true }).waitFor()
+  await p.bringToFront()
+  await p.locator('.field-roster').getByText('Visitor', { exact: true }).waitFor()
+  await p.screenshot({ path: dir + '/two-players.png' })
+  console.log('Second tab joined', code, 'and both pilots saw each other.')
+  await peer.bringToFront()
+  await peer.keyboard.press('Escape')
+  await second('Leave match').click()
+  await second('Quick Play').waitFor()
+  await peer.close()
+  await p.bringToFront()
+  await p.keyboard.press('Escape')
+  await button('Leave match').click()
+  await button('Quick Play').waitFor()
+  await button('Settings').click()
+  await button('Audio').click()
+  await p.screenshot({ path: dir + '/audio.png' })
+  assert.equal(errors.length, 0)
+  console.log('Browser smoke test passed.')
+} finally {
+  await browser.close()
+}

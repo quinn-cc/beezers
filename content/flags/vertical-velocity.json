@@ -1,0 +1,11 @@
+{
+  "id": "vertical-velocity",
+  "code": "VV",
+  "name": "Vertical Velocity",
+  "family": "shot",
+  "description": "Shots inherit your climb or descent at the moment you fire. Jump to reach high targets or fire on the way down.",
+  "color": "#91cefd",
+  "shot": {
+    "inheritVertical": true
+  }
+}

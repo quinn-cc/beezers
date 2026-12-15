@@ -1,0 +1,13 @@
+{
+  "id": "forward-only",
+  "code": "FO",
+  "name": "Forward Only",
+  "family": "squall",
+  "description": "Drive forward or turn in place. Reverse is disabled.",
+  "color": "#ef857e",
+  "sticky": true,
+  "duration": 12,
+  "motion": {
+    "lock": "forward"
+  }
+}

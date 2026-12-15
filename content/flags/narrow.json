@@ -1,0 +1,12 @@
+{
+  "id": "narrow",
+  "code": "N",
+  "name": "Narrow",
+  "family": "drive",
+  "description": "Turn paper-thin to slip through narrow gaps. Your height and length stay the same.",
+  "color": "#79cff6",
+  "motion": {
+    "width": 0.001,
+    "hitShape": "blade"
+  }
+}

@@ -1,0 +1,284 @@
+import { createServer, type Server } from 'node:http'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { randomUUID } from 'node:crypto'
+import { createInterface } from 'node:readline'
+import { closeSync, openSync, ftruncateSync, unlinkSync, readSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { assets, home } from './platform.js'
+import { codeOf, type InputEvent } from './controls.js'
+import { emptySurface, type Surface, type GraphicsInfo } from './gpu.js'
+import type { FromView, ToView, Bounds } from './ipc.js'
+import type { Endpoint } from './network.js'
+
+const entry = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="game-server"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyTreads</title><link rel="stylesheet" href="/view.css"></head>
+<body><div id="ui"></div><script src="/view.js"></script></body></html>`
+const policy =
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// Only locally built, immutable interface files are executable. The game
+// server supplies data, including when connecting to a remote match.
+async function localPage(endpoint: Endpoint) {
+  const token = '/' + randomUUID()
+  const files = new Map([
+    [token, ['text/html', Buffer.from(entry)] as const],
+    ['/view.js', ['text/javascript', await readFile(resolve(home, 'view.js'))] as const],
+    ['/view.css', ['text/css', await readFile(resolve(home, 'view.css'))] as const],
+    ['/skytreads.svg', ['image/svg+xml', await readFile(resolve(assets, 'skytreads.svg'))] as const],
+  ])
+  let host = ''
+  const server = createServer(async (req, res) => {
+    const path = req.url ?? ''
+    if (req.method !== 'GET' || req.headers.host !== host) {
+      res.writeHead(403).end()
+      return
+    }
+    const file = files.get(path)
+    res.setHeader('Content-Security-Policy', policy)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+    if (file) {
+      res.writeHead(200, { 'Content-Type': file[0] + ';charset=utf-8' }).end(file[1])
+    } else if (/^\/(health|api\/rooms(\/[A-Za-z0-9]{1,12})?)$/.test(path)) {
+      try {
+        const response = await fetch(endpoint.url + path, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(4200),
+        })
+        res
+          .writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+          .end(JSON.stringify(await response.json()))
+      } catch {
+        res.writeHead(503).end()
+      }
+    } else res.writeHead(404).end()
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const addr = server.address()
+  if (!addr || typeof addr === 'string') throw Error('No local interface address')
+  host = '127.0.0.1:' + addr.port
+  return { server, url: 'http://' + host + token }
+}
+const names: Record<string, string> = {
+  Enter: 'Return',
+  Escape: 'Escape',
+  Tab: 'Tab',
+  Backspace: 'BackSpace',
+  Space: 'space',
+  Minus: 'minus',
+  Equal: 'equal',
+  BracketLeft: 'bracketleft',
+  BracketRight: 'bracketright',
+  Backslash: 'backslash',
+  Semicolon: 'semicolon',
+  Quote: 'apostrophe',
+  Backquote: 'grave',
+  Comma: 'comma',
+  Period: 'period',
+  Slash: 'slash',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  PageUp: 'Page_Up',
+  PageDown: 'Page_Down',
+  ShiftLeft: 'Shift_L',
+  ShiftRight: 'Shift_R',
+  ControlLeft: 'Control_L',
+  ControlRight: 'Control_R',
+  NumpadEnter: 'KP_Enter',
+  NumpadAdd: 'KP_Add',
+  NumpadSubtract: 'KP_Subtract',
+  NumpadDivide: 'KP_Divide',
+  NumpadMultiply: 'KP_Multiply',
+  NumpadDecimal: 'KP_Decimal',
+}
+function keyName(scan: number) {
+  const k = codeOf(scan)
+  if (k.startsWith('Key')) return k.slice(3).toLowerCase()
+  if (k.startsWith('Digit')) return k.slice(5)
+  if (/^Numpad\d$/.test(k)) return 'KP_' + k.slice(6)
+  return names[k] ?? k
+}
+let version = 0
+export class PanelHost {
+  private child?: ChildProcess
+  private http?: Server
+  private fd = -1
+  private closed = false
+  private w = 0
+  private h = 0
+  private pixels = new Uint8Array()
+  private pending?: { width: number; height: number }
+  private surface: Surface = emptySurface
+  private input: Bounds[] = []
+  private over = false
+  private grabbed = false
+  private failure = ''
+  ready = false
+  painted = false
+  readonly messages: FromView[] = []
+  async open(endpoint: Endpoint, info: GraphicsInfo) {
+    const { server, url } = await localPage(endpoint)
+    this.http = server
+    // Hand both processes one private surface with no filesystem name.
+    const file = resolve(tmpdir(), 'skytreads-' + randomUUID())
+    this.fd = openSync(file, 'wx+', 0o600)
+    unlinkSync(file)
+    ftruncateSync(this.fd, 8192 * 8192 * 4)
+    this.w = info.width
+    this.h = info.height
+    const child = spawn(resolve(home, 'sky-ui'), [url, String(this.w), String(this.h)], {
+      env: {
+        ...process.env,
+        GDK_SCALE: '1',
+        GDK_DPI_SCALE: '1',
+        ...(info.driver ? { GDK_BACKEND: info.driver } : {}),
+      },
+      stdio: ['pipe', 'pipe', 'pipe', this.fd],
+    })
+    this.child = child
+    child.stdin!.on('error', () => {
+      if (!this.closed) this.failure = 'The interface input pipe closed.'
+    })
+    child.on('error', (err) => (this.failure = err.message))
+    child.on('close', (code, signal) => {
+      if (!this.closed)
+        this.failure = 'Interface unavailable (' + (code ?? signal) + '). Check WebKitGTK 4.1 and GTK 3.'
+    })
+    createInterface({ input: child.stderr! }).on('line', (s) => {
+      if (s.trim() && !this.closed) console.error('UI ' + s.slice(0, 500))
+    })
+    createInterface({ input: child.stdout! }).on('line', (s) => {
+      try {
+        const message = JSON.parse(s)
+        switch (message.type) {
+          case 'surface':
+            this.pending = message
+            return
+          case 'ready':
+            this.ready = true
+            break
+          case 'painted':
+            this.painted = true
+            return
+          case 'layout':
+            this.input = message.boxes
+            return
+          case 'terminated':
+            this.failure = 'The interface process exited.'
+            return
+          case 'failure':
+            console.error('UI ' + String(message.message).slice(0, 500))
+            return
+        }
+        this.messages.push(message)
+      } catch {
+        this.failure = 'Invalid message from the interface.'
+      }
+    })
+  }
+  private write(line: string) {
+    if (!this.closed && this.child?.stdin?.writable) this.child.stdin.write(line + '\n')
+  }
+  send(msg: ToView) {
+    if (this.ready) this.write('J' + JSON.stringify(msg))
+  }
+  get busy() {
+    return (this.child?.stdin?.writableLength ?? 0) > 128 * 1024
+  }
+  resize(w: number, h: number) {
+    if (w === this.w && h === this.h) return
+    this.w = w
+    this.h = h
+    this.write('V' + w + ' ' + h)
+  }
+  frame() {
+    if (this.failure) throw Error(this.failure)
+    if (!this.pending) return this.surface
+    const { width, height } = this.pending
+    const n = width * height * 4
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width < 1 ||
+      height < 1 ||
+      width > 8192 ||
+      height > 8192
+    )
+      throw Error('Invalid UI frame dimensions')
+    if (this.pixels.length !== n) this.pixels = new Uint8Array(n)
+    for (let i = 0; i < n;) {
+      const used = readSync(this.fd, this.pixels, i, n - i, i)
+      if (!used) throw Error('UI surface incomplete')
+      i += used
+    }
+    this.surface = { width, height, pixels: this.pixels, serial: ++version }
+    this.pending = undefined
+    this.write('A')
+    return this.surface
+  }
+
+  event(e: InputEvent, menu: boolean) {
+    if (e.type === 'blur' || e.type === 'focus') {
+      this.grabbed = false
+      this.write(e.type === 'focus' ? 'F1' : 'F0')
+      return false
+    }
+    if (e.type === 'down' || e.type === 'up') {
+      if (!menu) return false
+      const key = keyName(e.code)
+      const mod =
+        Number(!!(e.mod & 3)) | (e.mod & 192 ? 4 : 0) | (e.mod & 768 ? 8 : 0) | (e.mod & 8192 ? 2 : 0)
+      if (key) this.write((e.type === 'down' ? 'K' : 'U') + key + ' ' + mod)
+      return true
+    }
+    if (e.type === 'wheel') {
+      const { clientX: x, clientY: y, scrollX: dx, scrollY: dy } = e
+      const captured =
+        menu ||
+        this.grabbed ||
+        this.input.some(([left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom)
+      if (captured && (dx || dy)) this.send({ type: 'wheel', x, y, dx, dy })
+      return captured
+    }
+    if ('x' in e) {
+      const over = this.input.some(
+        ([left, top, right, bottom]) => e.x >= left && e.x < right && e.y >= top && e.y < bottom,
+      )
+      const capture = menu || over || this.grabbed
+      if (capture || this.over)
+        this.write(
+          (e.type === 'move' ? 'M' : e.type === 'press' ? 'P' : 'R') + e.x + ' ' + e.y + ' ' + e.button,
+        )
+      this.over = over
+      if (e.type === 'press' && capture) this.grabbed = true
+      if (e.type === 'release') {
+        const handled = this.grabbed
+        this.grabbed = false
+        return handled || menu
+      }
+      return capture
+    }
+    return menu
+  }
+  async close() {
+    if (this.closed) return
+    this.write('X')
+    this.closed = true
+    this.http?.close()
+    this.http?.closeAllConnections()
+    if (this.child && this.child.pid && this.child.exitCode === null && !this.child.signalCode) {
+      const timeout = setTimeout(() => this.child?.kill(), 1400)
+      await once(this.child, 'exit').catch(() => {})
+      clearTimeout(timeout)
+    }
+    if (this.fd !== -1) closeSync(this.fd)
+  }
+}

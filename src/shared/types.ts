@@ -1,0 +1,362 @@
+import type { Door } from './door.js'
+import type { CommandInfo, Rank } from './commands.js'
+import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './content.js'
+
+export const HZ = 60
+export const DT = 1 / HZ
+export const BROADCAST_EVERY = 3
+export const PROTOCOL = 11
+export const BASE_RADIUS = 8
+export const GATE_RADIUS = 3.05
+export const BEACON_RADIUS = 4.25
+export const HEIGHT = 2.05
+export const LENGTH = 6
+export const WIDTH = 2.8
+// A round clearance probe for map sites and paths. Drivers use oriented hulls.
+export const CONTACT_RADIUS = WIDTH / 2
+export const TANK_RADIUS = 0.72 * LENGTH
+export const EYE_HEIGHT = 1.57
+export const FLAG_RADIUS = 2.5
+export const SHOT_RADIUS = 0.5
+export const ROUND_READY = 3
+export const INTERMISSION = 12
+
+export const modeInfo: Record<Mode, { name: string; goal: number; unit: string; description: string }> = {
+  capture: {
+    name: 'Capture the Flag',
+    goal: 5,
+    unit: 'captures',
+    description: 'Steal an enemy banner and bring it to your base. Touch your dropped banner to return it.',
+  },
+  relay: {
+    name: 'Sky Relay',
+    goal: 3,
+    unit: 'deliveries',
+    description:
+      'Collect the baton, charge it at any beacon, then race home. Pass it to a teammate to keep the charge.',
+  },
+  skirmish: {
+    name: 'Team Battle',
+    goal: 20,
+    unit: 'knockouts',
+    description: 'Hunt in formation. Each opponent you knock out earns your team a point.',
+  },
+  solo: {
+    name: 'Free-for-All',
+    goal: 12,
+    unit: 'knockouts',
+    description: 'Every driver for themselves. All other tanks are rivals, even those with matching paint.',
+  },
+  crown: {
+    name: 'Crown Run',
+    goal: 60,
+    unit: 'seconds',
+    description: 'Carry the crown to score each second. Knock out the leader to make them drop it.',
+  },
+}
+
+export function individual(mode: Mode) {
+  return mode === 'solo' || mode === 'crown'
+}
+
+export function goalLabel({ mode, goal }: Pick<Rules, 'mode' | 'goal'>) {
+  const unit = modeInfo[mode].unit
+  return goal + ' ' + (goal === 1 ? (mode === 'relay' ? 'delivery' : unit.slice(0, -1)) : unit)
+}
+
+export interface XZ {
+  x: number
+  z: number
+}
+export interface Position extends XZ {
+  y: number
+}
+export interface Motion extends Position {
+  vx: number
+  vy: number
+  vz: number
+  yaw: number
+  spin: number
+  pitch: number
+  bank: number
+  grounded: boolean
+  jumps: number
+  gateCd: number
+  padCd: number
+  boost: number
+  dashCd: number
+  zoned: boolean
+  /** Height removed from the top of the chassis. The base remains at y. */
+  buried: number
+  /** Coplanar supports being crossed on this descent, by map block index. */
+  passingFloor?: readonly number[]
+  phaseX: number
+  phaseZ: number
+  phaseY: number
+  slow: number
+  surge: number
+  jam: number
+  marked: number
+  hidden: number
+}
+export interface Commands {
+  drive: number
+  turn: number
+  fire: boolean
+  jump: boolean
+  dash: boolean
+  drop: boolean
+  pass: boolean
+  use?: boolean
+  identify?: boolean
+  held?: boolean
+}
+export function neutral(): Commands {
+  return { drive: 0, turn: 0, fire: false, jump: false, dash: false, drop: false, pass: false }
+}
+export interface Pilot extends Motion {
+  id: string
+  name: string
+  team: string
+  model: string
+  bot: boolean
+  hp: number
+  respawn: number
+  protected: number
+  cooldown: number
+  reload: number
+  slots: number[]
+  lock: string
+  door?: Door
+  queued: boolean
+  flag: string
+  duration: number
+  charges: number
+  shield: number
+  repair: number
+  banner: string
+  handoff: number
+  ramCd: number
+  fired: number
+  kills: number
+  losses: number
+  versus: Record<string, number>
+  teamKills: number
+  points: number
+  assists: number
+  seq: number
+  age: number
+}
+export interface FlagFlight {
+  path: 'drop' | 'arrive' | 'depart'
+  start: number
+  altitude: number
+  landing: number
+  launch?: number
+}
+// Pickup effects live only in server State. They become public when carried.
+export interface Pickup extends Position {
+  id: number
+  cooldown: number
+  expires?: number
+  flight?: FlagFlight
+}
+export interface Banner extends Position {
+  flight?: FlagFlight
+  team: string
+  owner: string
+  home: Point
+  charged: boolean
+  reset: number
+  vx: number
+  vy: number
+  vz: number
+}
+export interface Echo extends Position {
+  id: string
+  owner: string
+  life: number
+  yaw: number
+  flag: string
+}
+export interface Shot extends Position {
+  zoned?: boolean
+  id: number
+  owner: string
+  team: string
+  flag: string
+  kind: NonNullable<ShotMod['kind']>
+  yaw: number
+  pitch: number
+  life: number
+  maxLife: number
+  radius: number
+  speed: number
+  bounces: number
+  gateCd: number
+}
+export type EventKind =
+  | 'fire'
+  | 'land'
+  | 'identify'
+  | 'hit'
+  | 'spark'
+  | 'beam'
+  | 'wave'
+  | 'blast'
+  | 'block'
+  | 'bounce'
+  | 'launch'
+  | 'dash'
+  | 'door'
+  | 'warp'
+  | 'sink'
+  | 'drop'
+  | 'grab'
+  | 'squall'
+  | 'clean'
+  | 'score'
+  | 'tag'
+  | 'heal'
+  | 'pass'
+  | 'return'
+  | 'charge'
+  | 'take'
+  | 'spawn'
+  | 'leave'
+  | 'join'
+  | 'echo'
+  | 'ready'
+export interface GameEvent extends Position {
+  defeat?: Defeat
+  kind: EventKind
+  who: string
+  other?: string
+  team?: string
+  info?: string
+  end?: Position
+  segments?: number[]
+  // The flight that produced a launch, impact, bounce or gate event.
+  shot?: number
+  value?: number
+}
+export interface Frame<T extends Pickup = Pickup> {
+  // Fractional snapshot clock for purely visual interpolation.
+  presentationTick?: number
+  tick: number
+  stage: 'ready' | 'play' | 'over'
+  remaining: number
+  round: number
+  winner: string
+  scores: Record<string, number>
+  pilots: Pilot[]
+  shots: Shot[]
+  pickups: T[]
+  banners: Banner[]
+  echoes: Echo[]
+  events: GameEvent[]
+}
+export interface Arena {
+  catalog: Catalog
+  map: Layout
+  rules: Rules
+}
+export interface RoomInfo {
+  revision: string
+  code: string
+  rules: Rules
+  private: boolean
+  humans: number
+  bots: number
+  viewers: number
+  stage: Frame['stage']
+  remaining: number
+}
+export interface JoinRequest {
+  op: 'join'
+  version: number
+  revision: string
+  name: string
+  team: string
+  model: string
+  action: 'quick' | 'public' | 'create' | 'join' | 'watch' | 'practice'
+  code?: string
+  rules?: Rules
+  flag?: string
+}
+export interface ControlPacket extends Commands {
+  op: 'input'
+  seq: number
+  step?: number
+}
+export type ClientPacket =
+  | JoinRequest
+  | ControlPacket
+  | { op: 'command'; line: string; team?: boolean; to?: string }
+  | { op: 'refill' }
+  | { op: 'ping'; time: number }
+  | { op: 'chat'; to?: string; text: string; team: boolean }
+export type RoomSettings = { physics: Catalog['physics']; gravity: number; rules: Rules }
+export type CommandIndex = { commands: CommandInfo[]; level: Rank }
+export type ServerPacket =
+  | ({ op: 'commands' } & CommandIndex)
+  | ({ op: 'settings' } & RoomSettings)
+  | { op: 'notice'; lines: string[]; kind?: 'info' | 'error' | 'chat' | 'highlight'; sender?: string }
+  | {
+      op: 'review'
+      name: string
+      status: 'load' | 'play' | 'loop' | 'pause' | 'stop'
+      position: number
+      duration: number
+    }
+  | { op: 'depart'; reason: string }
+  | {
+      op: 'welcome'
+      paced?: boolean
+      console?: CommandIndex
+      settings?: RoomSettings
+      code: string
+      id: string
+      rules: Rules
+      private: boolean
+      quick?: boolean
+      watch: boolean
+      frame: Frame
+    }
+  | { op: 'frame'; frame: Frame }
+  | { op: 'pong'; time: number }
+  | { op: 'error'; message: string }
+  | { op: 'chat'; to?: string; id: string; name: string; team: boolean; text: string; action?: boolean }
+
+export function alive(p: Pilot) {
+  return p.hp > 0
+}
+export function allied(a: Pick<Pilot, 'team' | 'id'>, b: Pick<Pilot, 'team' | 'id'>, mode: Mode) {
+  return a.id === b.id || (!individual(mode) && a.team === b.team)
+}
+export function bannerCode(c: Catalog, team: string) {
+  if (team === '*') return '◇'
+  const t = c.teams[team]
+  return (t?.code ?? t?.name.slice(0, 1).toUpperCase() ?? '?') + '*'
+}
+export function paletteFor(c: Catalog, team: string) {
+  return (
+    c.palettes[c.teams[team]?.palette] ?? {
+      id: 'gold',
+      name: 'Gold',
+      body: '#ffbb19',
+      deep: '#b55400',
+      light: '#fff7b0',
+      hud: '#ffd23a',
+    }
+  )
+}
+export function pos(x: number, z: number, y = 0): Position {
+  return { x, y, z }
+}
+export function at(p: Point, y = 0) {
+  return pos(p[0], p[1], y)
+}
+export function position(p: Position) {
+  return { x: p.x, y: p.y, z: p.z }
+}

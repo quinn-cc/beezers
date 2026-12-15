@@ -1,0 +1,3204 @@
+{
+  "id": "scarwall",
+  "name": "Castle Scarwall",
+  "order": 4,
+  "description": "Two banners face off across a glass wall. Flank on the high walkways or jump from a gatehouse to the battlements.",
+  "size": [
+    1000,
+    1000
+  ],
+  "gravity": 9.8,
+  "style": {
+    "biome": "alpine",
+    "panorama": {
+      "texture": "alpine",
+      "heading": -36,
+      "horizon": 0.39,
+      "verticalScale": 1.46
+    },
+    "sky": "#34629c",
+    "horizon": "#fde8c8",
+    "mist": "#d0dfdc",
+    "cloud": "#fffce8",
+    "cloudShade": "#c2c8d9",
+    "cliff": "#54596c",
+    "grass": "#9ead77",
+    "tile": "#e2ceb5",
+    "lane": "#648797",
+    "trim": "#45505f",
+    "paint": "#f5bd55",
+    "sun": "#ffe0bd",
+    "sunAzimuth": -52,
+    "sunElevation": 34,
+    "sunIntensity": 4.16,
+    "atmosphere": 0.87,
+    "wetness": 0.19
+  },
+  "lineup": [
+    "kites",
+    "finches"
+  ],
+  "bases": [
+    [
+      0,
+      30
+    ],
+    [
+      0,
+      -30
+    ]
+  ],
+  "basePlatforms": [
+    {
+      "floor": 25,
+      "size": [
+        30,
+        30
+      ],
+      "spawn": {
+        "at": [
+          0,
+          56
+        ],
+        "floor": 25,
+        "yaw": 0
+      }
+    },
+    {
+      "floor": 25,
+      "size": [
+        30,
+        30
+      ],
+      "spawn": {
+        "at": [
+          0,
+          -56
+        ],
+        "floor": 25,
+        "yaw": 180
+      }
+    }
+  ],
+  "relay": [
+    0,
+    34
+  ],
+  "beacons": [
+    [
+      174,
+      0
+    ],
+    [
+      -174,
+      0
+    ],
+    [
+      0,
+      211
+    ],
+    [
+      0,
+      -211
+    ]
+  ],
+  "blocks": [
+    {
+      "kind": "glass",
+      "at": [
+        0,
+        0
+      ],
+      "size": [
+        49.82,
+        1.28
+      ],
+      "height": 57,
+      "reflect": true,
+      "finish": "crystal",
+      "floor": 23
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        0,
+        0
+      ],
+      "size": [
+        54.1,
+        2
+      ],
+      "height": 1.53,
+      "floor": 80
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        0,
+        0
+      ],
+      "size": [
+        50,
+        6
+      ],
+      "height": 2.0,
+      "reflect": true,
+      "floor": 25.5
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        0,
+        0
+      ],
+      "size": [
+        50,
+        6
+      ],
+      "height": 2,
+      "reflect": true
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        25.98,
+        0
+      ],
+      "size": [
+        2.1,
+        2.1
+      ],
+      "height": 80
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        32,
+        0
+      ],
+      "size": [
+        14,
+        36
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        146.36
+      ],
+      "size": [
+        50,
+        284.72
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        125.5
+      ],
+      "size": [
+        45,
+        111
+      ],
+      "height": 1.76,
+      "floor": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        32,
+        40
+      ],
+      "size": [
+        14,
+        44
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        32,
+        110
+      ],
+      "size": [
+        14,
+        96
+      ],
+      "height": 25
+    },
+    {
+      "kind": "glass",
+      "at": [
+        22,
+        125.5
+      ],
+      "size": [
+        1.3,
+        111
+      ],
+      "height": 10,
+      "finish": "crystal",
+      "floor": 35
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        71.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        98.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        125.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        152.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        179.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        226
+      ],
+      "size": [
+        2.2,
+        70
+      ],
+      "height": 2.5,
+      "floor": 25
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -32,
+        40
+      ],
+      "size": [
+        14,
+        44
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        -32,
+        110
+      ],
+      "size": [
+        14,
+        96
+      ],
+      "height": 25
+    },
+    {
+      "kind": "glass",
+      "at": [
+        -22,
+        125.5
+      ],
+      "size": [
+        1.3,
+        111
+      ],
+      "height": 10,
+      "finish": "crystal",
+      "floor": 35
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        71.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        98.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        125.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        152.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        179.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        226
+      ],
+      "size": [
+        2.2,
+        70
+      ],
+      "height": 2.5,
+      "floor": 25
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        0,
+        367.7
+      ],
+      "size": [
+        120,
+        120
+      ],
+      "height": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        355
+      ],
+      "size": [
+        118,
+        118
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "tower",
+      "at": [
+        0,
+        367.7
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "height": 28,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        0,
+        424.26
+      ],
+      "size": [
+        26,
+        26
+      ],
+      "height": 28,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        389
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "height": 2,
+      "floor": 38,
+      "yaw": 45
+    },
+    {
+      "kind": "tower",
+      "at": [
+        0,
+        417.19
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "height": 62,
+      "floor": 40,
+      "yaw": 45
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        367.7,
+        0
+      ],
+      "size": [
+        120,
+        120
+      ],
+      "height": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        346.5,
+        0
+      ],
+      "size": [
+        100,
+        100
+      ],
+      "height": 15,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        368,
+        0
+      ],
+      "size": [
+        31,
+        31
+      ],
+      "height": 5,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        262,
+        0
+      ],
+      "size": [
+        74,
+        28
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        247.49,
+        0
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        289.91,
+        0
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "glass",
+      "at": [
+        42,
+        315
+      ],
+      "size": [
+        101,
+        7
+      ],
+      "height": 13,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        109.6,
+        282.84
+      ],
+      "size": [
+        138,
+        42
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": -45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        93,
+        302
+      ],
+      "size": [
+        74,
+        30
+      ],
+      "height": 2,
+      "floor": 38,
+      "yaw": -45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        130.8,
+        265.17
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        113.14,
+        282.84
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        81.32,
+        314.66
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        98.99,
+        296.99
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        282.84,
+        109.6
+      ],
+      "size": [
+        42,
+        138
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        265.17,
+        130.8
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        282.84,
+        113.14
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        311.13,
+        21.21
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        332.34,
+        42.43
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        353.55,
+        63.64
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        385.37,
+        31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": -45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        321.73,
+        31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": 45
+    },
+    {
+      "kind": "rock",
+      "at": [
+        115,
+        115
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10
+    },
+    {
+      "kind": "glass",
+      "at": [
+        -42,
+        315
+      ],
+      "size": [
+        101,
+        7
+      ],
+      "height": 13,
+      "floor": 10,
+      "yaw": -45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -109.6,
+        282.84
+      ],
+      "size": [
+        138,
+        42
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -93,
+        302
+      ],
+      "size": [
+        74,
+        30
+      ],
+      "height": 2,
+      "floor": 38,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -130.8,
+        265.17
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -113.14,
+        282.84
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -81.32,
+        314.66
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -98.99,
+        296.99
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        282.84,
+        -109.6
+      ],
+      "size": [
+        42,
+        138
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": -45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        265.17,
+        -130.8
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        282.84,
+        -113.14
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        311.13,
+        -21.21
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        332.34,
+        -42.43
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        353.55,
+        -63.64
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        385.37,
+        -31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        321.73,
+        -31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": -45
+    },
+    {
+      "kind": "rock",
+      "at": [
+        115,
+        -115
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -338,
+        186
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -187
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -313,
+        -246
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -205
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -431,
+        -350
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -175
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -290,
+        -397
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -253
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        282,
+        -404
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        342,
+        -366
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        331,
+        -415
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        277,
+        -378
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        347,
+        -392
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        319,
+        -350
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        305,
+        -418
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -428,
+        -322
+      ],
+      "size": [
+        27,
+        51
+      ],
+      "height": 37,
+      "yaw": 9
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -420,
+        -400
+      ],
+      "size": [
+        36,
+        36
+      ],
+      "height": 53,
+      "yaw": 45
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -208,
+        -340
+      ],
+      "size": [
+        59,
+        52
+      ],
+      "height": 25,
+      "yaw": 32
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -168,
+        -400
+      ],
+      "size": [
+        24,
+        29
+      ],
+      "height": 10,
+      "yaw": 8
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -302,
+        -290
+      ],
+      "size": [
+        28,
+        24
+      ],
+      "height": 10,
+      "yaw": 13
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -294,
+        -218
+      ],
+      "size": [
+        57,
+        48
+      ],
+      "height": 25,
+      "yaw": 31
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -224,
+        -399
+      ],
+      "size": [
+        42,
+        34
+      ],
+      "height": 16,
+      "yaw": -29
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -416,
+        199
+      ],
+      "size": [
+        59,
+        32
+      ],
+      "height": 25,
+      "yaw": 11
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -301,
+        345
+      ],
+      "size": [
+        64,
+        41
+      ],
+      "height": 25,
+      "yaw": -32
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -370,
+        323
+      ],
+      "size": [
+        28,
+        20
+      ],
+      "height": 10,
+      "yaw": 15
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -371,
+        250
+      ],
+      "size": [
+        27,
+        24
+      ],
+      "height": 10,
+      "yaw": 37
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -424,
+        290
+      ],
+      "size": [
+        22,
+        21
+      ],
+      "height": 10,
+      "yaw": 30
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -355,
+        -262
+      ],
+      "size": [
+        36,
+        41
+      ],
+      "height": 16,
+      "yaw": 20
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -343,
+        195
+      ],
+      "size": [
+        27,
+        49
+      ],
+      "height": 16,
+      "yaw": 9
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -370,
+        378
+      ],
+      "size": [
+        38,
+        35
+      ],
+      "height": 16,
+      "yaw": 21
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -25.98,
+        0
+      ],
+      "size": [
+        2.1,
+        2.1
+      ],
+      "height": 80
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -32,
+        0
+      ],
+      "size": [
+        14,
+        36
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        -146.36
+      ],
+      "size": [
+        50,
+        284.72
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        -125.5
+      ],
+      "size": [
+        45,
+        111
+      ],
+      "height": 1.76,
+      "floor": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        32,
+        -40
+      ],
+      "size": [
+        14,
+        44
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        32,
+        -110
+      ],
+      "size": [
+        14,
+        96
+      ],
+      "height": 25,
+      "yaw": 180
+    },
+    {
+      "kind": "glass",
+      "at": [
+        22,
+        -125.5
+      ],
+      "size": [
+        1.3,
+        111
+      ],
+      "height": 10,
+      "finish": "crystal",
+      "floor": 35
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        -71.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        -98.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        -125.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        -152.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        -179.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        22,
+        -226
+      ],
+      "size": [
+        2.2,
+        70
+      ],
+      "height": 2.5,
+      "floor": 25
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -32,
+        -40
+      ],
+      "size": [
+        14,
+        44
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        -32,
+        -110
+      ],
+      "size": [
+        14,
+        96
+      ],
+      "height": 25,
+      "yaw": 180
+    },
+    {
+      "kind": "glass",
+      "at": [
+        -22,
+        -125.5
+      ],
+      "size": [
+        1.3,
+        111
+      ],
+      "height": 10,
+      "finish": "crystal",
+      "floor": 35
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        -71.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        -98.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        -125.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        -152.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        -179.5
+      ],
+      "size": [
+        2.8,
+        3
+      ],
+      "height": 20,
+      "floor": 25
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -22,
+        -226
+      ],
+      "size": [
+        2.2,
+        70
+      ],
+      "height": 2.5,
+      "floor": 25
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        0,
+        -367.7
+      ],
+      "size": [
+        120,
+        120
+      ],
+      "height": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        -355
+      ],
+      "size": [
+        118,
+        118
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "tower",
+      "at": [
+        0,
+        -367.7
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "height": 28,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        0,
+        -424.26
+      ],
+      "size": [
+        26,
+        26
+      ],
+      "height": 28,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        0,
+        -389
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "height": 2,
+      "floor": 38,
+      "yaw": 45
+    },
+    {
+      "kind": "tower",
+      "at": [
+        0,
+        -417.19
+      ],
+      "size": [
+        30,
+        30
+      ],
+      "height": 62,
+      "floor": 40,
+      "yaw": 45
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        -367.7,
+        0
+      ],
+      "size": [
+        120,
+        120
+      ],
+      "height": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        -346.5,
+        0
+      ],
+      "size": [
+        100,
+        100
+      ],
+      "height": 15,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -368,
+        0
+      ],
+      "size": [
+        31,
+        31
+      ],
+      "height": 5,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -262,
+        0
+      ],
+      "size": [
+        74,
+        28
+      ],
+      "height": 2,
+      "floor": 23
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -247.49,
+        0
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -289.91,
+        0
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "glass",
+      "at": [
+        42,
+        -315
+      ],
+      "size": [
+        101,
+        7
+      ],
+      "height": 13,
+      "floor": 10,
+      "yaw": -45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        109.6,
+        -282.84
+      ],
+      "size": [
+        138,
+        42
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        93,
+        -302
+      ],
+      "size": [
+        74,
+        30
+      ],
+      "height": 2,
+      "floor": 38,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        130.8,
+        -265.17
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        113.14,
+        -282.84
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        81.32,
+        -314.66
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        98.99,
+        -296.99
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -282.84,
+        109.6
+      ],
+      "size": [
+        42,
+        138
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": -45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -265.17,
+        130.8
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -282.84,
+        113.14
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -311.13,
+        21.21
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -332.34,
+        42.43
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -353.55,
+        63.64
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -385.37,
+        31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -321.73,
+        31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": -45
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -115,
+        115
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10
+    },
+    {
+      "kind": "glass",
+      "at": [
+        -42,
+        -315
+      ],
+      "size": [
+        101,
+        7
+      ],
+      "height": 13,
+      "floor": 10,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -109.6,
+        -282.84
+      ],
+      "size": [
+        138,
+        42
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": -45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -93,
+        -302
+      ],
+      "size": [
+        74,
+        30
+      ],
+      "height": 2,
+      "floor": 38,
+      "yaw": -45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -130.8,
+        -265.17
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -113.14,
+        -282.84
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -81.32,
+        -314.66
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -98.99,
+        -296.99
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 13,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -282.84,
+        -109.6
+      ],
+      "size": [
+        42,
+        138
+      ],
+      "height": 2,
+      "floor": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -265.17,
+        -130.8
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -282.84,
+        -113.14
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 23,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -311.13,
+        -21.21
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -332.34,
+        -42.43
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -353.55,
+        -63.64
+      ],
+      "size": [
+        9,
+        9
+      ],
+      "height": 18,
+      "floor": 25,
+      "yaw": 45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -385.37,
+        -31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": -45
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -321.73,
+        -31.82
+      ],
+      "size": [
+        90,
+        20
+      ],
+      "height": 2,
+      "floor": 43,
+      "yaw": 45
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -115,
+        -115
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10
+    },
+    {
+      "kind": "rock",
+      "at": [
+        338,
+        -186
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -187
+    },
+    {
+      "kind": "rock",
+      "at": [
+        313,
+        246
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -205
+    },
+    {
+      "kind": "rock",
+      "at": [
+        431,
+        350
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -175
+    },
+    {
+      "kind": "rock",
+      "at": [
+        290,
+        397
+      ],
+      "size": [
+        20,
+        20
+      ],
+      "height": 10,
+      "yaw": -253
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -282,
+        404
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -342,
+        366
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -331,
+        415
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -277,
+        378
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -347,
+        392
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -319,
+        350
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -305,
+        418
+      ],
+      "size": [
+        6,
+        6
+      ],
+      "height": 21,
+      "yaw": 34
+    },
+    {
+      "kind": "rock",
+      "at": [
+        428,
+        322
+      ],
+      "size": [
+        27,
+        51
+      ],
+      "height": 37,
+      "yaw": 9
+    },
+    {
+      "kind": "rock",
+      "at": [
+        420,
+        400
+      ],
+      "size": [
+        36,
+        36
+      ],
+      "height": 53,
+      "yaw": 45
+    },
+    {
+      "kind": "rock",
+      "at": [
+        208,
+        340
+      ],
+      "size": [
+        59,
+        52
+      ],
+      "height": 25,
+      "yaw": 32
+    },
+    {
+      "kind": "rock",
+      "at": [
+        168,
+        400
+      ],
+      "size": [
+        24,
+        29
+      ],
+      "height": 10,
+      "yaw": 8
+    },
+    {
+      "kind": "rock",
+      "at": [
+        302,
+        290
+      ],
+      "size": [
+        28,
+        24
+      ],
+      "height": 10,
+      "yaw": 13
+    },
+    {
+      "kind": "rock",
+      "at": [
+        294,
+        218
+      ],
+      "size": [
+        57,
+        48
+      ],
+      "height": 25,
+      "yaw": 31
+    },
+    {
+      "kind": "rock",
+      "at": [
+        224,
+        399
+      ],
+      "size": [
+        42,
+        34
+      ],
+      "height": 16,
+      "yaw": -29
+    },
+    {
+      "kind": "rock",
+      "at": [
+        416,
+        -199
+      ],
+      "size": [
+        59,
+        32
+      ],
+      "height": 25,
+      "yaw": 11
+    },
+    {
+      "kind": "rock",
+      "at": [
+        301,
+        -345
+      ],
+      "size": [
+        64,
+        41
+      ],
+      "height": 25,
+      "yaw": -32
+    },
+    {
+      "kind": "rock",
+      "at": [
+        370,
+        -323
+      ],
+      "size": [
+        28,
+        20
+      ],
+      "height": 10,
+      "yaw": 15
+    },
+    {
+      "kind": "rock",
+      "at": [
+        371,
+        -250
+      ],
+      "size": [
+        27,
+        24
+      ],
+      "height": 10,
+      "yaw": 37
+    },
+    {
+      "kind": "rock",
+      "at": [
+        424,
+        -290
+      ],
+      "size": [
+        22,
+        21
+      ],
+      "height": 10,
+      "yaw": 30
+    },
+    {
+      "kind": "rock",
+      "at": [
+        355,
+        262
+      ],
+      "size": [
+        36,
+        41
+      ],
+      "height": 16,
+      "yaw": 20
+    },
+    {
+      "kind": "rock",
+      "at": [
+        343,
+        -195
+      ],
+      "size": [
+        27,
+        49
+      ],
+      "height": 16,
+      "yaw": 9
+    },
+    {
+      "kind": "rock",
+      "at": [
+        370,
+        -378
+      ],
+      "size": [
+        38,
+        35
+      ],
+      "height": 16,
+      "yaw": 21
+    }
+  ],
+  "gates": [
+    [
+      {
+        "at": [
+          277,
+          0
+        ],
+        "yaw": -90,
+        "halfWidth": 7,
+        "height": 10,
+        "exit": "back",
+        "entry": "back"
+      },
+      {
+        "at": [
+          368,
+          0
+        ],
+        "yaw": -90,
+        "halfWidth": 10,
+        "height": 15,
+        "exit": "back",
+        "floor": 30
+      }
+    ],
+    [
+      {
+        "at": [
+          -277,
+          0
+        ],
+        "yaw": 90,
+        "halfWidth": 7,
+        "height": 10,
+        "exit": "back",
+        "entry": "back"
+      },
+      {
+        "at": [
+          -368,
+          0
+        ],
+        "yaw": -90,
+        "halfWidth": 10,
+        "height": 15,
+        "exit": "front",
+        "floor": 30
+      }
+    ],
+    [
+      {
+        "at": [
+          311.81,
+          -41.657
+        ],
+        "yaw": -45,
+        "halfWidth": 10,
+        "height": 10,
+        "exit": "back",
+        "entry": "back"
+      },
+      {
+        "at": [
+          311.81,
+          41.657
+        ],
+        "yaw": -135,
+        "halfWidth": 10,
+        "height": 10,
+        "exit": "back",
+        "entry": "back"
+      }
+    ],
+    [
+      {
+        "at": [
+          -311.81,
+          -41.657
+        ],
+        "yaw": -135,
+        "halfWidth": 10,
+        "height": 10,
+        "exit": "front",
+        "entry": "front"
+      },
+      {
+        "at": [
+          -311.81,
+          41.657
+        ],
+        "yaw": -45,
+        "halfWidth": 10,
+        "height": 10,
+        "exit": "front",
+        "entry": "front"
+      }
+    ],
+    [
+      {
+        "at": [
+          314.59,
+          -389.18
+        ],
+        "yaw": -146,
+        "halfWidth": 10,
+        "height": 15,
+        "exit": "back"
+      },
+      {
+        "at": [
+          -314.59,
+          389.18
+        ],
+        "yaw": 34,
+        "halfWidth": 10,
+        "height": 15,
+        "exit": "back"
+      }
+    ]
+  ],
+  "balancedPickups": true,
+  "respawnSpread": 23,
+  "pickups": [
+    {
+      "at": [
+        274,
+        122
+      ],
+      "pool": [
+        "shock-wave"
+      ]
+    },
+    {
+      "at": [
+        96,
+        62
+      ]
+    },
+    {
+      "at": [
+        211,
+        179
+      ]
+    },
+    {
+      "at": [
+        141,
+        398
+      ]
+    },
+    {
+      "at": [
+        430,
+        89
+      ]
+    },
+    {
+      "at": [
+        141,
+        250
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        251,
+        138
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        342,
+        47
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        14,
+        112
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        20,
+        43
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        32,
+        25
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        274,
+        -122
+      ],
+      "pool": [
+        "shock-wave"
+      ]
+    },
+    {
+      "at": [
+        96,
+        -62
+      ]
+    },
+    {
+      "at": [
+        211,
+        -179
+      ]
+    },
+    {
+      "at": [
+        141,
+        -398
+      ]
+    },
+    {
+      "at": [
+        430,
+        -89
+      ]
+    },
+    {
+      "at": [
+        141,
+        -250
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        251,
+        -138
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        342,
+        -47
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        14,
+        -112
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        20,
+        -43
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        32,
+        -25
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        256,
+        0
+      ],
+      "pool": [
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        256
+      ],
+      "pool": [
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        72,
+        0
+      ]
+    },
+    {
+      "at": [
+        0,
+        70
+      ]
+    },
+    {
+      "at": [
+        0,
+        175
+      ]
+    },
+    {
+      "at": [
+        0,
+        212
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        0,
+        318
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        0,
+        364
+      ],
+      "floor": 40
+    },
+    {
+      "at": [
+        0,
+        74
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        261,
+        0
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        411,
+        0
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        317,
+        0
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -274,
+        122
+      ],
+      "pool": [
+        "shock-wave"
+      ]
+    },
+    {
+      "at": [
+        -96,
+        62
+      ]
+    },
+    {
+      "at": [
+        -211,
+        179
+      ]
+    },
+    {
+      "at": [
+        -141,
+        398
+      ]
+    },
+    {
+      "at": [
+        -430,
+        89
+      ]
+    },
+    {
+      "at": [
+        -141,
+        250
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -251,
+        138
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -342,
+        47
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -14,
+        112
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -20,
+        43
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -32,
+        25
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -274,
+        -122
+      ],
+      "pool": [
+        "shock-wave"
+      ]
+    },
+    {
+      "at": [
+        -96,
+        -62
+      ]
+    },
+    {
+      "at": [
+        -211,
+        -179
+      ]
+    },
+    {
+      "at": [
+        -141,
+        -398
+      ]
+    },
+    {
+      "at": [
+        -430,
+        -89
+      ]
+    },
+    {
+      "at": [
+        -141,
+        -250
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -251,
+        -138
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -342,
+        -47
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -14,
+        -112
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -20,
+        -43
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -32,
+        -25
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -256,
+        0
+      ],
+      "pool": [
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        0,
+        -256
+      ],
+      "pool": [
+        "wings"
+      ]
+    },
+    {
+      "at": [
+        -72,
+        0
+      ]
+    },
+    {
+      "at": [
+        0,
+        -70
+      ]
+    },
+    {
+      "at": [
+        0,
+        -175
+      ]
+    },
+    {
+      "at": [
+        0,
+        -212
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        0,
+        -318
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        0,
+        -364
+      ],
+      "floor": 40
+    },
+    {
+      "at": [
+        0,
+        -74
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -261,
+        0
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -411,
+        0
+      ],
+      "floor": 25
+    },
+    {
+      "at": [
+        -317,
+        0
+      ],
+      "floor": 25
+    }
+  ]
+}

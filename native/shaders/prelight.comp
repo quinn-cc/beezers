@@ -1,0 +1,16 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "view.glsl"
+layout(local_size_x=8,local_size_y=8,local_size_z=2) in;
+layout(set=0,binding=7) uniform sampler3D flow;
+layout(set=0,binding=10,rgba16f) writeonly uniform image3D lit;
+#define THERMAL 1
+#define sun g.sunDir.xyz
+#include "prelight.glsl"
+void main(){
+  uvec3 cell=gl_GlobalInvocationID;
+  uvec3 localCell=cell%64u;
+  vec3 p=(vec3(localCell)+.5)/32.-1.;
+  vec4 value=prelight(p,g.litPhases[cell.z/64u]);
+  imageStore(lit,ivec3(cell),value);
+}

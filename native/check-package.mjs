@@ -1,0 +1,85 @@
+import {
+  mkdtempSync,
+  mkdirSync,
+  renameSync,
+  copyFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+  readFileSync,
+  openSync,
+  closeSync,
+  fstatSync,
+  rmSync,
+  existsSync,
+} from 'node:fs'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { tmpdir } from 'node:os'
+import { spawnSync } from 'node:child_process'
+import assert from 'node:assert/strict'
+
+const install = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  process.env.VULKAN_OUT ?? 'artifacts/SkyTreads-Vulkan',
+)
+const tmp = mkdtempSync(join(process.env.SKY_TEST_HOME || tmpdir(), 'SkyTreads standalone '))
+const folder = join(tmp, 'Game copy')
+const exe = join(folder, 'SkyTreads')
+const env = {
+  ...process.env,
+  HOME: tmp,
+  XDG_CACHE_HOME: join(tmp, 'cache'),
+  XDG_CONFIG_HOME: join(tmp, 'prefs'),
+  XDG_STATE_HOME: join(tmp, 'logs'),
+  SKYTREADS_NO_DIALOG: '1',
+}
+const run = (args, code = 0) => {
+  const result = spawnSync('./SkyTreads', args, { cwd: folder, env, encoding: 'utf8', timeout: 20000 })
+  assert.equal(result.status, code, String(result.error || result.stderr))
+  return result
+}
+try {
+  mkdirSync(folder)
+  const profile = join(env.XDG_CONFIG_HOME, 'SkyTreads', 'profile.json')
+  mkdirSync(dirname(profile), { recursive: true })
+  writeFileSync(profile, '{"name":"Saved player"}')
+  copyFileSync(join(install, 'SkyTreads'), exe)
+  assert.deepEqual(readdirSync(folder), ['SkyTreads'])
+  assert.ok(statSync(exe).mode & 0o111)
+  assert.match(run(['--help']).stdout, /Quick Play/)
+  const base = join(env.XDG_CACHE_HOME, 'SkyTreads')
+  const home = join(base, readdirSync(base)[0])
+  const shader = join(home, 'shaders', readdirSync(join(home, 'shaders'))[0])
+  const ui = join(home, 'view.js')
+  const shaderBytes = readFileSync(shader)
+  const uiBytes = readFileSync(ui)
+  renameSync(shader, join(tmp, 'missing.spv'))
+  writeFileSync(ui, Buffer.alloc(uiBytes.length, 0))
+  assert.ok(!existsSync(shader))
+  // Leave an open handle to the directory, just like a shell's cwd.
+  const current = openSync(folder, 'r')
+  try {
+    const next = join(folder, 'next')
+    copyFileSync(join(install, 'SkyTreads'), next)
+    renameSync(next, exe)
+    assert.equal(statSync(folder).ino, fstatSync(current).ino)
+    assert.match(run(['--help']).stdout, /Quick Play/)
+  } finally {
+    closeSync(current)
+  }
+  assert.deepEqual(readFileSync(shader), shaderBytes)
+  assert.deepEqual(readFileSync(ui), uiBytes)
+  assert.equal(JSON.parse(readFileSync(profile, 'utf8')).name, 'Saved player')
+  assert.ok(!readdirSync(home, { recursive: true }).some((n) => /\.wav$/i.test(n)))
+  run(['--hidden'], 1)
+  const log = join(env.XDG_STATE_HOME, 'SkyTreads', 'last-error.log')
+  assert.equal(statSync(log).mode & 0o777, 0o600)
+  assert.match(readFileSync(log, 'utf8'), /Headless rendering requires/)
+  console.log(
+    'Verified a standalone launch, in-place update, missing shader, damaged menu, private error log and saved preferences.',
+  )
+} finally {
+  rmSync(tmp, { recursive: true, force: true })
+}

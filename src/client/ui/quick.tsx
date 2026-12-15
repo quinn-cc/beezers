@@ -1,0 +1,233 @@
+import { lineupFor } from '../../shared/layout.js'
+import { useState } from 'preact/hooks'
+import { Check, Crown, Flag, Play, Route, Shield, Swords, type LucideIcon } from 'lucide-preact'
+import type { Catalog, Layout, Mode, Point } from '../../shared/content.js'
+import { DEG, rotate, world } from '../../shared/geometry.js'
+import { modeInfo, paletteFor } from '../../shared/types.js'
+import { ordered } from '../profile.js'
+import { Popup, type PopupProps } from './common.js'
+import { joinPrefs, newRules, type MenuProps } from './home.js'
+
+const symbols: Record<Mode, LucideIcon> = {
+  capture: Flag,
+  relay: Route,
+  skirmish: Shield,
+  solo: Swords,
+  crown: Crown,
+}
+export const modes = Object.keys(symbols) as Mode[]
+
+// A lightweight cutaway from the actual map data also works for custom maps.
+export function MapArt({
+  map,
+  catalog: c,
+  teams = lineupFor(c, map),
+}: {
+  map: Layout
+  catalog: Catalog
+  teams?: string[]
+}) {
+  const {
+    style: h,
+    size: [w, d],
+  } = map
+  const angle = -25 * DEG
+  const scale = 185 / Math.max(w, d)
+  const projection = (x: number, z: number, y = 0): Point => {
+    const r = rotate(x, z, angle)
+    return [r.x * scale, (r.z * 0.52 - y) * scale]
+  }
+  const prism = (outline: Point[], rise: number[], floor: number, roof: string, side: string) => {
+    const bottom = outline.map(([x, z]) => projection(x, z, floor))
+    const top = outline.map(([x, z], i) => projection(x, z, floor + rise[i]))
+    return (
+      <g>
+        {bottom.map(([x, y], i) => {
+          const j = (i + 1) % 4
+          return (
+            x > bottom[j][0] && (
+              <polygon
+                key={i}
+                points={[[x, y], bottom[j], top[j], top[i]].join(' ')}
+                fill={side}
+                stroke={side}
+                stroke-width=".4"
+              />
+            )
+          )
+        })}
+        <polygon points={top.join(' ')} fill={roof} stroke="#ffffff95" stroke-width=".64" />
+      </g>
+    )
+  }
+  const obstacles = map.blocks.slice().sort((a, b) => projection(...a.at)[1] - projection(...b.at)[1])
+  const x = w * 0.5,
+    z = d * 0.5
+  return (
+    <svg
+      class="map-art"
+      viewBox="-140 -84 280 168"
+      aria-hidden="true"
+      style={{ background: 'linear-gradient(167deg,' + h.sky + ',' + h.horizon + ')' }}
+    >
+      <g fill={h.cloud} opacity=".56">
+        <ellipse cx="-108" cy="-6" rx="80" ry="11" />
+        <ellipse cx="-71" cy="-11" rx="33" ry="14" />
+        <ellipse cx="-116" cy="-20" rx="21" ry="18" />
+        <ellipse cx="102" cy="32" rx="56" ry="15" />
+        <ellipse cx="76" cy="31" rx="31" ry="9" />
+        <ellipse cx="118" cy="14" rx="29" ry="23" />
+      </g>
+      {prism(
+        [
+          [-x, -z],
+          [x, -z],
+          [x, z],
+          [-x, z],
+        ],
+        [10, 10, 10, 10],
+        -10,
+        h.grass,
+        h.cliff,
+      )}
+      {prism(
+        [
+          [-x, -z],
+          [x, -z],
+          [x, z],
+          [-x, z],
+        ],
+        [3, 3, 3, 3],
+        0,
+        h.tile,
+        h.trim,
+      )}
+      <g transform={'translate(0 ' + -3 * scale + ') scale(' + scale + ' ' + scale * 0.52 + ') rotate(-25)'}>
+        <rect x={-x} y={-d * 0.07} width={w} height={d * 0.14} fill={h.lane} />
+        <rect y={-z} x={-w * 0.07} height={d} width={w * 0.14} fill={h.lane} />
+        <circle cx={map.relay[0]} cy={map.relay[1]} r="10" fill={h.trim} stroke={h.paint} stroke-width="2" />
+        {!map.basePlatforms &&
+          map.bases
+            .slice(0, teams.length)
+            .map(([px, pz], i) => (
+              <circle
+                key={i}
+                cx={px}
+                cy={pz}
+                r={Math.max(w, d) * 0.047}
+                fill={paletteFor(c, teams[i]).body}
+                stroke="#fff"
+                stroke-width="1.6"
+              />
+            ))}
+        {map.pickups.map(({ at: [px, pz] }, i) => (
+          <circle key={i} cx={px} cy={pz} r="1.38" fill={h.paint} />
+        ))}
+      </g>
+      {obstacles.map((b, i) => {
+        const [x, z] = b.size.map((a) => a / 2)
+        const corners: Point[] = [
+          [-x, -z],
+          [x, -z],
+          [x, z],
+          [-x, z],
+        ]
+        const at = corners.map(([dx, dz]): Point => {
+          const p = world(dx, dz, b)
+          return [p.x, p.z]
+        })
+        const y = b.height
+        return (
+          <g key={i}>
+            {prism(
+              at,
+              b.kind === 'ramp' ? [y, y, 0, 0] : [y, y, y, y],
+              b.floor + 3,
+              b.kind === 'crate' ? h.paint : b.kind === 'ramp' ? h.lane : h.cloud,
+              h.trim,
+            )}
+          </g>
+        )
+      })}
+      {map.basePlatforms?.slice(0, teams.length).map(({ floor, size: [w, d] }, i) => {
+        const [x, z] = map.bases[i]
+        const points = [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([sx, sz]) => projection(x + w * 0.5 * sx, z + d * 0.5 * sz, floor + 3.1))
+        return (
+          <polygon
+            key={i}
+            points={points.join(' ')}
+            fill={paletteFor(c, teams[i]).body}
+            stroke="#fff"
+            stroke-width=".6"
+          />
+        )
+      })}
+      {map.gates.flat().map((gate, i) => {
+        const [x, z] = projection(...gate.at, (gate.floor ?? 0) + 4)
+        return <circle key={i} cx={x} cy={z} r="1.22" fill="#b0fffb" stroke={h.trim} stroke-width=".52" />
+      })}
+    </svg>
+  )
+}
+export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps & PopupProps) {
+  const [mode, setMode] = useState(p.mode)
+  const [map, select] = useState(p.map)
+  const layout = c.maps[map]
+  const next = { ...p, mode, map }
+  const apply = () => {
+    update({ mode, map })
+    close()
+  }
+  return (
+    <Popup title="Quick Play" close={close} wide extra="quick">
+      <div class="stack">
+        <h3>Game mode</h3>
+        <div class="mode-cards">
+          {modes.map((id) => {
+            const Icon = symbols[id]
+            return (
+              <button key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>
+                <Icon />
+                {modeInfo[id].name}
+              </button>
+            )
+          })}
+        </div>
+        <p class="mode-hint">{modeInfo[mode].description}</p>
+        <h3>Map</h3>
+        <div class="map-cards">
+          {ordered(c.maps).map((m) => (
+            <button key={m.id} aria-pressed={map === m.id} onClick={() => select(m.id)}>
+              <MapArt map={m} catalog={c} />
+              <span>
+                {m.name}
+                {map === m.id && <Check />}
+              </span>
+            </button>
+          ))}
+        </div>
+        <p class="mode-hint">{layout.description}</p>
+        <div class="actions">
+          <button class="secondary" onClick={apply}>
+            Save choice
+          </button>
+          <button
+            class="primary"
+            onClick={() => {
+              apply()
+              launch({ ...joinPrefs(p, c), action: 'quick', rules: newRules(next, c) })
+            }}
+          >
+            <Play fill="currentColor" />
+            Play now
+          </button>
+        </div>
+      </div>
+    </Popup>
+  )
+}

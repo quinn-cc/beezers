@@ -1,0 +1,254 @@
+import { lineupRules } from '../../shared/layout.js'
+import { useEffect, useState } from 'preact/hooks'
+import {
+  ChevronRight,
+  ChevronsRight,
+  Flag,
+  Keyboard,
+  Maximize,
+  Minimize,
+  Pencil,
+  Play,
+  Settings,
+  Signal,
+  SlidersHorizontal,
+  UsersRound,
+  Volume2,
+  VolumeX,
+} from 'lucide-preact'
+import type { Catalog, Rules } from '../../shared/content.js'
+import { modeInfo, PROTOCOL, type JoinRequest } from '../../shared/types.js'
+import { ordered, silenced, toggleAudio, type Prefs, type Update } from '../profile.js'
+import { Carousel, Emblem, TankIcon, TeamPick } from './common.js'
+
+export type Screen = 'home' | 'garage' | 'controls' | 'settings' | 'pilot' | 'rooms' | 'guide' | 'quick'
+export type Launch = (request: JoinRequest) => void
+export interface MenuProps {
+  prefs: Prefs
+  catalog: Catalog
+  update: Update
+  show: (s: Screen) => void
+  launch: Launch
+}
+export function joinPrefs(p: Prefs, c: Catalog) {
+  return {
+    op: 'join',
+    version: PROTOCOL,
+    revision: c.revision,
+    name: p.name,
+    team: p.team,
+    model: p.model,
+  } as const
+}
+export function newRules(p: Prefs, c: Catalog): Rules {
+  const mode = p.mode
+  const goal = mode === c.defaults.mode ? c.defaults.goal : modeInfo[mode].goal
+  return {
+    ...c.defaults,
+    mode,
+    goal,
+    map: p.map,
+    ...lineupRules(c, c.maps[p.map]),
+  }
+}
+function Connection() {
+  const [ms, set] = useState<number>()
+  useEffect(() => {
+    let done = false
+    const ping = async () => {
+      const now = performance.now()
+      try {
+        const r = await fetch('/health', { signal: AbortSignal.timeout(4500) })
+        const health = await r.json()
+        const timing = performance
+          .getEntriesByName(new URL('/health', location.origin).href, 'resource')
+          .at(-1) as PerformanceResourceTiming | undefined
+        const elapsed = timing && timing.startTime >= now - 1 ? timing.duration : performance.now() - now
+        if (!done) set(health.status === 'up' ? Math.round(elapsed) : -1)
+      } catch {
+        if (!done) set(-1)
+      }
+    }
+    void ping()
+    const interval = setInterval(ping, 12000)
+    return () => {
+      done = true
+      clearInterval(interval)
+    }
+  }, [])
+  return (
+    <div class={'online ' + (ms === -1 ? 'offline' : '')}>
+      <Signal size={18} strokeWidth={3} />
+      {ms === undefined ? 'Connecting' : ms < 0 ? 'Offline' : 'Online'}
+      {ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
+    </div>
+  )
+}
+export function TopTools({ prefs, update, show, catalog }: MenuProps) {
+  const [fullscreen, setFull] = useState(!!document.fullscreenElement)
+  useEffect(() => {
+    const listener = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', listener)
+    return () => document.removeEventListener('fullscreenchange', listener)
+  }, [])
+  return (
+    <div class="tools">
+      <button class="profile" onClick={() => show('pilot')} aria-label="Edit pilot">
+        <Emblem team={catalog.teams[prefs.team]} catalog={catalog} />
+        <span>{prefs.name}</span>
+        <Pencil size={15} strokeWidth={2.8} />
+      </button>
+      <button
+        class="icon"
+        title={silenced(prefs) ? 'Unmute' : 'Mute'}
+        aria-label={silenced(prefs) ? 'Unmute' : 'Mute'}
+        onClick={() => update(toggleAudio(prefs))}
+      >
+        {silenced(prefs) ? <VolumeX /> : <Volume2 />}
+      </button>
+      {document.fullscreenEnabled && (
+        <button
+          class="icon screen"
+          onClick={() => {
+            void (
+              fullscreen ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+            ).catch(() => {})
+          }}
+          aria-label="Fullscreen"
+          title="Fullscreen"
+        >
+          {fullscreen ? <Minimize /> : <Maximize />}
+        </button>
+      )}
+      <button class="icon" onClick={() => show('settings')} title="Settings" aria-label="Settings">
+        <Settings />
+      </button>
+    </div>
+  )
+}
+export function Home(props: MenuProps) {
+  const { prefs: p, catalog: c, show, update, launch } = props
+  return (
+    <main class="home">
+      <TopTools {...props} />
+      <nav class="menu" aria-label="Main menu">
+        <h1>
+          <img src="/skytreads.svg" alt="SkyTreads" draggable={false} />
+        </h1>
+        <div class="buttons">
+          <button
+            class="bar go"
+            onClick={() => launch({ ...joinPrefs(p, c), action: 'quick', rules: newRules(p, c) })}
+          >
+            <Play class="lead" fill="currentColor" />
+            Quick Play
+            <ChevronsRight class="tail" />
+          </button>
+          <button class="bar" onClick={() => show('rooms')}>
+            <UsersRound class="lead" />
+            Multiplayer
+            <ChevronRight class="tail" />
+          </button>
+          <button class="bar" onClick={() => show('garage')}>
+            <TankIcon />
+            Garage
+            <ChevronRight class="tail" />
+          </button>
+          <button class="bar" onClick={() => show('guide')}>
+            <Flag class="lead" />
+            Flag Guide
+            <ChevronRight class="tail" />
+          </button>
+        </div>
+        <button class="match-select" aria-label="Choose mode and map" onClick={() => show('quick')}>
+          <span>{modeInfo[p.mode].name}</span>
+          <i />
+          {c.maps[p.map].name}
+          <SlidersHorizontal size={17} />
+        </button>
+      </nav>
+      <div class="model-nav">
+        <Carousel
+          models={ordered(c.models)}
+          model={c.models[p.model]}
+          choose={(model) => update({ model })}
+        />
+      </div>
+      <div class="corner-left">
+        <Connection />
+      </div>
+      <div class="corner-right">
+        <button class="quiet" onClick={() => show('controls')}>
+          <Keyboard size={21} /> Controls
+        </button>
+      </div>
+    </main>
+  )
+}
+
+export function GarageMenu({ show, catalog: c, prefs: p, update }: MenuProps) {
+  const models = ordered(c.models)
+  const current = c.models[p.model]
+  const styles = Object.values(c.flags)
+    .filter((f) => f.appearance)
+    .sort((a, b) => a.name.localeCompare(b.name))
+  return (
+    <main class="garage-menu">
+      <div class="garage-list">
+        <h2>Garage</h2>
+        <h3>Tank model</h3>
+        <div class="vehicle-grid">
+          {models.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => update({ model: m.id })}
+              aria-pressed={m.id === p.model}
+              class={m.id === p.model ? 'chosen' : ''}
+            >
+              <span>{m.number}</span>
+              {m.name}
+              <TankIcon />
+            </button>
+          ))}
+        </div>
+        <p>{current.summary} All models handle the same.</p>
+        <h3>Preferred team</h3>
+        <TeamPick
+          team={p.team}
+          catalog={c}
+          ids={ordered(c.teams).map((t) => t.id)}
+          change={(team) => update({ team })}
+        />
+        <p>
+          <b>{c.teams[p.team].name}</b> · Matches balance team sizes.
+        </p>
+        {styles.length > 0 && (
+          <label class="flag-fit">
+            <span>Flag preview</span>
+            <select
+              aria-label="Flag preview"
+              value={p.previewFlag}
+              onChange={(e) => update({ previewFlag: e.currentTarget.value })}
+            >
+              <option value="">Standard</option>
+              {styles.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name} · {f.code}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <button class="primary" onClick={() => show('home')}>
+          Done
+        </button>
+      </div>
+      <div class="model-nav">
+        <Carousel models={models} model={current} choose={(model) => update({ model })} />
+      </div>
+      <div class="corner-right">
+        <span class="quiet">Drag to rotate</span>
+      </div>
+    </main>
+  )
+}

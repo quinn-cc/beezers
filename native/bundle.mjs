@@ -3,6 +3,9 @@ export async function bundleGame(tmp) {
   const main = tmp + '/game.cjs'
   await build({
     entryPoints: ['native/src/main.ts'],
+    banner: {
+      js: "if(process.env.BEEZERS_TRACE_STARTUP==='1')console.log('Beezers loaded the application bundle.')",
+    },
     platform: 'node',
     format: 'cjs',
     target: 'node22',

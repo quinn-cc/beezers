@@ -14,7 +14,17 @@ export const content = process.env.CONTENT_DIR
     ? join(home, 'content')
     : resolve('content')
 export const loadLocal = createRequire(join(bundled ? home : resolve('native'), 'package.json'))
+// Only two faces are needed for the procedural signs and instruments.
+// Opening every user font on the render thread also slows startup.
+process.env.DISABLE_SYSTEM_FONTS_LOAD = '1'
 export const canvas = loadLocal('@napi-rs/canvas') as typeof import('@napi-rs/canvas')
+for (const [file, name] of [
+  ['barlow', 'Barlow'],
+  ['display', 'Barlow Condensed'],
+]) {
+  if (!canvas.GlobalFonts.registerFromPath(join(assets, 'downloads', file + '.woff2'), name))
+    throw Error('Missing menu typeface ' + name)
+}
 
 // Reuse the game's procedural mask, flag cloth and sign builders. Skia
 // supplies 2D drawing and image decoding only. Vulkan draws the world.

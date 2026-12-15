@@ -175,7 +175,11 @@ if (win) {
   // The Node module is loaded by node.exe. The GUI launcher owns the icon,
   // forwards all launch flags and keeps a double-click out of the console.
   const nsis = join(process.env['ProgramFiles(x86)'] || 'C:/Program Files (x86)', 'NSIS', 'makensis.exe')
-  run(bin, ['--help'], { env: { ...process.env, BEEZERS_NO_DIALOG: '1' } })
+  run(bin, ['--help'], {
+    timeout: 45000,
+    killSignal: 'SIGKILL',
+    env: { ...process.env, BEEZERS_NO_DIALOG: '1' },
+  })
   run(existsSync(nsis) ? nsis : 'makensis.exe', ['/V2', '/DVERSION=' + version, join(tools, 'windows.nsi')])
 } else {
   const bundled = new Set()
@@ -223,7 +227,7 @@ if (win) {
   run('plutil', ['-lint', join(contents, 'Info.plist')])
   run('codesign', ['--deep', '--force', '--sign', '-', join(dir, name)])
   run('codesign', ['--verify', '--deep', '--strict', join(dir, name)])
-  run(bin, ['--help'])
+  run(process.execPath, [join(tools, 'test-mac.mjs'), bin])
   run('pkgbuild', [
     '--root',
     dir,

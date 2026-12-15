@@ -28,7 +28,7 @@ test('the five JSON examples in the guide load as a pack and play together', (t)
   g.frame.remaining = 60
   step(g, 55, p, { drive: 1 })
   assert.equal(p.flag, 'high-speed')
-  assert.equal(Object.keys(catalog.flags).length, 33)
+  assert.equal(Object.keys(catalog.flags).length, 36)
   step(g, 1, p, { drive: 1, fire: true })
   assert.ok(Math.abs(Math.hypot(p.vx, p.vz) - 30) < 0.001)
   assert.equal(g.frame.shots.length, 1)

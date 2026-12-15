@@ -1,3 +1,4 @@
+import { publisher } from './directory.js'
 import { portalOptions } from './community/portal.js'
 import { createHost } from './host.js'
 import { networkInterfaces } from 'node:os'
@@ -12,8 +13,10 @@ const host = await createHost({
   community: portalOptions(hostname),
   lan: { announce, label: process.env.BEEZERS_SERVER_NAME },
 })
+let stopListing: (() => void) | undefined
 try {
   const listening = await host.listen(port, hostname)
+  if (!development) stopListing = publisher(host.rooms)
   const local =
     hostname === '0.0.0.0' ? '127.0.0.1' : hostname.includes(':') ? '[' + hostname + ']' : hostname
   console.log(
@@ -31,6 +34,7 @@ try {
 }
 for (const event of ['SIGINT', 'SIGTERM'] as const)
   process.once(event, async () => {
+    stopListing?.()
     await host.close()
     process.exit(0)
   })

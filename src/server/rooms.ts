@@ -1,3 +1,6 @@
+import type { Lobby, PublicServer } from './lobby.js'
+import { applyMods, type ModRef } from '../shared/mods.js'
+import { roomCatalog } from '../shared/teams.js'
 import type { Portal } from './community/portal.js'
 import type { Actor } from './community/identity.js'
 import {
@@ -18,6 +21,7 @@ import {
   modeInfo,
   type JoinRequest,
   type RoomInfo,
+  type WorldPreview,
   type ServerPacket,
 } from '../shared/types.js'
 import { encode } from '../shared/wire.js'
@@ -57,11 +61,47 @@ export interface Client {
 function send(client: Client, packet: ServerPacket) {
   if (client.socket.readyState === WebSocket.OPEN) client.socket.send(JSON.stringify(packet))
 }
+export function describeWorld(base: Catalog, catalog: Catalog, rules: Rules): WorldPreview {
+  const map = catalog.maps[rules.map]
+  const { name, description, size, gravity, bases, style } = map
+  const local = roomCatalog(catalog, rules)
+  return {
+    name,
+    description,
+    size,
+    gravity,
+    bases,
+    buildings: map.blocks.length,
+    gates: map.gates.length,
+    pickups: map.pickups.length,
+    teams: rules.teams.map((id) => ({
+      name: local.teams[id].name,
+      color: local.palettes[local.teams[id].palette].body,
+    })),
+    ...(!Object.hasOwn(base.maps, map.id)
+      ? {
+          sketch: {
+            sky: style.sky,
+            horizon: style.horizon,
+            trim: style.trim,
+            tile: style.tile,
+            blocks: map.blocks
+              .slice(0, 64)
+              .map((b): [number, number, number, number, number] => [...b.at, ...b.size, b.yaw]),
+          },
+        }
+      : {}),
+  }
+}
+
 export class Room {
   waiting?: Waiting
   hostAccount?: string
   membersOnly = false
   readonly control: RoomConsole
+  get unlisted() {
+    return this.title === undefined
+  }
   get joinable() {
     return !this.quick && !this.practice
   }
@@ -75,7 +115,9 @@ export class Room {
     catalog: Catalog,
     rules: Rules,
     readonly code: string,
-    readonly unlisted: boolean,
+    readonly world: WorldPreview,
+    readonly mods: ModRef[],
+    readonly title: string | undefined,
     commands: CommandPack,
     readonly quick = false,
   ) {
@@ -92,6 +134,9 @@ export class Room {
   info(): RoomInfo {
     const { frame, rules, humans } = this.match
     return {
+      title: this.title,
+      mods: this.mods,
+      world: { ...this.world, gravity: this.match.map.gravity },
       revision: this.match.catalog.revision,
       ...(this.waiting
         ? { waiting: { leader: this.waiting.owner?.name ?? '', ready: this.waiting.count } }
@@ -138,7 +183,8 @@ export class Rooms {
     readonly catalog: Catalog,
     readonly limits: GameConfig['limits'],
     readonly commands: CommandPack,
-    readonly community?: Portal,
+    readonly community: Portal | undefined,
+    readonly lobby: Lobby,
   ) {
     if (community) community.changed = () => this.refreshAccounts()
     let last = performance.now(),
@@ -178,6 +224,7 @@ export class Rooms {
     const service = this.community
     if (!service) return
     for (const room of this.rooms.values()) {
+      if (!room.unlisted) room.hostAccount = service.owner
       const host = room.hostAccount
       const before = room.membersOnly
       room.membersOnly = !!host && service.groups.restricted(host)
@@ -188,12 +235,13 @@ export class Rooms {
           peer.depart(sessionEnded)
           continue
         }
-        if (!peer.player && service.accounts.find(peer.name)) {
+        if (!peer.player && service.accounts.unavailable(peer.name)) {
           peer.depart(nameClaimed)
           continue
         }
         const grant = host && peer.player ? service.groups.access(host, peer.player.id) : undefined
-        const admin = !!grant?.admin
+        const admin =
+          !!grant?.admin || (!room.unlisted && !!peer.player && service.accounts.isAdmin(peer.player.id))
         if (!!peer.groupAdmin !== admin) {
           peer.groupAdmin = admin
           room.control.refreshMenu(peer)
@@ -210,18 +258,66 @@ export class Rooms {
     this.rooms.clear()
   }
   list() {
-    return [...this.rooms.values()].filter((r) => !r.unlisted).map((r) => r.info())
+    return [...this.lobby.servers.keys()].map((code) => this.lookup(code)!)
   }
-  private create(rules: Rules, privateRoom: boolean, quick = false) {
+  lookup(code: string): RoomInfo | undefined {
+    const room = this.rooms.get(code)
+    if (room) return room.joinable ? room.info() : undefined
+    const slot = this.lobby.servers.get(code)
+    if (!slot) return
+    const { title, rules, catalog, mods } = slot
+    const owner = this.community?.owner
+    return {
+      code,
+      title,
+      rules,
+      mods,
+      revision: this.catalog.revision,
+      private: false,
+      ...(owner && this.community!.groups.restricted(owner) ? { membersOnly: true } : {}),
+      world: describeWorld(this.catalog, catalog, rules),
+      idle: true,
+      stage: 'ready',
+      humans: 0,
+      bots: 0,
+      viewers: 0,
+      remaining: rules.minutes * 60,
+    }
+  }
+  private create(
+    rules: Rules,
+    options: { slot?: PublicServer; quick?: boolean; catalog?: Catalog; mods?: ModRef[] } = {},
+  ) {
+    const { slot, quick = false } = options
     if (this.rooms.size >= this.limits.rooms) throw new Error('No free rooms. Join an existing match.')
+    const catalog = slot?.catalog ?? options.catalog ?? this.catalog
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-    let code: string
-    do {
-      code = Array.from(randomBytes(6), (v) => letters[v % letters.length]).join('')
-    } while (this.rooms.has(code))
-    const room = new Room(this.catalog, rules, code, privateRoom, this.commands, quick)
+    let code = slot?.code
+    if (!code)
+      do {
+        code = Array.from(randomBytes(6), (v) => letters[v % letters.length]).join('')
+      } while (this.rooms.has(code) || this.lobby.servers.has(code))
+    const room = new Room(
+      catalog,
+      rules,
+      code,
+      describeWorld(this.catalog, catalog, rules),
+      slot?.mods ?? options.mods ?? [],
+      slot?.title,
+      this.commands,
+      quick,
+    )
     this.rooms.set(code, room)
     return room
+  }
+  private enter(code: string, hashes: string[]) {
+    const found = this.rooms.get(code)
+    const slot = this.lobby.servers.get(code)
+    const expected = found?.mods ?? slot?.mods
+    if (!expected || (found && !found.joinable)) throw Error('Room not found. Check the code with your host.')
+    if (hashes.length !== expected.length || !expected.every((mod, i) => hashes[i] === mod.sha256))
+      throw Error('Required mods changed or are missing. Refresh the server list.')
+    return found ?? this.create(slot!.rules, { slot })
   }
   private join(c: Client, request: JoinRequest) {
     if (c.room) throw new Error('Already connected.')
@@ -229,9 +325,15 @@ export class Rooms {
       throw new Error('The host changed the blueprints. Reload the game to join.')
     const { action, model, team, rules } = request
     const name = c.player?.name ?? request.name
+    if (/^[+@]/.test(normalizeCallsign(name)))
+      throw Error('The + and @ prefixes are reserved for account status.')
     if (c.player && !this.community?.active(c.player)) throw Error(sessionEnded)
-    if (!c.player && this.community?.accounts.find(name)) throw Error(registeredName)
-    if (!Object.hasOwn(this.catalog.models, model)) throw new Error('That model is unavailable.')
+    if (!c.player && this.community?.accounts.unavailable(name)) throw Error(registeredName)
+    if (request.listed) throw Error('Only the server operator can publish public rooms.')
+    if (request.lobby && action !== 'create') throw Error('Waiting rooms are private.')
+    const hashes = request.mods ?? []
+    if (hashes.length && (action === 'quick' || action === 'practice'))
+      throw Error('Quick Play and practice use the base game.')
     let room: Room
     c.name = name
     c.watch = action === 'watch'
@@ -239,59 +341,73 @@ export class Rooms {
       const flag = request.flag
       if (!flag || !Object.hasOwn(this.catalog.flags, flag)) throw new Error('Choose a flag to test.')
       const defaults = this.catalog.defaults
-      room = this.create(
-        {
-          ...defaults,
-          mode: 'solo',
-          randomSpawn: false,
-          goal: 100,
-          minutes: 15,
-          difficulty: 'rookie',
-          flags: 'none',
-          capacity: defaults.teams.length,
-          fill: defaults.teams.length,
-        },
-        true,
-      )
+      room = this.create({
+        ...defaults,
+        mode: 'solo',
+        randomSpawn: false,
+        goal: 100,
+        minutes: 15,
+        difficulty: 'rookie',
+        flags: 'none',
+        capacity: defaults.teams.length,
+        fill: defaults.teams.length,
+      })
       room.match.lesson = new TestDrive(room.match, this.catalog.flags[flag])
     } else if (action === 'create') {
       if (!rules) throw new Error('Choose room settings first.')
-      room = this.create(validateRules(this.catalog, rules), !request.listed)
+      const packs = hashes.map((hash) => {
+        const mod = this.lobby.mods.get(hash)
+        if (!mod) throw Error('That mod is unavailable. Refresh the mod bank.')
+        return mod
+      })
+      const catalog = applyMods(
+        this.catalog,
+        packs.map((m) => m.pack),
+      )
+      room = this.create(validateRules(catalog, rules), { catalog, mods: packs.map((m) => m.info) })
       if (request.lobby) room.waiting = new Waiting(room, c.id)
-    } else if (action === 'quick' || action === 'public') {
+    } else if (action === 'quick') {
       const { map, mode } = rules ?? this.catalog.defaults
       const goal = mode === this.catalog.defaults.mode ? this.catalog.defaults.goal : modeInfo[mode].goal
       const defaults = quickRules(this.catalog, map, mode, goal)
-      if (action === 'quick') {
-        room = this.create({ ...defaults, difficulty: rules?.difficulty ?? defaults.difficulty }, true, true)
-      } else {
-        const match = this.list()
-          .filter(
-            (r) =>
-              !r.waiting &&
-              !r.membersOnly &&
-              r.rules.map === map &&
-              r.rules.mode === mode &&
-              r.humans < r.rules.capacity,
-          )
-          .sort((a, b) => b.humans - a.humans)[0]
-        room = (match && this.rooms.get(match.code)) ?? this.create(defaults, false)
-      }
+      room = this.create(
+        { ...defaults, difficulty: rules?.difficulty ?? defaults.difficulty },
+        { quick: true },
+      )
+    } else if (action === 'public') {
+      // Compatibility with the public autojoin action. It can only choose a configured server.
+      const match = this.list()
+        .filter(
+          (r) =>
+            !r.membersOnly &&
+            r.humans < r.rules.capacity &&
+            (!rules || (rules.map === r.rules.map && rules.mode === r.rules.mode)) &&
+            (!request.code || request.code === r.code) &&
+            r.mods.length === hashes.length &&
+            r.mods.every((m, i) => m.sha256 === hashes[i]),
+        )
+        .sort((a, b) => b.humans - a.humans)[0]
+      if (!match) throw Error('No matching public server. Choose a server or create a private room.')
+      room = this.enter(match.code, hashes)
     } else {
-      const found = this.rooms.get(request.code ?? '')
-      if (!found?.joinable) throw new Error('Room not found. Check the code or start a new one.')
-      room = found
+      room = this.enter(request.code ?? '', hashes)
     }
+    if (!Object.hasOwn(room.match.catalog.models, model)) throw Error('That model is unavailable.')
     c.creator = action === 'create' || action === 'practice' || room.quick
     if (!room.clients.size && !room.quick && !room.practice) {
-      room.hostAccount = (action === 'create' && c.player?.id) || this.community?.owner
+      room.hostAccount = room.unlisted
+        ? action === 'create'
+          ? c.player?.id
+          : undefined
+        : this.community?.owner
       room.membersOnly = !!room.hostAccount && !!this.community?.groups.restricted(room.hostAccount)
     }
     if (room.hostAccount && this.community) {
       const rights = this.community.groups.access(room.hostAccount, c.player?.id ?? '')
       if (c.player?.id === room.hostAccount) c.creator = true
-      c.groupAdmin = rights.admin
-      if (room.membersOnly && !rights.permitted && !rights.admin && !c.creator && !c.operator) {
+      c.groupAdmin =
+        rights.admin || (!room.unlisted && !!c.player && this.community.accounts.isAdmin(c.player.id))
+      if (room.membersOnly && !rights.permitted && !c.groupAdmin && !c.creator && !c.operator) {
         if (!room.clients.size) this.rooms.delete(room.code)
         throw Error(groupRequired)
       }
@@ -316,7 +432,7 @@ export class Rooms {
       if (c.player && taken.has(normalizeCallsign(c.name))) throw Error('That pilot is already in the match.')
       for (
         let n = 2;
-        !c.player && (taken.has(normalizeCallsign(c.name)) || this.community.accounts.find(c.name));
+        !c.player && (taken.has(normalizeCallsign(c.name)) || this.community.accounts.unavailable(c.name));
         n++
       ) {
         c.name = name.slice(0, 12) + ' ' + n
@@ -332,10 +448,12 @@ export class Rooms {
       for (let i = 2; names.has(c.name.toLowerCase()); i++) c.name = name.slice(0, 12) + '-' + i
     } else {
       const p = room.match.add(c.id, c.name, team, model)
+      p.badge = room.control.badge(c)
       c.name = p.name
       if (!room.waiting) room.match.fill()
       room.match.lesson?.prepare(p, true)
     }
+    if (c.watch && !room.waiting && !room.clients.size) room.match.fill()
     c.room = room
     room.clients.add(c)
     if (room.waiting) {
@@ -452,6 +570,8 @@ export class Rooms {
           this.join(c, packet)
           clearTimeout(timeout)
         } catch (error) {
+          // Join is synchronous. An admission failure must not leave an empty simulation running.
+          for (const [code, room] of this.rooms) if (!room.clients.size) this.rooms.delete(code)
           send(c, {
             op: 'error',
             message: error instanceof Error ? error.message : 'Unable to enter the arena.',

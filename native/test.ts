@@ -262,10 +262,14 @@ try {
     const press = (name: string) => p.getByRole('button', { name, exact: true }).click()
     await p.goto(url, { waitUntil: 'networkidle' })
     await press('Multiplayer')
-    await press('Create')
+    await press('Private server')
+    if (env.MODDED) {
+      await p.locator('.select-mods summary').click()
+      await press('Download & enable')
+      await p.getByLabel('Map', { exact: true }).selectOption('moonrise-pass')
+    }
     await addTeams(p, 2, true)
-    await p.getByRole('switch', { name: 'Public listing' }).click()
-    await press('Create public room')
+    await press('Create private room')
     await p.getByRole('button', { name: 'Start match' }).waitFor()
     await until(() => !!log('LOBBY'), 'menu')
     await delay(540)
@@ -291,7 +295,20 @@ try {
       await delay(1750)
     }
     await capture('listed')
-    await click(946, 416)
+    const invite = await p.locator('.share .copy-row b').innerText()
+    assert.match(invite, /^[A-Z0-9]{6}$/)
+    await click(494, 193)
+    await click(634, 460)
+    input(...invite.toLowerCase())
+    await delay(600)
+    await capture('private-code')
+    input('Return')
+    await delay(800)
+    if (env.MODDED) {
+      await capture('mod-prompt')
+      await click(882, 636)
+      await delay(900)
+    }
     await capture('waiting')
     await p
       .getByText(revoke ? 'raven' : 'Ember', { exact: false })
@@ -396,6 +413,7 @@ try {
   if (browser && env.LOBBY) {
     if (room) {
       await until(() => room.match.frame.stage === 'play', 'both clients in play')
+      if (env.MODDED) assert.equal(room.match.map.id, 'moonrise-pass')
       assert.equal(room.match.humans.length, 2)
     } else {
       const info = await fetch(url + '/api/rooms/' + code).then((r) => r.json())

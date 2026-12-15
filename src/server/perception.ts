@@ -1,4 +1,5 @@
-import { clamp, dist, wrap } from '../shared/geometry.js'
+import { readTrail, type Trail } from './flight-path.js'
+import { clamp, dist } from '../shared/geometry.js'
 import {
   alive,
   individual,
@@ -35,12 +36,8 @@ export interface Contact extends Position {
   // Only an Identify or Lock result matched to a visible callsign can set this.
   identified?: string
 }
-interface Track extends Position {
-  yaw: number
-  pitch: number
-  speed: number
-  through: boolean
-  radius: number
+interface Track {
+  trail: Trail
   seen: boolean
 }
 export interface Objective extends XZ {
@@ -60,7 +57,7 @@ export interface Observation {
   banners: Objective[]
   door?: XZ
 }
-const expert = { cadence: 4, delay: 8, range: 212, aim: 0.97, sway: 0.009, patience: 0.13, dodge: 0.84 }
+const expert = { cadence: 4, delay: 8, range: 212, aim: 0.97, sway: 0.004, patience: 0.46, dodge: 0.93 }
 export const ability = {
   rookie: { cadence: 10, delay: 19, range: 89, aim: 0.52, sway: 0.046, patience: 0.32, dodge: 0.21 },
   pilot: { cadence: 6, delay: 11, range: 152, aim: 0.84, sway: 0.018, patience: 0.19, dodge: 0.59 },
@@ -112,39 +109,40 @@ function associate(contacts: Contact[], previous: Observation | undefined, dt: n
     const p = candidates.splice(best, 1)[0]
     c.id = p.id
     c.samples = p.samples + 1
-    const blend = c.seen ? (c.samples === 2 ? 0.93 : 0.66) : 0.36
-    c.vx = p.vx + ((c.x - p.x) / dt - p.vx) * blend
-    c.vz = p.vz + ((c.z - p.z) / dt - p.vz) * blend
+    // Alpha-beta tracking on the painted dots. At long range a single
+    // pixel of radar jitter can masquerade as an entire tank's speed.
+    const dx = c.x - (p.x + p.vx * dt),
+      dz = c.z - (p.z + p.vz * dt)
+    const acquiring = c.samples < 3
+    const alpha = c.seen ? 1 : acquiring ? 0.83 : 0.51
+    const beta = c.seen ? (acquiring ? 0.93 : 0.66) : acquiring ? 0.37 : 0.138
+    c.x -= (1 - alpha) * dx
+    c.z -= (1 - alpha) * dz
+    c.vx = p.vx + (beta * dx) / dt
+    c.vz = p.vz + (beta * dz) / dt
     if (c.seen) c.vy = clamp((c.y - p.y) / dt, -36, 36)
   }
 }
 
-function trajectories(next: Track[], previous: Observation | undefined, dt: number) {
-  const candidates = previous && dt > 0 && dt < 0.5 ? previous.incoming.slice() : []
-  for (const q of next) {
-    let index = -1,
-      score = Infinity
-    for (let i = 0; i < candidates.length; i++) {
-      const last = candidates[i]
-      if (q.seen !== last.seen || Math.abs(wrap(last.yaw - q.yaw)) > 0.44) continue
-      const dx = q.x - last.x,
-        dz = q.z - last.z
-      const along = dx * Math.sin(q.yaw) - dz * Math.cos(q.yaw)
-      const side = dx * Math.cos(q.yaw) + dz * Math.sin(q.yaw)
-      if (along < 0 || along > dt * 240 + 3 || Math.abs(side) > (q.seen ? 1.8 : 4)) continue
-      const err = side * side * 3 + (along - last.speed * dt) ** 2
-      if (err < score) {
-        score = err
-        index = i
-      }
-    }
-    if (index < 0) continue
-    const a = candidates.splice(index, 1)[0]
-    const run = dist(q, a)
-    if (q.seen) q.pitch = quant(Math.atan2(q.y - a.y, run), 0.025)
-    const measured = run / Math.max(0.12, Math.cos(q.pitch)) / dt
-    q.speed = clamp(0.28 * a.speed + 0.72 * measured, 20, 250)
-  }
+function byTrail(a: Track, b: Track) {
+  const p = a.trail,
+    q = b.trail
+  return (
+    byPosition(p, q) ||
+    p.y - q.y ||
+    p.yaw - q.yaw ||
+    p.pitch - q.pitch ||
+    p.speed - q.speed ||
+    p.distance - q.distance ||
+    p.reflections - q.reflections ||
+    p.radius - q.radius ||
+    p.gateWait - q.gateWait ||
+    p.unarmed - q.unarmed ||
+    Number(p.through) - Number(q.through) ||
+    Number(p.canReflect) - Number(q.canReflect) ||
+    Number(p.guided) - Number(q.guided) ||
+    Number(a.seen) - Number(b.seen)
+  )
 }
 
 // This adapter is the only place where the bots see a live world frame.
@@ -216,37 +214,23 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
 
   const colors = paletteFor(catalog, me.team)
   for (const q of frame.shots) {
-    if (q.kind === 'wave') continue
-    const tracked = onRadar(catalog, q.flag, q.owner, me.id, display.reveal) ? display.blip(q) : undefined
+    // Apply the cockpit and radar visibility tests before reading any
+    // flight geometry. A radar trail now supplies an exact 3D path too.
+    const tracked = onRadar(catalog, q.flag, q.owner, me.id, display.reveal) && display.blip(q)
     const seen = display.inView(q)
     if (!seen && !tracked) continue
-    if (!rules.friendlyFire && !solo) {
-      // A pilot sees the tint, not a shooter ID. This can mistake a
-      // reflection of the driver's own shot for friendly traffic.
+    if (q.kind !== 'bolt') continue
+    const mod = catalog.flags[q.flag]?.shot ?? {}
+    if (!mod.crossZone && !!q.zoned !== me.zoned) continue
+    if (!rules.friendlyFire && !solo && q.owner !== me.id) {
       const color = shotTint(catalog, q.team, q.flag)
       if (color === colors.hud || color === colors.body) continue
     }
-    const pose = seen ? display.scene(q) : undefined
-    const point = pose ?? tracked!
-    if (dist(point, me) > 120) continue
-    // The short line on radar gives a bearing, but no owner, speed, pitch,
-    // altitude or special ability. Even friendly-coloured shots can rebound.
-    const yaw = quant(wrap(q.yaw - me.yaw), seen ? 0.025 : 0.125) + quant(me.yaw, 0.0015)
-    incoming.push({
-      x: point.x,
-      z: point.z,
-      y: pose?.y ?? quant(display.eye.y, 0.1),
-      seen,
-      yaw,
-      pitch: 0,
-      speed: catalog.physics.shotSpeed,
-      radius: 0.5,
-      through: seen && !!(q.zoned || catalog.flags[q.flag]?.shot.visual?.entryShimmer),
-    })
+    // Keep one's own trail. It can come back after a bank or a gate.
+    // A distant shot can reach us before a nearby one via a shortcut.
+    incoming.push({ seen, trail: readTrail(q, mod) })
   }
-  incoming.sort((a, b) => dist(a, me) - dist(b, me) || byPosition(a, b) || a.yaw - b.yaw)
-  if (incoming.length > 48) incoming.length = 48
-  trajectories(incoming, previous, dt)
+  incoming.sort(byTrail)
 
   for (const site of frame.pickups) {
     if (site.cooldown > 0) continue

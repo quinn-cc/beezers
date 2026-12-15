@@ -24,6 +24,9 @@ for name in sys.argv[1:]:
             assert {app+"Info.plist", app+"Beezers", app+"Assets.car", app+"PrivacyInfo.xcprivacy"} <= files
         for path, digest in metadata["hashes"].items():
             assert hashlib.sha256(archive.read(prefix + path)).hexdigest()==digest, path
-        blocked=(".env",".jks",".keystore",".p12",".p8",".pem",".sqlite",".wav",".map")
+        expected_wavs = {prefix+"sounds/"+v["name"]: v["sha256"] for v in json.loads(Path("scripts/wav-manifest.json").read_text()).values()}
+        assert {p:hashlib.sha256(archive.read(p)).hexdigest() for p in files if p.lower().endswith(".wav")} == expected_wavs
+        assert {prefix+"sounds/"+name for name in ("NOTICE.txt","MPL-2.0.txt")} <= files
+        blocked=(".env",".jks",".keystore",".p12",".p8",".pem",".sqlite",".map")
         assert not any(p.lower().endswith(blocked) for p in files)
         print(name, "verified", len(metadata["hashes"]), "bundled files")

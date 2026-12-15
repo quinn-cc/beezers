@@ -12,10 +12,15 @@ layout(set=0,binding=0,std140) uniform Camera {
   vec4 headState, ceiling[12], roofAxes[12];
   vec4 headOrigin[6], headAxis[6], headWidth[6];
   vec4 headDepth[288];
+  vec4 gateInfo;
+  mat4 gateClip[4], gateInv[4], gateWorld[4];
 } g;
 layout(push_constant) uniform Surface {
   vec4 color, emission, response, tile, pass;
 } m;
+mat4 observerWorld(){
+  return m.pass.x>=3. ? g.gateWorld[int(m.pass.x)-3] : g.cameraWorld;
+}
 vec4 toDevice(vec4 projected) {
   // Preserve our shared camera convention in scene and HUD code.
   return vec4(projected.x,-projected.y,.5*(projected.z+projected.w),projected.w);

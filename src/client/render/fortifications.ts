@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Gate, Point } from '../../shared/content.js'
-import { DEG, randomSeed, TAU } from '../../shared/geometry.js'
+import { DEG } from '../../shared/geometry.js'
 import { halfGate, gateHeight } from '../../shared/layout.js'
 import { type Batch, box, texture, transform, type V3 } from './shapes.js'
 
@@ -50,41 +50,7 @@ export function homeInlay(color: string, center: Point, floor: number, size: Poi
   return mesh
 }
 
-// A periodic curtain can flow continuously through the lintel without
-// spinning the geometry, even when the two ends have different proportions.
-export function gateVeil() {
-  const stream = texture(512, 512, (ctx, w, h) => {
-    const gradient = ctx.createLinearGradient(0, 0, w, 0)
-    for (const k of [0, 0.018, 0.08, 0.23, 0.5, 0.77, 0.92, 0.982, 1]) {
-      const a = Math.pow(Math.abs(k * 2 - 1), 4)
-      gradient.addColorStop(k, 'rgba(255,255,255,' + (0.18 + a * 0.7) + ')')
-    }
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, 0, w, h)
-    const random = randomSeed(872315)
-    for (let j = 0; j < 164; j++) {
-      const x = random() * w
-      const y = random() * h
-      const p = random() * TAU
-      const r = random() * 7 + 2
-      const len = 7 + random() * 136
-      ctx.lineWidth = 0.6 + random() * 1.6
-      ctx.strokeStyle = 'rgba(255,255,255,' + (0.09 + random() * 0.38) + ')'
-      for (const start of [y - h, y]) {
-        ctx.beginPath()
-        for (let k = 0; k <= 24; k++) {
-          const z = start + (k / 24) * len
-          ctx.lineTo(x + r * Math.sin(p + (z / 512) * TAU * 2) + 0.38 * r * Math.cos((z / 512) * TAU * 5), z)
-        }
-        ctx.stroke()
-      }
-    }
-  })
-  stream.wrapT = THREE.RepeatWrapping
-  return stream
-}
-
-export function gatehouse(g: Gate, frame: Batch, light: Batch, veil: THREE.Texture, color: string) {
+export function gatehouse(g: Gate, frame: Batch, light: Batch, color: string) {
   const [x, z] = g.at,
     f = g.floor ?? 0,
     w = halfGate(g),
@@ -109,16 +75,4 @@ export function gatehouse(g: Gate, frame: Batch, light: Batch, veil: THREE.Textu
   bar(light, color, [0, h - 0.083, 0], [w * 2, 0.12, 0.7])
   bar(light, color, [0, 0.036, 0], [w * 2, 0.052, 0.46])
   for (const k of [-1, 1]) bar(frame, '#edc78a', [0, h + 0.265, k * 0.65], [w * 2 + 0.9, 0.156, 0.07])
-  const mat = new THREE.MeshBasicMaterial({
-    map: veil,
-    color,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  })
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, h), mat)
-  sheet.rotation.y = -g.yaw * DEG
-  sheet.position.set(x, f + h * 0.5, z)
-  sheet.name = 'Gatehouse curtain'
-  return sheet
 }

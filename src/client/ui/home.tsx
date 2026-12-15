@@ -6,6 +6,7 @@ import {
   UserRound,
   BadgeCheck,
   Download,
+  Heart,
   ChevronRight,
   ChevronsRight,
   Flag,
@@ -28,7 +29,7 @@ import { Carousel, Emblem, TankIcon, TeamPick } from './common.js'
 
 export type Screen =
   'account' | 'register' | 'home' | 'garage' | 'controls' | 'settings' | 'pilot' | 'rooms' | 'guide' | 'quick'
-export type Launch = (request: JoinRequest) => void
+export type Launch = (request: JoinRequest, gameCatalog?: Catalog) => void
 export interface MenuProps {
   prefs: Prefs
   catalog: Catalog
@@ -92,35 +93,60 @@ function Connection() {
     }
   }, [])
   return (
-    <div class="network-tools">
-      <div class={'online ' + (ms === -1 ? 'offline' : '')}>
-        <Signal size={18} strokeWidth={3} />
-        {phoneApp()
-          ? 'Offline ready'
-          : ms === undefined
-            ? 'Connecting'
-            : ms < 0
-              ? 'Offline'
-              : practiceSite()
-                ? 'Local host'
-                : 'Online'}
-        {!practiceSite() && ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
+    <div class={'network-tools' + (downloads ? ' with-desktop' : '')}>
+      <div class="connection-actions">
+        <div class={'online ' + (ms === -1 ? 'offline' : '')}>
+          <Signal size={18} strokeWidth={3} />
+          {phoneApp()
+            ? 'Offline ready'
+            : ms === undefined
+              ? 'Connecting'
+              : ms < 0
+                ? 'Offline'
+                : practiceSite()
+                  ? 'Local host'
+                  : 'Online'}
+          {!practiceSite() && ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
+        </div>
+        {account?.enabled && account.secure && !nativeMenu() && (
+          <a class="quiet community-link" href="/community/" aria-label="Community" title="Groups and forums">
+            <UsersRound size={18} />
+            <span>Community</span>
+          </a>
+        )}
+        {!phoneApp() &&
+          !nativeMenu() &&
+          !practiceSite() &&
+          !document.querySelector('meta[name=game-server]') && (
+            <a
+              class="quiet support-link"
+              href="/community/#support"
+              aria-label="Support me"
+              title="Support Beezers"
+            >
+              <Heart size={17} />
+              <span>Support me</span>
+            </a>
+          )}
       </div>
-      {account?.enabled && account.secure && !nativeMenu() && (
-        <a class="quiet community-link" href="/community/" aria-label="Community" title="Groups and forums">
-          <UsersRound size={18} />
-          <span>Community</span>
-        </a>
-      )}
-      {downloads && (
+      {downloads && !nativeMenu() && (
         <a
           href="/downloads/"
-          class="quiet download-client"
+          class="download-client"
           aria-label="Download Beezers"
-          title="Download Beezers"
+          aria-describedby="desktop-benefits"
+          title="Download the desktop game for smoother play and richer graphics"
         >
-          <Download size={18} />
-          <span>Download</span>
+          <span class="download-icon">
+            <Download size={22} strokeWidth={2.25} />
+          </span>
+          <span class="download-message">
+            <strong>
+              Download<span> for desktop</span>
+            </strong>
+            <small id="desktop-benefits">Get smoother play and richer graphics.</small>
+          </span>
+          <ChevronRight class="download-next" size={18} />
         </a>
       )}
     </div>

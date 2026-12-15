@@ -1,3 +1,4 @@
+import { Directory, directoryPath } from './directory.js'
 import { LanHost, type LanOptions } from './lan.js'
 import { lanPath } from '../shared/lan.js'
 import { Portal, type PortalOptions } from './community/portal.js'
@@ -7,6 +8,7 @@ import { createServer, type ServerResponse, type IncomingMessage } from 'node:ht
 import { createReadStream, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { WebSocketServer } from 'ws'
+import { loadLobby } from './lobby.js'
 import { loadCatalog } from './catalog.js'
 import { Rooms } from './rooms.js'
 import { CommandPack, type CommandOptions } from './commands/pack.js'
@@ -31,6 +33,7 @@ const types: Record<string, string> = {
   '.bin': 'application/octet-stream',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.wav': 'audio/wav',
   '.svg': 'image/svg+xml',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
@@ -56,7 +59,11 @@ function staticResponse(root: string, url: string, r: ServerResponse) {
   r.writeHead(200, {
     'Content-Type': types[extname(name)],
     'Content-Length': f.size,
-    'Cache-Control': url.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': url.startsWith('/assets/')
+      ? 'public, max-age=31536000, immutable'
+      : url.startsWith('/sounds/')
+        ? 'public, max-age=86400'
+        : 'no-cache',
   })
   createReadStream(name)
     .on('error', () => r.destroy())
@@ -82,7 +89,9 @@ export async function createHost(
   )
   const available = createRegistry(commands).describe()
   const community = options.community ? new Portal(options.community) : undefined
-  const rooms = new Rooms(catalog, limits, commands, community)
+  const lobby = loadLobby(catalog, limits.rooms, options.content)
+  const directory = new Directory(catalog, lobby.community)
+  const rooms = new Rooms(catalog, limits, commands, community, lobby)
   // A site's allowed effect pool (even a pool of one) is host-only.
   const publicCatalog = {
     ...catalog,
@@ -121,6 +130,10 @@ export async function createHost(
     const path = (req.url ?? '').split('?')[0]
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Referrer-Policy', 'same-origin')
+    if (path === directoryPath) {
+      void directory.handle(req, res)
+      return
+    }
     if (path === lanPath) {
       if (options.community?.origin) return json(res, { error: 'Use a local server to manage the LAN.' }, 403)
       void lan.handle(req, res).catch(() => {
@@ -139,11 +152,30 @@ export async function createHost(
       res.writeHead(405).end()
       return
     }
+    const page = (
+      {
+        '/updates': 'updates',
+        '/about': 'about',
+        '/privacy': 'privacy',
+        '/support': 'support',
+        '/forums': 'forum',
+        '/forum': 'forum',
+        '/groups': 'groups',
+        '/admins': 'admins',
+        '/register': 'register',
+      } as Record<string, string>
+    )[path.replace(/\/$/, '')]
+    if (typeof page === 'string') return res.writeHead(302, { Location: '/community/#' + page }).end()
     if (path === '/community') return res.writeHead(302, { Location: '/community/' }).end()
     if (path === '/download' || path === '/downloads')
       return res.writeHead(302, { Location: '/downloads/' }).end()
     if (path.startsWith('/downloads/') && downloads.serve(path.slice(11), req, res)) return
-    if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
+    if (
+      path === '/api/rooms' ||
+      path.startsWith('/api/rooms/') ||
+      path === '/api/mods' ||
+      path.startsWith('/api/mods/')
+    ) {
       res.setHeader('Vary', 'Origin')
       const origin = phoneOrigin(req)
       if (origin) res.setHeader('Access-Control-Allow-Origin', origin)
@@ -168,11 +200,30 @@ export async function createHost(
       commands.cookie(req, res)
       return json(res, publicCatalog)
     }
-    if (path === '/api/rooms') return json(res, rooms.list())
+    if (path === '/api/mods')
+      return json(
+        res,
+        [...lobby.mods.values()].map((v) => v.info),
+      )
+    if (path.startsWith('/api/mods/')) {
+      const mod = lobby.mods.get(path.slice(10))
+      if (!mod) return json(res, { message: 'Mod not found.' }, 404)
+      res
+        .writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Length': mod.info.bytes,
+          'Cache-Control': 'public, max-age=31536000, immutable',
+          'X-Content-Type-Options': 'nosniff',
+        })
+        .end(mod.payload)
+      return
+    }
+    if (path === '/api/rooms')
+      return json(res, phoneOrigin(req) ? rooms.list() : [...rooms.list(), ...directory.list()])
     if (path.startsWith('/api/rooms/')) {
       const code = path.slice(11).toUpperCase()
-      const room = codePattern.test(code) ? rooms.rooms.get(code) : null
-      return room?.joinable ? json(res, room.info()) : json(res, { message: 'Room not found' }, 404)
+      const room = codePattern.test(code) ? rooms.lookup(code) : null
+      return room ? json(res, room) : json(res, { message: 'Room not found' }, 404)
     }
     if (vite) {
       if (path === '/downloads/') return staticResponse(resolve('public'), '/downloads/index.html', res)

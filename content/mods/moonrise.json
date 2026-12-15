@@ -1,0 +1,18 @@
+{
+  "api": 1,
+  "id": "moonrise",
+  "name": "Moonrise",
+  "author": "Beezers",
+  "version": "1.0.0",
+  "description": "Jump farther across a moonlit pass with lighter gravity and cool turquoise trim.",
+  "variants": [
+    {
+      "from": "midnight",
+      "id": "moonrise-pass",
+      "name": "Moonrise Pass",
+      "description": "Four dark tunnels cross beneath the ridge. Use the long jumps to clear the valley and reach the upper lanes.",
+      "gravity": 6.5,
+      "colors": { "sky": "#08132c", "horizon": "#508798", "mist": "#4f819a", "trim": "#54d3bd", "paint": "#a9ecdd" }
+    }
+  ]
+}

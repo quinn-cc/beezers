@@ -40,6 +40,7 @@ public final class MainActivity extends ComponentActivity {
             case "js" -> "text/javascript";
             case "css" -> "text/css";
             case "svg" -> "image/svg+xml";
+            case "wav" -> "audio/wav";
             case "webp" -> "image/webp";
             case "png" -> "image/png";
             case "woff" -> "font/woff";
@@ -119,7 +120,8 @@ public final class MainActivity extends ComponentActivity {
                 String path = u.getEncodedPath();
                 if (!"https".equals(u.getScheme()) || !"GET".equals(req.getMethod()) || path == null)
                     return missing();
-                if ("beezers.io".equals(u.getAuthority()) && path.matches("/api/rooms(/[a-zA-Z0-9-]+)?"))
+                if ("beezers.io".equals(u.getAuthority()) &&
+                        path.matches("/api/(rooms(/[a-zA-Z0-9-]+)?|mods(/[a-f0-9]{64})?)"))
                     return null;
                 if (!DOMAIN.equals(u.getAuthority()) || !path.matches("/[a-zA-Z0-9_./-]+")
                         || path.contains("..") || path.contains("//")) return missing();

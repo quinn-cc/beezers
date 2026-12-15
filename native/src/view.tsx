@@ -56,7 +56,9 @@ function cancel() {
   error = ''
   refresh()
 }
-function launch(request: JoinRequest) {
+let loaded: typeof app.catalog | undefined
+function launch(request: JoinRequest, gameCatalog = app.catalog) {
+  loaded = gameCatalog
   if (pending) return
   error = ''
   pending = true
@@ -102,7 +104,11 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
   let tab = msg.live.group
   const view: MatchView = {
     ...live(msg.live),
-    arena: { catalog: roomCatalog(app.catalog, rules), map: app.catalog.maps[rules.map], rules },
+    arena: {
+      catalog: roomCatalog(loaded ?? app.catalog, rules),
+      map: (loaded ?? app.catalog).maps[rules.map],
+      rules,
+    },
     get group() {
       return tab
     },
@@ -168,6 +174,7 @@ function refresh() {
         <Lobby
           key={app.server + inviteCode}
           {...app}
+          catalog={waiting && loaded ? loaded : app.catalog}
           inviteCode={inviteCode}
           switchServer={switchServer}
           sound={sound}

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { readInstalledSounds } from '../../src/server/sound-library.js'
 import { cueIds, type Cue } from '../../src/shared/samples.js'
 import { wallCutoff, wallMixSeconds } from '../../src/client/acoustics.js'
+import { assets } from './platform.js'
 import { gpu } from './gpu.js'
 import type { Profile } from './preferences.js'
 import type { Library, FromView } from './ipc.js'
@@ -36,7 +37,11 @@ export class Recordings {
   }
   private async scan() {
     const found = new Map<Cue, Buffer>()
-    await readInstalledSounds((key, data) => found.set(key, data))
+    const insert = (key: Cue, data: Buffer) => {
+      found.set(key, data)
+    }
+    await readInstalledSounds(insert, join(assets, 'sounds'))
+    await readInstalledSounds(insert)
     for (const cue of cueIds) {
       const data = found.get(cue)
       try {

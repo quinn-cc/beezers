@@ -70,7 +70,15 @@ export class Store {
       hidden INTEGER NOT NULL DEFAULT 0
     ) STRICT;
     CREATE INDEX IF NOT EXISTS post_order ON posts(topic,created);
-    PRAGMA user_version=1;
+    CREATE TABLE IF NOT EXISTS site_owner(
+      slot INTEGER PRIMARY KEY CHECK(slot=1),
+      user TEXT NOT NULL UNIQUE REFERENCES accounts(id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS site_admins(
+      user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+      added INTEGER NOT NULL
+    ) STRICT;
+    PRAGMA user_version=2;
   `)
   }
   private stmt(sql: string) {

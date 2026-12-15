@@ -44,7 +44,9 @@ function App({ engine }: { engine: Engine }) {
   }
   engine.staticMenu = screen !== 'home' && screen !== 'garage'
   engine.garage.setFocus(screen === 'garage')
-  const launch = async (request: JoinRequest) => {
+  const [loaded, select] = useState(catalog)
+  const launch = async (request: JoinRequest, gameCatalog = catalog) => {
+    select(gameCatalog)
     if (pending || engine.active) return
     const ctrl = new AbortController()
     abort.current = ctrl
@@ -60,6 +62,7 @@ function App({ engine }: { engine: Engine }) {
         welcome,
         request.action === 'practice' ? (request.flag ?? '') : '',
         update,
+        gameCatalog,
       )
       engine.switch(game)
       setPlaying(game)
@@ -77,7 +80,7 @@ function App({ engine }: { engine: Engine }) {
       abort.current = null
     }
   }
-  const props: MenuProps = { prefs, catalog, update, show, launch }
+  const props: MenuProps = { prefs, catalog: waiting ? loaded : catalog, update, show, launch }
   if (playing)
     return (
       <Hud

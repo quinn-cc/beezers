@@ -1,3 +1,4 @@
+import { cockpitZoom } from '../shared/vision.js'
 import { individual } from '../shared/types.js'
 import { clamp } from '../shared/geometry.js'
 import type { Shortcut } from './input.js'
@@ -77,14 +78,10 @@ export function executeShortcut(s: Target, key: Shortcut) {
       s.log('Half-speed keys ' + (!prefs.slow ? 'on' : 'off'), '#f6df98', 'server')
       break
     case 'binoculars':
-      s.zoom = s.zoom === 1 ? 3 : 1
-      break
     case 'zoomIn':
     case 'zoomOut':
-      s.zoom = clamp(s.zoom * (key === 'zoomIn' ? 1.25 : 0.8), 1, 6)
-      break
     case 'zoomReset':
-      s.zoom = 1
+      s.zoom = cockpitZoom(s.zoom, key)
       break
     case 'upPage':
     case 'downPage':

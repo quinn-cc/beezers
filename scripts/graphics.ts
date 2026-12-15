@@ -1,3 +1,4 @@
+import { gateView } from './graphics/gate-view.js'
 import { lineupFor } from '../src/shared/layout.js'
 import { build } from 'esbuild'
 import { cp, mkdir, writeFile } from 'node:fs/promises'
@@ -554,7 +555,9 @@ try {
         },
       ]
     }
-    if (scene.startsWith('scar')) {
+    if (scene.startsWith('portal') || scene === 'scarPortal') {
+      gateView(g.frame, g.map, scene === 'portalSide' ? 3 : 0, scene === 'portalEmpty')
+    } else if (scene.startsWith('scar')) {
       const poses: Record<string, number[]> = {
         scar: [0, 25, 56, 0, 0],
         scarOverview: [189, 215, 400, -0.46, -0.47],

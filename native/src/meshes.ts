@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { ExitView } from '../../src/client/render/gateways.js'
 import { hash } from 'node:crypto'
 import { gpu } from './gpu.js'
 import { fillMaterial, Materials } from './materials.js'
@@ -66,7 +67,8 @@ export class Meshes {
   private sphere = new T.Sphere()
   private eye = new T.Vector3()
   private skip?: T.Mesh
-  private culled = false
+  private views: readonly ExitView[] = []
+  private gateMask = new Map<Mesh, number>()
   private invisible = new Set<Mesh>()
   constructor(readonly materials: Materials) {}
   private geometry(o: Mesh) {
@@ -129,14 +131,19 @@ export class Meshes {
     const mesh = o as Mesh
     if (Array.isArray(o.material)) throw Error('Unbatched surface: ' + o.name)
     const check = o.frustumCulled && !multi(mesh) && !(mesh instanceof T.SkinnedMesh)
+    let mask = 0
     if (check) {
       const g = o.geometry
       if (!g.boundingSphere) g.computeBoundingSphere()
       const b = this.sphere.copy(g.boundingSphere!).applyMatrix4(o.matrixWorld)
-      this.culled = !this.frustum.intersectsSphere(b)
-      if (this.culled && !o.castShadow) return
-      if (this.culled) this.invisible.add(mesh)
-    }
+      for (let i = 0; i < this.views.length; i++)
+        if (this.views[i].frustum.intersectsSphere(b)) mask |= 512 << i
+      if (!this.frustum.intersectsSphere(b)) {
+        if (!o.castShadow && !mask) return
+        this.invisible.add(mesh)
+      }
+    } else mask = ((1 << this.views.length) - 1) << 9
+    if (mask) this.gateMask.set(mesh, mask)
     if (o.material.transparent) {
       this.depth.set(mesh, this.eye.distanceToSquared(point.setFromMatrixPosition(o.matrixWorld)))
       this.transparent.push(mesh)
@@ -219,6 +226,7 @@ export class Meshes {
     cmd[k + 3] = count
     cmd[k + 4] =
       paint.flags |
+      (this.gateMask.get(o) ?? 0) |
       (rigid ? 128 : 0) |
       (wave ? 256 : 0) |
       (o.castShadow ? 4 : 0) |
@@ -238,7 +246,9 @@ export class Meshes {
     fillMaterial(cmd, k + 8, mat, paint.kind)
     this.count++
   }
-  gather(scene: T.Scene, camera: T.Camera, sky?: T.Mesh) {
+  gather(scene: T.Scene, camera: T.Camera, sky?: T.Mesh, views: readonly ExitView[] = []) {
+    this.gateMask.clear()
+    this.views = views
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.projection)
     this.opaque.length = this.transparent.length = this.count = this.actors = this.points = 0

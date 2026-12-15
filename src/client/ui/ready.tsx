@@ -1,6 +1,6 @@
 import { roomVisibility, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { BadgeCheck, Check, Crown, Eye, LogOut, Play, Send, UserMinus } from 'lucide-preact'
+import { Check, Crown, Eye, LogOut, Play, Send, UserMinus } from 'lucide-preact'
 import { roomCatalog } from '../../shared/teams.js'
 import { modeInfo, type WaitingRoom } from '../../shared/types.js'
 import type { Catalog } from '../../shared/content.js'
@@ -68,8 +68,10 @@ export function ReadyRoom({
                   {p.watch ? <Eye /> : <Emblem catalog={c} team={c.teams[p.team]} />}
                   <div>
                     <strong>
+                      {p.badge && (
+                        <span aria-label={p.badge === '@' ? 'Admin' : 'Registered'}>{p.badge}</span>
+                      )}
                       {p.name}
-                      {p.verified && <BadgeCheck aria-label="Registered" />}
                       {p.id === s.id && <small> (you)</small>}
                     </strong>
                     <p class="small">
@@ -115,7 +117,11 @@ export function ReadyRoom({
               {s.chat.length ? (
                 s.chat.map((line) => (
                   <p key={line.id}>
-                    <b>{line.name}</b> {line.text}
+                    <b>
+                      {line.badge}
+                      {line.name}
+                    </b>{' '}
+                    {line.text}
                   </p>
                 ))
               ) : (

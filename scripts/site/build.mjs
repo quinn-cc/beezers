@@ -21,6 +21,10 @@ const { loadCatalog } = await load('server/catalog.js')
 const { CommandPack } = await load('server/commands/pack.js')
 const { PROTOCOL: version } = await load('shared/types.js')
 const { catalog, limits } = loadCatalog(content)
+const { loadLobby } = await load('server/lobby.js')
+const lobby = loadLobby(catalog, limits.rooms, content)
+const slots = [...lobby.servers.values()].map(({ catalog, ...slot }) => slot)
+const mods = [...lobby.mods.values()].map((item) => item.payload)
 const pack = new CommandPack(content, { ownerName: 'Beezers', ownerPassword: '' })
 const { pages } = pack.policy()
 const policy = {
@@ -30,7 +34,15 @@ const policy = {
   words: [],
   master: [],
 }
-const payload = { version, catalog, limits: { ...limits, rooms: 10 }, commands: pack.definitions, policy }
+const payload = {
+  version,
+  catalog,
+  slots,
+  mods,
+  limits: { ...limits, rooms: 10 },
+  commands: pack.definitions,
+  policy,
+}
 const virtual = (name, value) => ({
   name: 'inline-' + name,
   setup(b) {
@@ -53,6 +65,7 @@ const room = await build({
     {
       name: 'worker-runtime',
       setup(b) {
+        b.onResolve({ filter: /^sky:mods$/ }, () => ({ path: join(host, 'shared/mods.js') }))
         b.onResolve({ filter: /^sky:rooms$/ }, () => ({ path: join(host, 'server/rooms.js') }))
         b.onResolve({ filter: /^(ws|node:(fs|path|crypto|zlib|net))$/ }, () => ({
           path: join(here, 'port.js'),
@@ -97,13 +110,13 @@ for (const [, asset] of home.matchAll(/(?:href|src)="\/(assets\/[^"]+)"/g)) {
 }
 assert.match(home, /name="beezers-preview" content="\/link-[a-f0-9]{12}\.js"/)
 write(join(client, 'index.html'), home)
-for (const file of ['library.css', 'library.js']) cpSync(join(here, file), join(client, file))
-const manifest = JSON.parse(read(join(here, 'wav-manifest.json')))
+cpSync(join(web, 'sounds'), join(client, 'sounds'), { recursive: true })
 let license =
-  'Beezers\n\nThe optional sound library accepts only owner-uploaded WAVs matching BZFlag v2.4.32.\nBZFlag copyright 1993–2026 Tim Riker and contributors. These files are available unmodified in their source form under the Mozilla Public License 2.0.\nhttps://github.com/BZFlag-Dev/bzflag/tree/v2.4.32/data\nhttps://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/COPYING\nhttps://www.mozilla.org/MPL/2.0/\n'
+  'Beezers\n\n' + ['NOTICE.txt', 'MPL-2.0.txt'].map((name) => read(join(web, 'sounds', name))).join('\n\n')
 for (const name of [
   'three',
   'fflate',
+  '@noble/hashes',
   'lucide-preact',
   'preact',
   'zod',
@@ -119,7 +132,7 @@ await build({
   entryPoints: [join(here, 'edge.js')],
   format: 'esm',
   outfile: join(root, 'server/index.js'),
-  plugins: [virtual('public', { manifest, license, home })],
+  plugins: [virtual('public', { license, home })],
 })
 console.log(
   'Ready',

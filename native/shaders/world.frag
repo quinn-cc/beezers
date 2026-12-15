@@ -77,9 +77,10 @@ void main(){
   int kind=int(m.response.w);
   if(kind==5){target=bolt(tex,tint.rgb,tint.w,aux.x,aux.y,detail);return;}
   if(kind==6){target=entrance(tex,detail.x,tint.rgb);return;}
-  vec3 from=g.eye.xyz-world;
+  mat4 observer=observerWorld();
+  vec3 from=observer[3].xyz-world;
   float distanceToEye=length(from);
-  float depth=max(.01,dot(from,g.cameraWorld[2].xyz));
+  float depth=max(.01,dot(from,observer[2].xyz));
   vec3 v=from/max(.001,distanceToEye);
   vec3 n=length(N)>.00001?normalize(N):vec3(0.,1.,0.);
   if(kind==8){target=vec4(forge(aux.xyz,tint.rgb,n,v,tex,m.color,m.emission),depth);return;}

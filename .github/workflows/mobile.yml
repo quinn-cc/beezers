@@ -1,7 +1,5 @@
 name: Beezers phones
 on:
-  push:
-    branches: [mobile/android-ios]
   workflow_dispatch:
     inputs:
       platform:
@@ -9,6 +7,14 @@ on:
         description: Phone targets
         options: [both, android, ios]
         default: both
+      sign:
+        type: boolean
+        description: Sign for store upload using the mobile-signing environment on main
+        default: false
+      store_build:
+        type: string
+        description: For signing, enter a unique increasing positive build number
+        required: false
   workflow_call:
     inputs:
       platform:
@@ -18,7 +24,7 @@ on:
 permissions:
   contents: read
 env:
-  BEEZERS_BUILD_NUMBER: ${{ github.run_number }}${{ github.run_attempt }}
+  BEEZERS_BUILD_NUMBER: ${{ inputs.store_build }}
 
 jobs:
   android:
@@ -44,6 +50,7 @@ jobs:
           export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' > /dev/null
           bash mobile/tools/android.sh
+          cp artifacts/phone/build.json artifacts/phones/android/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: android
@@ -63,7 +70,7 @@ jobs:
           retention-days: 4
 
   ios:
-    if: inputs.platform != 'android' && github.event_name != 'push'
+    if: inputs.platform != 'android'
     timeout-minutes: 21
     runs-on: macos-15
     steps:
@@ -89,6 +96,13 @@ jobs:
           path: artifacts/phones/ios/
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: inputs.sign && github.ref == 'refs/heads/main'
+        with:
+          name: ios-game-assets
+          path: artifacts/phone/
+          if-no-files-found: error
+          retention-days: 1
       - name: Launch an offline game on an iPhone simulator
         run: bash mobile/tools/simulator.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -97,3 +111,75 @@ jobs:
           name: ios-checks
           path: artifacts/smoke/
           retention-days: 4
+# Store credentials are scoped to the two protected export steps.
+
+  sign-android:
+    needs: android
+    if: github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: mobile-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.x'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: android
+          path: artifacts/phones/android/
+      - name: Verify the unsigned artifact
+        run: |
+          mkdir -p artifacts/phone
+          cp artifacts/phones/android/build.json artifacts/phone/
+          python3 mobile/tools/check.py artifacts/phones/android/*.aab
+      - name: Sign the Play bundle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash mobile/tools/sign-android.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: play-bundle
+          path: artifacts/store/android/
+          if-no-files-found: error
+          retention-days: 7
+
+  sign-ios:
+    needs: ios
+    if: github.event_name == 'workflow_dispatch' && inputs.sign && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 20
+    environment: mobile-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.x'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ios-game-assets
+          path: artifacts/phone/
+      - name: Select Xcode 26
+        run: |
+          sdk=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$sdk/Contents/Developer"
+      - name: Archive and export the signed iPhone app
+        env:
+          IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          IOS_DISTRIBUTION_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+        run: bash mobile/tools/sign-ios.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: app-store-ipa
+          path: artifacts/store/ios/
+          if-no-files-found: error
+          retention-days: 7

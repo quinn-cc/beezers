@@ -55,53 +55,63 @@ export class Clips {
     return this.clips.get(cue)
   }
   private async scan() {
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return
-    const request = async (url: string) => {
+    const local =
+      ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
+      !document.querySelector('meta[name="beezers-preview"],meta[name="beezers-phone"]')
+    const request = async (url: string, privateFile: boolean) => {
       for (let attempt = 0; ; attempt++) {
         const cancel = new AbortController()
         const timer = setTimeout(() => cancel.abort(), 5000)
         try {
           const response = await fetch(url, {
-            headers: { 'X-SkyTreads': 'audio' },
-            cache: 'no-store',
+            ...(privateFile ? { headers: { 'X-SkyTreads': 'audio' }, cache: 'no-store' as const } : {}),
             mode: 'same-origin',
             redirect: 'error',
             signal: cancel.signal,
           })
-          if (response.ok || response.status < 500 || attempt >= 1) return response
+          if (response.ok || response.status < 500 || attempt) return response
         } catch (error) {
-          if (attempt >= 1) throw error
+          if (attempt) throw error
         } finally {
           clearTimeout(timer)
         }
         await new Promise((resolve) => setTimeout(resolve, 180))
       }
     }
-    try {
-      const index = await request('/api/sounds')
-      if (!index.ok) return
-      const names: unknown = await index.json()
-      if (!Array.isArray(names)) return
-      const queue = cueIds.filter((c) => names.includes(c))
-      // Bound concurrent decoding. Short, frequent game cues load first.
-      await Promise.all(
-        Array.from({ length: 4 }, async () => {
-          while (queue.length > 0) {
-            const cue = queue.shift()!
+    // A local installation can override individual stock cues. Public games
+    // never consult the host's private library or forward local request headers.
+    const overrides = new Set<Cue>()
+    if (local) {
+      try {
+        const index = await request('/api/sounds', true)
+        const names: unknown = index.ok ? await index.json() : []
+        if (Array.isArray(names)) for (const cue of cueIds) if (names.includes(cue)) overrides.add(cue)
+      } catch {
+        /* Static builds work without a local game API. */
+      }
+    }
+    const queue = [...cueIds]
+    // Keep the first shots responsive without 34 simultaneous decodes.
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        while (queue.length) {
+          const cue = queue.shift()!
+          const name = samples[cue] + '.wav'
+          const bundled = '/sounds/' + name
+          for (const url of overrides.has(cue) ? ['/api/sounds/' + cue, bundled] : [bundled]) {
             try {
-              const response = await request('/api/sounds/' + cue)
+              const response = await request(url, url !== bundled)
               if (!response.ok) continue
               const buffer = await this.decode(await response.blob())
-              this.bank.set(cue, { name: samples[cue] + '.wav', buffer, saved: false })
+              this.bank.set(cue, { name, buffer, saved: false })
+              break
             } catch {
-              /* Keep every other playable sample. */
+              /* A bad override must not mute the built-in cue. */
             }
           }
-        }),
-      )
-    } catch {
-      /* Local installation optional. */
-    }
+        }
+      }),
+    )
   }
   loaded: Promise<void> = Promise.resolve()
   load(ctx: AudioContext) {

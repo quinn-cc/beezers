@@ -18,6 +18,7 @@ const steps = integer('steps', 50, 1, 500)
 const pairs = integer('pairs', 24, 2, 200)
 const samples = integer('samples', 64, 4, 5000)
 const seed = integer('seed', 9181)
+const bankPercent = integer('bank-percent', 0, 0, 100)
 const file = readFileSync(model)
 const initial: Parameters = JSON.parse(file.toString())
 if (initial.elimination) throw Error('Train from a single output layer before combining modes')
@@ -54,7 +55,8 @@ function games(delta: number[], first: number) {
   const bot = network(params(delta))
   let score = 0
   for (let k = 0; k < samples; k++) {
-    const g = duel(seedFor(first + k))
+    // Keep both seat parity and opponent mix within each course block.
+    const g = duel(seedFor(first + k), k < Math.round((samples * bankPercent) / 400) * 4)
     const us = g.frame.pilots[k % 2],
       them = g.frame.pilots[1 - (k % 2)]
     g.bots.setPolicy(us.id, bot)
@@ -94,6 +96,7 @@ async function optimize() {
     pairs,
     samples,
     seed,
+    bankPercent,
     source: createHash('sha256').update(file).digest('hex'),
   }
   const children = Array.from({ length: Math.min(workers, pairs) }, (_, i) =>

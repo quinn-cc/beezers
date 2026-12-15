@@ -137,6 +137,7 @@ h1 {
   letter-spacing: -0.02em;
 }
 .lead {
+  max-width: min(32em, 55vw);
   font-size: clamp(17px, 1.28vw, 24px);
   color: #edf2ee;
   line-height: 1.46;
@@ -361,4 +362,19 @@ footer span {
 }
 [hidden] {
   display: none !important;
+}
+footer {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .lead {
+    max-width: 100%;
+  }
+  footer {
+    justify-content: flex-start;
+  }
+  footer span {
+    flex-basis: 100%;
+  }
 }

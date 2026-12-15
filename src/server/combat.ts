@@ -1,6 +1,7 @@
+import { flightLeg, redirect, surfaceEpsilon, surfacesPerTick } from './flight-path.js'
 import { useDoor } from './doors.js'
 import type { ShotMod } from '../shared/content.js'
-import { angleTo, cast, clamp, dist, strike, lerpPos, travelGate, wrap, DEG } from '../shared/geometry.js'
+import { angleTo, cast, clamp, dist, strike, lerpPos, wrap, DEG } from '../shared/geometry.js'
 import { extents, insideCover, tickDown, unstick } from '../shared/motion.js'
 import {
   alive,
@@ -236,9 +237,25 @@ export class Combat {
     contact = false,
     origin: Position = owner,
     reached?: Set<string>,
+    shotHit = trigger && !contact,
   ) {
     const { catalog, frame, map } = this.s
     const defense = catalog.flags[victim.flag]?.chassis
+    // The shooter may have dropped or picked up a flag since firing. Resolve the
+    // reversal once, without starting a second hit, blast chain or transfer.
+    if (
+      shotHit &&
+      (m.damage ?? 1) > 0 &&
+      defense?.returnHit === 'flagCarrier' &&
+      owner.id !== victim.id &&
+      alive(owner) &&
+      (owner.flag || owner.banner)
+    ) {
+      this.s.emit('block', victim, victim.id, { other: owner.id, team: victim.team, info: victim.flag })
+      this.s.emit('hit', owner, owner.id, { other: victim.id, team: victim.team, value: owner.hp })
+      this.finish(victim, owner)
+      return
+    }
     // A transfer exchanges the carried power itself, including a live shield.
     if (victim.shield > 0 && m.effect !== 'steal') {
       victim.shield--
@@ -404,7 +421,7 @@ export class Combat {
         this.accepts(owner, other, m, false, source ? !!source.zoned : owner.zoned) &&
         Math.hypot(dist(other, center), other.y - center.y) < radius
       ) {
-        this.impact(owner, other, m, false, false, center)
+        this.impact(owner, other, m, false, false, center, undefined, !!source)
       }
   }
   ram(p: Pilot) {
@@ -546,18 +563,13 @@ export class Combat {
     const { map, catalog, frame } = this.s
     const seen = this.touched.get(q)!
     let allowSelf = seen.has('@reflected')
-    const limit = q.kind === 'beam' ? 100 : 12
+    const limit = q.kind === 'beam' ? 100 : surfacesPerTick
     const armed = !m.armingDelay || q.maxLife - q.life > m.armingDelay + 1e-8
     const run = length
-    for (let iter = 0; iter < limit && length > 0.0001; iter++) {
-      const start = position(q)
-      const vx = Math.sin(q.yaw) * Math.cos(q.pitch),
-        vz = -Math.cos(q.yaw) * Math.cos(q.pitch),
-        vy = Math.sin(q.pitch)
-      const end = { x: q.x + vx * length, y: q.y + vy * length, z: q.z + vz * length }
-      const wall = cast(map, start, end, 0.09, m.through || q.zoned ? 'boundary' : 'shot')
-      const gate = q.gateCd > 0 ? null : travelGate(map, start, end, 0)
-      let t = Math.min(wall?.t ?? Infinity, gate?.t ?? Infinity),
+    for (let iter = 0; iter < limit && length > surfaceEpsilon; iter++) {
+      const leg = flightLeg(map, q, length, !!(m.through || q.zoned), q.gateCd <= 0)
+      const { start, end } = leg
+      let t = leg.contact,
         victim: Pilot | undefined
       if (armed)
         for (const p of frame.pilots) {
@@ -611,37 +623,20 @@ export class Combat {
         seen.add(victim.id)
         this.impact(owner, victim, m)
         if (!m.pierce) return false
-      } else if (gate && gate.t === t) {
-        Object.assign(q, gate.next)
-        q.yaw = wrap(q.yaw + gate.turn)
-        q.gateCd = q.kind === 'beam' ? 0 : 0.1
-        seen.add('@reflected')
-        allowSelf = true
-        this.s.emit('warp', q, q.owner, { value: 0.4, shot: q.id })
-      } else if (wall) {
-        // An explicit zero opts out even on a reflective surface.
-        if (
-          q.zoned ||
-          m.bounces === 0 ||
-          (q.bounces <= 0 && !wall.block?.reflect) ||
-          Math.hypot(wall.nx, wall.ny, wall.nz) < 0.5
-        ) {
+      } else {
+        const change = redirect(q, leg, !q.zoned && m.bounces !== 0, q.kind === 'beam')
+        if (change === 'stop') {
           this.s.emit('spark', q, q.owner, { team: q.team, shot: q.id, info: q.flag })
           return false
         }
-        q.bounces = Math.max(0, q.bounces - 1)
-        const d = 2 * (vx * wall.nx + vy * wall.ny + vz * wall.nz)
-        q.yaw = Math.atan2(vx - d * wall.nx, -(vz - d * wall.nz))
-        q.pitch = Math.asin(clamp(vy - d * wall.ny, -1, 1))
-        q.x += 0.015 * wall.nx
-        q.y += 0.015 * wall.ny
-        q.z += 0.015 * wall.nz
         allowSelf = true
         seen.add('@reflected')
-        if (q.kind !== 'beam') this.s.emit('bounce', q, q.owner, { team: q.team, shot: q.id, info: q.flag })
+        if (change === 'warp') this.s.emit('warp', q, q.owner, { value: 0.4, shot: q.id })
+        else if (q.kind !== 'beam')
+          this.s.emit('bounce', q, q.owner, { team: q.team, shot: q.id, info: q.flag })
       }
     }
-    return length <= 0.0001
+    return length <= surfaceEpsilon
   }
   private step(q: Shot) {
     const { frame, catalog } = this.s
@@ -672,7 +667,7 @@ export class Combat {
         )
           continue
         hit.add(p.id)
-        this.impact(owner, p, m, false, false, q)
+        this.impact(owner, p, m, false, false, q, undefined, true)
       }
     } else {
       this.guide(q, owner, m)

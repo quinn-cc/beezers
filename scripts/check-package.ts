@@ -1,3 +1,4 @@
+import { verifyArchiveAudio, verifyServedAudio } from './sound-assets.js'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -14,10 +15,10 @@ import { cueIds } from '../src/shared/samples.js'
 const dir = mkdtempSync(join(tmpdir(), 'sky-release-'))
 try {
   const entries = unzipSync(readFileSync('artifacts/Beezers.zip'))
+  verifyArchiveAudio(entries)
   assert.ok(entries['Beezers/Play-RTX.mjs'])
   const stock = JSON.parse(readFileSync('content/commands.json', 'utf8')) as { name: string }[]
   for (const [name, file] of Object.entries(entries)) {
-    assert.doesNotMatch(name, /\.(wav|ogg|mp3|flac|aac)$/i, 'No sound files should be distributed')
     const path = resolve(dir, name)
     assert.ok(path.startsWith(dir + sep))
     mkdirSync(dirname(path), { recursive: true })
@@ -48,6 +49,7 @@ try {
     assert.ok(port)
     const url = 'http://127.0.0.1:' + port
     const get = (path: string) => fetch(url + path, { signal })
+    await verifyServedAudio(get)
     const health = await get('/health').then((r) => r.json())
     assert.equal(health.protocol, PROTOCOL)
     assert.equal(health.rooms, 0)
@@ -102,7 +104,7 @@ try {
     const c = await get('/api/catalog').then((r) => r.json())
     assert.equal(health.revision, c.revision)
     assert.deepEqual(Object.keys(c.maps).sort(), Object.keys(loadCatalog().catalog.maps).sort())
-    assert.equal(Object.keys(c.flags).length, 33)
+    assert.equal(Object.keys(c.flags).length, 36)
     const ws = new WebSocket('ws://127.0.0.1:' + port + '/arena')
     try {
       await once(ws, 'open', { signal })

@@ -17,6 +17,7 @@ import { assets, home } from './platform.js'
 import { codeOf, type InputEvent } from './controls.js'
 import { emptySurface, type Surface, type GraphicsInfo } from './gpu.js'
 import type { FromView, ToView, Bounds } from './ipc.js'
+import { serveMods, limitedData } from './mods.js'
 import type { Endpoint } from './network.js'
 
 const entry = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -39,6 +40,8 @@ async function localPage(endpoint: Endpoint) {
   let host = ''
   const server = createServer(async (req, res) => {
     const path = req.url ?? ''
+    if (req.headers.host === host && path.startsWith('/api/mods'))
+      return serveMods(req, res, endpoint.url, host, token)
     if (req.headers.host === host && path === lanPath) return nativeLan(req, res, endpoint, host, token)
     if (req.headers.host === host && path.startsWith('/api/account/'))
       return signIn(req, res, endpoint, host, token)
@@ -61,7 +64,7 @@ async function localPage(endpoint: Endpoint) {
         })
         res
           .writeHead(response.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-          .end(JSON.stringify(await response.json()))
+          .end(JSON.stringify(JSON.parse((await limitedData(response, 1024 * 1024)).toString('utf8'))))
       } catch {
         res.writeHead(503).end()
       }

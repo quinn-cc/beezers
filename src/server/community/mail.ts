@@ -1,11 +1,12 @@
 import { createTransport } from 'nodemailer'
 import { mkdir, writeFile, readdir, unlink, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createPrivateKey, randomBytes, createHash, sign } from 'node:crypto'
 import { Problem } from './db.js'
+export type Message = { mode: 'register' | 'reset'; code: string } | { mode: 'missing' | 'exists' }
 export type Delivery = {
-  kind: 'local' | 'smtp'
-  send: (to: string, subject: string, text: string) => Promise<void>
+  kind: 'local' | 'smtp' | 'ses'
+  send: (to: string, subject: string, text: string, message?: Message) => Promise<void>
 }
 
 export function smtp(options: {
@@ -61,6 +62,42 @@ export function outbox(folder: string): Delivery {
         'To: ' + to + '\nSubject: ' + subject + '\n\n' + text + '\n',
         { mode: 0o600, flag: 'wx' },
       )
+    },
+  }
+}
+// The external mail function accepts only the four account templates. No AWS
+// secret or ability to sign in as a player is delegated to the mailer.
+export function sesRelay(url: string, privateKey: string, request: typeof fetch = fetch): Delivery {
+  if (!/^https:\/\/[a-z0-9]{10}\.execute-api\.[a-z0-9-]+\.amazonaws\.com\/v1\/deliver$/.test(url))
+    throw Error('Invalid verification service URL.')
+  if (!privateKey) throw Error('Missing verification service key.')
+  const key = createPrivateKey({ key: Buffer.from(privateKey, 'base64'), type: 'pkcs8', format: 'der' })
+  if (key.asymmetricKeyType !== 'ed25519') throw Error('Invalid verification service key.')
+  return {
+    kind: 'ses',
+    send: async (to, _subject, _text, message) => {
+      if (!message) throw new Problem('Missing account message.', 503)
+      const body = JSON.stringify({ to, ...message })
+      const stamp = String(Date.now()),
+        nonce = randomBytes(16).toString('base64url')
+      const hash = createHash('sha256').update(body).digest('hex')
+      const sig = sign(
+        null,
+        Buffer.from('beezers-mail/v1\n' + stamp + '\n' + nonce + '\n' + hash),
+        key,
+      ).toString('base64url')
+      const response = await request(url, {
+        method: 'POST',
+        body,
+        signal: AbortSignal.timeout(12000),
+        redirect: 'error',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Beezers-Auth': ['v1', stamp, nonce, hash, sig].join('.'),
+        },
+      })
+      await response.body?.cancel()
+      if (response.status !== 202) throw new Problem('Email delivery failed.', 503)
     },
   }
 }

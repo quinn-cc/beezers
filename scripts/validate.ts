@@ -1,9 +1,12 @@
+import { loadLobby } from '../src/server/lobby.js'
 import { loadCatalog } from '../src/server/catalog.js'
 
 import { CommandPack } from '../src/server/commands/pack.js'
 import { createRegistry } from '../src/server/commands/console.js'
 
-const { catalog } = loadCatalog()
+const { catalog, limits } = loadCatalog()
+const lobby = loadLobby(catalog, limits.rooms)
+console.log('Public servers', lobby.servers.size, 'mods', lobby.mods.size)
 const commands = createRegistry(new CommandPack(process.env.CONTENT_DIR ?? 'content'))
 console.log('commands', commands.describe().length)
 for (const key of ['teams', 'palettes', 'models', 'flags', 'maps'] as const)

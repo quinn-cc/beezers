@@ -148,8 +148,10 @@ class Renderer {
  private:
   static constexpr unsigned flight = 2;
   static constexpr unsigned vertexStride = 12, instanceStride = 24, drawStride = 24,
-                            globalFloats = 1064 + 19 * 16 + 64 * 8 + 4 * 8 + 8 * 8
-                                           + (1 + 12 * 2 + 6 * 3 + 288) * 4;
+                            gateOffset = 1064 + 19 * 16 + 64 * 8 + 4 * 8 + 8 * 8
+                                           + (1 + 12 * 2 + 6 * 3 + 288) * 4,
+                            globalFloats = gateOffset + 4 + 4 * 3 * 16;
+  static_assert(globalFloats * sizeof(float) <= 16384);
   Options opts;
   VkInstance instance{};
   VkDebugUtilsMessengerEXT reporter{};
@@ -175,6 +177,8 @@ class Renderer {
   bool readable = false, rebuild = false;
   std::vector<Target> targets;
   Image offscreen, skyColor, msColor, zbuffer;
+  Image gateColor, gateDepth;
+  bool clearGates = true;
   Image flowAtlas, noiseAtlas, illuminated, gas;
   VkPipeline prelight{}, march{};
   bool needsGasLayout = true;
@@ -182,12 +186,13 @@ class Renderer {
   void combustion(VkCommandBuffer, const Frame&, const FrameData&);
   std::array<Image, 2> shadows{};
   std::array<VkFramebuffer, 2> shadowFb{};
-  VkFramebuffer worldFb{};
-  VkRenderPass sunPass{}, worldPass{}, finalPass{};
+  VkFramebuffer worldFb{}, gateFb{};
+  VkRenderPass sunPass{}, worldPass{}, gatePass{}, finalPass{};
   VkPipelineLayout layout{};
   VkDescriptorPool descriptors{}, materials{};
   VkDescriptorSetLayout frameLayout{}, materialLayout{};
   VkPipeline sun{}, opaque{}, opaqueDouble{}, translucent{}, additive{}, skyDome{}, finish{};
+  VkPipeline gateSky{}, gateOpaque{}, gateDouble{}, gateTranslucent{}, gateAdd{}, gateSurface{};
   std::array<VkPipeline, 12> effects{};
   VkPipelineCache cache{};
   std::array<Frame, flight> frames{};

@@ -1,3 +1,4 @@
+import { verifySounds } from '../scripts/verify-sounds.mjs'
 import {
   mkdtempSync,
   mkdirSync,
@@ -72,7 +73,8 @@ try {
   assert.deepEqual(readFileSync(shader), shaderBytes)
   assert.deepEqual(readFileSync(ui), uiBytes)
   assert.equal(JSON.parse(readFileSync(profile, 'utf8')).name, 'Saved player')
-  assert.ok(!readdirSync(home, { recursive: true }).some((n) => /\.wav$/i.test(n)))
+  verifySounds(join(home, 'web', 'sounds'))
+  assert.equal(readdirSync(home, { recursive: true }).filter((n) => /\.wav$/i.test(n)).length, 34)
   run(['--hidden'], 1)
   const log = join(env.XDG_STATE_HOME, 'Beezers', 'last-error.log')
   assert.equal(statSync(log).mode & 0o777, 0o600)

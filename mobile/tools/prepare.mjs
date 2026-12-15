@@ -12,13 +12,18 @@ const output = 'artifacts/phone'
 const src = 'artifacts/practice/dist/client'
 const game = join(output, 'Game')
 const version = JSON.parse(readFileSync('package.json')).version
-const buildNumber = Number(process.env.BEEZERS_BUILD_NUMBER || 1)
+const run = Number(process.env.GITHUB_RUN_NUMBER || 0)
+const attempt = Number(process.env.GITHUB_RUN_ATTEMPT || 1)
+assert.ok(attempt > 0 && attempt < 100)
+const buildNumber = Number(process.env.BEEZERS_BUILD_NUMBER || run * 100 + attempt)
 assert.match(version, /^\d+\.\d+\.\d+$/)
-assert.ok(Number.isSafeInteger(buildNumber) && buildNumber > 0 && buildNumber < 100000000)
-const ios =
-  buildNumber < 10000
-    ? String(buildNumber)
-    : [Math.floor(buildNumber / 10000), Math.floor(buildNumber / 100) % 100, buildNumber % 100].join('.')
+assert.ok(Number.isSafeInteger(buildNumber) && buildNumber > 0 && buildNumber < 99990000)
+// Apple's first component must stay positive, even in the first CI runs.
+const ios = [
+  1 + Math.floor(buildNumber / 10000),
+  Math.floor(buildNumber / 100) % 100,
+  buildNumber % 100,
+].join('.')
 const sha = (buffer) => createHash('sha256').update(buffer).digest('hex')
 const read = (file) => readFileSync(file, 'utf8')
 function put(path, bytes) {
@@ -55,7 +60,7 @@ const adapter = await build({
 const module = adapter.outputFiles[0].contents
 const link = 'link-' + sha(module).slice(0, 12) + '.js'
 put('Game/' + link, module)
-for (const path of ['assets', 'art', 'crest.svg', 'beezers.svg', 'sky-worker.js'])
+for (const path of ['assets', 'sounds', 'art', 'crest.svg', 'beezers.svg', 'sky-worker.js'])
   cpSync(join(src, path), join(game, path), { recursive: true })
 const policy = [
   "default-src 'none'",
@@ -89,7 +94,7 @@ put('Game/index.html', page)
 const licenses = read(join(src, 'licenses.txt'))
 const first = licenses.indexOf('\n\nthree\n')
 assert.ok(first > 0)
-put('Game/licenses.txt', 'Beezers ' + version + licenses.slice(first))
+put('Game/licenses.txt', 'Beezers ' + version + '\n' + licenses.slice('Beezers'.length))
 
 // Reuse the game's existing vector crest. Encode the store icon as true
 // RGB. Store validation rejects even a fully opaque alpha channel.
@@ -185,7 +190,7 @@ for (const p of readdirSync(game, { recursive: true, withFileTypes: true })) {
   const name = join(p.parentPath, p.name)
     .slice(game.length + 1)
     .replaceAll('\\', '/')
-  assert.ok(p.isFile() && /^[\w./-]+\.(svg|png|webp|woff2?|bin|js|css|html|txt)$/.test(name), name)
+  assert.ok(p.isFile() && /^[\w./-]+\.(svg|png|webp|wav|woff2?|bin|js|css|html|txt)$/.test(name), name)
   hashes[name] = sha(readFileSync(join(game, name)))
 }
 json('build.json', { version, build: buildNumber, ios, hashes })

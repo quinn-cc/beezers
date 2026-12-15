@@ -26,10 +26,11 @@ export async function prepareTransport() {
 }
 
 export function arenaData(
-  path: '/api/catalog' | '/api/rooms' | `/api/rooms/${string}` | '/health',
+  path:
+    '/api/catalog' | '/api/rooms' | `/api/rooms/${string}` | '/health' | '/api/mods' | `/api/mods/${string}`,
   options?: RequestInit,
 ) {
-  if (phone && path.startsWith('/api/rooms'))
+  if (phone && (path.startsWith('/api/rooms') || path.startsWith('/api/mods')))
     return fetch(publicArena + path, { ...options, credentials: 'omit', redirect: 'error' })
   return worker ? worker.arenaData(path, options) : fetch(path, options)
 }

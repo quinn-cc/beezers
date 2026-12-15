@@ -11,7 +11,9 @@ import { move } from '../src/shared/motion.js'
 test('only the selected short codes ship, with positive flags lasting until released', () => {
   const values = Object.values(catalog.flags)
   const codes =
-    'V QT JP T WG R F L MG GM SW SH CL ST ID BU G OO PZ US MQ A N IB SE SB SR TH IC IM VV DD GK'.split(' ')
+    'V QT JP T WG R F L MG GM SW SH CL ST ID BU G OO PZ US MQ A N IB SE SB SR TH IC IM VV DD GK LG HG AV'.split(
+      ' ',
+    )
   assert.deepEqual(values.map((f) => f.code).sort(), codes.sort())
   for (const f of values) {
     const { a, b, g } = game()

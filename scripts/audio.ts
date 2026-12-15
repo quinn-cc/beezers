@@ -43,11 +43,12 @@ async function verify(disabled: boolean) {
   })
   try {
     const url = 'http://127.0.0.1:' + (await host.listen(0))
-    const keys: Cue[] = await fetch(url + '/api/sounds', { headers: { 'X-SkyTreads': 'audio' } }).then((r) =>
-      r.json(),
+    const installed: Cue[] = await fetch(url + '/api/sounds', { headers: { 'X-SkyTreads': 'audio' } }).then(
+      (r) => r.json(),
     )
-    if (disabled) assert.deepEqual(keys, [])
-    if (!disabled && process.env.REQUIRE_ALL === '1') assert.deepEqual(keys, cueIds)
+    if (disabled) assert.deepEqual(installed, [])
+    if (!disabled && process.env.REQUIRE_ALL === '1') assert.deepEqual(installed, cueIds)
+    const keys = [...cueIds]
     // Retain only a numeric identity and metadata for each recording. No
     // audio samples are extracted or exported by this test.
     await page.addInitScript(() => {
@@ -119,7 +120,7 @@ async function verify(disabled: boolean) {
     const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
     await click('Settings')
     await click('Audio')
-    if (keys.length) {
+    {
       await page.getByText(new RegExp('^' + keys.length + ' installed WAVs')).waitFor()
       assert.equal(await page.evaluate(() => window.skyAttempts), 2)
       await click('Rescan')
@@ -131,18 +132,15 @@ async function verify(disabled: boolean) {
         await page.getByText(samples[cue] + '.wav · Installed', { exact: true }).waitFor()
         await click('Listen')
       }
-    } else {
-      await page.getByText(/Choose your local BZFlag data folder/).waitFor()
-      assert.ok(await page.getByRole('button', { name: 'Listen' }).isDisabled())
     }
-    if (keys.length) await page.waitForFunction(() => window.skyPeak > 0.001)
+    await page.waitForFunction(() => window.skyPeak > 0.001)
     const initial = await page.evaluate(() => window.skyPlays.splice(0))
     assert.equal(initial.length, keys.length)
     assert.equal(new Set(initial.map((b) => b.index)).size, keys.length)
     assert.ok(initial.every((b) => b.speed === 1 && b.seconds > 0 && b.seconds <= 6))
     await click('Done')
     await click('Multiplayer')
-    await click('Create')
+    await click('Private server')
     await addTeams(page, 4)
     await page.getByLabel('Fill with bots to').selectOption('0')
     await click('Off')
@@ -416,7 +414,7 @@ async function verify(disabled: boolean) {
       )
     }
     const inGame = await page.evaluate(() => window.skyPlays)
-    if (!keys.length) assert.equal(inGame.length, 0)
+
     for (const b of inGame) assert.ok(initial.some((clip) => clip.index === b.index && b.speed === 1))
     assert.deepEqual(errors, [])
     console.log(
@@ -424,9 +422,10 @@ async function verify(disabled: boolean) {
         '/' +
         cueIds.length +
         ' installed samples. ' +
-        (keys.length
-          ? 'Verified previews at native speed and matching in-game buffers for ' + heard.join(', ') + '.'
-          : 'No sounds played without a library.'),
+        (disabled ? 'Shipped sounds only. ' : 'Installation overrides enabled. ') +
+        'Verified previews at native speed and matching in-game buffers for ' +
+        heard.join(', ') +
+        '.',
     )
   } finally {
     await page.close()

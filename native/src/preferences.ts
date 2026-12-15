@@ -7,22 +7,26 @@ import { keysRevision, readPrefs, type Prefs } from '../../src/client/profile.js
 import type { Catalog } from '../../src/shared/content.js'
 import { CommandError } from '../../src/shared/commands.js'
 
-export class Profile {
-  private readonly root =
-    process.env.XDG_CONFIG_HOME ||
+export const profileDirectory = join(
+  process.env.XDG_CONFIG_HOME ||
     (process.platform === 'win32'
       ? process.env.APPDATA
       : process.platform === 'darwin'
         ? join(homedir(), 'Library', 'Application Support')
         : undefined) ||
-    join(homedir(), '.config')
-  readonly directory = join(this.root, 'Beezers')
+    join(homedir(), '.config'),
+  'Beezers',
+)
+export class Profile {
+  readonly directory = profileDirectory
   readonly path = join(this.directory, 'profile.json')
   private stored: Prefs
   readonly prefs: Prefs
   constructor(c: Catalog) {
     // Read the old profile once on migration. Never rewrite or remove the original.
-    const source = existsSync(this.path) ? this.path : join(this.root, 'SkyTreads', 'profile.json')
+    const source = existsSync(this.path)
+      ? this.path
+      : join(profileDirectory, '..', 'SkyTreads', 'profile.json')
     this.stored = readPrefs(c, {
       getItem: () => (existsSync(source) ? readFileSync(source, 'utf8') : '{}'),
     })

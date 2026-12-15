@@ -24,6 +24,7 @@ import { content, bundled, home } from './platform.js'
 import { resolve } from 'node:path'
 
 export type Welcome = Extract<ServerPacket, { op: 'welcome' }>
+import { selectedCatalog } from './mods.js'
 export type Action = JoinRequest['action']
 export function endpoint(server?: string) {
   return discover(server, { content, root: bundled ? resolve(home, 'web') : resolve('dist/web') })
@@ -147,13 +148,18 @@ export class Room {
     this.socket.close()
   }
 }
-export function connect(
+export async function connect(
   e: Endpoint,
   req: JoinRequest,
   signal?: AbortSignal,
   waiting?: (lobby: WaitingRoom) => void,
 ) {
+  const catalog = selectedCatalog(e.catalog, req.mods)
   return new Promise<Room>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('Join cancelled'))
+      return
+    }
     const socket = new WebSocket(e.url.replace(/^http/, 'ws') + '/arena', {
       headers: gameHeaders(e),
       maxPayload: 2_097_152,
@@ -193,7 +199,7 @@ export function connect(
         } else if (p.op === 'welcome') {
           clearTimeout(timer)
           signal?.removeEventListener('abort', cancel)
-          room = new Room(socket, e.catalog, p)
+          room = new Room(socket, catalog, p)
           resolve(room)
         }
       } catch (error) {

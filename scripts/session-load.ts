@@ -124,7 +124,7 @@ try {
     await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'networkidle' })
     const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
     await click('Multiplayer')
-    await click('Create')
+    await click('Private server')
     await addTeams(page, 4)
     await page.getByLabel('Player limit', { exact: true }).selectOption('24')
     await page.getByLabel('Fill with bots to', { exact: true }).selectOption('24')

@@ -10,7 +10,7 @@ Choose an installer on [beezers.io/downloads](https://beezers.io/downloads/). A 
 | Ubuntu 24.04 or later, x86-64 | `Beezers-Linux-x64.deb` | Run `sudo apt install ./Beezers-Linux-x64.deb` for a system installation. Start with `beezers`. |
 | Game server and website | `Beezers-Server.zip` | Extract the entire archive, open its Beezers folder and run `node Beezers.mjs` with Node.js 22.13 or newer. |
 
-Choose one Linux installer. Both need Vulkan, SDL 2, GTK 3 and WebKitGTK 4.1. The [standalone Linux binary](../native/README.md) can run directly from the build folder. The desktop installers include the game runtime, artwork, shaders, desktop icon and local server. Game recordings are loaded separately from a local library.
+Choose one Linux installer. Both need Vulkan, SDL 2, GTK 3 and WebKitGTK 4.1. The [standalone Linux binary](../native/README.md) can run directly from the build folder. The desktop installers include the game runtime, artwork, shaders, desktop icon and local server. All 34 sound recordings and their notices are bundled.
 
 These builds are for testing. The Windows and macOS installers have no publisher signature. The macOS app has an ad hoc signature and has not been notarized. The OS may warn about or block them. Check the source of a download before running it. Compare its SHA-256 hash with the release's `SHA256SUMS`, using `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux. A matching checksum detects a damaged file and does not establish who published it.
 

@@ -20,7 +20,9 @@ test('private room, independent clients, authority, spectator, team chat and cle
   assert.equal(spectator.frame.pilots.length, 2)
   const reject = await join({ ...pilot, action: 'join', code })
   assert.match((await reject.next('error')).message, /full/)
-  assert.deepEqual(await fetch(base + '/api/rooms').then((r) => r.json()), [])
+  assert.ok(
+    (await fetch(base + '/api/rooms').then((r) => r.json())).every((s: { code: string }) => s.code !== code),
+  )
   assert.equal((await fetch(base + '/api/rooms/' + code).then((r) => r.json())).humans, 2)
   assert.notEqual(welcome.id, second.id)
   assert.notEqual(second.frame.pilots[0].team, second.frame.pilots[1].team)
@@ -77,7 +79,7 @@ test('multiplayer reuses a public arena, replaces a bot and fills the vacated se
   assert.equal(first.code, second.code)
   assert.equal(second.frame.pilots.length, first.rules.fill)
   assert.equal(second.frame.pilots.filter((p) => !p.bot).length, 2)
-  assert.equal((await fetch(base + '/api/rooms').then((r) => r.json())).length, 1)
+  assert.equal((await fetch(base + '/api/rooms').then((r) => r.json())).length, 2)
   b.socket.close()
   const after = await a.next(
     'frame',
@@ -103,7 +105,7 @@ test('practice powers stay isolated and ordinary matches ignore refill', async (
   assert.match((await outsider.next('error')).message, /not found/i)
   const list = await fetch(base + '/api/rooms').then((r) => r.json())
   assert.deepEqual(
-    list.map((item: { code: string }) => item.code),
+    list.filter((item: { idle?: boolean }) => !item.idle).map((item: { code: string }) => item.code),
     [welcome.code],
   )
   const training = host.rooms.rooms.get(lesson.code)!.match
@@ -129,7 +131,7 @@ test('practice powers stay isolated and ordinary matches ignore refill', async (
   assert.equal(trainee.flag, '')
 })
 
-test('public queues isolate map and mode, ignore rule edits and reject malformed handshakes', async (t) => {
+test('public servers forbid arbitrary maps and modes, ignore rule edits and reject malformed handshakes', async (t) => {
   const { host, join } = await setup()
   t.after(() => host.close())
   const defaults = host.rooms.catalog.defaults
@@ -138,8 +140,10 @@ test('public queues isolate map and mode, ignore rule edits and reject malformed
   assert.deepEqual(room.rules, defaults)
   const b = await join({ ...pilot, rules: { ...defaults, map: 'petal' } })
   const d = await join({ ...pilot, rules: { ...defaults, mode: 'relay' } })
-  const codes = new Set([room.code, (await b.next('welcome')).code, (await d.next('welcome')).code])
-  assert.equal(codes.size, 3)
+  for (const peer of [b, d]) assert.match((await peer.next('error')).message, /matching public server/)
+  const listed = await join({ ...pilot, action: 'create', rules: defaults, listed: true })
+  assert.match((await listed.next('error')).message, /operator/)
+  assert.equal(room.console?.level, 'player')
   const unknown = await join({ ...pilot, model: 'missing' })
   assert.match((await unknown.next('error')).message, /model/)
   const invalid = await join({ ...pilot, version: PROTOCOL + 1 })
@@ -150,7 +154,7 @@ test('public queues isolate map and mode, ignore rule edits and reject malformed
     rules: { ...defaults, teams: ['kites', 'kites'] },
   })
   assert.match((await invalidTeams.next('error')).message, /base/)
-  assert.equal(host.rooms.rooms.size, 3)
+  assert.equal(host.rooms.rooms.size, 1)
 })
 test('a stale catalog cannot open or enter a room and gets a refresh instruction', async (t) => {
   const { host, base, join } = await setup()

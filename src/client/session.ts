@@ -161,9 +161,10 @@ export class Session implements ActiveView {
     readonly welcome: Welcome,
     readonly practice: string,
     readonly update: Update,
+    gameCatalog = engine.catalog,
   ) {
     const { id, frame, rules, settings } = welcome
-    const base = roomCatalog(engine.catalog, rules)
+    const base = roomCatalog(gameCatalog, rules)
     const map = { ...base.maps[rules.map] }
     if (settings) map.gravity = settings.gravity
     const catalog = {
@@ -376,13 +377,14 @@ export class Session implements ActiveView {
       // cancelling a draft and incoming chats leave the shortcut alone.
       if (p.id === this.welcome.id && p.to) this.lastTo = p.to
       if (p.id !== this.welcome.id) this.engine.sound.message(!!p.to, p.team)
+      const sender = (p.badge ?? '') + p.name
       const prefix = recipient
         ? p.id === this.welcome.id
-          ? 'To ' + recipient.name
-          : 'From ' + p.name
+          ? 'To ' + (recipient.badge ?? '') + recipient.name
+          : 'From ' + sender
         : p.team
-          ? '[Team] ' + p.name
-          : p.name
+          ? '[Team] ' + sender
+          : sender
       this.log(
         p.action ? '* ' + prefix + ' ' + p.text : p.text,
         actor ? paletteFor(this.arena.catalog, actor.team).hud : '#ffffff',

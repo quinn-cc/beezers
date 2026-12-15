@@ -45,7 +45,7 @@ test('Quick Play gives one pilot room commands without exposing a join code or g
     assert.equal(hello.frame.pilots.length, hello.rules.fill)
     assert.equal((await fetch(base + '/api/rooms/' + hello.code)).status, 404)
   }
-  assert.deepEqual(await fetch(base + '/api/rooms').then((r) => r.json()), [])
+  assert.ok((await fetch(base + '/api/rooms').then((r) => r.json())).every((s: { idle: boolean }) => s.idle))
   for (const action of ['join', 'watch'] as const) {
     const outsider = await join({ ...pilot, action, code: first.code })
     assert.match((await outsider.next('error')).message, /not found/i)

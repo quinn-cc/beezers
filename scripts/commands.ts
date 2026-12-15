@@ -32,7 +32,7 @@ async function snap(name: string) {
 try {
   await page.goto(url, { waitUntil: 'networkidle' })
   await button('Multiplayer').click()
-  await button('Create').click()
+  await button('Private server').click()
   await addTeams(page, 4)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await button('Create private room').click()

@@ -16,7 +16,7 @@ Open `/community/` on the game website. The native game menu only includes the a
 * **Groups** shows your groups and invitations. Choose **New group**. **Players** can be used for admission. **Admins** also gives accepted members admin commands in the matches that enable the group. You own your new group, belong to it and have it enabled for matches you host.
 * In **Invite a pilot** enter a registered name. **Join as a member** offers membership. **Share with a host** allows another host to use the roster in their own matches. Sharing leaves you in charge of membership. Each invitation needs the recipient’s consent.
 * A host who accepts a shared group must also turn on **Enable group**. Enabling an admin group trusts its owner to choose future admins. Check current members first. You can enable multiple groups. **Restrict access** admits the host, server operator, group admins and members of any enabled restricted group. If no enabled group is restricted, the room admits guests. Changes apply to running rooms. Revoking a person’s last grant removes them from a restricted room.
-* **Forums** is readable without signing in. Signed-in pilots can start topics, post replies, remove their own posts and lock their own topics. The service operator can moderate all topics. Only that operator can reverse an operator lock. Posts are plain text. Email addresses stay out of the roster and forum.
+* **Forums** is readable without signing in. Signed-in pilots can start topics, post replies, remove their own posts and lock their own topics. Site admins and the owner can moderate all topics. Only site moderators can reverse a moderator lock. Posts are plain text. Email addresses stay out of the roster and forum.
 * Quick Play and practice have separate local owner rights. The service operator can also allow groups on automatically created public matches. Room admin status never grants forum moderation or access to the server computer.
 
 The design uses the distinction between shared membership and host permissions described in [BZFlag’s group file guide](https://wiki.bzflag.org/Setting_up_a_group_file) and [permission reference](https://wiki.bzflag.org/Server_Permissions). All accounts and permissions here are issued by Beezers.
@@ -67,5 +67,22 @@ SMTP uses implicit TLS on port 465 and requires STARTTLS on other ports. Usernam
 
 Passwords are salted and hashed with scrypt using N = 131072, r = 8 and p = 1, following the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). Allow memory for up to two concurrent hashing jobs in addition to the game. Codes are limited to five attempts and session secrets are hashed in the database. Keep the whole data directory private. Stop the service before copying it for a backup, or use SQLite’s online backup functionality. Do not copy test accounts to production.
 
-To choose the site operator, first verify their name and email. Look up the exact account in `accounts.sqlite` on the server, for example with `SELECT id, name FROM accounts WHERE handle='yourname'`. Set `BEEZERS_OWNER_ID` to that account’s 24-character ID and restart. This account receives moderator and server owner privileges. You can leave it unset.
+For the [transactional SES relay](../deploy/mail-relay/README.md), set `BEEZERS_SES_URL` and `BEEZERS_SES_PRIVATE_KEY` in place of SMTP. To enable email, configure one delivery service. The game sends only registration and password reset messages.
 
+## Site access
+
+Before opening a new server, reserve the first owner with both `BEEZERS_OWNER_NAME` and `BEEZERS_OWNER_EMAIL` in the private server environment. Open `/register` on the public site and use exactly that pair. The code sent to the reserved mailbox must be verified before the database records the owner. A matching name on its own grants no privileges. Conflicts with existing accounts cause startup to fail. Back up the original database before changing any owner configuration.
+
+The owner can grant or revoke site admin access for verified players on `/admins`. Site admins can moderate forums and administer public matches. Private hosts keep control of their own groups. The scoreboard shows **@** for a match admin, **+** for other verified players and no badge for guests. A display badge by itself never authorizes a command.
+
+For an existing account, omit the reservation pair and first verify the name and email. Look up the exact account in `accounts.sqlite` on the server, for example with `SELECT id, name FROM accounts WHERE handle='yourname'`. Set `BEEZERS_OWNER_ID` to that account’s 24-character ID and restart. This account receives moderator and server owner privileges. You can leave it unset.
+
+## Optional support payments
+
+The website links to `/support`. `BEEZERS_SUPPORT_MODE=off` is the default. This shows the options and disables checkout. Participation never changes a player's role, unlocks content or affects a match.
+
+1. Enable card payments on a Stripe account for this project. Follow [Stripe's requirements for tips](https://support.stripe.com/questions/requirements-for-accepting-tips-or-donations). Configure a receipt email in Stripe if desired. [Google Pay](https://docs.stripe.com/google-pay) appears automatically on eligible devices when available for that account.
+2. Use `BEEZERS_SUPPORT_MODE=test` with a matching test key in `BEEZERS_STRIPE_KEY`. Prefer a restricted server key with read and write access to Checkout Sessions. Use the canonical HTTPS `BEEZERS_PUBLIC_ORIGIN`. Do not include keys in web builds, installers or repositories.
+3. Test payment and cancellation on the site before changing to `BEEZERS_SUPPORT_MODE=live` and the corresponding live key. Restart the host when changing these settings. Test sessions cannot confirm a live payment.
+
+Guests can choose $5, $10, $25 or an amount from $1 to $500 in US dollars. The host validates integer cents, keeps an idempotency key for retries and creates a one-time [hosted checkout](https://docs.stripe.com/payments/checkout/custom-success-page). It verifies the returned session with Stripe before displaying a thank you. Stripe keeps the payment records. The site stores no payment details. No game action depends on the guest returning from checkout. Use the Stripe dashboard for reconciliation. `npm run test:support` tests the browser flow with a local provider fixture.

@@ -6,10 +6,10 @@ import { setup, pilot } from './network-fixture.js'
 
 const create = { ...pilot, action: 'create', lobby: true, rules: { ...catalog.defaults, fill: 4 } } as const
 
-test('a public lobby pauses the simulation, reserves driver seats and starts everyone on the same tick', async (t) => {
+test('a code-only lobby pauses the simulation, reserves driver seats and starts everyone on the same tick', async (t) => {
   const { host, join, base } = await setup()
   t.after(() => host.close())
-  const first = await join({ ...create, listed: true })
+  const first = await join(create)
   const { state: initial } = await first.next('lobby')
   const code = initial.code
   const here = host.rooms.rooms.get(code)!
@@ -18,7 +18,9 @@ test('a public lobby pauses the simulation, reserves driver seats and starts eve
   const update = await first.next('lobby', (p) => p.state.members.length === 3)
   assert.equal(update.state.members.filter((p) => p.watch).length, 1)
   assert.equal(here.match.humans.length, 2)
-  const [card] = await fetch(base + '/api/rooms').then((r) => r.json())
+  const card = await fetch(base + '/api/rooms/' + code).then((r) => r.json())
+  assert.equal(initial.listed, false)
+  assert.equal(card.private, true)
   assert.equal(card.waiting.leader, pilot.name)
   assert.equal(card.bots, 0)
   const random = await join({ ...pilot, name: 'Random' })
@@ -64,7 +66,9 @@ test('a private lobby migrates leadership without elevating command rights and r
   const guest = await join({ ...pilot, name: 'Sage', action: 'join', code })
   const observer = await join({ ...pilot, name: 'Pine', action: 'watch', code })
   const list = await first.next('lobby', (p) => p.state.members.length === 4)
-  assert.deepEqual(await fetch(base + '/api/rooms').then((r) => r.json()), [])
+  assert.ok(
+    (await fetch(base + '/api/rooms').then((r) => r.json())).every((s: { code: string }) => s.code !== code),
+  )
   first.send({
     op: 'lobby',
     action: { kind: 'remove', id: list.state.members.find((p) => p.name === 'Sage')!.id },

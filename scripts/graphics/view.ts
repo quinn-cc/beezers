@@ -83,6 +83,8 @@ async function sample({ scene, frame, map, settings, frames, clip, passes, measu
   if (field && !(await preparePlume())) throw Error('Missing 3D field')
   draw()
   sync()
+  if ((scene.startsWith('portal') || scene === 'scarPortal') && !field?.gateways.active.length)
+    throw Error('No live exit view')
   const cold = Math.round(performance.now() - start)
   for (let i = 0; i < 3; i++) {
     draw(0.09)

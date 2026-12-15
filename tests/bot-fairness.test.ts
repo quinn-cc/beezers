@@ -64,7 +64,7 @@ test('radar projects onto a rotated square and clips the objective before quanti
   assert.equal(observe(g, a).contacts.length, 0)
 })
 
-test('no anonymous radar return reveals altitude, power, server identity or shot metadata', () => {
+test('anonymous pilots keep private state while visible radar trails supply only geometry', () => {
   const { a, b, g } = game({ difficulty: 'ace', mode: 'solo' })
   place(b, 0, 59, 0, 7)
   equip(g, b, 'laser')
@@ -92,7 +92,16 @@ test('no anonymous radar return reveals altitude, power, server identity or shot
   assert.ok(q)
   const before = observe(g, a)
   assert.equal(before.incoming.length, 1)
-  for (const field of ['id', 'life', 'bounces', 'speed', 'pitch', 'radius', 'maxLife', 'gateCd'])
+  const { trail } = before.incoming[0]
+  assert.deepEqual(
+    [trail.x, trail.y, trail.z, trail.speed, trail.pitch, trail.yaw],
+    [q.x, q.y, q.z, q.speed, q.pitch, q.yaw],
+  )
+  assert.equal(trail.distance, q.life * q.speed)
+  assert.ok(Object.isFrozen(trail))
+  for (const key of ['owner', 'id', 'team', 'flag', 'lock', 'life', 'maxLife', 'gateCd'])
+    assert.ok(!(key in trail))
+  for (const field of ['id', 'maxLife'])
     Object.defineProperty(q, field, {
       get() {
         throw Error('raw ' + field)

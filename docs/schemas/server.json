@@ -63,7 +63,8 @@
           "enum": [
             "rookie",
             "pilot",
-            "ace"
+            "ace",
+            "neural"
           ]
         },
         "flags": {

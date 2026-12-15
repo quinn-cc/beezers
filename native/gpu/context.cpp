@@ -306,6 +306,12 @@ bool Renderer::createScreen() {
               VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
     shadowFb[i] = framebuffer(sunPass, {&s.view, 1}, s.extent);
   }
+  const VkExtent2D atlas{1024, 1024};
+  gateColor = image(atlas, hdr, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+  gateDepth = image(atlas, depth, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+  VkImageView gateViews[]{gateColor.view, gateDepth.view};
+  gateFb = framebuffer(gatePass, gateViews, atlas);
+  clearGates = true;
   zbuffer = image(size, depth, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, sampleCount);
   // Scale only the active portion of the radiance buffer at runtime.
   gas = image(size, hdr, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
@@ -331,6 +337,10 @@ void Renderer::destroyScreen() {
   targets.clear();
   if (swapchain) vkDestroySwapchainKHR(device, swapchain, nullptr);
   swapchain = {};
+  vkDestroyFramebuffer(device, gateFb, nullptr);
+  gateFb = {};
+  destroy(gateColor);
+  destroy(gateDepth);
   vkDestroyFramebuffer(device, worldFb, nullptr);
   worldFb = {};
   for (size_t i = 0; i < 2; i++) {
@@ -365,10 +375,11 @@ void Renderer::releasePrograms() {
     p = {};
   };
   for (auto p :
-       {&sun, &opaque, &opaqueDouble, &translucent, &additive, &skyDome, &finish, &prelight, &march})
+       {&sun, &opaque, &opaqueDouble, &translucent, &additive, &skyDome, &finish, &prelight, &march,
+        &gateSky, &gateOpaque, &gateDouble, &gateTranslucent, &gateAdd, &gateSurface})
     release(*p);
   for (auto& p : effects) release(p);
-  for (auto pass : {&sunPass, &worldPass, &finalPass}) {
+  for (auto pass : {&sunPass, &worldPass, &gatePass, &finalPass}) {
     vkDestroyRenderPass(device, *pass, nullptr);
     *pass = {};
   }

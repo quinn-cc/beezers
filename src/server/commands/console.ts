@@ -84,7 +84,14 @@ export class RoomConsole {
   index(c: Client): CommandIndex {
     return { level: this.rank(c), commands: this.describe() }
   }
+  badge(c: Client) {
+    if (allowed(this.rank(c), 'admin')) return '@' as const
+    if (c.player) return '+' as const
+  }
   refreshMenu(c: Client) {
+    const pilot = this.room.match.player(c.id)
+    if (pilot) pilot.badge = this.badge(c)
+    this.room.waiting?.update()
     c.send({ op: 'commands', ...this.index(c) })
   }
   blocked(c: Client) {
@@ -159,7 +166,16 @@ export class RoomConsole {
       if (to && other.id !== to && other !== c) continue
       if (!to && team && match.player(other.id)?.team !== side) continue
       if (c.watch && !other.watch && !allowed(this.rank(c), 'admin')) continue
-      other.send({ op: 'chat', name: c.name, id: c.id, text, team: !to && team, to, action })
+      other.send({
+        op: 'chat',
+        badge: this.badge(c),
+        name: c.name,
+        id: c.id,
+        text,
+        team: !to && team,
+        to,
+        action,
+      })
     }
   }
   frame(data: Buffer) {

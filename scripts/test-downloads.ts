@@ -32,10 +32,31 @@ try {
     page.on('console', (line) => {
       if (line.type() === 'error') warnings.push(line.text())
     })
-    await page.goto(start + '/download')
+    if (width === 1440) {
+      await page.goto(start)
+      const link = page.getByRole('link', { name: 'Download Beezers' })
+      await link.waitFor()
+      const benefit = link.locator('#desktop-benefits')
+      assert.ok(await benefit.isVisible())
+      assert.match(await benefit.innerText(), /smoother play and richer graphics/)
+      assert.ok(
+        await link.evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          return (
+            x >= 0 &&
+            y >= 0 &&
+            x + width <= innerWidth &&
+            y + height <= innerHeight &&
+            el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+          )
+        }),
+      )
+      await link.click()
+    } else await page.goto(start + '/download')
     await page.locator('article').first().waitFor()
     await page.evaluate(() => document.fonts.ready)
     assert.equal(page.url(), url)
+    assert.match(await page.locator('.lead').innerText(), /smoother play and richer graphics/)
     const target = new URL(meta.play, url).href
     const links = await page
       .locator('a[data-game]')

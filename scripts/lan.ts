@@ -23,7 +23,7 @@ async function page() {
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click()
 const servers = async (p: Page) => {
   await click(p, 'Multiplayer')
-  await click(p, 'Servers')
+  await click(p, 'LAN & hosts')
 }
 async function snap(p: Page, file: string) {
   await p.waitForTimeout(280)
@@ -36,7 +36,7 @@ try {
   const location = await host.getByLabel('LAN address').inputValue()
   assert.equal(new URL(location).hostname, '127.0.0.2')
   await snap(host, 'share')
-  await click(host, 'Create')
+  await click(host, 'Private server')
   await addTeams(host, 2, true)
   await click(host, 'Create private room')
   await host.getByRole('button', { name: 'Start match' }).waitFor()

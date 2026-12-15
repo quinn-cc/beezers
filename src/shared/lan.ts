@@ -60,3 +60,19 @@ export function gameAddress(text: string) {
   if (code && !/^[A-Z2-9]{6}$/.test(code)) return invalid()
   return { url: url.origin, code }
 }
+// A community listing can only hand off to a canonical HTTPS origin.
+// Invitations are built locally so a remote host can't supply a redirect path.
+export function communityOrigin(input: string) {
+  try {
+    const url = new URL(input)
+    return (
+      input === url.origin &&
+      url.protocol === 'https:' &&
+      url.hostname.length <= 180 &&
+      /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,63}$/.test(url.hostname) &&
+      !/(?:^|\.)(localhost|local|internal)$/.test(url.hostname)
+    )
+  } catch {
+    return false
+  }
+}

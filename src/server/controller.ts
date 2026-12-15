@@ -1,3 +1,4 @@
+import { escapeDrive } from './evasion.js'
 import { basePosition } from '../shared/layout.js'
 import { angleTo, clamp, dist, distanceTo, wrap, randomSeed } from '../shared/geometry.js'
 import { at, HZ, neutral, type Commands, type Arena, type Position, type XZ } from '../shared/types.js'
@@ -8,6 +9,7 @@ import type { Contact, Observation, Skill } from './perception.js'
 import {
   leadGoal,
   estimateAim,
+  canRelease,
   closestThreat,
   canLeap,
   evade,
@@ -48,6 +50,8 @@ export function memory(p: Driver, name: string) {
     portal: undefined as XZ | undefined,
     focus: '',
     nextShot: 0,
+    clearAt: 0,
+    escape: 0,
     reversing: false,
     random: randomSeed((bias + 1) * 8675309),
   }
@@ -258,7 +262,6 @@ export class Controller {
     let desired = angleTo(p, waypoint)
     const aim = foe && estimateAim(p, foe, allies, age, skill, this.arena)
     const threat = foe && recognized(foe, this.arena)
-    const danger = closestThreat(p, observed, age, this.arena)
     const ready = !p.cooldown && !inCover && !cmd.drop && tick >= mind.nextShot
     const range = aim?.range ?? Infinity
     let fight = false
@@ -274,6 +277,7 @@ export class Controller {
         !p.banner &&
         !approaching &&
         range > 2 &&
+        !aim.obstructed &&
         !inCover &&
         (must || arc < 0.47 || (range < 71 && arc < 1.58 && (tick + mind.bias * 43) % (HZ * 4) < HZ * 1.71))
       if (fight) desired = aim.heading + Math.sin(tick * 0.053 + mind.bias) * skill.sway
@@ -328,25 +332,86 @@ export class Controller {
     if (inCover) cmd.drive = Math.max(cmd.drive, 0.56)
     const leap = !inCover && canLeap(p, this.arena)
     const imminent = ram && range < 23 && range > 11 && !p.protected && !p.shield
+    const holding = tick < mind.clearAt && !inCover && p.grounded
+    let danger = closestThreat(
+      p,
+      observed,
+      age,
+      this.arena,
+      skill.aim >= 0.9 ? (holding ? mind.escape : cmd.drive) : undefined,
+    )
+    let avoid = escapeDrive(p, danger, leap)
     const demo = (): Choice => ({
-      drive: cmd.drive,
+      drive: avoid ?? (holding ? mind.escape : cmd.drive),
       turn: cmd.turn,
       fire: !!(foe && aim && wantsShot(aim, foe)),
-      jump: leap && (imminent || evade(p, danger, this.arena)),
+      jump: leap && (imminent || (avoid === undefined && evade(p, danger, this.arena))),
     })
     let choice: Choice
     if (policy && fight && foe && aim) {
-      const input = features(p, foe, aim, danger, ready, leap, age, this.arena, remaining)
+      const input = features(
+        p,
+        foe,
+        aim,
+        danger,
+        ready,
+        leap,
+        age,
+        this.arena,
+        remaining,
+        mind.escape,
+        holding ? (mind.clearAt - tick) / HZ : 0,
+      )
       const label = policy.observe ? demo() : undefined
       if (label) policy.observe?.(input, label)
       choice = policy.act?.(input) ?? label ?? demo()
-      cmd.turn = clamp(choice.turn, -1, 1)
-      cmd.drive = clamp(choice.drive, -0.5, 1)
-    } else choice = demo()
-    cmd.fire = !!(choice.fire && ready && aim?.safe)
+      // Blend the learned steering with the intercept calculation at the
+      // center of the reticle. Only the ordinary turn command changes.
+      const precision = skill.aim >= 0.9 && Math.abs(aim.error) < 0.12 && aim.safe
+      cmd.turn = clamp(precision && choice.fire ? cmd.turn * 0.75 + choice.turn * 0.25 : choice.turn, -1, 1)
+      // Imminent crossings need a definite stop, acceleration or reversal.
+      // Keep the chosen lane until the return clears the hull. A soft
+      // throttle from the network can still put us directly in its path.
+      const learned = clamp(choice.drive, -0.5, 1)
+      // Recheck a change of pace. A crossing can miss a full-speed
+      // driver but hit one who chooses a slightly lower throttle.
+      if (
+        observed.incoming.length &&
+        avoid === undefined &&
+        !holding &&
+        p.grounded &&
+        !choice.jump &&
+        Math.abs(learned - cmd.drive) > 0.025 &&
+        (!danger || danger.eta > 0.6)
+      ) {
+        const crossing = closestThreat(p, observed, age, this.arena, learned)
+        if (crossing && crossing.eta <= 0.42) {
+          avoid = cmd.drive
+          danger = crossing
+        }
+      }
+      cmd.drive = avoid ?? (holding ? mind.escape : learned)
+    } else {
+      choice = demo()
+      cmd.drive = choice.drive
+    }
+    if (avoid !== undefined && danger && !inCover) {
+      mind.clearAt = tick + Math.ceil((danger.eta + 0.075) * HZ)
+      mind.escape = cmd.drive
+    }
+    // Respond to the last *visible identify readout*. Radar color or an
+    // anonymous flag is insufficient evidence for a reversal.
+    const reversed = !!(
+      (p.banner || p.flag) &&
+      threat?.chassis.returnHit === 'flagCarrier' &&
+      (m?.shot.damage ?? 1) > 0
+    )
+    if (reversed && choice.fire && ready && m && !m.sticky && !m.chassis.ram && !p.banner) cmd.drop = true
+    cmd.fire = !!(!reversed && choice.fire && ready && aim && foe && canRelease(aim, foe, skill))
     cmd.held = cmd.fire && !!m?.shot.repeat
     if (cmd.fire) {
-      const interval = skill.patience * (threat?.chassis.shield ? 0.65 : 1)
+      const rapid = skill.aim >= 0.9 && (aim?.bank || range < 35)
+      const interval = skill.patience * (rapid ? 0.6 : 1) * (threat?.chassis.shield ? 0.65 : 1)
       mind.nextShot = tick + Math.round(HZ * interval * (0.74 + mind.random() * 0.53))
     }
     cmd.jump = leap && choice.jump && mind.random() < skill.dodge

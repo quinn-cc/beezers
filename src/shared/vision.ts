@@ -98,9 +98,28 @@ export function sceneTeam(viewer: Pilot, other: Pilot, catalog: Arena['catalog']
 export function radarTeam(viewer: Pilot, other: Pilot, catalog: Arena['catalog']) {
   return apparentTeam(viewer, other, catalog, 'radarDisguise')
 }
-// The cockpit and simulated driver instruments share the same optics.
+// The HUD and both renderers use a vertical projection. Keep the 60-degree
+// horizontal sight through 16:9, then add peripheral view on wider displays.
+// Explicit mod lenses retain their vertical field in degrees.
+export const referenceAspect = 16 / 9
+export const defaultHorizontal = 60
+export const binocularHorizontal = 15
+const halfTangent = Math.tan(defaultHorizontal * DEG * 0.5)
 export function cockpitFov(aspect: number, sight?: Flag['sight']) {
-  return sight?.fov ?? clamp((2 * Math.atan(Math.tan(Math.PI / 6) / aspect)) / DEG, 32, 86)
+  const frame = aspect > 0 ? Math.min(referenceAspect, aspect) : referenceAspect
+  return sight?.fov ?? (2 * Math.atan(halfTangent / frame)) / DEG
+}
+export function cockpitZoom(zoom: number, action: 'binoculars' | 'zoomIn' | 'zoomOut' | 'zoomReset') {
+  const horizontal = Math.round((2 * Math.atan(halfTangent / zoom)) / DEG)
+  const desired =
+    action === 'zoomReset'
+      ? defaultHorizontal
+      : action === 'binoculars'
+        ? horizontal <= binocularHorizontal
+          ? defaultHorizontal
+          : binocularHorizontal
+        : clamp(horizontal + (action === 'zoomIn' ? -1 : 1), binocularHorizontal, defaultHorizontal)
+  return halfTangent / Math.tan(desired * DEG * 0.5)
 }
 export function radarRange(span: number, zoom: number, sight?: Flag['sight']) {
   return sight?.radar === 'fog' ? 35 : sight?.radar === 'long' ? span : span * 2 ** (zoom - 2)

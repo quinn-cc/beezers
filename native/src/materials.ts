@@ -139,6 +139,7 @@ export class Materials {
     } else if (o.name === 'Shot light') kind = 5
     else if (o.name === 'Prismatic crossings') kind = 6
     else if (o.geometry.hasAttribute('crest')) kind = 7
+    else if (mat.name === 'Linked gateway') kind = 21
     else if (mat.name === 'Liquid metal') kind = 8
     else if (o.name === 'Jet and muzzle light') kind = 18
     else if (o.name === 'Dimensional apertures') kind = 19
@@ -194,7 +195,10 @@ export function fillMaterial(out: Float32Array, k: number, mat: Painted, kind: n
   out[k + 15] = mat.map?.offset.y ?? 0
   if (!(mat instanceof T.ShaderMaterial)) return
   const u = mat.uniforms
-  if (kind === 8) {
+  if (kind === 21) {
+    u.uTint.value.toArray(out, k)
+    u.uGate.value.toArray(out, k + 4)
+  } else if (kind === 8) {
     u.thermal.value.toArray(out, k)
     u.sheet.value.toArray(out, k + 4)
   } else if (kind === 20) out[k + 4] = u.uSprayTime.value

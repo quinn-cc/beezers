@@ -21,12 +21,18 @@ void Renderer::drawList(VkCommandBuffer cmd, const Frame& f, const FrameData& da
     const auto* op = data.draws.data() + i;
     const unsigned bits = index(op[4]);
     if (shadow && (!(bits & 4) || (bits & (32u << stage)))) continue;
-    if (!shadow && (bits & 16)) continue;
+    if (stage == 2 && (bits & 16)) continue;
+    const bool portal = stage >= 3;
+    if (portal && !(bits & (512u << (stage - 3)))) continue;
     const auto count = index(op[3]), first = index(op[2]);
     if (!count) continue;
     require(first + count <= data.instances.size() / instanceStride, "Instance range");
     const uint32_t kind = index(op[8 + 11]);
+    if (portal && kind >= 9) continue;  // no feedback, screen effects or UI
     auto current = shadow      ? sun
+                   : portal    ? (bits & 2 ? gateAdd : bits & 1 ? gateTranslucent
+                                                    : bits & 8 ? gateDouble : gateOpaque)
+                   : kind == 21 ? gateSurface
                    : kind >= 9 ? effects.at(kind - 9)
                    : bits & 2  ? additive
                    : bits & 1  ? translucent
@@ -190,8 +196,9 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
     info.renderPass = pass;
     info.renderArea.extent = extent;
     VkClearValue clear[2]{};
-    clear[pass == worldPass ? 1 : 0].depthStencil.depth = 1;
-    info.clearValueCount = pass == worldPass ? 2 : pass == sunPass ? 1 : 0;
+    const bool scene = pass == worldPass || pass == gatePass;
+    clear[scene ? 1 : 0].depthStencil.depth = 1;
+    info.clearValueCount = scene ? 2 : pass == sunPass ? 1 : 0;
     info.pClearValues = clear;
     vkCmdBeginRenderPass(cmd, &info, VK_SUBPASS_CONTENTS_INLINE);
     VkViewport viewport{0, 0, float(extent.width), float(extent.height), 0, 1};
@@ -206,13 +213,35 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
     }
   }
   stamp(1);
-  auto fullscreen = [&](VkPipeline pipeline) {
+  auto fullscreen = [&](VkPipeline pipeline, int stage = 2) {
+    float which[4]{float(stage)};
+    vkCmdPushConstants(cmd, layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                       16 * sizeof(float), sizeof(which), which);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 1, &f.bindings, 0, nullptr);
     vkCmdDraw(cmd, 3, 1, 0, 0);
     ++stats.calls;
   };
   if (!cached) {
+    // All active cameras draw into separate regions of one transient
+    // framebuffer. During normal play there is no CPU readback.
+    const auto count = data.uniforms[gateOffset];
+    require(count >= 0 && count <= 4 && count == std::floor(count), "Invalid gate view count");
+    if (count || clearGates) {
+      begin(gatePass, gateFb, gateColor.extent);
+      const uint32_t tile = gateColor.extent.width / (data.uniforms[gateOffset + 1] > .5f ? 1 : 2);
+      for (int i = 0; i < int(count); ++i) {
+        const int x = (i & 1) * tile, y = (i >> 1) * tile;
+        const VkViewport viewport{float(x), float(y), float(tile), float(tile), 0, 1};
+        const VkRect2D scissor{{x, y}, {tile, tile}};
+        vkCmdSetViewport(cmd, 0, 1, &viewport);
+        vkCmdSetScissor(cmd, 0, 1, &scissor);
+        fullscreen(gateSky, 3 + i);
+        drawList(cmd, f, data, stats, 3 + i);
+      }
+      vkCmdEndRenderPass(cmd);
+      clearGates = false;
+    }
     begin(worldPass, worldFb, size);
     fullscreen(skyDome);
     drawList(cmd, f, data, stats, 2);

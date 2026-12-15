@@ -3,19 +3,22 @@ import { isIP } from 'node:net'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AccountState } from '../../shared/community.js'
+import type { AdminList, AccountState } from '../../shared/community.js'
 import { Problem, Store } from './db.js'
-import { smtp, outbox, type Delivery } from './mail.js'
-import { Accounts, sessionLife, type Actor, type Agent } from './identity.js'
+import { smtp, outbox, sesRelay, type Delivery } from './mail.js'
+import { Accounts, sessionLife, type Actor, type Agent, type OwnerClaim } from './identity.js'
 import { Groups } from './groups.js'
+import { supportOptions, type Support } from './support.js'
 import { Forum } from './forum.js'
 
 export interface PortalOptions {
   database: string
+  support?: Support
   delivery?: Delivery
   origin?: string
   proxy?: string
   ownerId?: string
+  ownerRegistration?: OwnerClaim
   now?: () => number
 }
 export function portalOptions(bind: string): PortalOptions | undefined {
@@ -31,24 +34,32 @@ export function portalOptions(bind: string): PortalOptions | undefined {
         ? join(homedir(), 'Library', 'Application Support')
         : env.XDG_DATA_HOME || join(homedir(), '.local', 'share')
   const data = env.BEEZERS_DATA_DIR || join(platformRoot, 'Beezers')
-  const delivery = env.BEEZERS_SMTP_HOST
-    ? smtp({
-        host: env.BEEZERS_SMTP_HOST,
-        port: Number(env.BEEZERS_SMTP_PORT || 587),
-        from: env.BEEZERS_MAIL_FROM ?? '',
-        user: env.BEEZERS_SMTP_USER,
-        password: env.BEEZERS_SMTP_PASSWORD,
-      })
-    : local && !env.BEEZERS_PUBLIC_ORIGIN
-      ? outbox(resolve(data, 'local-mail'))
-      : undefined
+  if (env.BEEZERS_SES_URL && env.BEEZERS_SMTP_HOST) throw Error('Select one email service.')
+  const delivery =
+    env.BEEZERS_SES_URL || env.BEEZERS_SES_PRIVATE_KEY
+      ? sesRelay(env.BEEZERS_SES_URL ?? '', env.BEEZERS_SES_PRIVATE_KEY ?? '')
+      : env.BEEZERS_SMTP_HOST
+        ? smtp({
+            host: env.BEEZERS_SMTP_HOST,
+            port: Number(env.BEEZERS_SMTP_PORT || 587),
+            from: env.BEEZERS_MAIL_FROM ?? '',
+            user: env.BEEZERS_SMTP_USER,
+            password: env.BEEZERS_SMTP_PASSWORD,
+          })
+        : local && !env.BEEZERS_PUBLIC_ORIGIN
+          ? outbox(resolve(data, 'local-mail'))
+          : undefined
   if (!local && !env.BEEZERS_PUBLIC_ORIGIN && !env.BEEZERS_DATA_DIR) return
   return {
     database: resolve(data, delivery?.kind === 'local' ? 'local.sqlite' : 'accounts.sqlite'),
     origin: env.BEEZERS_PUBLIC_ORIGIN,
     proxy: env.BEEZERS_PROXY_IP,
+    support: supportOptions(env),
     delivery,
     ownerId: env.BEEZERS_OWNER_ID,
+    ownerRegistration: env.BEEZERS_OWNER_EMAIL
+      ? { name: env.BEEZERS_OWNER_NAME ?? '', email: env.BEEZERS_OWNER_EMAIL ?? '' }
+      : undefined,
   }
 }
 const loopback = (host: string) => ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host)
@@ -85,7 +96,31 @@ export class Portal {
   readonly groups: Groups
   readonly forum: Forum
   private pending = new Set<Promise<void>>()
-  readonly owner?: string
+  get owner() {
+    return this.accounts.owner
+  }
+  private admins(actor?: Actor, input?: unknown): AdminList {
+    if (!actor || actor.id !== this.owner) throw new Problem('Only the site owner can manage admins.', 403)
+    const { db } = this.accounts
+    if (input !== undefined) {
+      const action = z
+        .strictObject({ name: z.string().trim().min(1).max(16), grant: z.boolean() })
+        .parse(input)
+      const target = this.accounts.find(action.name)
+      if (!target) throw new Problem('No such verified pilot.', 404)
+      if (target.id === actor.id) throw new Problem('The owner cannot be changed here.', 409)
+      if (action.grant)
+        db.run('INSERT OR IGNORE INTO site_admins(user,added) VALUES(?,?)', target.id, this.accounts.now())
+      else db.run('DELETE FROM site_admins WHERE user=?', target.id)
+      this.changed()
+    }
+    return {
+      owner: actor.name,
+      admins: db.all<{ name: string; added: number }>(
+        'SELECT a.name,g.added FROM site_admins g JOIN accounts a ON a.id=g.user ORDER BY a.handle',
+      ),
+    }
+  }
   changed = () => {}
   constructor(readonly config: PortalOptions) {
     if (config.proxy && !isIP(config.proxy)) throw Error('BEEZERS_PROXY_IP must be one exact IP address.')
@@ -98,10 +133,21 @@ export class Portal {
           'BEEZERS_PUBLIC_ORIGIN must be an HTTPS origin without a trailing slash and cannot use test mail.',
         )
     }
-    this.accounts = new Accounts(new Store(config.database), config.delivery, config.now)
+    const store = new Store(config.database)
+    try {
+      this.accounts = new Accounts(
+        store,
+        config.delivery,
+        config.now,
+        config.ownerRegistration,
+        config.ownerId,
+      )
+    } catch (e) {
+      store.close()
+      throw e
+    }
     this.groups = new Groups(this.accounts)
-    this.owner = config.ownerId
-    this.forum = new Forum(this.accounts, this.owner)
+    this.forum = new Forum(this.accounts)
   }
   private context(req: IncomingMessage): Context {
     const host = req.headers.host || ''
@@ -185,13 +231,16 @@ export class Portal {
         enabled: true,
         secure,
         delivery: secure ? (this.config.delivery?.kind ?? 'off') : 'off',
-        player: me ? { name: me.name } : null,
+        player: me ? this.accounts.profile(me) : null,
       }
       return send(res, 200, state)
     }
     if (!secure) throw new Problem('Sign in using this server’s HTTPS address or the local computer.', 403)
     const auth = this.accounts
     if (community && method === 'GET') {
+      if (path === '/api/community/support')
+        return send(res, 200, this.config.support?.status ?? { enabled: false, test: false })
+      if (path === '/api/community/admins') return send(res, 200, this.admins(me))
       const u = new URL(req.url ?? '/', origin)
       const page = z.coerce
         .number()
@@ -216,7 +265,14 @@ export class Portal {
     const data = await read(req)
     if (me && !this.active(me)) throw new Problem('Please sign in again.', 401)
     if (community) {
+      if (path === '/api/community/support') {
+        if (!this.config.support) throw new Problem('Payments are not open yet.', 503)
+        auth.limits.take('support:' + ip, 15, 60000)
+        auth.limits.take('support-total', 180, 60000)
+        return send(res, 200, await this.config.support.handle(data))
+      }
       if (!me) throw new Problem('Sign in first.', 401)
+      if (path === '/api/community/admins') return send(res, 200, this.admins(me, data))
       if (path === '/api/community/groups') {
         auth.limits.take('groups:' + me.id, 50, 60000)
         const result = this.groups.change(me, data)

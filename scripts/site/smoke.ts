@@ -33,10 +33,10 @@ try {
   await p.screenshot({ path: dir + '/intro.png' })
   console.log('Home loaded.')
   await button('Multiplayer').click()
-  assert.equal(await button('Servers').count(), 0)
+  assert.equal(await button('LAN & hosts').count(), 0)
   assert.equal(await button('Sign in').count(), 0)
   assert.equal(await p.locator('a[href="/community/"]').count(), 0)
-  await button('Create').click()
+  await button('Private server').click()
   await button('Create team').click()
   const options = p.getByRole('group', { name: 'Team color' }).getByRole('button')
   assert.deepEqual(await options.allInnerTexts(), ['Red', 'Blue', 'Purple', 'Green'])
@@ -73,16 +73,19 @@ try {
   await button('Leave match').click()
   console.log('Opened Dimension Door in practice and read its timer', time)
   await button('Multiplayer').click()
-  await button('Start shared match').click()
+  await p
+    .locator('.server-card')
+    .filter({ hasText: 'Windward Isle' })
+    .getByRole('button', { name: 'Join', exact: true })
+    .click()
   await p.locator('.hud').waitFor()
   const peer = await context.newPage()
-  await peer.goto(base + '/sound-library', { waitUntil: 'domcontentloaded' })
+  await peer.goto(base + '/', { waitUntil: 'domcontentloaded' })
   peer.setDefaultTimeout(45000)
   peer.on('pageerror', (e) => errors.push(e.message))
-  await peer
-    .getByText(/\d+ of 34/)
-    .first()
-    .waitFor()
+  await peer.getByRole('button', { name: 'Settings', exact: true }).click()
+  await peer.getByRole('button', { name: 'Audio', exact: true }).click()
+  await peer.getByText(/34 installed WAVs/).waitFor()
   const result = await peer.evaluate(async () => {
     const mod = await fetch('/').then((r) => r.text())
     const link = /name="beezers-preview" content="(\/link-[a-f0-9]+\.js)"/.exec(mod)![1]
@@ -98,7 +101,7 @@ try {
       revision: catalog.revision,
     }
   })
-  assert.equal(result.count, 33)
+  assert.equal(result.count, 36)
   assert.ok(
     result.maps.includes('midnight') && result.maps.includes('estuary'),
     'Both new maps are available',
@@ -108,7 +111,10 @@ try {
   assert.equal(result.door.inheritVertical, true)
   assert.ok(result.door.radius < 1 && result.door.glow > 0)
   console.log('Verified Dimension Door in', result.revision)
-  assert.ok(result.rooms[0]?.code, 'Shared match visible')
+  assert.ok(
+    result.rooms[0]?.code && !result.rooms[0].idle && result.rooms[0].humans === 1,
+    'Shared match visible',
+  )
   const code = result.rooms[0].code
   await peer.addInitScript(() =>
     localStorage.setItem(
@@ -151,7 +157,11 @@ try {
   const single = (name: string) => alone.getByRole('button', { name, exact: true })
   await single('Multiplayer').click()
   assert.equal(await single('Join by code').count(), 0)
-  await single('Start bot match').click()
+  await alone
+    .locator('.server-card')
+    .filter({ hasText: 'Windward Isle' })
+    .getByRole('button', { name: 'Join', exact: true })
+    .click()
   await alone.locator('.hud').waitFor()
   await alone.keyboard.press('Escape')
   await single('Leave match').waitFor()

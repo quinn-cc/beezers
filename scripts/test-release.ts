@@ -1,5 +1,6 @@
 // Exercise a published build independently of the server and native code in this checkout.
 // Install into a temporary directory only. This test never writes to the player's profile.
+import { verifyArchiveAudio } from './sound-assets.js'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createHash, randomBytes } from 'node:crypto'
@@ -85,10 +86,12 @@ try {
   await mkdir(output, { recursive: true })
   const archive = join(release, server)
   await verified(archive, server)
-  for (const [name, file] of Object.entries(unzipSync(await readFile(archive)))) {
+  const entries = unzipSync(await readFile(archive))
+  verifyArchiveAudio(entries)
+  for (const [name, file] of Object.entries(entries)) {
     const path = resolve(root, name)
     assert(path.startsWith(join(root, 'Beezers') + sep))
-    assert.doesNotMatch(name, /\.(?:wav|sqlite|eml|env|key)$/i)
+    assert.doesNotMatch(name, /\.(?:sqlite|eml|env|key)$/i)
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, file)
   }

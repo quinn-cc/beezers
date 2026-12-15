@@ -310,9 +310,9 @@ async function lobby(p: Page) {
 async function multi(p: Page) {
   await press(p, 'Multiplayer')
   await button(p, 'Play online at beezers.io').waitFor()
-  await press(p, 'Servers')
+  await press(p, 'LAN & hosts')
   await button(p, 'Play online at beezers.io').waitFor()
-  await press(p, 'Create')
+  await press(p, 'Private server')
   await p.getByLabel('Map', { exact: true }).selectOption('red-rock')
   await p.getByLabel('Mode', { exact: true }).selectOption('relay')
   assert.equal(await button(p, 'Create private room').isEnabled(), false)
@@ -363,7 +363,7 @@ async function multi(p: Page) {
   assert.equal(m.catalog.teams.kites.palette, 'coral')
   assert.equal(m.catalog.teams.rays.palette, 'cobalt')
   assert.equal(m.catalog.teams.rays.name, 'Pacific')
-  assert.equal(host.rooms.list().length, 0)
+  assert.ok(host.rooms.list().every((r) => r.idle))
   await press(p, 'Match menu')
   assert.match(await p.locator('.share').innerText(), new RegExp(code))
   await press(p, 'Resume')
@@ -593,7 +593,7 @@ async function phone() {
         await snap(p, 'phone-guide')
       }
       if (name === 'Multiplayer') {
-        await press(p, 'Create')
+        await press(p, 'Private server')
         await checkFit(p)
         await press(p, 'Create team')
         await press(p, 'Green')
@@ -646,7 +646,7 @@ async function guideExpansion() {
     await press(p, 'Previous tank')
     assert.equal(await p.locator('.model-name strong').textContent(), 'Glider')
     await press(p, 'Multiplayer')
-    await press(p, 'Create')
+    await press(p, 'Private server')
     await p.getByLabel('Map', { exact: true }).selectOption('sundial')
     await press(p, 'Create team')
     await press(p, 'Blue')

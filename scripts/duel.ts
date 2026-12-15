@@ -35,7 +35,7 @@ async function until(check: () => boolean, label: string) {
 try {
   await page.goto(url, { waitUntil: 'networkidle' })
   await press('Multiplayer')
-  await press('Create')
+  await press('Private server')
   await addTeams(page, 2, true)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await press('Off')

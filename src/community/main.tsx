@@ -3,6 +3,10 @@ import { useState, useEffect } from 'preact/hooks'
 import { ArrowUpRight, BadgeCheck, Download, MessageSquare, Users, UserRound } from 'lucide-preact'
 import { AccountProvider, AccountForm, useAccount } from '../client/ui/account.js'
 import { Groups } from './groups.js'
+import { SupportPage } from './support.js'
+import { Admins } from './admins.js'
+import { About, Updates, Privacy } from './pages.js'
+import { Heart, ShieldCheck } from 'lucide-preact'
 import { Forum } from './forum.js'
 import './community.css'
 
@@ -13,7 +17,20 @@ function Home() {
   const [page, key, offset] = route.slice(1).split('/')
   const groups = page === 'groups'
   const signing = page === 'account' || page === 'register'
-  const title = groups ? 'Groups' : signing ? 'Account' : 'Forums'
+  const owner = account?.player?.role === 'owner'
+  const info =
+    page === 'updates'
+      ? 'Updates'
+      : page === 'about'
+        ? 'About'
+        : page === 'privacy'
+          ? 'Privacy'
+          : page === 'support'
+            ? 'Support'
+            : page === 'admins'
+              ? 'Admins'
+              : ''
+  const title = info || (groups ? 'Groups' : signing ? 'Account' : 'Forums')
   useEffect(() => {
     const next = () => {
       go(location.hash)
@@ -35,6 +52,10 @@ function Home() {
             <img src="/crest.svg" width="44" height="44" alt="" />
             Beezers
           </a>
+          <a class="me-link" href="#support">
+            <Heart />
+            Support me
+          </a>
           <a class="get" href="/downloads/">
             <Download />
             Download
@@ -46,7 +67,7 @@ function Home() {
       </header>
       <div class="banner">
         <div class="wrap">
-          <h1>Community</h1>
+          <h1>{info || 'Community'}</h1>
         </div>
       </div>
       <nav class="sections" aria-label="Community">
@@ -59,15 +80,57 @@ function Home() {
             <Users />
             Groups
           </a>
-          <a href="#account" aria-current={signing ? 'page' : undefined} class="account">
+          <a href="#updates" aria-current={page === 'updates' ? 'page' : undefined}>
+            Updates
+          </a>
+          <a href="#about" aria-current={page === 'about' ? 'page' : undefined}>
+            About
+          </a>
+          {owner && (
+            <a href="#admins" aria-current={page === 'admins' ? 'page' : undefined}>
+              <ShieldCheck />
+              Admins
+            </a>
+          )}
+          <a
+            href="#account"
+            aria-label={me || 'Sign in'}
+            title={me || 'Sign in'}
+            aria-current={signing ? 'page' : undefined}
+            class="account"
+          >
             {me ? <BadgeCheck /> : <UserRound />}
             <span>{me || 'Sign in'}</span>
           </a>
         </div>
       </nav>
       <main class="wrap" key={me || 'guest'}>
-        {!account ? (
+        {page === 'about' ? (
+          <About />
+        ) : page === 'privacy' ? (
+          <Privacy />
+        ) : page === 'updates' ? (
+          <Updates />
+        ) : page === 'support' ? (
+          <SupportPage step={key} id={offset} key={route} />
+        ) : !account ? (
           <p role="status">Checking your account…</p>
+        ) : page === 'admins' ? (
+          owner ? (
+            <Admins />
+          ) : (
+            <div class="stack">
+              <h2>Site administrators</h2>
+              <p>
+                Only the verified site owner can grant and remove site access. To manage players on your own
+                server, use{' '}
+                <a class="line-link" href="#groups">
+                  Groups
+                </a>
+                .
+              </p>
+            </div>
+          )
         ) : !account.enabled || !account.secure || signing || (!me && groups) ? (
           <div class="access">
             <div>
@@ -109,6 +172,8 @@ function Home() {
       </main>
       <footer class="wrap">
         <span>Beezers</span>
+        <a href="#privacy">Privacy</a>
+        <a href="#support">Support me</a>
         <a href="/downloads/">Downloads</a>
         <a href="/">
           Return to game <ArrowUpRight />

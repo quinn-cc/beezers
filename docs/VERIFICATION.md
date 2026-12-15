@@ -1,5 +1,13 @@
 # Verification record
 
+## Beezers 2.4
+
+* The test suite passed 395 checks. Each of the seven maps provides all 36 powers. Automated play covered all 35 map and mode combinations for both Ace and Neural. [Bot evaluation and caveats](BOT-RESULTS.md).
+* A local 24-seat match with two scripted clients and 22 Neural drivers sustained 60 ticks and 20 snapshots per second over 15 seconds. The host measured 2.25 ms p95 loopback latency on the development laptop. These figures measure local simulation and networking.
+* Browser tests covered mod consent, a corrupted download, reuse, uninstallation, creating and sharing a private match, and a confirmed handoff to another operator without forwarding a session. The support flow used a local Stripe fixture. The container test verified HTTPS, private SMTP, group and forum access, restart persistence and two WebSocket clients behind Caddy.
+* Browser and Vulkan captures checked the view through the Windward and Scarwall gates. The Vulkan image test changed only a destination driver and verified that the gate changed. Both ray queries and the raster fallback passed validation. The Linux runtime passed standalone launch, upgrade and recovery checks.
+* The packaged server returned the expected SHA-256 for all 34 WAVs and both license files. Sound also worked with local file discovery disabled.
+
 ## Beezers 2.3
 
 The [bot evaluation](BOT-RESULTS.md) reports the paired games, uncertainty and CPU timings. The [test methodology](BOTS.md) covers which player observations a controller may use.

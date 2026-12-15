@@ -1,3 +1,4 @@
+import type { ModRef } from './mods.js'
 import type { Door } from './door.js'
 import type { CommandInfo, Rank } from './commands.js'
 import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './content.js'
@@ -5,7 +6,7 @@ import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './con
 export const HZ = 60
 export const DT = 1 / HZ
 export const BROADCAST_EVERY = 3
-export const PROTOCOL = 13
+export const PROTOCOL = 14
 export const BASE_RADIUS = 8
 export const GATE_RADIUS = 3.05
 export const BEACON_RADIUS = 4.25
@@ -121,7 +122,9 @@ export interface Commands {
 export function neutral(): Commands {
   return { drive: 0, turn: 0, fire: false, jump: false, dash: false, drop: false, pass: false }
 }
+export type Badge = '@' | '+'
 export interface Pilot extends Motion {
+  badge?: Badge
   id: string
   name: string
   team: string
@@ -268,7 +271,32 @@ export interface Arena {
   map: Layout
   rules: Rules
 }
+export interface WorldPreview {
+  name: string
+  description: string
+  size: Point
+  gravity: number
+  bases: Point[]
+  buildings: number
+  gates: number
+  pickups: number
+  teams: { name: string; color: string }[]
+  // Small schematic only for worlds outside the base catalog.
+  sketch?: {
+    sky: string
+    horizon: string
+    trim: string
+    tile: string
+    blocks: [number, number, number, number, number][]
+  }
+}
 export interface RoomInfo {
+  /** Directory cards are invitations. Join and watch stay on the host's origin. */
+  remote?: string
+  title?: string
+  idle?: boolean
+  mods: ModRef[]
+  world: WorldPreview
   revision: string
   code: string
   rules: Rules
@@ -294,6 +322,7 @@ export interface JoinRequest {
   flag?: string
   lobby?: boolean
   listed?: boolean
+  mods?: string[]
 }
 export type LobbyInput =
   | { kind: 'ready'; value: boolean }
@@ -315,8 +344,9 @@ export interface LobbyState {
     watch: boolean
     ready: boolean
     verified: boolean
+    badge?: Badge
   }[]
-  chat: { id: number; name: string; text: string }[]
+  chat: { id: number; name: string; badge?: Badge; text: string }[]
   error?: string
 }
 export interface WaitingRoom {
@@ -367,7 +397,16 @@ export type ServerPacket =
   | { op: 'frame'; frame: Frame }
   | { op: 'pong'; time: number }
   | { op: 'error'; message: string }
-  | { op: 'chat'; to?: string; id: string; name: string; team: boolean; text: string; action?: boolean }
+  | {
+      op: 'chat'
+      to?: string
+      id: string
+      name: string
+      badge?: Badge
+      team: boolean
+      text: string
+      action?: boolean
+    }
 
 export function alive(p: Pilot) {
   return p.hp > 0

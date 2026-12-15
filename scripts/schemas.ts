@@ -9,9 +9,13 @@ import {
   teamSchema,
 } from '../src/shared/content.js'
 
+import { modSchema } from '../src/shared/mods.js'
+import { lobbySchema } from '../src/server/lobby.js'
 import { commandsSchema, policySchema } from '../src/server/commands/pack.js'
 
 const groups = {
+  mods: modSchema,
+  lobby: lobbySchema,
   commands: commandsSchema,
   'room-policy': policySchema,
   flags: flagSchema,

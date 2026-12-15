@@ -1,3 +1,4 @@
+import { gateLens } from '../src/client/render/gpu/gate-lens.js'
 import { lampFunctions } from '../src/client/render/gpu/lamplight.js'
 import { river } from '../src/client/render/gpu/river.js'
 import { lightVoxels } from '../src/client/render/gpu/prelight.js'
@@ -26,6 +27,7 @@ const write = (file: string, body: string) => writeFileSync(resolve(folder, file
 const tool = (name: string) => (existsSync(resolve(sdk, name)) ? resolve(sdk, name) : name)
 // Retain the game's projection, optical effects and projectile profiles.
 // Only change the stage interfaces and Vulkan's framebuffer convention.
+write('gate-lens.glsl', gateLens)
 write('sear-vertex.glsl', searVertex)
 write('sear-fragment.glsl', searFragment)
 const removeBindings = (s: string) => s.replace(/^\s*(?:uniform |varying |#include <).*$/gm, '')
@@ -84,7 +86,7 @@ void boltVertex(out vec2 p,out vec3 tint,out float brightness,out float customTi
     )
     .replace(
       'vec3 dir=',
-      'mat4 modelViewMatrix=inverse(g.cameraWorld),projectionMatrix=inverse(g.inverseLens);vec3 dir=',
+      'mat4 modelViewMatrix=inverse(observerWorld()),projectionMatrix=m.pass.x>=3.?g.gateClip[int(m.pass.x)-3]*observerWorld():inverse(g.inverseLens);vec3 dir=',
     )
     .replace('gl_Position=', 'projected='),
 )

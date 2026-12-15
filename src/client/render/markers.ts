@@ -1,13 +1,14 @@
-import { homeInlay, gatehouse, gateVeil } from './fortifications.js'
+import { GateViews } from './gateways.js'
+import { homeInlay, gatehouse } from './fortifications.js'
 import { windHeading } from './gpu/flag-cloth.js'
 import { flightPose } from '../../shared/flag-flight.js'
 import { FlagPortals } from './flag-portal.js'
 import { hardware, material, projected } from './gpu/finishes.js'
 import * as THREE from 'three'
 import type { Arena, Frame, Pilot, Position } from '../../shared/types.js'
-import { BASE_RADIUS, FLAG_RADIUS, GATE_RADIUS, individual, paletteFor } from '../../shared/types.js'
+import { BASE_RADIUS, FLAG_RADIUS, individual, paletteFor } from '../../shared/types.js'
 import { DEG } from '../../shared/geometry.js'
-import { Batch, hoop, release, texture, transform } from './shapes.js'
+import { Batch, box, hoop, release, texture, transform } from './shapes.js'
 import { Pennant } from './pennant.js'
 
 function beacon(color: string, w: number, h: number) {
@@ -159,8 +160,7 @@ class Marker {
 
 export class Markers {
   root = new THREE.Group()
-  private gates: THREE.Mesh[] = []
-  private veil?: THREE.Texture
+  readonly gateways = new GateViews()
   private trophy?: Trophy
   private banners = new Map<string, Marker>()
   private portals = new FlagPortals()
@@ -201,45 +201,39 @@ export class Markers {
       lit = new Batch()
     map.gates.forEach((pair, i) => {
       const glow = ['#9138fc', '#167bd2', '#ff6470', '#16c79d'][i % 4]
-      for (const gate of pair) {
+      for (const [j, gate] of pair.entries()) {
+        this.root.add(this.gateways.add(gate, pair[1 - j], glow))
         const [x, z] = gate.at
         if (gate.halfWidth || gate.height || gate.floor) {
-          this.root.add(gatehouse(gate, b, lit, (this.veil ??= gateVeil()), glow))
+          gatehouse(gate, b, lit, glow)
           continue
         }
         const matrix = transform([x, 2.52, z], [1, 1, 1], [0, -gate.yaw * DEG, 0])
         const arc = (to: Batch, color: string, width: number, rad: number, localZ: number) => {
-          to.add(hoop(width, 32), color, matrix.clone().multiply(transform([0, 0, localZ], [rad, rad, rad])))
+          to.add(hoop(width, 80), color, matrix.clone().multiply(transform([0, 0, localZ], [rad, rad, rad])))
         }
-        arc(b, '#263451', 0.073, 7.7, 0)
-        arc(lit, glow, 0.042, 7.36, 0)
-        for (const d of [-1, 1]) arc(lit, '#a6fbff', 0.011, 6.49, 0.372 * d)
-        const mat = new THREE.MeshBasicMaterial({
-          transparent: true,
-          color: glow,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          map: texture(256, 256, (ctx, w, h) => {
-            const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, 7, w * 0.5, h * 0.5, w * 0.5)
-            grad.addColorStop(0, '#ffffff3e')
-            grad.addColorStop(0.82, '#ffffff90')
-            grad.addColorStop(1, '#fffffffe')
-            ctx.fillStyle = grad
-            ctx.fillRect(0, 0, w, h)
-            ctx.strokeStyle = '#ffffff64'
-            ctx.lineWidth = 8
-            for (let i = 0; i < 5; i++) {
-              ctx.beginPath()
-              ctx.arc(128, 128, 115, i * 1.256, i * 1.256 + 0.63)
-              ctx.stroke()
-            }
-          }),
-        })
-        const inside = new THREE.Mesh(new THREE.CircleGeometry(GATE_RADIUS + 0.19, 40), mat)
-        inside.rotation.y = -gate.yaw * DEG
-        inside.position.set(x, 2.52, z)
-        this.gates.push(inside)
-        this.root.add(inside)
+        // Keep the inner bore clear. Match the ring to the full aperture
+        // and seat the luminous strips on both faces of the metal.
+        arc(b, '#34405a', 0.057, 8.08, 0)
+        for (const d of [-1, 1]) {
+          arc(b, '#af8153', 0.018, 7.84, 0.32 * d)
+          arc(lit, glow, 0.014, 7.41, 0.43 * d)
+          arc(lit, '#b0fdff', 0.005, 6.45, 0.21 * d)
+          for (let j = -5; j <= 5; j++) {
+            const theta = (j * Math.PI) / 8
+            const mount = matrix.clone().multiply(transform([0, 0, 0], [1, 1, 1], [0, 0, theta]))
+            b.add(
+              box(),
+              '#776050',
+              mount.clone().multiply(transform([0, 3.585, d * 0.35], [0.27, 0.85, 0.36])),
+            )
+            lit.add(
+              box(),
+              '#d7fcff',
+              mount.clone().multiply(transform([0, 3.57, d * 0.539], [0.092, 0.58, 0.024])),
+            )
+          }
+        }
       }
     })
     if (b.count)
@@ -253,8 +247,6 @@ export class Markers {
     this.portals.begin()
     const tick = frame.presentationTick ?? frame.tick
     const gravity = this.arena.map.gravity
-    if (this.veil) this.veil.offset.y = reduced ? 0 : -((t * 0.26) % 1)
-    for (const gate of this.gates) gate.rotation.z = t * 0.38
     const active = new Set<number>()
     for (const item of frame.pickups) {
       active.add(item.id)

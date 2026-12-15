@@ -13,7 +13,7 @@ on:
       platforms:
         type: choice
         description: Installer targets
-        options: [all, windows, macos, linux]
+        options: [all, windows, macos, linux, mobile, android, ios]
         default: all
 
 permissions:
@@ -73,6 +73,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  phones:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","mobile","android","ios"]'), inputs.platforms))
+    uses: ./.github/workflows/mobile.yml
+    with:
+      platform: ${{ (inputs.platforms == 'ios' || inputs.platforms == 'android') && inputs.platforms || 'both' }}
+
   linux:
     needs: verify
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.platforms == 'all' || inputs.platforms == 'linux'))
@@ -121,7 +127,7 @@ jobs:
 
   portable:
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms != 'linux')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","windows","macos"]'), inputs.platforms))
     strategy:
       fail-fast: false
       matrix:

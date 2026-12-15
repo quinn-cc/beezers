@@ -1,5 +1,6 @@
 import { Rooms } from 'sky:rooms'
-import { catalog, limits, commands, policy, version } from 'sky:content'
+import { compileMod, applyMods } from 'sky:mods'
+import { catalog, limits, commands, policy, version, slots, mods } from 'sky:content'
 import { randomBytes } from './port.js'
 
 const library = {
@@ -10,7 +11,25 @@ const library = {
   definitions: commands,
   policy: () => structuredClone(policy),
 }
-const rooms = new Rooms(catalog, limits, library)
+const bank = new Map(
+  mods.map((payload) => {
+    const m = compileMod(JSON.parse(payload))
+    return [m.info.sha256, m]
+  }),
+)
+const servers = new Map(
+  slots.map((slot) => [
+    slot.code,
+    {
+      ...slot,
+      catalog: applyMods(
+        catalog,
+        slot.mods.map((m) => bank.get(m.sha256).pack),
+      ),
+    },
+  ]),
+)
+const rooms = new Rooms(catalog, limits, library, undefined, { servers, mods: bank })
 const publicData = {
   ...catalog,
   maps: Object.fromEntries(
@@ -92,10 +111,11 @@ function attach(parent) {
         rooms: rooms.rooms.size,
         clients: rooms.clients.size,
       }
+    else if (data === '/api/mods') value = [...bank.values()].map((m) => m.info)
+    else if (data.startsWith('/api/mods/')) value = bank.get(data.slice(10))?.pack
     else if (data === '/api/rooms') value = rooms.list()
     else if (data.startsWith('/api/rooms/')) {
-      const room = rooms.rooms.get(data.slice(11).toUpperCase())
-      if (room?.joinable) value = room.info()
+      value = rooms.lookup(data.slice(11).toUpperCase())
     }
     if (!value) {
       value = { message: 'Room not found' }

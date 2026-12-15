@@ -2,6 +2,14 @@
 
 Open [Graphics comparison](http://127.0.0.1:4173/graphics.html) on the supplied host. Drag the divider, use the two full-frame buttons or select another scene. The gallery is also available as a standalone HTML file. The 23 comparisons use staged camera positions. The cockpit comparison also shows the two different driver heights. The labels indicate an earlier build, an isolated switch, or a comparison of effects. The gallery uses captured frames from the renderer. The live game renders the world on its scheduled draw callbacks.
 
+## Looking through a gate
+
+![A blue driver at the far end of a rippling gate, seen from the near side](images/portal.png)
+
+Each visible gate maps the eye position and orientation to its exit using the same transform as a crossing. The view updates as you lean around the edge, drive closer or watch someone pass on the other side. The [camera scheduler](../src/client/render/gateways.ts) selects up to four views. The browser uses render targets and the Vulkan renderer draws into an atlas. The animated surface remains visible on distant or nested gates to bound the number of draws. [Geometry tests](../tests/gate-views.test.ts) and the [Vulkan image test](../native/gates.ts) check the view transform and whether moving a driver at the destination changes the near gate.
+
+The normal cockpit spans 60 degrees horizontally up to 16:9. Wider screens keep the 16:9 vertical field of view and show more on the sides. See [the optics checks](../tests/optics.test.ts).
+
 ## Choosing settings
 
 **Settings → Graphics** shows the WebGL renderer string when the browser exposes it, plus the active lighting path. Some browsers mask the adapter name. Hardware acceleration in the browser and an up-to-date graphics driver make the biggest difference.

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { modSelection } from '../shared/mods.js'
 import { id, rulesSchema } from '../shared/content.js'
 import { PROTOCOL, type ClientPacket } from '../shared/types.js'
 
@@ -21,6 +22,7 @@ export const packetSchema: z.ZodType<ClientPacket> = z.discriminatedUnion('op', 
     flag: id.optional(),
     lobby: bool.optional(),
     listed: bool.optional(),
+    mods: modSelection.optional(),
     code: z.string().regex(codePattern).optional(),
     rules: rulesSchema.optional(),
     team: id,

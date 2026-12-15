@@ -1,6 +1,14 @@
 {
   "json.schemas": [
     {
+      "fileMatch": ["content/mods/*.json"],
+      "url": "./docs/schemas/mods.json"
+    },
+    {
+      "fileMatch": ["content/lobby.json"],
+      "url": "./docs/schemas/lobby.json"
+    },
+    {
       "fileMatch": ["content/commands.json"],
       "url": "./docs/schemas/commands.json"
     },

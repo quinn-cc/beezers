@@ -1,4 +1,6 @@
 // Run against your own deployment. This creates a temporary, unlisted room.
+import { verifyServedAudio } from './sound-assets.js'
+import { bankSchema, verifyMod } from '../src/shared/mods.js'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
@@ -23,6 +25,25 @@ const catalog = (await (await get('/api/catalog')).json()) as Catalog
 assert.equal(catalog.revision, health.revision)
 for (const path of ['/', '/downloads/', '/community/']) assert.match(await (await get(path)).text(), /<html/i)
 for (const path of ['/api/lan', '/api/sounds']) assert.equal((await fetch(origin + path)).status, 404)
+await verifyServedAudio(get)
+const lobby = await (await get('/api/rooms')).json()
+const mods = bankSchema.parse(await (await get('/api/mods')).json())
+if (origin === 'https://beezers.io') {
+  const account = await (await get('/api/account/session')).json()
+  assert.ok(account.enabled && account.secure && account.delivery === 'ses' && !account.player)
+  assert.deepEqual(
+    lobby.filter((room: { remote?: string }) => !room.remote).map((room: { code: string }) => room.code),
+    ['WINDCT', 'LUNAR2'],
+  )
+  const entry = lobby.find((room: { code: string }) => room.code === 'LUNAR2')
+  assert.equal(entry.world.name, 'Moonrise Pass')
+  assert.ok(entry.mods.some((mod: { id: string }) => mod.id === 'moonrise'))
+}
+for (const info of mods) {
+  const body = await get('/api/mods/' + info.sha256)
+  verifyMod(info, new Uint8Array(await body.arrayBuffer()))
+}
+console.log('Public lobby and', mods.length, 'verified mod packs')
 const files = await (await get('/downloads/manifest.json')).json()
 assert.ok(files.files.length >= 5)
 if (process.argv.includes('--release')) {

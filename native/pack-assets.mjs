@@ -2,7 +2,9 @@ import { readFileSync, writeFileSync, readdirSync, lstatSync, existsSync } from 
 import { join, resolve, dirname } from 'node:path'
 import { createHash } from 'node:crypto'
 
+import { verifySounds } from '../scripts/verify-sounds.mjs'
 export function pack(tmp, portable = false) {
+  verifySounds('dist/web/sounds')
   const files = Object.create(null)
   function add(name, input, keep) {
     const stat = lstatSync(input)
@@ -19,7 +21,7 @@ export function pack(tmp, portable = false) {
   add(
     'web',
     'dist/web',
-    /^web\/(?:assets\/.+\.(?:js|css|woff2?)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|(?:community|index)\.html|downloads\/[a-z.0-9-]+)$/,
+    /^web\/(?:sounds\/[\w.-]+\.(?:wav|txt)|assets\/.+\.(?:js|css|woff2?)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|(?:community|index)\.html|downloads\/[a-z.0-9-]+)$/,
   )
   add('shaders', join(tmp, 'shaders'), /\.spv$/)
   for (const name of ['hud.cjs', portable ? 'game.cjs' : 'sky-ui', 'view.js', 'view.css', 'sky.node'])
@@ -30,7 +32,10 @@ export function pack(tmp, portable = false) {
     add(name, join('native', name), /(?:\.js|\.node|\/package\.json|\/LICENSE)$/)
   }
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
-  const licenses = ['Beezers · software notices\n']
+  const licenses = [
+    'Beezers · software notices\n',
+    ...['NOTICE.txt', 'MPL-2.0.txt'].map((name) => readFileSync(join('dist/web/sounds', name), 'utf8')),
+  ]
   const nodeLicense = [
     process.env.NODE_LICENSE,
     resolve(dirname(process.execPath), 'LICENSE'),

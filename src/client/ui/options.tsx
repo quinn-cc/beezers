@@ -267,7 +267,7 @@ function AudioLibrary({ sound, muted }: { sound: Sound; muted: boolean }) {
             show(bank.get(key))
             scan(false)
             setStatus(
-              bank.available ? 'Sound library refreshed.' : 'No local WAVs found. Choose a folder below.',
+              bank.available ? 'Sound library refreshed.' : 'Couldn’t load the built-in sounds. Try again.',
             )
           }}
         >
@@ -276,11 +276,11 @@ function AudioLibrary({ sound, muted }: { sound: Sound; muted: boolean }) {
       </div>
       <p class="small">
         {scanning
-          ? 'Reading local WAVs…'
+          ? 'Loading sounds…'
           : bank.installed
-            ? bank.installed + ' installed WAVs · Played from this computer.'
-            : 'Choose your local BZFlag data folder to enable audio.'}{' '}
-        Missing sounds stay silent.
+            ? bank.installed + ' installed WAVs · Ready to play.'
+            : 'Couldn’t load the built-in sounds. Try Rescan.'}{' '}
+        You can replace individual sounds on this device.
       </p>
       <div class="clip-select">
         <select

@@ -92,7 +92,7 @@ try {
       await route.continue().catch(() => {})
     })
   await click('Multiplayer')
-  await click('Create')
+  await click('Private server')
   await addTeams(page, 2)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await click('Off')

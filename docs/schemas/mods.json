@@ -1,0 +1,2432 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "api": {
+      "$ref": "#/definitions/__schema0"
+    },
+    "id": {
+      "$ref": "#/definitions/__schema1"
+    },
+    "version": {
+      "$ref": "#/definitions/__schema2"
+    },
+    "name": {
+      "$ref": "#/definitions/__schema3"
+    },
+    "author": {
+      "$ref": "#/definitions/__schema4"
+    },
+    "description": {
+      "$ref": "#/definitions/__schema5"
+    },
+    "variants": {
+      "$ref": "#/definitions/__schema6"
+    },
+    "maps": {
+      "$ref": "#/definitions/__schema8"
+    },
+    "flags": {
+      "$ref": "#/definitions/__schema28"
+    },
+    "models": {
+      "$ref": "#/definitions/__schema78"
+    },
+    "teams": {
+      "$ref": "#/definitions/__schema80"
+    },
+    "palettes": {
+      "$ref": "#/definitions/__schema82"
+    },
+    "tuning": {
+      "$ref": "#/definitions/__schema84"
+    }
+  },
+  "required": [
+    "api",
+    "id",
+    "version",
+    "name",
+    "author",
+    "description"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "__schema0": {
+      "type": "number",
+      "const": 1
+    },
+    "__schema1": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "__schema2": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d{0,4})\\.(0|[1-9]\\d{0,4})\\.(0|[1-9]\\d{0,4})$"
+    },
+    "__schema3": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+    },
+    "__schema4": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36,
+      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+    },
+    "__schema5": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+    },
+    "__schema6": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema7"
+      }
+    },
+    "__schema7": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "id": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36,
+          "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "colors": {
+          "type": "object",
+          "properties": {
+            "sky": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "horizon": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "mist": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "trim": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            },
+            "paint": {
+              "type": "string",
+              "pattern": "^#[0-9a-f]{6}$"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "from",
+        "id",
+        "name",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "__schema8": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema9"
+      }
+    },
+    "__schema9": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "name": {
+          "$ref": "#/definitions/__schema10"
+        },
+        "description": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 1000
+            },
+            {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 1000
+            }
+          ],
+          "additionalItems": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "style": {
+          "type": "object",
+          "properties": {
+            "biome": {
+              "type": "string",
+              "enum": [
+                "coast",
+                "mesa",
+                "alpine",
+                "blossom"
+              ]
+            },
+            "night": {
+              "type": "boolean"
+            },
+            "panorama": {
+              "type": "object",
+              "properties": {
+                "texture": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/__schema1"
+                    }
+                  ]
+                },
+                "heading": {
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360
+                },
+                "horizon": {
+                  "type": "number",
+                  "minimum": 0.22,
+                  "maximum": 0.57
+                },
+                "verticalScale": {
+                  "type": "number",
+                  "minimum": 0.7,
+                  "maximum": 2.3
+                }
+              },
+              "additionalProperties": false
+            },
+            "sky": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "horizon": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "mist": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "cloud": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "cloudShade": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "cliff": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "grass": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "tile": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "lane": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "trim": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "paint": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "sun": {
+              "$ref": "#/definitions/__schema12"
+            },
+            "sunAzimuth": {
+              "default": -26,
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "sunElevation": {
+              "default": 26,
+              "type": "number",
+              "minimum": 10,
+              "maximum": 80
+            },
+            "sunIntensity": {
+              "default": 4.1,
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 12
+            },
+            "atmosphere": {
+              "default": 1,
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "wetness": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "biome",
+            "sky",
+            "horizon",
+            "mist",
+            "cloud",
+            "cloudShade",
+            "cliff",
+            "grass",
+            "tile",
+            "lane",
+            "trim",
+            "paint",
+            "sun"
+          ],
+          "additionalProperties": false
+        },
+        "bases": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema13"
+          }
+        },
+        "basePlatforms": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema15"
+          }
+        },
+        "lineup": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema1"
+          }
+        },
+        "relay": {
+          "$ref": "#/definitions/__schema13"
+        },
+        "beacons": {
+          "minItems": 1,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema13"
+          }
+        },
+        "blocks": {
+          "maxItems": 256,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema18"
+          }
+        },
+        "wetlands": {
+          "maxItems": 24,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema22"
+          }
+        },
+        "pickups": {
+          "maxItems": 80,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema23"
+          }
+        },
+        "balancedPickups": {
+          "default": false,
+          "type": "boolean"
+        },
+        "respawnSpread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "pads": {
+          "default": [],
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema24"
+          }
+        },
+        "gates": {
+          "default": [],
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema25"
+          }
+        },
+        "gravity": {
+          "default": 9.8,
+          "type": "number",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "order",
+        "size",
+        "style",
+        "bases",
+        "relay",
+        "beacons",
+        "blocks",
+        "pickups"
+      ],
+      "additionalProperties": false
+    },
+    "__schema10": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 36
+    },
+    "__schema11": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150
+    },
+    "__schema12": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "__schema13": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema14"
+        },
+        {
+          "$ref": "#/definitions/__schema14"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "__schema14": {
+      "type": "number",
+      "minimum": -500,
+      "maximum": 500
+    },
+    "__schema15": {
+      "type": "object",
+      "properties": {
+        "floor": {
+          "$ref": "#/definitions/__schema16"
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 80
+            },
+            {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 80
+            }
+          ],
+          "additionalItems": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "spawn": {
+          "type": "object",
+          "properties": {
+            "at": {
+              "$ref": "#/definitions/__schema13"
+            },
+            "floor": {
+              "$ref": "#/definitions/__schema16"
+            },
+            "yaw": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema17"
+                }
+              ]
+            }
+          },
+          "required": [
+            "at",
+            "floor"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "floor",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "__schema16": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "__schema17": {
+      "type": "number",
+      "minimum": -360,
+      "maximum": 360
+    },
+    "__schema18": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema13"
+        },
+        "size": {
+          "type": "array",
+          "items": [
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 360
+            },
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 360
+            }
+          ],
+          "additionalItems": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 120
+        },
+        "kind": {
+          "default": "barrier",
+          "type": "string",
+          "enum": [
+            "hangar",
+            "crate",
+            "barrier",
+            "rock",
+            "glass",
+            "ramp",
+            "tower",
+            "bridge"
+          ]
+        },
+        "floor": {
+          "default": 0,
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema16"
+            }
+          ]
+        },
+        "yaw": {
+          "default": 0,
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "reflect": {
+          "default": false,
+          "type": "boolean"
+        },
+        "shootThrough": {
+          "default": false,
+          "type": "boolean"
+        },
+        "finish": {
+          "type": "string",
+          "const": "crystal"
+        },
+        "blackout": {
+          "type": "boolean"
+        },
+        "signs": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema19"
+          }
+        }
+      },
+      "required": [
+        "at",
+        "size",
+        "height"
+      ],
+      "additionalProperties": false
+    },
+    "__schema19": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "side": {
+              "$ref": "#/definitions/__schema20"
+            },
+            "offset": {
+              "$ref": "#/definitions/__schema21"
+            },
+            "kind": {
+              "type": "string",
+              "const": "entrance"
+            },
+            "width": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 60
+            }
+          },
+          "required": [
+            "side",
+            "kind",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "side": {
+              "$ref": "#/definitions/__schema20"
+            },
+            "offset": {
+              "$ref": "#/definitions/__schema21"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "left",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "side",
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema20": {
+      "type": "string",
+      "enum": [
+        "front",
+        "right",
+        "back",
+        "left"
+      ]
+    },
+    "__schema21": {
+      "default": 0,
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+    },
+    "__schema22": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "water",
+            "mud"
+          ]
+        },
+        "path": {
+          "minItems": 1,
+          "maxItems": 18,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema13"
+          }
+        },
+        "width": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 180
+        },
+        "bank": {
+          "default": 4,
+          "type": "number",
+          "minimum": 0.6,
+          "maximum": 16
+        },
+        "variation": {
+          "default": 0.8,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "width"
+      ],
+      "additionalProperties": false
+    },
+    "__schema23": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema13"
+        },
+        "floor": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema16"
+            }
+          ]
+        },
+        "pool": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema1"
+          }
+        },
+        "cooldown": {
+          "default": 8,
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "at"
+      ],
+      "additionalProperties": false
+    },
+    "__schema24": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema13"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "lift",
+            "sprint",
+            "wash",
+            "repair"
+          ]
+        },
+        "radius": {
+          "default": 2.5,
+          "type": "number",
+          "minimum": 1.2,
+          "maximum": 8
+        }
+      },
+      "required": [
+        "at",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "__schema25": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema26"
+        },
+        {
+          "$ref": "#/definitions/__schema26"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "__schema26": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema13"
+        },
+        "yaw": {
+          "$ref": "#/definitions/__schema17"
+        },
+        "floor": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema16"
+            }
+          ]
+        },
+        "halfWidth": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 35
+        },
+        "height": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 60
+        },
+        "entry": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema27"
+            }
+          ]
+        },
+        "exit": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema27"
+            }
+          ]
+        }
+      },
+      "required": [
+        "at",
+        "yaw"
+      ],
+      "additionalProperties": false
+    },
+    "__schema27": {
+      "type": "string",
+      "enum": [
+        "front",
+        "back"
+      ]
+    },
+    "__schema28": {
+      "maxItems": 16,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema29"
+      }
+    },
+    "__schema29": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "name": {
+          "$ref": "#/definitions/__schema10"
+        },
+        "code": {
+          "$ref": "#/definitions/__schema30"
+        },
+        "description": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "family": {
+          "$ref": "#/definitions/__schema31"
+        },
+        "duration": {
+          "$ref": "#/definitions/__schema32"
+        },
+        "sticky": {
+          "$ref": "#/definitions/__schema33"
+        },
+        "charges": {
+          "$ref": "#/definitions/__schema34"
+        },
+        "release": {
+          "$ref": "#/definitions/__schema35"
+        },
+        "practice": {
+          "$ref": "#/definitions/__schema36"
+        },
+        "appearance": {
+          "$ref": "#/definitions/__schema37"
+        },
+        "use": {
+          "$ref": "#/definitions/__schema69"
+        },
+        "motion": {
+          "$ref": "#/definitions/__schema70"
+        },
+        "shot": {
+          "$ref": "#/definitions/__schema72"
+        },
+        "audio": {
+          "$ref": "#/definitions/__schema74"
+        },
+        "chassis": {
+          "$ref": "#/definitions/__schema76"
+        },
+        "sight": {
+          "$ref": "#/definitions/__schema77"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "code",
+        "description",
+        "color",
+        "family"
+      ],
+      "additionalProperties": false
+    },
+    "__schema30": {
+      "type": "string",
+      "pattern": "^[A-Z0-9]{1,3}$"
+    },
+    "__schema31": {
+      "type": "string",
+      "enum": [
+        "drive",
+        "shot",
+        "guard",
+        "signal",
+        "squall"
+      ]
+    },
+    "__schema32": {
+      "default": 0,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "__schema33": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema34": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 40
+    },
+    "__schema35": {
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 60
+        },
+        "grabs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema36": {
+      "type": "object",
+      "properties": {
+        "turn": {
+          "default": 0,
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "distance": {
+          "default": 30,
+          "type": "number",
+          "minimum": 8,
+          "maximum": 150
+        },
+        "hold": {
+          "default": 8,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "carry": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema1"
+            }
+          ]
+        },
+        "neighbors": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema37": {
+      "type": "object",
+      "properties": {
+        "flightOnly": {
+          "$ref": "#/definitions/__schema38"
+        },
+        "model": {
+          "$ref": "#/definitions/__schema39"
+        },
+        "hideNose": {
+          "$ref": "#/definitions/__schema40"
+        },
+        "hideTurret": {
+          "$ref": "#/definitions/__schema41"
+        },
+        "hideHull": {
+          "$ref": "#/definitions/__schema42"
+        },
+        "emitter": {
+          "$ref": "#/definitions/__schema43"
+        },
+        "height": {
+          "$ref": "#/definitions/__schema45"
+        },
+        "transition": {
+          "$ref": "#/definitions/__schema46"
+        },
+        "treads": {
+          "$ref": "#/definitions/__schema47"
+        },
+        "modules": {
+          "$ref": "#/definitions/__schema48"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema38": {
+      "type": "boolean"
+    },
+    "__schema39": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1"
+        }
+      ]
+    },
+    "__schema40": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema41": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema42": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema43": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema44"
+        }
+      ]
+    },
+    "__schema44": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema14"
+        },
+        {
+          "$ref": "#/definitions/__schema14"
+        },
+        {
+          "$ref": "#/definitions/__schema14"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "__schema45": {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 1.6
+    },
+    "__schema46": {
+      "default": 0,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1.2
+    },
+    "__schema47": {
+      "type": "object",
+      "properties": {
+        "roll": {
+          "type": "number",
+          "minimum": -110,
+          "maximum": 110
+        },
+        "spread": {
+          "default": 0,
+          "type": "number",
+          "minimum": -0.4,
+          "maximum": 1.6
+        },
+        "lift": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.6
+        }
+      },
+      "required": [
+        "roll"
+      ],
+      "additionalProperties": false
+    },
+    "__schema48": {
+      "default": [],
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema49"
+      }
+    },
+    "__schema49": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "anchor": {
+          "default": "hull",
+          "type": "string",
+          "enum": [
+            "hull",
+            "turret",
+            "nose",
+            "emitter",
+            "tread"
+          ]
+        },
+        "pivot": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema44"
+            }
+          ]
+        },
+        "rotate": {
+          "default": [
+            0,
+            0,
+            0
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema44"
+            }
+          ]
+        },
+        "motion": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "travel",
+                "speed",
+                "steering",
+                "air",
+                "recoil",
+                "time",
+                "fire"
+              ]
+            },
+            "axis": {
+              "type": "string",
+              "enum": [
+                "x",
+                "y",
+                "z"
+              ]
+            },
+            "degrees": {
+              "type": "number",
+              "minimum": -1080,
+              "maximum": 1080
+            }
+          },
+          "required": [
+            "source",
+            "axis",
+            "degrees"
+          ],
+          "additionalProperties": false
+        },
+        "jets": {
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema50"
+          }
+        },
+        "parts": {
+          "minItems": 1,
+          "maxItems": 48,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema51"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "parts"
+      ],
+      "additionalProperties": false
+    },
+    "__schema50": {
+      "type": "object",
+      "properties": {
+        "at": {
+          "$ref": "#/definitions/__schema44"
+        },
+        "color": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 0.75
+        },
+        "length": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2.5
+        }
+      },
+      "required": [
+        "at",
+        "color",
+        "radius",
+        "length"
+      ],
+      "additionalProperties": false
+    },
+    "__schema51": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema68"
+        }
+      ]
+    },
+    "__schema52": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema10"
+        }
+      ]
+    },
+    "__schema53": {
+      "type": "string",
+      "enum": [
+        "box",
+        "round",
+        "oval",
+        "drum",
+        "hoop",
+        "wing",
+        "tracks",
+        "badge",
+        "flag-plate",
+        "number",
+        "vent",
+        "stripe",
+        "light",
+        "eyes",
+        "mast",
+        "loft",
+        "lathe",
+        "extrude"
+      ]
+    },
+    "__schema54": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema1"
+        }
+      ]
+    },
+    "__schema55": {
+      "type": "boolean"
+    },
+    "__schema56": {
+      "default": "hull",
+      "type": "string",
+      "enum": [
+        "hull",
+        "turret",
+        "nose"
+      ]
+    },
+    "__schema57": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "minimum": 0.012,
+          "maximum": 8
+        },
+        {
+          "type": "number",
+          "minimum": 0.012,
+          "maximum": 8
+        },
+        {
+          "type": "number",
+          "minimum": 0.012,
+          "maximum": 8
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "__schema58": {
+      "default": [
+        0,
+        0,
+        0
+      ],
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema44"
+        }
+      ]
+    },
+    "__schema59": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema60": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/__schema12"
+        },
+        {
+          "type": "string",
+          "enum": [
+            "body",
+            "deep",
+            "light",
+            "rubber",
+            "ink",
+            "steel",
+            "gold",
+            "cream",
+            "glass",
+            "lamp",
+            "glow"
+          ]
+        }
+      ]
+    },
+    "__schema61": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "__schema62": {
+      "minItems": 2,
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema63"
+      }
+    },
+    "__schema63": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "minimum": -0.5,
+          "maximum": 0.5
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
+        {
+          "type": "number",
+          "minimum": -0.45,
+          "maximum": 0.45
+        },
+        {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 0.46
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 5,
+      "maxItems": 5
+    },
+    "__schema64": {
+      "minItems": 3,
+      "maxItems": 96,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema65"
+      }
+    },
+    "__schema65": {
+      "type": "array",
+      "items": [
+        {
+          "type": "number",
+          "minimum": -0.5,
+          "maximum": 0.5
+        },
+        {
+          "type": "number",
+          "minimum": -0.5,
+          "maximum": 0.5
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "__schema66": {
+      "type": "object",
+      "properties": {
+        "axis": {
+          "type": "string",
+          "enum": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "degreesPerSecond": {
+          "type": "number",
+          "minimum": -1080,
+          "maximum": 1080
+        }
+      },
+      "required": [
+        "axis",
+        "degreesPerSecond"
+      ],
+      "additionalProperties": false
+    },
+    "__schema67": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema68": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/definitions/__schema52"
+        },
+        "shape": {
+          "$ref": "#/definitions/__schema53"
+        },
+        "assembly": {
+          "$ref": "#/definitions/__schema54"
+        },
+        "numbered": {
+          "$ref": "#/definitions/__schema55"
+        },
+        "mount": {
+          "$ref": "#/definitions/__schema56"
+        },
+        "at": {
+          "$ref": "#/definitions/__schema44"
+        },
+        "size": {
+          "$ref": "#/definitions/__schema57"
+        },
+        "rotate": {
+          "$ref": "#/definitions/__schema58"
+        },
+        "mirror": {
+          "$ref": "#/definitions/__schema59"
+        },
+        "paint": {
+          "$ref": "#/definitions/__schema60"
+        },
+        "radius": {
+          "$ref": "#/definitions/__schema61"
+        },
+        "sections": {
+          "$ref": "#/definitions/__schema62"
+        },
+        "profile": {
+          "$ref": "#/definitions/__schema64"
+        },
+        "spin": {
+          "$ref": "#/definitions/__schema66"
+        },
+        "detail": {
+          "$ref": "#/definitions/__schema67"
+        }
+      },
+      "required": [
+        "shape",
+        "at",
+        "size",
+        "paint"
+      ],
+      "additionalProperties": false
+    },
+    "__schema69": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "lock"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "descend"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "door"
+            },
+            "speedScale": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 5
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 750
+            },
+            "range": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 4000
+            },
+            "inheritVertical": {
+              "type": "boolean"
+            },
+            "through": {
+              "type": "boolean"
+            },
+            "radius": {
+              "type": "number",
+              "minimum": 0.25,
+              "maximum": 3
+            },
+            "glow": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "__schema70": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "speed": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema71"
+            }
+          ]
+        },
+        "turn": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema71"
+            }
+          ]
+        },
+        "accel": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema71"
+            }
+          ]
+        },
+        "traction": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema71"
+            }
+          ]
+        },
+        "gravity": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema71"
+            }
+          ]
+        },
+        "lift": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2.5
+        },
+        "air": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "jumps": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "dashRate": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema71"
+            }
+          ]
+        },
+        "dashPower": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema71"
+            }
+          ]
+        },
+        "bounce": {
+          "type": "boolean"
+        },
+        "invert": {
+          "type": "boolean"
+        },
+        "lock": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "reverse",
+            "left",
+            "right"
+          ]
+        },
+        "phaseDash": {
+          "type": "boolean"
+        },
+        "traverse": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "gate"
+          ]
+        },
+        "bury": {
+          "type": "number",
+          "minimum": 0.15,
+          "maximum": 1.25
+        },
+        "agility": {
+          "type": "boolean"
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0.35,
+          "maximum": 1.6
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.35,
+          "maximum": 1.6
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 1.35
+        },
+        "hitShape": {
+          "type": "string",
+          "enum": [
+            "sphere",
+            "blade"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema71": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 5
+    },
+    "__schema72": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "defeat": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema73"
+            }
+          ]
+        },
+        "teamCascade": {
+          "type": "boolean"
+        },
+        "cascadeRadius": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 80
+        },
+        "inheritVertical": {
+          "type": "boolean"
+        },
+        "crossZone": {
+          "type": "boolean"
+        },
+        "visual": {
+          "type": "object",
+          "properties": {
+            "body": {
+              "type": "string",
+              "enum": [
+                "orb",
+                "flare",
+                "filament"
+              ]
+            },
+            "core": {
+              "type": "string",
+              "enum": [
+                "hot",
+                "hollow",
+                "tracer",
+                "soft"
+              ]
+            },
+            "refraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "flash": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "tint": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/__schema12"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "team",
+                    "flag",
+                    "paint"
+                  ]
+                }
+              ]
+            },
+            "width": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3
+            },
+            "trail": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 12
+            },
+            "smoke": {
+              "type": "boolean"
+            },
+            "shell": {
+              "type": "string",
+              "enum": [
+                "missile"
+              ]
+            },
+            "facets": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 18
+            },
+            "sparks": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 160
+            },
+            "entryShimmer": {
+              "type": "boolean"
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": 0.15,
+              "maximum": 3
+            },
+            "seconds": {
+              "type": "number",
+              "minimum": 0.055,
+              "maximum": 1.5
+            }
+          },
+          "additionalProperties": false
+        },
+        "passCloaked": {
+          "type": "boolean"
+        },
+        "allowFriendlyTransfer": {
+          "type": "boolean"
+        },
+        "recovery": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "bolt",
+            "beam",
+            "wave",
+            "pod"
+          ]
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1000
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 100
+        },
+        "cooldown": {
+          "type": "number",
+          "minimum": 0.06,
+          "maximum": 8
+        },
+        "damage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "bounces": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "reflectionLimit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "through": {
+          "type": "boolean"
+        },
+        "pierce": {
+          "type": "boolean"
+        },
+        "seek": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "startRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 80
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 80
+        },
+        "areaLife": {
+          "type": "number",
+          "minimum": 0.075,
+          "maximum": 15
+        },
+        "armingDelay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "repeat": {
+          "type": "boolean"
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "swap",
+            "steal",
+            "drain",
+            "push",
+            "jam",
+            "mark"
+          ]
+        },
+        "silent": {
+          "type": "boolean"
+        },
+        "automatic": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema73": {
+      "type": "string",
+      "enum": [
+        "blast",
+        "incinerate",
+        "fracture",
+        "melt",
+        "mushroom"
+      ]
+    },
+    "__schema74": {
+      "type": "object",
+      "properties": {
+        "fire": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "jump": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "bounce": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "impact": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "pickup": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "sink": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "warp": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "zoneHum": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema75"
+            }
+          ]
+        },
+        "cover": {
+          "type": "object",
+          "properties": {
+            "cut": {
+              "$ref": "#/definitions/__schema75"
+            },
+            "exit": {
+              "$ref": "#/definitions/__schema75"
+            },
+            "loop": {
+              "$ref": "#/definitions/__schema75"
+            }
+          },
+          "required": [
+            "cut",
+            "exit",
+            "loop"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema75": {
+      "type": "string",
+      "enum": [
+        "fire",
+        "jump",
+        "land",
+        "ricochet",
+        "blast",
+        "hit",
+        "spawn",
+        "pickup",
+        "drop",
+        "laser",
+        "missile",
+        "wave",
+        "warp",
+        "take",
+        "alert",
+        "score",
+        "lost",
+        "lock",
+        "thief",
+        "flap",
+        "roller",
+        "friendly",
+        "identify",
+        "hunt",
+        "chat",
+        "teamchat",
+        "privatechat",
+        "reflection",
+        "burrow",
+        "phantom",
+        "spree1",
+        "spree2",
+        "spree3",
+        "spree4"
+      ]
+    },
+    "__schema76": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "shield": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "returnHit": {
+          "type": "string",
+          "const": "flagCarrier"
+        },
+        "repair": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "ramDefeat": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema73"
+            }
+          ]
+        },
+        "blank": {
+          "type": "boolean",
+          "const": true
+        },
+        "ram": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "onPickup": {
+          "type": "string",
+          "enum": [
+            "repair",
+            "recharge",
+            "cleanse",
+            "surge"
+          ]
+        },
+        "onLand": {
+          "type": "string",
+          "enum": [
+            "pulse",
+            "boost",
+            "repair"
+          ]
+        },
+        "onDash": {
+          "type": "string",
+          "enum": [
+            "echo",
+            "mine",
+            "pulse",
+            "heal"
+          ]
+        },
+        "onHit": {
+          "type": "string",
+          "enum": [
+            "boost",
+            "pulse",
+            "vanish"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema77": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "radar": {
+          "type": "string",
+          "enum": [
+            "off",
+            "long",
+            "echo",
+            "fog"
+          ]
+        },
+        "reveal": {
+          "type": "boolean"
+        },
+        "identify": {
+          "type": "boolean"
+        },
+        "cloak": {
+          "type": "string",
+          "enum": [
+            "still",
+            "fast",
+            "air",
+            "always"
+          ]
+        },
+        "disguise": {
+          "type": "boolean"
+        },
+        "radarDisguise": {
+          "type": "boolean"
+        },
+        "noBlip": {
+          "type": "boolean"
+        },
+        "fov": {
+          "type": "number",
+          "minimum": 40,
+          "maximum": 115
+        },
+        "haze": {
+          "type": "boolean"
+        },
+        "coverDistortion": {
+          "type": "boolean"
+        },
+        "colorWash": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema78": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema79"
+      }
+    },
+    "__schema79": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "name": {
+          "$ref": "#/definitions/__schema10"
+        },
+        "number": {
+          "type": "string",
+          "pattern": "^\\d\\d$"
+        },
+        "summary": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "emitter": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema44"
+            }
+          ]
+        },
+        "headlights": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema44"
+            }
+          ]
+        },
+        "parts": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema68"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "number",
+        "summary",
+        "order",
+        "parts"
+      ],
+      "additionalProperties": false
+    },
+    "__schema80": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema81"
+      }
+    },
+    "__schema81": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "name": {
+          "$ref": "#/definitions/__schema10"
+        },
+        "palette": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "symbol": {
+          "type": "string",
+          "enum": [
+            "star",
+            "bolt",
+            "moon",
+            "leaf",
+            "heart",
+            "sun",
+            "wings",
+            "diamond",
+            "circle",
+            "crown"
+          ]
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{1,3}$"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "palette",
+        "symbol",
+        "order"
+      ],
+      "additionalProperties": false
+    },
+    "__schema82": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema83"
+      }
+    },
+    "__schema83": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "name": {
+          "$ref": "#/definitions/__schema10"
+        },
+        "body": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "deep": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "light": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "hud": {
+          "$ref": "#/definitions/__schema12"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "body",
+        "deep",
+        "light",
+        "hud"
+      ],
+      "additionalProperties": false
+    },
+    "__schema84": {
+      "type": "object",
+      "properties": {
+        "speed": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 35
+        },
+        "turn": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 5
+        },
+        "jump": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 24
+        },
+        "protection": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "shotSpeed": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 150
+        },
+        "shotRange": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 800
+        },
+        "reload": {
+          "type": "number",
+          "minimum": 0.15,
+          "maximum": 4
+        },
+        "health": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "returnTime": {
+          "type": "number",
+          "minimum": 3,
+          "maximum": 60
+        },
+        "carrySpeed": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

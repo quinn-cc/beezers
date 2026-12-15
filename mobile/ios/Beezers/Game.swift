@@ -31,7 +31,7 @@ final class GameAssets: NSObject, WKURLSchemeHandler {
     private let root = Bundle.main.bundleURL.appendingPathComponent("Game", isDirectory: true)
     private let types = [
         "html": "text/html", "js": "text/javascript", "css": "text/css",
-        "svg": "image/svg+xml", "webp": "image/webp", "png": "image/png",
+        "svg": "image/svg+xml", "wav": "audio/wav", "webp": "image/webp", "png": "image/png",
         "bin": "application/octet-stream", "woff": "font/woff", "woff2": "font/woff2",
         "txt": "text/plain",
     ]

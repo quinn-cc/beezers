@@ -16,7 +16,9 @@ export const gasOffset = start + 4 + (1 + maxReflectedTanks) * stride
 export const tubeOffset = gasOffset + maxBursts * 8
 export const wakeOffset = tubeOffset + refractingSegments * 8
 export const lightOffset = wakeOffset + wakeLimit * 8
-export const frameFloats = lightOffset + lightFloats
+export const gateOffset = lightOffset + lightFloats
+// 4 portal cameras, each with clip, inverse clip and camera-to-world.
+export const frameFloats = gateOffset + 4 + 4 * 3 * 16
 
 export class RayScene {
   private level?: number

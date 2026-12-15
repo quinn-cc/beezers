@@ -15,7 +15,7 @@ import type { Prefs } from '../../src/client/profile.js'
 import { gpu, emptySurface, type GraphicsInfo, type Surface } from './gpu.js'
 import { Materials } from './materials.js'
 import { maxBursts } from '../../src/client/render/gpu/lamps.js'
-import { frameFloats, gasOffset, tubeOffset, wakeOffset, lightOffset, RayScene } from './rays.js'
+import { frameFloats, gasOffset, tubeOffset, wakeOffset, lightOffset, gateOffset, RayScene } from './rays.js'
 import { Meshes } from './meshes.js'
 import { assetsReady, assets, canvas } from './platform.js'
 
@@ -210,7 +210,16 @@ export class Scene {
       w[224 + 4 * i] = optics.widths.value[i]
     }
     this.rays.update(field, w, plan)
-    return this.meshes.gather(scene, camera, sky)
+    const views = field.gateways.active
+    w[gateOffset] = views.length
+    w[gateOffset + 1] = Number(views.length === 1 && views[0].pixels > 512 && plan.high)
+    for (let i = 0; i < views.length; i++) {
+      const slot = gateOffset + 4 + 16 * i
+      views[i].clip.toArray(w, slot)
+      views[i].invClip.toArray(w, slot + 64)
+      views[i].eye.matrixWorld.toArray(w, slot + 128)
+    }
+    return this.meshes.gather(scene, camera, sky, views)
   }
   draw(
     batch: ReturnType<Scene['advance']>,

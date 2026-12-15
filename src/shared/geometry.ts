@@ -243,6 +243,18 @@ export function cast(
   return best
 }
 
+// One transform for both transit and the view through an aperture.
+export function gateLink(a: Gate, b: Gate, side: 1 | -1) {
+  const out = b.exit ? gateSide(b.exit) : side
+  const reverse = side === out
+  return {
+    out,
+    turn: (b.yaw - a.yaw + (reverse ? 180 : 0)) * DEG,
+    sx: ((reverse ? -1 : 1) * halfGate(b)) / halfGate(a),
+    sy: gateHeight(b) / gateHeight(a),
+  }
+}
+
 export function travelGate(map: Layout, from: Position, to: Position, radius: number) {
   let hit: { t: number; exit: Gate; turn: number; next: Position } | null = null
   for (const pair of map.gates)
@@ -264,12 +276,9 @@ export function travelGate(map: Layout, from: Position, to: Position, radius: nu
         continue
       // Facing the same side at both ends reverses both local axes. Map
       // normalized aperture coordinates so that links can change size.
-      const out = b.exit ? gateSide(b.exit) : side
-      const reverse = side === out
-      const turn = (b.yaw - a.yaw + (reverse ? 180 : 0)) * DEG
-      const lateral = ((reverse ? -x : x) * halfGate(b)) / halfGate(a)
-      const exit = world(lateral, out * (radius + 0.35), b)
-      const level = (b.floor ?? 0) + (Math.max(0, y) * gateHeight(b)) / h
+      const { out, turn, sx, sy } = gateLink(a, b, side)
+      const exit = world(x * sx, out * (radius + 0.35), b)
+      const level = (b.floor ?? 0) + Math.max(0, y) * sy
       hit = { t, exit: b, turn, next: { ...exit, y: level } }
     }
   return hit

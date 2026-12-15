@@ -14,7 +14,7 @@ test('every stock field places all enabled powers, including the restricted open
       const expected = Object.values(catalog.flags).filter(
         (f) => flags === 'all' || (flags === 'boosts' && !f.sticky),
       )
-      assert.equal(expected.length, flags === 'none' ? 0 : 33)
+      assert.equal(expected.length, flags === 'none' ? 0 : 36)
       for (let seed = 1; seed <= 25; seed++) {
         const g = new Match(
           catalog,

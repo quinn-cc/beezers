@@ -1,3 +1,6 @@
+import { bankAim } from './bank.js'
+import { closestThreat, evade } from './evasion.js'
+export { closestThreat, evade, type Danger } from './evasion.js'
 import { angleTo, cast, clamp, dist, support, travelGate, wrap } from '../shared/geometry.js'
 import { aimPoint, launchDistance } from '../shared/vision.js'
 import { areaRadius, armingDelay } from '../shared/shots.js'
@@ -70,15 +73,20 @@ export function trackTarget(
     const r = dist(me, bearing)
     if (r > skill.range + 12) continue
     const delta = Math.abs(wrap(angleTo(me, bearing) - me.yaw))
+    let obstructed = false
     if (!c.seen && !wave) {
       // A forward radar return is enough to start a turn. Don't assume
       // the altitude of a high/low arrow or see through an opaque wall.
       if (skill.aim < 0.65 || delta > 0.92 || r > 102 || c.elevation !== 0 || m?.effect === 'steal') continue
       const eye = aimPoint(me, arena)
-      if (!m?.through && cast(arena.map, eye, { ...bearing, y: eye.y }, 0.04, 'solid')) continue
+      obstructed = !m?.through && !me.zoned && !!cast(arena.map, eye, { ...bearing, y: eye.y }, 0.09, 'shot')
+      // A bank can only use the delayed dot. We never request a look at
+      // the driver on the other side of the obstruction.
+      if (obstructed && (skill.aim < 0.9 || m?.seek || m?.bounces === 0 || c.samples < 2)) continue
     }
     if (!c.seen && wave && r > areaRadius(m)) continue
     let value = r + delta * 39 + (c.seen || wave ? 0 : 18)
+    if (obstructed) value += 39
     if (c.id === focus) value -= 14
     if (c.marked) value -= c.banner === me.team ? 95 : 39
     const threat = recognized(c, arena)
@@ -175,10 +183,20 @@ export function estimateAim(
   const at = eye.y + Math.tan(me.pitch) * dist(me, predicted) + (mod.inheritVertical ? me.vy * t : 0)
   const vertical = at - (bottom + foe.height * 0.5)
   const size = extents(recognized(foe, arena)?.motion)
-  const width = clamp(size.r + 0.32, size.blade ? 0.5 : 0.64, 1.72)
+  const width =
+    skill.aim >= 0.9 && !size.blade
+      ? clamp(size.radius * (foe.seen ? 0.62 : 0.54), 0.6, 2.75)
+      : clamp(size.r + 0.32, size.blade ? 0.5 : 0.64, 1.72)
   const point = { x: predicted.x, z: predicted.z, y: Math.max(0.12, at) }
   const arcRadius = mod.kind === 'pod' ? 21 : areaRadius(mod)
   const separation = Math.hypot(range, eye.y - bottom - 1)
+  const obstructed =
+    !area &&
+    ((!mod.through && !me.zoned && !!cast(map, eye, point, 0.09, 'shot')) || !!travelGate(map, eye, point, 0))
+  const bank =
+    obstructed && skill.aim >= 0.9
+      ? bankAim(me, eye, foe, allies, age, arena, mod, start, speed, reach)
+      : undefined
   const safe = area
     ? !hard || !allies.some((a) => dist(me, future(a, age)) < areaRadius(mod) + 3)
     : horizon <= reach / baseSpeed + 0.02 &&
@@ -186,19 +204,25 @@ export function estimateAim(
       (!guided || horizon >= armingDelay(mod) * 0.9) &&
       (!(hard || mod.allowFriendlyTransfer) ||
         clearFriends(me, allies, mod.pierce ? reach : range, t, me.yaw, age)) &&
-      (mod.through || me.zoned || !cast(map, eye, point, 0.09, 'shot')) &&
-      !travelGate(map, eye, point, 0)
+      !obstructed
   return {
     range,
-    heading,
-    error,
-    rate,
-    t,
+    distance: bank?.length ?? range,
+    bank: !!bank,
+    obstructed: obstructed && !bank,
+    heading: bank?.heading ?? heading,
+    error: bank ? wrap(bank.heading - me.yaw) : error,
+    rate: bank?.rate ?? rate,
+    t: bank?.t ?? t,
     tracking,
     lock,
-    vertical,
+    vertical: bank
+      ? eye.y -
+        (foe.seen ? elevationAt(foe, age + bank.t, arena, skill.cadence / HZ) : me.y) -
+        foe.height * 0.5
+      : vertical,
     width,
-    safe,
+    safe: !!bank || safe,
     area,
     separation,
     arcRadius,
@@ -206,14 +230,24 @@ export function estimateAim(
 }
 export type Aim = ReturnType<typeof estimateAim>
 
+// A clear bank assumes perfect alignment. While still turning, the real
+// path can miss that face or come back at us. Also give longer flights a
+// second sighting for a velocity estimate before spending a slot.
+export function canRelease(a: Aim, foe: Contact, skill: Skill) {
+  if (!a.safe) return false
+  if (a.bank && Math.abs(Math.sin(a.error) * a.distance) >= a.width * 0.88) return false
+  return !(skill.aim >= 0.9 && foe.samples < 2 && !a.tracking && a.t > 0.36)
+}
+
 export function wantsShot(a: Aim, foe: Contact) {
   if (a.area) return a.separation < a.arcRadius * 0.91
   if (a.tracking && Math.abs(a.error) < 0.23) return true
-  if (!foe.seen && (foe.samples < 2 || a.range > 66)) return false
+  if (!foe.seen && (foe.samples < 2 || a.range > (a.bank ? 102 : 66))) return false
   // Waiting for a second look is worth it for a distant crossing tank.
   if (foe.samples < 2 && a.t > 0.52) return false
   return (
-    Math.abs(a.error) < Math.atan2(a.width, a.range) + 0.006 && Math.abs(a.vertical) < foe.height * 0.5 + 0.17
+    Math.abs(a.error) < Math.atan2(a.width, a.distance) + 0.006 &&
+    Math.abs(a.vertical) < foe.height * 0.5 + 0.17
   )
 }
 
@@ -229,7 +263,7 @@ export function lineUp(
 ) {
   const a = estimateAim(me, foe, allies, age, skill, arena)
   if (a.lock) cmd.use = true
-  cmd.fire = canFire && a.safe && wantsShot(a, foe)
+  cmd.fire = canFire && canRelease(a, foe, skill) && wantsShot(a, foe)
   cmd.held = cmd.fire && !!arena.catalog.flags[me.flag]?.shot.repeat
   return a.heading
 }
@@ -244,54 +278,6 @@ export function canLeap(me: Driver, arena: Arena) {
   return !cast(arena.map, { x: me.x, z: me.z, y: top }, { x: me.x, z: me.z, y: top + 2.3 }, 0.02, 'solid')
 }
 
-export interface Danger {
-  eta: number
-  lateral: number
-  elevation: number
-  bearing: number
-  visible: boolean
-}
-export function closestThreat(me: Driver, observation: Observation, age: number, arena: Arena) {
-  let best: Danger | undefined,
-    value = Infinity
-  for (const q of observation.incoming) {
-    const cos = Math.cos(q.pitch),
-      sx = Math.sin(q.yaw) * q.speed * cos,
-      sz = -Math.cos(q.yaw) * q.speed * cos,
-      sy = Math.sin(q.pitch) * q.speed
-    const x = q.x + sx * age - me.x,
-      z = q.z + sz * age - me.z
-    const dx = sx - me.vx,
-      dz = sz - me.vz
-    const t = -(x * dx + z * dz) / Math.max(dx * dx + dz * dz, 1)
-    if (t < 0.025 || t > 1) continue
-    const lateral = Math.hypot(x + dx * t, z + dz * t)
-    if (lateral > 8.5) continue
-    const y = q.y + sy * (age + t)
-    const height = y - me.y
-    if (height < -2 || height > 5) continue
-    const target = { x: q.x + sx * (age + t), z: q.z + sz * (age + t), y }
-    if (!q.through && cast(arena.map, q, target, 0.08, 'shot')) continue
-    if (travelGate(arena.map, q, target, 0)) continue
-    const danger = t + lateral * 0.16 + Math.abs(height - 1.2) * 0.12
-    if (danger < value) {
-      best = { eta: t, lateral, elevation: height, bearing: wrap(q.yaw - me.yaw), visible: q.seen }
-      value = danger
-    }
-  }
-  return best
-}
-export function evade(me: Driver, d: Danger | undefined, arena: Arena) {
-  if (!d || me.shield > 0 || me.protected > 0) return false
-  const size = extents(arena.catalog.flags[me.flag]?.motion)
-  if (d.elevation < -0.24 || d.elevation > size.h + 0.35 - me.buried) return false
-  const span = Math.abs(Math.sin(d.bearing)) * size.length + Math.abs(Math.cos(d.bearing)) * size.r
-  const impulse = arena.catalog.physics.jump * (arena.catalog.flags[me.flag]?.motion.lift ?? 1)
-  const clearance = me.vy < 0 ? impulse + me.vy : impulse
-  if (clearance < 1) return false
-  const minimum = Math.max(0.075, (d.elevation + 0.25) / clearance)
-  return d.eta >= minimum && d.eta < 0.51 && d.lateral < Math.max(1.1, span + 0.78)
-}
 export function threatened(me: Driver, observation: Observation, age: number, arena: Arena) {
   return canLeap(me, arena) && evade(me, closestThreat(me, observation, age, arena), arena)
 }

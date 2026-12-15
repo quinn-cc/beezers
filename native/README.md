@@ -10,7 +10,7 @@ The Linux x86-64 executable includes the game, server, HUD, shaders, blueprints 
 
 ## Public multiplayer and bots
 
-Select **Multiplayer → Play online at beezers.io** to use the same [lobby](https://beezers.io/?multiplayer) as web players. **Multiplayer → Servers** also accepts an invite URL or a server address. Connecting to the public host is optional.
+Select **Multiplayer → Play online at beezers.io** to use the same [lobby](https://beezers.io/?multiplayer) as web players. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Connecting to the public host is optional.
 
 For a local Neural match, open the strip below **Flag Guide**, select **Neural** and choose **Play now**. From the command line, use `./Beezers --quick --difficulty neural`. The [server-side bot](../docs/BOTS.md) works without Python or a GPU for inference.
 
@@ -26,7 +26,7 @@ On startup Beezers looks for a compatible local host at `http://127.0.0.1:4173`.
 
 Quick Play gives you an isolated game with bots and full room permissions. Use `/set _randomSpawn 0` to use team bases. `/set _respawnTime 2` sets both the camera flight and restart delay in seconds.
 
-Open **Multiplayer → Servers** to search the local network or enter an invite. **Share on LAN** opens a listener for the selected private interface until you stop sharing or close the embedded server. Friends can use a browser or Vulkan. **Create** starts a lobby by default. Invite friends using the code, choose **Ready up** as a driver, then have the host press **Start match**. Public listing is optional.
+Open **Multiplayer → LAN & hosts** to search the local network or enter an invite. **Share on LAN** opens a listener for the selected private interface until you stop sharing or close the embedded server. Friends can use a browser or Vulkan. **Create** starts a lobby by default. Invite friends using the code, choose **Ready up** as a driver, then have the host press **Start match**. Public listing is optional.
 
 Choose **Sign in → Create account** to reserve your pilot name. The local game uses test mail under `~/.local/share/Beezers/local-mail`. Real email verification and account sharing require the same HTTPS game server. Open its `/community/` in a browser to manage play groups, admin groups or forums.
 
@@ -55,7 +55,7 @@ Window sizes use the desktop's logical pixels. `--msaa` sets the maximum sample 
 
 The build needs Linux x86-64, glibc, a compatible Vulkan device and driver, SDL 2, GTK 3 and WebKitGTK 4.1. The build was tested on Ubuntu 26.04 with an RTX 5080 Laptop GPU. Runtime libraries and drivers come from the system. `ldd` on the executable alone cannot identify dependencies loaded by the renderer or the menu helper.
 
-Audio comes from the local WAV library. The executable does not contain recordings. Open **Settings → Audio** to check the installed files, listen to a cue, import a WAV or toggle wall reflections. The game works silently without a library.
+The executable includes all 34 WAVs and their notices. **Settings → Audio** shows the active library. Local files can override individual cues. Use `BEEZERS_SOUND_DIR=off` for a clean check with only the packaged library. The portal cameras share an HDR atlas for up to four live views. Use `node --import tsx native/gates.ts` after a native build to test both round and rectangular gates. Set `RAYS=0 MSAA=1` for the fallback path.
 
 ## Local files
 
@@ -79,4 +79,3 @@ npm run native:package
 The output is `artifacts/Beezers-Vulkan/Beezers`. The archive is `artifacts/Beezers-Vulkan.tar.gz`. The installer replaces the executable atomically while preserving the directory. Restart an open game to use the new version.
 
 `npm run test:vulkan:menu` exercises an isolated desktop. `GPU=1 npm run test:vulkan` checks a native and a browser player in one room. `npm run test:vulkan:visuals` exercises the offscreen Vulkan rendering path. These tests use disposable profiles. The menu and multiplayer tests need Xvfb, Python 3 and the XTest library. The multiplayer test also needs Playwright Chromium.
-

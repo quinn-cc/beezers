@@ -24,8 +24,8 @@ VkAttachmentDescription attachment(VkFormat fmt, VkSampleCountFlagBits samples, 
 }  // namespace
 void Renderer::createLayouts() {
   auto make = [&](VkDescriptorSetLayout& set, VkDescriptorPool& pool, bool global, uint32_t count) {
-    VkDescriptorSetLayoutBinding b[16]{};
-    const unsigned slots = global ? (queries ? 16 : 14) : 5;
+    VkDescriptorSetLayoutBinding b[17]{};
+    const unsigned slots = global ? (queries ? 17 : 15) : 5;
     for (unsigned i = 0; i < slots; i++) {
       auto& d = b[i];
       bool uniform = global && !i;
@@ -39,11 +39,11 @@ void Renderer::createLayouts() {
       if (global && i >= 12)
         d.descriptorType =
             i == 12 ? VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-      if (global && i == slots - 1) {
-        d.binding = 15;
+      if (global && i >= slots - 2) {
+        d.binding = 17 + i - slots;
         d.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
       }
-      if (global && i == slots - 2) {
+      if (global && i == slots - 3) {
         d.binding = 14;
         d.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
         d.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -56,7 +56,7 @@ void Renderer::createLayouts() {
     lc.pBindings = b;
     check(vkCreateDescriptorSetLayout(device, &lc, nullptr, &set), "Descriptor layout");
     VkDescriptorPoolSize capacities[] = {
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, count * (global ? 10u : 5u)},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, count * (global ? 11u : 5u)},
         {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, count},
         {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, count * 2},
         {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2 * count},
@@ -174,6 +174,10 @@ void Renderer::createPasses() {
       attachment(depth, sampleCount, depthWrite, false),
       attachment(hdr, one, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, true, false)};
   create(worldPass, {targets, multi ? 3u : 2u}, true, true, multi, false);
+  const VkAttachmentDescription atlas[] = {
+      attachment(hdr, one, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
+      attachment(depth, one, depthWrite, false)};
+  create(gatePass, atlas, true, true, false, false);
   single = attachment(screenFormat, one,
                       surface ? VK_IMAGE_LAYOUT_PRESENT_SRC_KHR : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                       true, false);
@@ -294,6 +298,14 @@ VkPipeline Renderer::pipeline(const char* vert, const char* frag, VkRenderPass p
 }
 void Renderer::createPipelines() {
   sun = pipeline("sun.vert", "sun.frag", sunPass);
+  // Secondary views share meshes and lighting. Keep ray queries, post
+  // effects and aperture sampling exclusive to the primary view.
+  gateSky = pipeline("screen.vert", "sky.frag", gatePass);
+  gateOpaque = pipeline("world.vert", "world.frag", gatePass, 0, false);
+  gateDouble = pipeline("world.vert", "world.frag", gatePass);
+  gateTranslucent = pipeline("world.vert", "world.frag", gatePass, 1);
+  gateAdd = pipeline("world.vert", "world.frag", gatePass, 2);
+  gateSurface = pipeline("world.vert", "gate.frag", worldPass);
   skyDome = pipeline("screen.vert", "sky.frag", worldPass);
   opaque = pipeline("world.vert", queries ? "trace.frag" : "world.frag", worldPass, 0, false);
   opaqueDouble = pipeline("world.vert", queries ? "trace.frag" : "world.frag", worldPass);

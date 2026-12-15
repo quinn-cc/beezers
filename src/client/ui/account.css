@@ -82,11 +82,17 @@ a.community-link {
     display: none;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 840px) {
   .tools .auth-trigger {
-    display: none;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+    aspect-ratio: 1;
+    justify-content: center;
   }
-  .network-tools .community-link {
+}
+@media (max-width: 370px) {
+  .tools .screen {
     display: none;
   }
 }

@@ -11,7 +11,7 @@ import { smtp, type Delivery } from '../src/server/community/mail.js'
 import { Portal } from '../src/server/community/portal.js'
 const password = 'correct horse maple racing'
 const sender = 'no-reply@beezers.test'
-async function fixture(database = ':memory:') {
+async function fixture(database = ':memory:', ownerRegistration?: { name: string; email: string }) {
   let now = Date.now()
   const inbox = new Map<string, string>()
   const delivery: Delivery = {
@@ -20,7 +20,9 @@ async function fixture(database = ':memory:') {
       inbox.set(to, text.match(/\b\d{8}\b/)?.[0] ?? '')
     },
   }
-  const { host, join, base } = await setup({ community: { database, delivery, now: () => now } })
+  const { host, join, base } = await setup({
+    community: { database, delivery, ownerRegistration, now: () => now },
+  })
   const call = async (route: string, body?: object, cookie = '', extra: Record<string, string> = {}) => {
     const response = await fetch(
       base + '/api/' + (route.startsWith('community/') ? '' : 'account/') + route,
@@ -350,4 +352,103 @@ test('a failed replacement message keeps the original code usable only until a n
     'Rowan',
   )
   assert.equal(auth.describe(stillActive.token, 'native'), undefined)
+})
+test('only the exact reserved name and verified address can claim ownership and grant live public admin rights', async (t) => {
+  const dir = mkdtempSync(file(tmpdir(), 'beezers-owner-test-'))
+  const db = file(dir, 'accounts.sqlite')
+  const claim = { name: 'Captain', email: 'claimant@beezers.test' }
+  const f = await fixture(db, claim)
+  t.after(async () => {
+    if (f.host.server.listening) await f.host.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const { join, call, register, host } = f
+  const reserved = await join({ ...pilot, name: 'cAPTAIN' })
+  assert.match((await reserved.next('error')).message, /registered|reserved/i)
+  const extra = await register('Mariner')
+  const state = await call('session', undefined, extra)
+  assert.equal(state.data.player.role, undefined)
+  for (const data of [
+    { ...claim, email: 'fake@beezers.test' },
+    { ...claim, name: 'Someone' },
+  ]) {
+    assert.equal((await call('register', { ...data, password })).status, 409)
+  }
+  assert.equal((await call('community/admins', undefined, extra)).status, 403)
+  const pending = await call('register', { name: 'Captain', email: claim.email.toUpperCase(), password })
+  assert.equal(pending.status, 200)
+  const { challenge } = pending.data
+  const code = f.inbox.get(claim.email)
+  assert.ok(code)
+  const wrong = (code[0] === '2' ? '1' : '2') + code.slice(1)
+  assert.notEqual((await call('verify', { challenge, code: wrong })).status, 200)
+  assert.ok(!host.community!.owner)
+  const result = await call('verify', { challenge, code })
+  assert.equal(result.status, 200)
+  assert.equal(result.data.player.role, 'owner')
+  const owner = result.cookie
+  const admin = async (name: string, grant: boolean) => call('community/admins', { name, grant }, owner)
+  assert.equal((await admin('Captain', false)).status, 409)
+  assert.equal((await admin('Other', true)).status, 404)
+  const j = await join(pilot, extra)
+  const hello = await j.next('welcome')
+  const room = host.rooms.rooms.get(hello.code)!
+  const badge = () => room.match.player(hello.id)?.badge
+  assert.equal(badge(), '+')
+  assert.equal((await admin('mariner', true)).status, 200)
+  await j.next('commands', (v) => v.level === 'admin')
+  assert.equal(badge(), '@')
+  assert.equal((await call('community/forum', undefined, extra)).data.moderator, true)
+  assert.equal((await call('community/admins', { name: 'Captain', grant: false }, extra)).status, 403)
+  const list = await call('community/admins', undefined, owner)
+  assert.equal(list.data.admins[0].name, 'Mariner')
+  assert.ok(!JSON.stringify(list).includes(claim.email))
+  const creator = await join({
+    ...pilot,
+    action: 'create',
+    name: 'PrivateGuest',
+    rules: { ...catalog.defaults, fill: 0 },
+  })
+  const created = await creator.next('welcome')
+  const guest = await join({ ...pilot, action: 'join', code: created.code }, extra)
+  const privateUser = await guest.next('welcome')
+  assert.equal(privateUser.console?.level, 'player')
+  assert.equal(privateUser.frame.pilots.find((p) => p.id === privateUser.id)?.badge, '+')
+  assert.equal((await admin('Mariner', false)).status, 200)
+  await j.next('commands', (v) => v.level === 'player')
+  assert.equal(badge(), '+')
+  assert.equal((await call('community/forum', undefined, extra)).data.moderator, false)
+  const id = host.community!.owner
+  await host.close()
+  const reopened = new Portal({ database: db, ownerRegistration: claim })
+  try {
+    assert.equal(reopened.owner, id)
+    assert.ok(reopened.accounts.isAdmin(id!))
+  } finally {
+    await reopened.close()
+  }
+  assert.throws(
+    () => new Portal({ database: db, ownerRegistration: { name: 'Mariner', email: 'mariner@beezers.test' } }),
+    /conflict|registered/i,
+  )
+})
+
+test('status signs cannot be spoofed by a guest or an unverified account', async (t) => {
+  const { host, join, call } = await fixture()
+  t.after(() => host.close())
+  for (const name of ['+Eva', '@Host']) {
+    const player = await join({ ...pilot, name })
+    assert.ok((await player.next('error')).message)
+    const start = await call('register', { name, email: 'hello@beezers.test', password })
+    assert.equal(start.status, 400)
+  }
+})
+
+test('a site without Stripe keys never opens a checkout and rejects native requests', async (t) => {
+  const { host, call } = await fixture()
+  t.after(() => host.close())
+  const opt = await call('community/support')
+  assert.deepEqual(opt.data, { enabled: false, test: false })
+  assert.equal((await call('community/support', { op: 'checkout', amount: 10 })).status, 503)
+  assert.equal((await call('community/support', undefined, '', { 'X-Beezers-Native': '1' })).status, 403)
 })

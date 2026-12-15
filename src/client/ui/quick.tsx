@@ -194,7 +194,7 @@ const description: Record<Level, string> = {
   rookie: 'Slower reactions and fewer dodges.',
   pilot: 'Balanced steering, aim and jump timing.',
   ace: 'Faster reactions and more accurate tracking.',
-  neural: 'A trained model controls driving, shots and jumps in duels.',
+  neural: 'A trained driver aims, banks shots and dodges incoming fire.',
 }
 export function BotPicker({ value, change }: { value: Level; change: (level: Level) => void }) {
   return (

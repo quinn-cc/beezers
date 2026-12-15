@@ -55,7 +55,7 @@ try {
     )
     await p.goto('http://127.0.0.1:' + port, { waitUntil: 'networkidle' })
     await click('Multiplayer')
-    await click('Create')
+    await click('Private server')
     await addTeams(p, 4)
     await p.getByLabel('Player limit', { exact: true }).selectOption('24')
     await p.getByLabel('Fill with bots to', { exact: true }).selectOption('8')

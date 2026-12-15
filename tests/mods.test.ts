@@ -1,0 +1,128 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { request } from 'node:http'
+import { readFileSync } from 'node:fs'
+import { catalog } from './fixture.js'
+import { setup, pilot } from './network-fixture.js'
+import {
+  applyMods,
+  compileMod,
+  verifyMod,
+  modSelection,
+  MAX_MOD_BYTES,
+  type ModRef,
+} from '../src/shared/mods.js'
+import type { RoomInfo } from '../src/shared/types.js'
+import { lobbySchema } from '../src/server/lobby.js'
+
+const source = JSON.parse(readFileSync('content/mods/moonrise.json', 'utf8'))
+const moon = compileMod(source)
+const hash = moon.info.sha256
+const buffer = Buffer.from(moon.payload)
+test('mod digests cover the full canonical UTF-8 payload and metadata must agree', () => {
+  assert.ok(buffer.length < MAX_MOD_BYTES)
+  assert.equal(hash, createHash('sha256').update(buffer).digest('hex'))
+  assert.deepEqual(verifyMod(moon.info, buffer), moon)
+  assert.throws(() => verifyMod({ ...moon.info, author: 'Unrelated' }, buffer), /details changed/)
+  assert.throws(() => verifyMod(moon.info, buffer.subarray(1)), /SHA-256/)
+  const altered = Buffer.from(buffer)
+  altered[45] ^= 1
+  assert.throws(() => verifyMod(moon.info, altered), /SHA-256/)
+  assert.equal(
+    compileMod({ ...source, author: '黃蜂' }).info.bytes,
+    Buffer.byteLength(compileMod({ ...source, author: '黃蜂' }).payload),
+  )
+})
+test('the extension API is data only, bounded and unable to overwrite a shipped blueprint', () => {
+  for (const patch of [
+    { script: 'ignored' },
+    { url: 'external' },
+    { description: 'bad\ndisplay' },
+    { variants: [{ ...source.variants[0], gravity: -1 }] },
+    { tuning: { plugin: 'other' } },
+  ])
+    assert.throws(() => compileMod({ ...source, ...patch }))
+  for (const ids of [[hash, hash], ['not a digest'], new Array(7).fill(hash)])
+    assert.ok(!modSelection.safeParse(ids).success)
+  assert.throws(() => applyMods(catalog, [moon.pack, moon.pack]))
+  assert.throws(() =>
+    applyMods(catalog, [
+      compileMod({ ...source, variants: [{ ...source.variants[0], id: 'windward' }] }).pack,
+    ]),
+  )
+  const result = applyMods(catalog, [moon.pack])
+  assert.equal(result.maps['moonrise-pass'].gravity, 6.5)
+  assert.ok(!catalog.maps['moonrise-pass'])
+  assert.notEqual(result.maps.midnight.style.trim, result.maps['moonrise-pass'].style.trim)
+  assert.ok(
+    !lobbySchema.safeParse({
+      version: 1,
+      servers: [{ code: 'WINDCT', title: 'Replace', serverUrl: 'example.org' }],
+    }).success,
+  )
+})
+test('only configured public rooms show up, and the required digests apply equally to joining and spectating', async (t) => {
+  const { base, host, join } = await setup()
+  t.after(() => host.close())
+  const list = async () => (await (await fetch(base + '/api/rooms')).json()) as RoomInfo[]
+  const servers = await list()
+  assert.deepEqual(
+    servers.map((r) => r.code),
+    ['WINDCT', 'LUNAR2'],
+  )
+  const slot = servers[1]
+  assert.equal(slot.world.name, 'Moonrise Pass')
+  assert.deepEqual(slot.mods, [moon.info])
+  assert.equal(host.rooms.rooms.size, 0)
+  const bank = (await (await fetch(base + '/api/mods')).json()) as ModRef[]
+  assert.deepEqual(bank, [moon.info])
+  const path = base + '/api/mods/' + hash
+  const reply = await fetch(path)
+  assert.match(reply.headers.get('Cache-Control') ?? '', /immutable/)
+  assert.equal(await reply.text(), moon.payload)
+  assert.equal((await fetch(path, { method: 'POST', body: moon.payload })).status, 405)
+  assert.equal((await fetch(base + '/api/mods/' + '0'.repeat(64))).status, 404)
+  for (const action of ['watch', 'join'] as const)
+    for (const mods of [[], ['1'.repeat(64)]]) {
+      const guest = await join({ ...pilot, action, code: slot.code, mods })
+      assert.match((await guest.next('error')).message, /mods changed/)
+    }
+  assert.equal(host.rooms.rooms.size, 0)
+  const conn = await join({ ...pilot, action: 'join', code: slot.code, mods: [hash] })
+  const welcome = await conn.next('welcome')
+  assert.equal(welcome.rules.map, 'moonrise-pass')
+  assert.equal(host.rooms.rooms.get(slot.code)!.match.map.gravity, 6.5)
+  const stale = await join({ ...pilot, action: 'join', code: slot.code })
+  assert.match((await stale.next('error')).message, /mods changed/)
+  const guest = await join({ ...pilot, action: 'create', rules: welcome.rules, mods: [hash] })
+  const priv = await guest.next('welcome')
+  const ref = await (await fetch(base + '/api/rooms/' + priv.code)).json()
+  assert.equal(ref.private, true)
+  assert.deepEqual(ref.mods, [moon.info])
+  assert.ok(!(await list()).some((r) => r.code === priv.code))
+  const unknown = await join({ ...pilot, action: 'create', rules: catalog.defaults, mods: ['a'.repeat(64)] })
+  assert.match((await unknown.next('error')).message, /mod is unavailable/)
+})
+test('only installed phone origins can read game metadata across origins on the public host', async (t) => {
+  const { base, host } = await setup()
+  t.after(() => host.close())
+  function cors(path: string, origin: string, domain = 'beezers.io') {
+    return new Promise<string | undefined>((accept, reject) => {
+      request(base + path, { headers: { Origin: origin, Host: domain } }, (r) => {
+        r.resume()
+        accept(r.headers['access-control-allow-origin'])
+      })
+        .on('error', reject)
+        .end()
+    })
+  }
+  for (const origin of ['https://app.beezers.io', 'beezers://app.beezers.io']) {
+    for (const path of ['/api/rooms', '/api/rooms/WINDCT', '/api/mods', '/api/mods/' + hash]) {
+      assert.equal(await cors(path, origin), origin)
+      assert.equal(await cors(path, origin, 'localhost'), undefined)
+      assert.equal(await cors(path, origin + '.example'), undefined)
+    }
+    assert.equal(await cors('/api/account/session', origin), undefined)
+  }
+})

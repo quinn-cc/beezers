@@ -1,0 +1,212 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "servers": {
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema0"
+      }
+    },
+    "community": {
+      "default": [],
+      "maxItems": 32,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema7"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "servers"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "__schema0": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "title": {
+          "$ref": "#/definitions/__schema2"
+        },
+        "rules": {
+          "$ref": "#/definitions/__schema3"
+        },
+        "mods": {
+          "$ref": "#/definitions/__schema6"
+        }
+      },
+      "required": [
+        "code",
+        "title"
+      ],
+      "additionalProperties": false
+    },
+    "__schema1": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$"
+    },
+    "__schema2": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48,
+      "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
+    },
+    "__schema3": {
+      "type": "object",
+      "properties": {
+        "map": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema4"
+            }
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "capture",
+            "relay",
+            "skirmish",
+            "solo",
+            "crown"
+          ]
+        },
+        "teams": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema4"
+          }
+        },
+        "teamDesigns": {
+          "minItems": 2,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/__schema5"
+          }
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 24
+        },
+        "fill": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "goal": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "rookie",
+            "pilot",
+            "ace",
+            "neural"
+          ]
+        },
+        "flags": {
+          "type": "string",
+          "enum": [
+            "all",
+            "boosts",
+            "none"
+          ]
+        },
+        "jump": {
+          "type": "boolean"
+        },
+        "ricochet": {
+          "type": "boolean"
+        },
+        "friendlyFire": {
+          "type": "boolean"
+        },
+        "randomSpawn": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "__schema4": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "__schema5": {
+      "type": "object",
+      "properties": {
+        "palette": {
+          "$ref": "#/definitions/__schema4"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 28,
+          "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$"
+        }
+      },
+      "required": [
+        "palette"
+      ],
+      "additionalProperties": false
+    },
+    "__schema6": {
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema4"
+      }
+    },
+    "__schema7": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "$ref": "#/definitions/__schema1"
+        },
+        "title": {
+          "$ref": "#/definitions/__schema2"
+        },
+        "rules": {
+          "$ref": "#/definitions/__schema3"
+        },
+        "mods": {
+          "$ref": "#/definitions/__schema6"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "publicKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{59}$"
+        }
+      },
+      "required": [
+        "code",
+        "title",
+        "origin",
+        "publicKey"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

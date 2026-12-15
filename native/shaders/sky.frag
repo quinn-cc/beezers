@@ -11,6 +11,11 @@ void main(){
     return;
   }
   vec3 ray=normalize(mat3(g.cameraWorld)*(g.inverseLens*vec4(uv*2.-1.,1.,1.)).xyz);
+  if(m.pass.x>=3.){
+    int slot=int(m.pass.x)-3;
+    vec4 at=g.gateInv[slot]*vec4(uv*2.-1.,-1.,1.);
+    ray=normalize(at.xyz/at.w-g.gateWorld[slot][3].xyz);
+  }
   vec3 c=landscapeColor(ray,0.);
   float dotSun=max(0.,dot(ray,g.sunDir.xyz));
   float disk=smoothstep(.999897,.999948,dotSun);

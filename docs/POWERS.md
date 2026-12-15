@@ -1,18 +1,20 @@
 # Beezers power flags
 
-These 33 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. White flags on the field stay anonymous until pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
+These 36 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. White flags on the field stay anonymous until pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
 
 This index comes from the [content pack](../content/flags/). Regenerate it with `npm run powers` after editing the pack.
 
-## Drive · 11
+## Drive · 13
 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
 | A | [Agility](../content/flags/agility.json) | Held | Accelerate from a stop or change direction sharply for a brief burst of speed. |
 | BU | [Burrow](../content/flags/burrow.json) | Held | Lower the cab to tread level to dodge level shots. Handling slows, jumping is disabled and other tanks can crush you. |
 | DD | [Dimension Door](../content/flags/dimension-door.json) | Held | Send a glowing portal through buildings at 2.5× shot speed. It inherits your full velocity. Follow the cyan dot on radar and press Use again to warp. |
+| HG | [High Gravity](../content/flags/high-gravity.json) | Held | Double gravity for your tank. Make shorter hops and drop back into cover faster. |
 | V | [High Speed](../content/flags/high-speed.json) | Held | Travel fifty percent faster in either direction. |
 | JP | [Jumping](../content/flags/jumping.json) | Held | Jump even when a room has ordinary jumping turned off. |
+| LG | [Low Gravity](../content/flags/low-gravity.json) | Held | Halve gravity for your tank. Jump twice as high and float longer on the way down. |
 | N | [Narrow](../content/flags/narrow.json) | Held | Turn paper-thin to slip through narrow gaps. Your height and length stay the same. |
 | OO | [Oscillation Overthruster](../content/flags/overthruster.json) | Held | Drive forward through walls. Press Use to sink through one floor. Inside cover you cannot jump, fire, reverse or drop the flag. |
 | PZ | [Phantom Zone](../content/flags/phantom-zone.json) | Held | Cross a gate to switch planes, pass through walls and target shifted rivals. Waves and super bullets cross planes. Use a gate again to return. |
@@ -36,10 +38,11 @@ This index comes from the [content pack](../content/flags/). Regenerate it with 
 | SB | [Super Bullet](../content/flags/super-bullet.json) | Held | Your shots cross solid cover. The arena boundary still reflects them in ricochet rooms. |
 | VV | [Vertical Velocity](../content/flags/vertical-velocity.json) | Held | Shots inherit your climb or descent at the moment you fire. Jump to reach high targets or fire on the way down. |
 
-## Guard · 2
+## Guard · 3
 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
+| AV | [Avenger](../content/flags/avenger.json) | Held | When a damaging shot hits you, the shooter dies instead if they’re carrying a power or a team flag at impact. Unflagged shots still hurt. |
 | SH | [Shield](../content/flags/shield.json) | 1 hit | Absorb a single hit. The impact knocks this flag out of your possession. |
 | SR | [Steamroller](../content/flags/steamroller.json) | Held | Crush nearby rivals. Elevated tanks can escape your reach. |
 

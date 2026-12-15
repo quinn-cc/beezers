@@ -309,6 +309,7 @@ export const shotSchema = z.strictObject({
 
 const chassisSchema = z.strictObject({
   shield: z.int().min(0).max(4).optional(),
+  returnHit: z.literal('flagCarrier').optional(),
   repair: z.number().min(1).max(30).optional(),
   ramDefeat: defeatSchema.optional(),
   blank: z.literal(true).optional(),

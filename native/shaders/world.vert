@@ -61,9 +61,10 @@ void main(){
     float drop=(1.-uv.y)*(1.-.236*abs(2.*uv.x-1.));
     tex=(vec2(.018+.964*uv.x,.986-.973*drop)+attributes.xy)/vec2(3.,2.);
   }
-  if(kind==6)point.xyz=mix(point.xyz,g.eye.xyz,min(.32,.52/max(.001,length(point.xyz-g.eye.xyz))));
+  if(kind==6)point.xyz=mix(point.xyz,observerWorld()[3].xyz,min(.32,.52/max(.001,length(point.xyz-observerWorld()[3].xyz))));
   world=point.xyz;
   N=rigidPiece()?mat3(transform)*facing:transpose(inverse(mat3(transform)))*facing;
-  gl_Position=toDevice(g.clip*vec4(world,1.));
+  mat4 viewClip=m.pass.x>=3. ? g.gateClip[int(m.pass.x)-3] : g.clip;
+  gl_Position=toDevice(viewClip*vec4(world,1.));
 }
 

@@ -31,15 +31,12 @@ const feed = `SELECT t.id,t.title,a.name AS author,t.updated,t.locked,
 const limit = 30
 
 export class Forum {
-  constructor(
-    private accounts: Accounts,
-    private moderator?: string,
-  ) {}
+  constructor(private accounts: Accounts) {}
   private get db() {
     return this.accounts.db
   }
   private mod(actor?: Actor) {
-    return !!actor && actor.id === this.moderator
+    return !!actor && this.accounts.isAdmin(actor.id)
   }
   list(actor: Actor | undefined, page: number): ForumFeed {
     const topics = this.db.all<ForumTopic>(

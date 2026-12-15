@@ -33,6 +33,7 @@ export class Waiting {
         model: pilot?.model ?? '',
         watch: c.watch,
         verified: !!c.player,
+        badge: this.room.control.badge(c),
         ready: !c.watch && (c.id === this.leader || this.ready.has(c.id)),
       }
     })
@@ -76,7 +77,12 @@ export class Waiting {
     if (cmd.kind === 'chat') {
       if (now < peer.nextChat) return false
       peer.nextChat = now + 450
-      this.chat.push({ id: ++this.sequence, name: peer.name, text: cmd.text })
+      this.chat.push({
+        id: ++this.sequence,
+        name: peer.name,
+        badge: this.room.control.badge(peer),
+        text: cmd.text,
+      })
       if (this.chat.length > 18) this.chat.shift()
     } else if (cmd.kind === 'ready') {
       if (

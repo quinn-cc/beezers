@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
@@ -12,6 +13,7 @@ const types = {
   '.css': 'text/css',
   '.html': 'text/html',
   '.js': 'text/javascript',
+  '.wav': 'audio/wav',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.woff': 'font/woff',
@@ -31,28 +33,22 @@ const env = {
       }
     },
   },
-  SOUND_EDITOR: 'qa@example.invalid',
-  BUCKET: { list: async () => ({ objects: [] }) },
 }
 const request = (path, init) => edge.fetch(new Request('https://example.invalid' + path, init), env)
-const opt = { method: 'PUT', headers: { origin: 'https://example.invalid', 'x-skytreads': 'publish' } }
-assert.equal((await request('/api/sounds/fire', opt)).status, 403)
-assert.equal((await request('/api/sounds/forbidden', opt)).status, 404)
-const spec = await (await request('/sound-library/reference')).json()
-assert.equal(Object.keys(spec).length, 34)
-const headers = {
-  ...opt.headers,
-  'oai-authenticated-user-id': 'example',
-  'oai-authenticated-user-email': env.SOUND_EDITOR,
-  'content-length': String(spec.fire.size),
+assert.equal((await request('/api/sounds/fire', { method: 'PUT' })).status, 405)
+assert.equal((await request('/sound-library')).status, 404)
+const stock = JSON.parse(await readFile('scripts/wav-manifest.json', 'utf8'))
+for (const { name, sha256 } of Object.values(stock)) {
+  const r = await request('/sounds/' + name)
+  assert.equal(r.headers.get('content-type'), 'audio/wav')
+  assert.equal(
+    createHash('sha256')
+      .update(new Uint8Array(await r.arrayBuffer()))
+      .digest('hex'),
+    sha256,
+  )
 }
-assert.equal(
-  (await request('/api/sounds/fire', { ...opt, headers, body: new Uint8Array(spec.fire.size) })).status,
-  422,
-)
-assert.match(await (await request('/sound-library', { headers })).text(), /Choose folder/)
-assert.doesNotMatch(await (await request('/sound-library')).text(), /Choose folder/)
-console.log('Verified public access and upload restrictions')
+console.log('Verified the packaged sound library and disabled uploads.')
 const server = createServer(async (req, res) => {
   const r = await request(req.url)
   res.writeHead(r.status, Object.fromEntries(r.headers))

@@ -38,3 +38,6 @@ mobile/**/*.xcworkspace/
 *.xcarchive
 *.aab
 *.apk
+
+# Only the project sound set is released. Build checks verify each hash.
+!public/sounds/*.wav

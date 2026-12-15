@@ -1,4 +1,4 @@
-// Identifiers only. The WAVs remain in the player's local installation.
+// Shipped sound stems. Keep scripts/wav-manifest.json in sync with this allowlist.
 export const samples = {
   fire: 'fire',
   jump: 'jump',

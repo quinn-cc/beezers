@@ -1,4 +1,26 @@
-# Beezers 2.3 bot evaluation
+# Beezers bot evaluation
+
+## Beezers 2.4
+
+Both current drivers scored markedly better against their 2.3 counterparts in map games. Neural's small lead over the new Ace falls within the uncertainty of this test. Both benefit from better scripted aiming and evasion, so comparing releases does not isolate the effect of learning.
+
+Each row covers 560 eight-player games with the 36-power catalog, eight paired seeds per map and mode, both seat assignments, seven maps and five modes. Games ran for at most 240 simulated seconds. Share counts each draw as half a point. Intervals use paired resampling. Short duels and bank-shot arenas use separate seed sets of 6,400 and 3,200 games per row.
+
+| Controller vs opponent | Map wins / losses / draws | Map points | 95% interval | Short duel points | Bank arena points |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Neural vs 2.3 Neural | 434 / 101 / 25 | 79.73% | 76.88–82.50% | 52.38% | 63.98% |
+| Ace vs 2.3 Ace | 442 / 95 / 23 | 80.98% | 77.77–84.11% | 54.41% | 54.84% |
+| Neural vs Ace | 274 / 257 / 29 | 51.52% | 47.77–55.45% | 51.84% | 60.00% |
+
+### Controlled geometry checks
+
+* **Single-shot trials** · Against a stationary target behind a screen, the 2.4 and 2.3 Neural drivers scored 648 and 352 hits in 650 opportunities each. Against a moving screened target they scored 647 and 318. On open crossings they scored 632 and 634. The overall improvement depends strongly on the course.
+* **Evasion** · In 4,800 threats spanning six routes, 2.4 Neural took 20 hits and 2.3 Neural took 2,133. Gate returns accounted for 3 and 789 hits. Own returns accounted for 0 and 772. In 9,600 nominally harmless passes, the new driver did not jump and took no hits. The previous driver took 591 hits after reacting.
+* **Limits** · These are synthetic tests of flight geometry under the same game simulation. Human opponents, network conditions, irregular cover and other drivers can change outcomes. The new rules permit exact flight geometry once a shot becomes visible in the cockpit or on radar.
+
+Training catalog `4d8a919cb3f7e14b` contained 35 powers. Final evaluation catalog `a0b1d2eada9389ea` includes Avenger. The exported policy has SHA-256 `932be91d5748b7a5a40e6a13c6564f36b1d76472fee90d14710a40a3ab8f37d4`. [Run the experiments](../training/bots/README.md) or [review the observation limits](BOTS.md).
+
+## Beezers 2.3 archive
 
 The test compares bots in the authoritative simulation. It measures relative play against other controllers. It cannot predict a human win rate. [Design, limits and research](BOTS.md) · [Reproduction commands](../training/bots/README.md)
 

@@ -1267,6 +1267,10 @@
           "minimum": 0,
           "maximum": 4
         },
+        "returnHit": {
+          "type": "string",
+          "const": "flagCarrier"
+        },
         "repair": {
           "type": "number",
           "minimum": 1,

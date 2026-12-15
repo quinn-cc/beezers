@@ -2,9 +2,11 @@
 
 An original multiplayer arcade tank game set among mountain forts, spring gardens, snowfields and red-rock mesas. Three.js renders the browser game and Vulkan renders the desktop game. Both connect to the same authoritative Node.js host.
 
-[Play Beezers](https://beezers.io/) · [Public lobby](https://beezers.io/?multiplayer) · [Download](https://beezers.io/downloads/) · [Bots](docs/BOTS.md) · [Installers and releases](docs/RELEASES.md) · [Host a server](deploy/README.md)
+[Play Beezers](https://beezers.io/) · [Public lobby](https://beezers.io/?multiplayer) · [Download](https://beezers.io/downloads/) · [Bots](docs/BOTS.md) · [Mods and servers](docs/MODS.md) · [Phone builds](mobile/README.md) · [Installers and releases](docs/RELEASES.md) · [Host a server](deploy/README.md)
 
-![The gold Quick Play button beside the new Comet on its stone terrace](docs/images/home.png)
+![Quick Play on the left, Download for desktop below and the Comet on the terrace](docs/images/home.png)
+
+**[Download for desktop](https://beezers.io/downloads/)** for smoother play and richer graphics. The Vulkan client supports hardware ray tracing on compatible GPUs and shares matches with the browser game.
 
 **First drive** · Open [the game](https://beezers.io/). Choose the gold **Quick Play** button on the left. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Choose **Controls** to reassign the keys.
 
@@ -12,7 +14,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **Reserve a pilot name** · On a host with email delivery, choose **Sign in** and **Create account** on the game menu in either build. Open [Community](https://beezers.io/community/) in a browser for forums, groups and host sharing. For a local host, use [its community page](http://127.0.0.1:4173/community/). A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
 
-**What ships** · Four models with independent team paint, seven maps, four team colors, five modes, 33 power flags, bot fill, spectators, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
+**What ships** · Four models with independent team paint, seven maps, four team colors, five modes, 36 power flags, bot fill, spectators, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
 **Wade through Tidal Basin** · Pick Tidal Basin in the arena selector to drive through water and mud. The bridges preserve full speed. The radar marks water in teal and mud in ochre.
 
@@ -24,7 +26,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **Commands** · Press **/** to type a command, or **O** to browse the list. Try `/help`, `/lagstats` or `/flaghistory`. The [command reference](docs/COMMANDS.md) covers access levels, how to extend the API and differences from the desktop game.
 
-**Relationship to BZFlag** · The [field notes](docs/BZFLAG-RESEARCH.md) cover the reference source, the original game’s 42 super flags and its server design. Beezers includes all 28 non-penalty codes and five additional powers. The 14 adverse effects are excluded from the playable pack. It has its own map formats, network protocol, scoring, visuals and interface. It can play locally installed recordings. It cannot join a BZFlag server or load BZFlag maps. The controls and driving share many conventions, with deliberate differences such as the driveable ramps. The [playable index](docs/POWERS.md) describes what this build actually supports.
+**Relationship to BZFlag** · The [field notes](docs/BZFLAG-RESEARCH.md) cover the reference source, the original game’s 42 super flags and its server design. Beezers includes all 28 non-penalty codes and eight additional powers. The 14 adverse effects are excluded from the playable pack. It has its own map formats, network protocol, scoring, visuals and interface. It ships with 34 sound effects. It cannot join a BZFlag server or load BZFlag maps. The controls and driving share many conventions, with deliberate differences such as the driveable ramps. The [playable index](docs/POWERS.md) describes what this build actually supports.
 
 **Explore the rendering** · In [Graphics comparison](http://127.0.0.1:4173/graphics.html) drag the divider or choose a full-frame view. Compare the 8K horizons on [Windward](http://127.0.0.1:4173/graphics.html#ridge), [Frostfall](http://127.0.0.1:4173/graphics.html#frost) and [Red Rock](http://127.0.0.1:4173/graphics.html#dune), then inspect [team colors](http://127.0.0.1:4173/graphics.html#superpaint), [Super Bullet](http://127.0.0.1:4173/graphics.html#superSide), [glowing debris](http://127.0.0.1:4173/graphics.html#breakup43), [Dimension Door](http://127.0.0.1:4173/graphics.html#aperture), [Machine Gun](http://127.0.0.1:4173/graphics.html#tracerSidePeak), [Gruesome Killer](http://127.0.0.1:4173/graphics.html#mushroom52), [Wings](http://127.0.0.1:4173/graphics.html#plate-osprey-air), [explosions](http://127.0.0.1:4173/graphics.html#fire), [incineration](http://127.0.0.1:4173/graphics.html#incinerate18), [fire-free breakage](http://127.0.0.1:4173/graphics.html#fracture14), [distant lighting](http://127.0.0.1:4173/graphics.html#farLamps), [Laser and Thief](http://127.0.0.1:4173/graphics.html#beams), [shot trails](http://127.0.0.1:4173/graphics.html#shots), [Shock Wave](http://127.0.0.1:4173/graphics.html#waveSky), [reflections](http://127.0.0.1:4173/graphics.html#pane), [lamps](http://127.0.0.1:4173/graphics.html#doorway) and [track detail](http://127.0.0.1:4173/graphics.html#rubber). An offline copy is available as `Beezers-graphics.html`.
 
@@ -32,9 +34,9 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 ## Start playing
 
-[Play online](https://beezers.io/) in a browser or open **Multiplayer → Play online at beezers.io** in the desktop client. Both use the same [public lobby](https://beezers.io/?multiplayer). If the list is empty, choose **Start public match**. Use **Create** to choose bot difficulty or host a private lobby. The service supports guest play. [Single-host deployment](deploy/lightsail/README.md).
+[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** uses the base game. **Night Shift** offers the optional Moonrise pack. Both run in Northern Virginia. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
 
-The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. You can import a local WAV folder. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
+The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. Sound works without a local library. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
 
 Use Node.js 22.13 or newer and a current browser with WebGL 2 enabled. Hardware acceleration is recommended.
 
@@ -66,12 +68,12 @@ Stop the host with Ctrl+C. The production server binds to `127.0.0.1:4173` by de
 
 ## Play with friends
 
-Choose **Multiplayer → Servers** in the browser or Vulkan client to connect to a server or paste an invite. For devices on your network, start **Share on LAN** on one computer, use `node Beezers.mjs --lan` from the archive or run `npm run lan` from a built source checkout.
+Choose **Multiplayer → LAN & hosts** in the browser or Vulkan client to connect to a server or paste an invite. For devices on your network, start **Share on LAN** on one computer, use `node Beezers.mjs --lan` from the archive or run `npm run lan` from a built source checkout.
 
 1. Use **Find servers** or enter the host’s **Network** address on every device.
-2. Choose **Multiplayer → Create**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall has two bases. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Pick your own team under **Join as**. Choose **Create private room**.
+2. Choose **Multiplayer → Private server**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall has two bases. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Pick your own team under **Join as**. Choose **Create private room**.
 3. Use the lobby or match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** or **Watch**.
-4. With **Wait in lobby** on, drivers chat and choose **Ready up**. The host presses **Start match**. Turn this option off to start immediately. Enable **Public listing** to show a room under Browse.
+4. With **Wait in lobby** on, drivers chat and choose **Ready up**. The host presses **Start match**. Turn this option off to start immediately. Only operator-configured servers appear in the public lobby.
 
 Private rooms are unlisted. Guests can join with the code unless the host restricts access to groups. A [deployment with HTTPS](deploy/README.md) supports internet play, accounts and community pages. See [hosting and networking](docs/HOSTING.md) for the Docker build, reverse proxy requirements, limits and measurements.
 
@@ -126,7 +128,7 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 **Try the rays** · Open **Flag Guide**, search for **beam** and choose **Test drive**. A bot waits in front of you for ten seconds. Press **F** to try Laser and watch the team-colored line continue through the knockout. In Thief, the short cyan ray has a soft white core and a refractive halo. It takes the bot’s Shield. Check the **SH** code and shield icon at the upper right. Both rays show their paths on the radar. Press **G** or tap **Refill** to set up another try.
 
-**Choose what to carry** · Each stock map starts a normal round with all 33 powers. Castle Scarwall has 68 pickup sites, Tidal Basin and Midnight Pass each have 48, and the other maps each have 36. Loose power flags are small, white and anonymous. You learn the effect on pickup. Even Identify only reports direction and distance. Team flags match their tanks. Each tank has color plates on both sides and the front bumper. You have one slot, so drop your power before picking up a rival banner. Powers last until dropped, lost or spent. Useless (US) is the intentional no-effect flag. The [power index](docs/POWERS.md) comes from the same JSON as the guide.
+**Choose what to carry** · Each stock map starts a normal round with all 36 powers. Castle Scarwall has 68 pickup sites, Tidal Basin and Midnight Pass each have 48, and the other maps each have 36. Loose power flags are small, white and anonymous. You learn the effect on pickup. Even Identify only reports direction and distance. Team flags match their tanks. Each tank has color plates on both sides and the front bumper. You have one slot, so drop your power before picking up a rival banner. Powers last until dropped, lost or spent. Useless (US) is the intentional no-effect flag. The [power index](docs/POWERS.md) comes from the same JSON as the guide.
 
 **Use a flag** · Press **D** with Guided Missile to lock or switch targets. With Dimension Door, the first press sends a glowing portal through buildings at 2.5× normal shot speed. Follow its solid cyan dot on the radar. The portal inherits your movement, even during a jump. Press again before the timer runs out to warp without using a shot or resetting speed. If the destination is blocked, wait for the opening to clear. The portal can wait at the outer boundary until its 3.5 seconds expire. With Oscillation Overthruster, press **D** on a raised surface to sink through one floor. Press again after landing to descend another level.
 
@@ -134,9 +136,9 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 **Try a chain reaction** · In **Flag Guide → Gruesome Killer → Test drive**, shoot the first bot. Each knockout sends a ring out to 18 meters. A tank caught at the edge starts another blast. A ricochet that knocks out its own shooter starts the same chain. Friendly fire, shields and spawn protection still apply.
 
-**Local audio** · On a local host, the first key press or click loads any of the [34 known WAVs](src/shared/samples.ts) available from an installed BZFlag data folder. **Settings → Audio** shows the installed count. Choose an event and **Listen** to check playback. If the meter moves but you hear nothing, check the audio output and tab mute. Select **Rescan** to retry after a failed load. The game has no generated audio and includes no recordings. Missing sounds stay silent.
+**Audio** · All builds include [34 verified WAVs](public/sounds/NOTICE.txt). Click or press a key once to enable browser audio. **Settings → Audio** lets you listen to an effect and choose optional local overrides.
 
-On a LAN or with a nonstandard installation, use **Import folder** on each device. This matches filenames and keeps the selected recordings in that browser. Individual WAVs can also be selected or reset. Use files you have permission to use. Each must be mono or stereo, at most 4 MiB, at most six seconds and decodable in the browser. See [local sound setup](docs/HOSTING.md#local-sound-library) for automatic lookup, optional overrides and privacy.
+A loopback host can also read known recordings from an existing installation. Use `BEEZERS_SOUND_DIR=off` to disable this lookup. Public servers serve only the bundled files under `/sounds/`. Personal overrides stay on your device. See [sound hosting](docs/HOSTING.md).
 
 ![The expanding cloud of a Gruesome Killer knockout, seen from the cockpit](docs/images/blast.png)
 
@@ -164,6 +166,7 @@ npm run build
 npm run test:browser
 npm run test:practice
 npm run test:accounts
+npm run test:mods
 npm run test:lan
 npm run test:ramps
 GPU=1 npm run test:terrain

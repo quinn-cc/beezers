@@ -6,6 +6,7 @@ import {
   minPasswordLength,
   normalizeCallsign,
   type CodeRequest,
+  type PlayerAccount,
 } from '../../shared/community.js'
 import { digest, id, Limits, Problem, secret, Store } from './db.js'
 import type { Delivery } from './mail.js'
@@ -61,7 +62,36 @@ const latestChallenge =
   'SELECT hash, created FROM challenges WHERE email=? AND kind=? ORDER BY created DESC LIMIT 1'
 const reserved = /^(?:server|admin|moderator|owner|everyone|console|beezers|system)$/i
 
+export interface OwnerClaim {
+  name: string
+  email: string
+}
 export class Accounts {
+  private readonly claim?: OwnerClaim
+  // Ownership is bound to one immutable account ID, never to the first signup.
+  get owner() {
+    return this.fixedOwner ?? this.db.one<{ user: string }>('SELECT user FROM site_owner WHERE slot=1')?.user
+  }
+  isAdmin(user: string) {
+    return user === this.owner || !!this.db.one('SELECT 1 FROM site_admins WHERE user=?', user)
+  }
+  profile(user: { id: string; name: string }): PlayerAccount {
+    const role = user.id === this.owner ? 'owner' : this.isAdmin(user.id) ? 'admin' : undefined
+    return { name: user.name, ...(role ? { role } : {}) }
+  }
+  unavailable(name: string) {
+    return (
+      !!this.find(name) || (!!this.claim && normalizeCallsign(name) === normalizeCallsign(this.claim.name))
+    )
+  }
+  private checkClaim(attempt: string, address: string) {
+    if (!this.claim) return false
+    const sameName = normalizeCallsign(attempt) === normalizeCallsign(this.claim.name)
+    const sameMail = address === this.claim.email
+    if (sameName !== sameMail || (sameName && this.owner))
+      throw new Problem('That name or email is reserved. Try another or sign in.', 409)
+    return sameName && sameMail
+  }
   private pending = 0
   readonly limits: Limits
   private dummy = secret()
@@ -69,8 +99,31 @@ export class Accounts {
     readonly db: Store,
     readonly mail: Delivery | undefined,
     readonly now = Date.now,
+    claim?: OwnerClaim,
+    private readonly fixedOwner?: string,
   ) {
     this.limits = new Limits(now)
+    if (claim) {
+      if (this.fixedOwner) throw Error('Use either the owner ID or an owner registration, never both.')
+      const pair = z.strictObject({ name, email }).safeParse(claim)
+      if (!pair.success || reserved.test(pair.data.name))
+        throw Error('Configure both a valid owner name and email.')
+      this.claim = pair.data
+      const prior = db.all<{ id: string; email: string; handle: string }>(
+        'SELECT id,email,handle FROM accounts WHERE handle=? OR email=?',
+        normalizeCallsign(pair.data.name),
+        pair.data.email,
+      )
+      if (
+        prior.length &&
+        (prior.length !== 1 ||
+          this.owner !== prior[0].id ||
+          prior[0].email !== pair.data.email ||
+          prior[0].handle !== normalizeCallsign(pair.data.name))
+      )
+        throw Error('Owner reservation conflicts with an existing account. Check the verified owner ID.')
+      if (!prior.length && this.owner) throw Error('An owner was already registered.')
+    }
   }
   private async hash(password: string, salt: string) {
     // At most two expensive memory-hard jobs can run against a game host.
@@ -120,7 +173,7 @@ export class Accounts {
       user.id,
       user.id,
     )
-    return { token, player: { name: user.name } }
+    return { token, player: this.profile(user) }
   }
   logout(actor: Actor | undefined) {
     if (actor) this.db.run('DELETE FROM sessions WHERE hash=?', actor.session)
@@ -189,6 +242,7 @@ export class Accounts {
         address,
         deliver ? 'Your Beezers verification code' : 'Beezers account request',
         text + '\n\nIf you did not request this, you can ignore this email.',
+        deliver ? { mode: kind, code: pin } : { mode: exists ? 'exists' : 'missing' },
       )
     } catch {
       this.db.run('DELETE FROM challenges WHERE hash=?', digest(key))
@@ -217,6 +271,8 @@ export class Accounts {
     this.limits.take('mail:' + ip, 12, 15 * minute)
     this.limits.take('address:' + digest(data.email), 5, 30 * minute)
     if (data.kind === 'register') {
+      const claiming = this.checkClaim(data.name, data.email)
+      if (claiming) data.name = this.claim!.name
       if (this.find(data.name) || reserved.test(data.name))
         throw new Problem('That name is reserved. Try another name or sign in.', 409)
       const salt = secret()
@@ -277,9 +333,10 @@ export class Accounts {
         this.db.run('DELETE FROM sessions WHERE user=?', account.id)
         user = account
       } else {
+        const owner = this.checkClaim(entry.name, entry.email)
         if (account || this.find(entry.name))
           throw new Problem('That name or email was just registered. Sign in or try another.', 409)
-        user = { name: entry.name, id: id() }
+        user = { name: owner ? this.claim!.name : entry.name, id: id() }
         this.db.run(
           'INSERT INTO accounts VALUES(?,?,?,?,?,?,?)',
           user.id,
@@ -290,6 +347,7 @@ export class Accounts {
           entry.password,
           this.now(),
         )
+        if (owner) this.db.run('INSERT INTO site_owner(slot,user) VALUES (1,?)', user.id)
       }
       this.db.run('DELETE FROM challenges WHERE email=?', entry.email)
       return this.login(user, agent)

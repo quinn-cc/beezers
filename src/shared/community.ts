@@ -4,11 +4,12 @@ export const sessionEnded = 'Your sign-in ended. Sign in again to resume play.'
 export const registeredName = 'That name is registered. Sign in or choose another pilot name.'
 export const groupRequired = 'Only members of this host’s player groups can join.'
 
-export type PlayerAccount = { name: string }
+export type PlayerAccount = { name: string; role?: 'owner' | 'admin' }
+export type AdminList = { owner: string; admins: { name: string; added: number }[] }
 export interface AccountState {
   enabled: boolean
   secure: boolean
-  delivery: 'smtp' | 'local' | 'off'
+  delivery: 'smtp' | 'ses' | 'local' | 'off'
   player: PlayerAccount | null
 }
 export type CodeRequest = { challenge: string; validFor: number; resendIn: number }

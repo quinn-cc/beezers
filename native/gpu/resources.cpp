@@ -361,7 +361,7 @@ void Renderer::bindFrame(Frame& frame, const FrameData& data) {
   };
   resizeLayer(frame.radar, data.radar);
   resizeLayer(frame.menu, data.menu);
-  std::array<VkWriteDescriptorSet, 14> writes{};
+  std::array<VkWriteDescriptorSet, 15> writes{};
   VkDescriptorImageInfo menu{frame.menu.image.sampler, frame.menu.image.view,
                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
   auto& layer = writes[12];
@@ -371,6 +371,11 @@ void Renderer::bindFrame(Frame& frame, const FrameData& data) {
   layer.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
   layer.descriptorCount = 1;
   layer.pImageInfo = &menu;
+  VkDescriptorImageInfo atlas{gateColor.sampler, gateColor.view,
+                              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+  writes[13] = layer;
+  writes[13].dstBinding = 16;
+  writes[13].pImageInfo = &atlas;
   VkDescriptorBufferInfo uniform{frame.globals.handle, 0, globalFloats * 4};
   auto& a = writes[0];
   a.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;

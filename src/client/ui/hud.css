@@ -1141,3 +1141,8 @@
     display: none;
   }
 }
+.roster-line .pilot-mark {
+  flex: none;
+  font-weight: 700;
+  margin-right: 0.12em;
+}

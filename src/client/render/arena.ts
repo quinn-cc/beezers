@@ -260,6 +260,10 @@ export class Field {
     fixtures.update(map, plan.lights)
     this.sun.update(this.camera, plan)
     this.world.openings.update(this.camera)
+    this.gateways.update(this.camera, height, this.wind, map)
+  }
+  get gateways() {
+    return this.markers.gateways
   }
   get lighting() {
     return {
@@ -307,7 +311,7 @@ export class Field {
     const driver = this.tanks.get(viewer.id)
     const reflectDriver =
       driver && alive(viewer) && !cloaked(viewer, this.arena) && !this.fx.wreckage.hide(viewer.id)
-    const views = openings.views.draw(renderer, this.camera, plan, map, (eye) => {
+    const secondary = (eye: THREE.PerspectiveCamera) => {
       if (reflectDriver) driver.root.visible = true
       this.sky.animate(eye)
       openings.update(eye)
@@ -317,7 +321,11 @@ export class Field {
         if (reflectDriver) driver.root.visible = false
         this.sky.animate(this.camera)
       }
-    })
+    }
+    this.gateways.draw(renderer, plan, secondary)
+    const count = String(this.gateways.active.length)
+    if (data.gateViews !== count) data.gateViews = count
+    const views = openings.views.draw(renderer, this.camera, plan, map, secondary)
     if (renderer.domElement.dataset.windowViews !== String(views))
       renderer.domElement.dataset.windowViews = String(views)
     openings.update(this.camera)
@@ -342,6 +350,7 @@ export class Field {
     )
   }
   invalidate() {
+    this.gateways.dispose()
     this.sky.invalidate()
     this.motes?.dispose()
     this.fleet.invalidate()
@@ -358,6 +367,7 @@ export class Field {
     this.headlights?.dispose()
     this.probe.dispose()
     this.motes?.dispose()
+    this.gateways.dispose()
     this.sky.dispose()
     this.fx.wreckage.dispose()
     this.fleet.dispose()

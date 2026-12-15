@@ -20,3 +20,21 @@ sites/
 __pycache__/
 *.pyc
 .venv/
+# Phone build products, local SDK configuration and signing material
+mobile/**/.gradle/
+mobile/**/build/
+mobile/**/local.properties
+mobile/**/xcuserdata/
+mobile/**/*.xcuserstate
+mobile/**/*.xcworkspace/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+*.cer
+*.p8
+*.app
+*.ipa
+*.xcarchive
+*.aab
+*.apk

@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def game = rootProject.file('../../artifacts/phone')
+def metadata = new groovy.json.JsonSlurper().parse(new File(game,'build.json'))
+android {
+    namespace 'io.beezers.game'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.beezers.game'
+        minSdk 28
+        targetSdk 36
+        versionCode metadata.build as int
+        versionName metadata.version as String
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            debuggable false
+            // The release bundle is signed in an isolated step after testing.
+        }
+    }
+    sourceSets {
+        main.assets.srcDir new File(game, 'Game')
+        main.res.srcDir new File(game, 'android')
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError true }
+}

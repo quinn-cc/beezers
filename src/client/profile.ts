@@ -1,3 +1,4 @@
+import { phoneApp, publicArena } from './transport.js'
 import type { Pacing } from './frame-rate.js'
 import { defaultBindings, parseBindings, type Bindings } from './bindings.js'
 import type { Catalog, Mode } from '../shared/content.js'
@@ -88,7 +89,7 @@ export function defaultPrefs(catalog: Catalog): Prefs {
 
     reduced: globalThis.window?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
     sensitivity: 1,
-    touch: 'auto',
+    touch: phoneApp() ? 'always' : 'auto',
     chat: true,
     radar: 1,
     showRadar: true,
@@ -240,10 +241,11 @@ export function toggleAudio(p: Pick<Prefs, 'muted' | 'volume'>) {
 }
 export function invite(code: string) {
   const url = new URL(
-    document.documentElement.dataset.beezersLan ||
+    (phoneApp() ? publicArena + '/' : '') ||
+      document.documentElement.dataset.beezersLan ||
       document.querySelector<HTMLMetaElement>('meta[name="game-server"]')?.content ||
       location.pathname,
-    location.origin,
+    phoneApp() ? publicArena : location.origin,
   )
   url.searchParams.set('room', code)
   return url.toString()

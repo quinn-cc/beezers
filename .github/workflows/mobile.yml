@@ -1,0 +1,62 @@
+name: Beezers phones
+on:
+  push:
+    branches: [mobile/android-ios]
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        description: Phone targets
+        options: [both, android, ios]
+        default: both
+  workflow_call:
+    inputs:
+      platform:
+        type: string
+        default: both
+
+permissions:
+  contents: read
+env:
+  BEEZERS_BUILD_NUMBER: ${{ github.run_number }}${{ github.run_attempt }}
+
+jobs:
+  android:
+    if: inputs.platform != 'ios'
+    timeout-minutes: 24
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.x'
+          cache: npm
+      - name: Build the on-device game and artwork
+        run: |
+          npm ci --no-audit --no-fund
+          npm ci --prefix native --no-audit --no-fund
+          npm run phone:build
+      - name: Compile Android and verify the APK and Play bundle
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' > /dev/null
+          bash mobile/tools/android.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android
+          path: artifacts/phones/android/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Launch an offline game on the Android emulator
+        run: bash mobile/tools/emulator.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: android-checks
+          path: |
+            artifacts/smoke/
+            mobile/android/app/build/reports/lint-results-release.*
+          retention-days: 4

@@ -1,4 +1,4 @@
-import { practiceSite } from '../transport.js'
+import { practiceSite, phoneApp, publicArena } from '../transport.js'
 import { useState, useEffect } from 'preact/hooks'
 import { ArrowRight, Check, Globe2, Network, Radio, Search, Server, WifiOff } from 'lucide-preact'
 import {
@@ -15,7 +15,7 @@ import type { MenuProps } from './home.js'
 import './lan.css'
 
 const meta = () => document.querySelector<HTMLMetaElement>('meta[name="game-server"]')
-const current = () => meta()?.content || location.origin
+const current = () => (phoneApp() ? publicArena : meta()?.content || location.origin)
 const canSearch = () => nativeMenu() || localHost(location.hostname)
 async function lan(action: LanRequest): Promise<LanStatus> {
   const reply = await fetch(lanPath, {
@@ -60,7 +60,7 @@ export function useInviteAddress() {
 }
 // Opt in to the hosted lobby. Launching the installed game or browsing a
 // local game does not contact the public service or send it a session.
-const hosted = 'https://beezers.io'
+const hosted = publicArena
 export const onPublicHost = () => current() === hosted
 export const onLocalHost = () => localHost(new URL(current()).hostname)
 export function HostedLobby({ switchServer }: { switchServer: MenuProps['switchServer'] }) {

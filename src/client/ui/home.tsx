@@ -1,4 +1,4 @@
-import { arenaData, practiceSite } from '../transport.js'
+import { arenaData, practiceSite, phoneApp } from '../transport.js'
 import { useAccount, nativeMenu } from './account.js'
 import { lineupRules } from '../../shared/layout.js'
 import { useEffect, useState } from 'preact/hooks'
@@ -65,6 +65,7 @@ function Connection() {
   const [ms, set] = useState<number>()
   const [downloads, setDownloads] = useState(false)
   useEffect(() => {
+    if (phoneApp()) return
     let done = false
     const ping = async () => {
       const now = performance.now()
@@ -94,7 +95,15 @@ function Connection() {
     <div class="network-tools">
       <div class={'online ' + (ms === -1 ? 'offline' : '')}>
         <Signal size={18} strokeWidth={3} />
-        {ms === undefined ? 'Connecting' : ms < 0 ? 'Offline' : practiceSite() ? 'Local host' : 'Online'}
+        {phoneApp()
+          ? 'Offline ready'
+          : ms === undefined
+            ? 'Connecting'
+            : ms < 0
+              ? 'Offline'
+              : practiceSite()
+                ? 'Local host'
+                : 'Online'}
         {!practiceSite() && ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
       </div>
       {account?.enabled && account.secure && !nativeMenu() && (
@@ -150,7 +159,7 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
       >
         {silenced(prefs) ? <VolumeX /> : <Volume2 />}
       </button>
-      {document.fullscreenEnabled && (
+      {!phoneApp() && document.fullscreenEnabled && (
         <button
           class="icon screen"
           onClick={() => {

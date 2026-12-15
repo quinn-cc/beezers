@@ -1,4 +1,4 @@
-import { practiceSite, arenaData, singleTab } from '../transport.js'
+import { practiceSite, arenaData, singleTab, phoneApp } from '../transport.js'
 import { HostedLobby, onLocalHost, onPublicHost, Servers } from './lan.js'
 import { Network } from 'lucide-preact'
 import { designRules, roomCatalog } from '../../shared/teams.js'
@@ -119,7 +119,7 @@ function Browse(props: MenuProps) {
         <h3>
           {practiceSite()
             ? 'Rooms in this browser'
-            : props.switchServer && onPublicHost()
+            : (props.switchServer || phoneApp()) && onPublicHost()
               ? 'beezers.io rooms'
               : onLocalHost()
                 ? 'Local rooms'
@@ -131,6 +131,7 @@ function Browse(props: MenuProps) {
           Refresh
         </button>
       </div>
+      {phoneApp() && <p class="small">Play online as a guest. Quick Play and flag practice work offline.</p>}
       {failed ? (
         <p class="error-text">Couldn’t load the room list. Check the connection and refresh.</p>
       ) : !rooms ? (
@@ -523,7 +524,10 @@ export function Rooms(props: MenuProps & PopupProps) {
               ['servers', Network, 'Servers'],
             ] as const
           )
-            .filter(([tab]) => (tab !== 'servers' || !practiceSite()) && (tab !== 'code' || !singleTab()))
+            .filter(
+              ([tab]) =>
+                (tab !== 'servers' || (!practiceSite() && !phoneApp())) && (tab !== 'code' || !singleTab()),
+            )
             .map(([id, Icon, label]) => (
               <button
                 key={id}

@@ -58,7 +58,7 @@ export function connect(
   waiting?: (room: WaitingRoom) => void,
 ): Promise<[WebSocket, Welcome]> {
   return new Promise((resolve, reject) => {
-    const socket = arenaSocket()
+    const socket = arenaSocket(request.action === 'quick' || request.action === 'practice')
     socket.binaryType = 'arraybuffer'
     let done = false
     const fail = (reason: string | JoinDenied) => {

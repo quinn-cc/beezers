@@ -3,7 +3,7 @@ import { lanPath } from '../shared/lan.js'
 import { Portal, type PortalOptions } from './community/portal.js'
 import { releaseFiles } from './downloads.js'
 import { soundLibrary } from './sound-library.js'
-import { createServer, type ServerResponse } from 'node:http'
+import { createServer, type ServerResponse, type IncomingMessage } from 'node:http'
 import { createReadStream, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { WebSocketServer } from 'ws'
@@ -13,6 +13,14 @@ import { CommandPack, type CommandOptions } from './commands/pack.js'
 import { createRegistry } from './commands/console.js'
 import { codePattern } from './protocol.js'
 import { HZ, PROTOCOL } from '../shared/types.js'
+
+// Public room discovery and the guest arena are available to the two
+// installed clients. Local servers keep their existing origin checks.
+function phoneOrigin(req: IncomingMessage) {
+  if (req.headers.host !== 'beezers.io') return
+  const origin = req.headers.origin
+  if (origin === 'https://app.beezers.io' || origin === 'beezers://app.beezers.io') return origin
+}
 
 const types: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -135,6 +143,11 @@ export async function createHost(
     if (path === '/download' || path === '/downloads')
       return res.writeHead(302, { Location: '/downloads/' }).end()
     if (path.startsWith('/downloads/') && downloads.serve(path.slice(11), req, res)) return
+    if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
+      res.setHeader('Vary', 'Origin')
+      const origin = phoneOrigin(req)
+      if (origin) res.setHeader('Access-Control-Allow-Origin', origin)
+    }
     if (path === '/health')
       return json(res, {
         status: 'up',
@@ -183,7 +196,13 @@ export async function createHost(
       return
     }
     const origin = req.headers.origin
-    if (origin && origin !== 'http://' + req.headers.host && origin !== 'https://' + req.headers.host) {
+    const phone = !!phoneOrigin(req)
+    if (
+      origin &&
+      !phone &&
+      origin !== 'http://' + req.headers.host &&
+      origin !== 'https://' + req.headers.host
+    ) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
       return
     }
@@ -192,7 +211,7 @@ export async function createHost(
       return
     }
     wss.handleUpgrade(req, socket, head, (ws) =>
-      rooms.connect(ws, commands.peer(req), community?.identify(req)),
+      rooms.connect(ws, commands.peer(req, phone), phone ? undefined : community?.identify(req)),
     )
   })
   return {

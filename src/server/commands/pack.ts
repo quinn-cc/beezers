@@ -105,13 +105,14 @@ export class CommandPack {
         'sky-session=' + randomBytes(24).toString('hex') + '; Path=/; SameSite=Strict; HttpOnly',
       )
   }
-  peer(req: IncomingMessage) {
+  peer(req: IncomingMessage, guest = false) {
     const trusted = this.options.identify?.(req)
     const address = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
     const loopback = address === '::1' || address === '127.0.0.1'
-    const key = sessionKey(req) ?? randomBytes(24).toString('hex')
+    const key = (guest ? undefined : sessionKey(req)) ?? randomBytes(24).toString('hex')
     const account =
-      trusted?.account || createHash('sha256').update(this.salt).update(key).digest('hex').slice(0, 16)
+      (!guest && trusted?.account) ||
+      createHash('sha256').update(this.salt).update(key).digest('hex').slice(0, 16)
     return {
       address,
       hostname: trusted?.hostname || (loopback ? 'localhost' : ''),

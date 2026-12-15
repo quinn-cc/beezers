@@ -1,4 +1,4 @@
-import { practiceSite } from '../transport.js'
+import { practiceSite, phoneApp } from '../transport.js'
 import { createContext, type ComponentChildren } from 'preact'
 import { useContext, useEffect, useState, useCallback, useRef } from 'preact/hooks'
 import { ArrowLeft, BadgeCheck, Mail, LogOut, UserPlus, KeyRound, UsersRound } from 'lucide-preact'
@@ -68,7 +68,7 @@ export function AccountProvider({ children }: { children: ComponentChildren }) {
     return () => clearTimeout(expiry)
   }, [pending])
   const refresh = useCallback(() => {
-    if (practiceSite()) return set(offline)
+    if (practiceSite() || phoneApp()) return set(offline)
     const current = ++generation.current
     void request<AccountState>('account/session')
       .then((value) => {

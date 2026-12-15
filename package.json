@@ -12,6 +12,7 @@
     "build": "npm run check && tsc -p tsconfig.server.json && vite build",
     "start": "node dist/host/server/main.js",
     "lan": "node dist/host/server/main.js --lan",
+    "phone:build": "npm run build && node scripts/site/build.mjs --check && node mobile/tools/prepare.mjs",
     "native:setup": "node native/setup.mjs",
     "native:build": "npm run build && node native/build.mjs",
     "native:run": "./artifacts/Beezers-Vulkan/Beezers",

@@ -33,14 +33,19 @@ avd_config="$ANDROID_AVD_HOME/Beezers.avd/config.ini"
 # Keep the Pixel's logical screen size. This lower density AVD keeps
 # software rendering and the system compositor within the runner budget.
 sed -i -E '/^(disk\.dataPartition\.size|hw\.lcd\.(width|height|density))[[:space:]]*=/d' "$avd_config"
-printf '\ndisk.dataPartition.size=2048M\nhw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\n' >> "$avd_config"
+printf '\ndisk.dataPartition.size=2048M\nhw.lcd.width=540\nhw.lcd.height=1200\nhw.lcd.density=210\n' >> "$avd_config"
 df -h "$ANDROID_AVD_HOME"
 timeout -k 5 30 avdmanager list avd
 timeout -k 5 30 emulator -list-avds | grep -Fx Beezers
 timeout -k 5 12 adb start-server
 export ANDROID_SERIAL=emulator-5556
 echo "Booting the test device"
-emulator -avd Beezers -port 5556 -partition-size 2048 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader -cores 2 -memory 3072 -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
+# The legacy GLES translator in emulator 37.3 loses a color buffer and
+# crashes the VM during WebGL startup. Use ANGLE over software rendering
+# and keep the guest on GLES. This only affects the disposable test phone.
+emulator -avd Beezers -port 5556 -partition-size 2048 -no-window -no-audio \
+  -no-snapshot -no-boot-anim -gpu swangle -feature -Vulkan -cores 2 -memory 3072 \
+  -camera-back none -camera-front none >"$out/emulator.log" 2>&1 &
 pid=$!
 cleanup() {
   df -h "$ANDROID_AVD_HOME"
@@ -53,7 +58,7 @@ cleanup() {
     timeout -k 2 8 adb exec-out screencap -p > "$out/android.png" || true
   fi
   timeout -k 2 8 adb emu kill || kill "$pid" || true
-  tail -42 "$out/emulator.log"
+  grep -E "Graphics (Adapter|API Version)|ERROR|Boot completed|[Ff]atal" "$out/emulator.log" | tail -24 || true
 }
 trap cleanup EXIT
 for tick in {1..90}; do
@@ -77,7 +82,7 @@ echo "Launching offline Quick Play"
 timeout -k 5 65 adb shell am start -W -n io.beezers.game.debug/io.beezers.game.MainActivity --ez smoke true
 deadline=$((SECONDS + 255))
 while (( SECONDS < deadline )); do
-  kill -0 "$pid" && kill -0 "$logger_pid" || exit 1
+  kill -0 "$pid" && kill -0 "$logger_pid" || { echo "Lost emulator or log stream" >&2; exit 1; }
   if grep -q ARENA_READY "$out/device.log"; then
     timeout -k 3 15 adb exec-out screencap -p > "$out/android.png"
     test -s "$out/android.png"
@@ -85,6 +90,9 @@ while (( SECONDS < deadline )); do
     exit 0
   fi
   if grep -q BOOT_FAILED "$out/device.log"; then break; fi
+  if (( SECONDS + 180 > deadline )) && [[ ! -e "$out/startup.png" ]]; then
+    timeout -k 3 15 adb exec-out screencap -p > "$out/startup.png" || true
+  fi
   sleep 2
 done
 echo "No game HUD detected" >&2

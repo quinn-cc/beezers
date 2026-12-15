@@ -1,6 +1,8 @@
 # Beezers
 
-An original multiplayer arcade tank game set among mountain forts, spring gardens, snowfields and red-rock mesas. The browser draws the world in Three.js. A Node.js host runs all the matches and decides the outcome of every move.
+An original multiplayer arcade tank game set among mountain forts, spring gardens, snowfields and red-rock mesas. Three.js renders the browser game and Vulkan renders the desktop game. Both connect to the same authoritative Node.js host.
+
+[Browser practice](https://skytreads.sarevok222.chatgpt.site/) · [Local game](http://127.0.0.1:4173/) · [Local downloads](http://127.0.0.1:4173/downloads/) · [Installers and releases](docs/RELEASES.md) · [Host a server](deploy/README.md)
 
 ![The gold Quick Play button beside the new Comet on its stone terrace](docs/images/home.png)
 

@@ -1,0 +1,47 @@
+# Beezers installers and downloads
+
+Open [Downloads](http://127.0.0.1:4173/downloads/) while the game host is running. Use a current Vulkan graphics driver. Browser players can join the same host as desktop players.
+
+| Platform | File | Installation |
+| --- | --- | --- |
+| Windows 10 or 11, x86-64 | `Beezers-Windows-x64.exe` | Run the installer for the current user. Launch from Start. Remove it through Installed apps. |
+| macOS 14 or later, Apple silicon | `Beezers-macOS-arm64.pkg` | Install Beezers into Applications. The renderer uses MoltenVK. |
+| Linux, x86-64 | `Beezers-Linux-x64.run` | Run `sh Beezers-Linux-x64.run` as your own user, then open Beezers from Applications. Add `--uninstall` to remove it. |
+| Ubuntu 24.04 or later, x86-64 | `Beezers-Linux-x64.deb` | Run `sudo apt install ./Beezers-Linux-x64.deb` for a system installation. Start with `beezers`. |
+| Game server and website | `Beezers-Server.zip` | Extract the entire archive, open its Beezers folder and run `node Beezers.mjs` with Node.js 22.13 or newer. |
+
+Choose one Linux installer. Both need Vulkan, SDL 2, GTK 3 and WebKitGTK 4.1. The [standalone Linux binary](../native/README.md) can run directly from the build folder. The desktop installers include the game runtime, artwork, shaders, desktop icon and local server. Game recordings are loaded separately from a local library.
+
+These builds are for testing. The Windows and macOS installers have no publisher signature. The macOS app has an ad hoc signature and has not been notarized. The OS may warn about or block them. Check the source of a download before running it. Compare its SHA-256 hash with the release's `SHA256SUMS`, using `Get-FileHash` on Windows, `shasum -a 256` on macOS or `sha256sum` on Linux. A matching checksum detects a damaged file and does not establish who published it.
+
+## Build and test a candidate
+
+The [workflow](../.github/workflows/build.yml) checks pushes to main and pull requests. In **Actions → Beezers → Run workflow**, select **all** for a complete build. With **candidate** enabled on the private repository this also prepares a draft release. A draft leaves the public download site unchanged. You can also run the workflow with the GitHub CLI.
+
+```sh
+gh workflow run build.yml --ref main -f platforms=all -f candidate=true
+gh run list --workflow build.yml --limit 3
+```
+
+Use the run ID from the list with `gh run watch RUN_ID --exit-status`. The build validates maps and tests the game server, HTTPS proxy, isolated mail service and WebSocket connections. The native jobs exercise a Linux install, Windows install, upgrade and removal, and macOS package installation and startup. A startup check on a hosted runner does not test gameplay on that platform's GPU.
+
+The **download-page** artifact contains `Beezers-Downloads.tar.gz` with a complete static site. A draft also holds each installer, the server, checksums and a manifest separately. Keep the packages together by run. To test the static site independently, use a new directory.
+
+```sh
+gh run download RUN_ID -n download-page -D artifacts/candidate
+mkdir -p artifacts/candidate/site
+tar -xzf artifacts/candidate/Beezers-Downloads.tar.gz -C artifacts/candidate/site
+(cd artifacts/candidate/site/downloads && sha256sum -c SHA256SUMS)
+python3 -m http.server 8081 --bind 127.0.0.1 --directory artifacts/candidate/site
+```
+
+Visit [the preview](http://127.0.0.1:8081/). The default play link opens [browser practice](https://skytreads.sarevok222.chatgpt.site/). To use a live multiplayer game instead, set the GitHub Actions repository variable `BEEZERS_PLAY_URL` to its public HTTPS address before building.
+
+## Serve a release
+
+* **On the game host**, place the individual release files, `manifest.json` and `SHA256SUMS` in `artifacts/releases` or point `BEEZERS_RELEASES_DIR` to their folder. Use the release manifest for the integrated page. Its default play link goes to that host. The static site's manifest has a different link because its parent redirects to the download page. The [Compose setup](../deploy/README.md) supports a read-only mount. Only published files belong in that directory.
+* **On a separate web server**, extract the static tarball to a fresh directory. Check the hashes first, then switch the site to the new directory in one step. The site works under a path prefix.
+* **On GitHub Pages**, configure Pages to use GitHub Actions and opt in with `BEEZERS_PAGES_ENABLED=true` only when the downloads should be visible to that site's audience. Repository visibility and Pages visibility may differ. A version tag matching `v` followed by the package version triggers release publication and optional Pages deployment. Manual test runs skip Pages. Keep repository credentials on the build service.
+
+To create local packages on Linux, run `npm run native:installer` after the [native build](../native/README.md), then `npm run package` and `npm run downloads`. Check with `npm run test:installer` and `npm run test:downloads` after installing Playwright Chromium. To assemble a standalone release from all five prebuilt packages, use `npm run downloads -- --all --site`. This checks that every required package is present and generates hashes for both destinations.
+

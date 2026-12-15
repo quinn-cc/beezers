@@ -1,5 +1,6 @@
 import { home, loadLocal } from './platform.js'
 import { join } from 'node:path'
+import type { SubmissionTimes } from './cadence.js'
 import type { InputEvent } from './controls.js'
 
 export interface GraphicsOptions {
@@ -32,21 +33,17 @@ export interface GraphicsInfo {
   driver?: string
   hz?: number
 }
-export interface Stats {
+export interface Stats extends SubmissionTimes {
   drawn: boolean
   width: number
   height: number
   calls: number
   overlayUpload: number
   overlaySource: number
-  total: number
   scene: number
   shadow: number
   post: number
-  fence: number
-  acquire: number
   submit: number
-  present: number
 }
 export interface Surface {
   pixels: Uint8Array | Uint8ClampedArray

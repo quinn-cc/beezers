@@ -39,13 +39,14 @@ jobs:
             native/package-lock.json
             native/panel-runtime/package-lock.json
       - run: npm ci --no-fund --no-audit
-      - run: npm ci --prefix native --no-audit --no-fund
-      - run: npm run build
+      - name: Build server and website without desktop dependencies
+        run: npm run build
       - run: npm run validate
       - name: Check the standalone browser practice build
         run: node scripts/site/build.mjs --check
       - run: npm test
       - run: npm run test:ramps
+      - run: npm ci --prefix native --no-audit --no-fund
       - run: npx --no-install tsc -p native --noEmit
       - run: node --import tsx scripts/package.ts && npm run check:package
       - name: Exercise HTTPS, email verification, restart and WSS behind the reverse proxy
@@ -197,6 +198,7 @@ jobs:
           chmod +x artifacts/releases/*.run
           node scripts/downloads.mjs --all --site
           (cd artifacts/releases && sha256sum --check SHA256SUMS)
+          (cd artifacts/download-site/downloads && sha256sum --check SHA256SUMS)
           (cd artifacts/download-site && tar -czf ../Beezers-Downloads.tar.gz .)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

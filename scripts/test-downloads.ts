@@ -18,6 +18,12 @@ try {
   ]) {
     const page = await browser.newPage({
       viewport: { width, height },
+      userAgent:
+        width === 320
+          ? 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36'
+          : width === 390
+            ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+            : undefined,
       isMobile: width < 500,
       hasTouch: width < 500,
     })
@@ -30,6 +36,25 @@ try {
     await page.locator('article').first().waitFor()
     await page.evaluate(() => document.fonts.ready)
     assert.equal(page.url(), url)
+    const target = new URL(meta.play, url).href
+    const links = await page
+      .locator('a[data-game]')
+      .evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href))
+    assert.equal(links.length, 3)
+    assert(links.every((link) => link === target))
+    if (meta.play === '../') assert.equal(target, start + '/')
+    assert.equal(
+      await page
+        .locator('.play')
+        .innerText()
+        .then((text) => text.trim()),
+      meta.practice ? 'Play with bots' : 'Play in browser',
+    )
+    if (width < 500) {
+      const primary = page.locator('#suggestion a')
+      assert.equal(await primary.getAttribute('href'), target)
+      assert.equal(await primary.getAttribute('download'), null)
+    }
     assert.equal(await page.locator('article a').count(), meta.files.length)
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     assert.deepEqual(warnings, [])
@@ -44,6 +69,7 @@ try {
     const segment = await fetch(path, { headers: { range: 'bytes=0-3' } })
     assert.equal(segment.status, 206)
     assert.equal((await segment.arrayBuffer()).byteLength, 4)
+    assert.equal(segment.headers.get('content-range'), 'bytes 0-3/' + f.bytes)
     const bad = await fetch(path, { headers: { range: 'bytes=' + f.bytes + '-' } })
     assert.equal(bad.status, 416)
     const hash = createHash('sha256')

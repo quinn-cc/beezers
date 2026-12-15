@@ -1,11 +1,18 @@
 import type { Pacing } from '../../src/client/frame-rate.js'
-import type { Stats } from './gpu.js'
+
+// Keep timing math independent of the native canvas and Vulkan loader.
+export interface SubmissionTimes {
+  total: number
+  fence: number
+  acquire: number
+  present: number
+}
 
 // Some drivers block inside acquire or present until the next scanout.
 // Counting that wait as work can make Auto switch a fast monitor to half
 // refresh. If GPU timestamps are missing, retain the frame fence as the
 // only signal that shader work may be backing up.
-export function submissionMs(elapsed: number, frame: Pick<Stats, 'acquire' | 'present' | 'fence' | 'total'>) {
+export function submissionMs(elapsed: number, frame: SubmissionTimes) {
   const waits = frame.acquire + frame.present + (frame.total > 0 ? frame.fence : 0)
   return Math.max(0, elapsed - waits)
 }

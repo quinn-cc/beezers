@@ -2,8 +2,15 @@ const list = document.getElementById('files')
 const suggestion = document.getElementById('suggestion')
 const source = './manifest.json'
 const platform = navigator.userAgentData?.platform ?? navigator.platform ?? ''
-const preference = /win/i.test(platform) ? 'windows' : /mac/i.test(platform) ? 'mac' : 'linux'
+const preference = /^win/i.test(platform)
+  ? 'windows'
+  : /^mac/i.test(platform)
+    ? 'mac'
+    : /^linux/i.test(platform) && !/arm|aarch|cros/i.test(platform + ' ' + navigator.userAgent)
+      ? 'linux'
+      : null
 const mobile =
+  navigator.userAgentData?.mobile ||
   /android|iphone|ipad|ipod/i.test(navigator.userAgent) ||
   (preference === 'mac' && navigator.maxTouchPoints > 1)
 const node = (tag, text, style) => {
@@ -43,6 +50,10 @@ function show(manifest) {
     if (url.protocol === 'https:' || url.origin === location.origin)
       for (const a of document.querySelectorAll('[data-game]')) a.href = url.href
   }
+  if (manifest.practice) {
+    for (const a of document.querySelectorAll('a[data-game]:not(.word)'))
+      a.replaceChildren('Play with bots', icon('arrow'))
+  }
   list.replaceChildren()
   if (!files.length) {
     list.append(
@@ -71,7 +82,7 @@ function show(manifest) {
       node('p', recommended.detail + '  ·  ' + label(recommended), 'hint'),
     )
   } else {
-    const a = node('a', 'Play in browser', 'download')
+    const a = node('a', manifest.practice ? 'Play with bots' : 'Play in browser', 'download')
     a.href = document.querySelector('[data-game]').href
     a.append(icon('arrow'))
     suggestion.append(a)

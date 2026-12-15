@@ -9,6 +9,7 @@ import {
   copyFileSync,
   cpSync,
   renameSync,
+  rmSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 const release = resolve(process.env.BEEZERS_RELEASES_DIR || 'artifacts/releases')
@@ -24,8 +25,16 @@ const builds = [
   ['Server.zip', 'server', 'Server', 'Multiplayer server', 'Web client and host · Node.js 22.13+ · ZIP'],
 ]
 mkdirSync(release, { recursive: true })
+const practice = 'https://skytreads.sarevok222.chatgpt.site/'
+const configured = process.env.BEEZERS_PLAY_URL?.trim()
+const destination = configured && configured !== '../' ? new URL(configured) : null
+if (destination && (destination.protocol !== 'https:' || destination.username || destination.password))
+  throw Error('Use a secure website link.')
+const play = destination?.href || '../'
+// When importing a complete set of release assets, keep the server from that very same build.
 const source = resolve('artifacts/Beezers.zip')
-if (existsSync(source)) copyFileSync(source, join(release, 'Beezers-Server.zip'))
+if (!all && !process.env.BEEZERS_RELEASES_DIR && existsSync(source))
+  copyFileSync(source, join(release, 'Beezers-Server.zip'))
 const files = []
 for (const [suffix, kind, os, title, detail] of builds) {
   const name = 'Beezers-' + suffix
@@ -38,21 +47,35 @@ for (const [suffix, kind, os, title, detail] of builds) {
   files.push({ name, kind, os, title, detail, bytes, sha256: hash.digest('hex') })
 }
 if (!files.length) throw Error('Build at least one installer or package first.')
-const play = process.env.BEEZERS_PLAY_URL || '../'
-if (play !== '../' && !/^https:\/\//.test(play)) throw Error('Use a secure website link.')
-const summary = { version, play, files }
+const manifest = (target) =>
+  JSON.stringify({ version, play: target, practice: target === practice, files }, null, 2) + '\n'
 for (const [name, text] of [
   ['SHA256SUMS', files.map((f) => f.sha256 + '  ' + f.name).join('\n') + '\n'],
-  ['manifest.json', JSON.stringify(summary, null, 2) + '\n'],
+  ['manifest.json', manifest(play)],
 ]) {
   writeFileSync(join(release, name + '.tmp'), text)
   renameSync(join(release, name + '.tmp'), join(release, name))
 }
 if (standalone) {
+  if (release === website) throw Error('Use different directories for release assets and the static site.')
   mkdirSync(website, { recursive: true })
+  // A partial rebuild must not leave older installers on a static web server.
+  for (const [suffix] of builds) {
+    const name = 'Beezers-' + suffix
+    if (!files.some((file) => file.name === name)) rmSync(join(website, name), { force: true })
+  }
   cpSync('public/downloads', website, { recursive: true })
-  for (const name of [...files.map((f) => f.name), 'SHA256SUMS', 'manifest.json'])
+  for (const name of [...files.map((f) => f.name), 'SHA256SUMS'])
     copyFileSync(join(release, name), join(website, name))
+  // The parent on a standalone website redirects here, so a relative play link would loop.
+  const target = play === '../' ? practice : play
+  writeFileSync(join(website, 'manifest.json'), manifest(target))
+  const home = join(website, 'index.html')
+  const attr = target.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+  writeFileSync(
+    home,
+    readFileSync(home, 'utf8').replaceAll('href="../"', () => 'href="' + attr + '"'),
+  )
   writeFileSync(
     join(website, '../index.html'),
     '<!doctype html><meta http-equiv="refresh" content="0;url=downloads/"><title>Beezers</title><a href="downloads/">Download Beezers</a>',

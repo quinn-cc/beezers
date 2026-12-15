@@ -4,13 +4,13 @@
     {
       "code": "WINDCT",
       "title": "Harbor League",
-      "rules": { "map": "windward", "mode": "capture", "difficulty": "pilot" }
+      "rules": { "map": "windward", "mode": "capture", "fill": 0 }
     },
     {
       "code": "LUNAR2",
       "title": "Night Shift",
       "mods": ["moonrise"],
-      "rules": { "map": "moonrise-pass", "mode": "skirmish", "minutes": 8, "goal": 25, "fill": 8, "difficulty": "neural" }
+      "rules": { "map": "moonrise-pass", "mode": "skirmish", "minutes": 8, "goal": 25, "fill": 0 }
     }
   ]
 }

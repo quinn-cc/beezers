@@ -36,7 +36,7 @@ Each server can offer up to 64 packs. A room uses up to six, in order. A pack is
 
 Extract the server ZIP, use Node.js 22.13 or newer, and run `node Beezers.mjs`. The default listener is loopback on port 4173. Use `--lan` for LAN play. For internet hosting, configure a public HTTPS origin, a reverse proxy with WebSocket support and persistent account storage. See [hosting](HOSTING.md) and [accounts](ACCOUNTS.md) for details. Keep account databases and private keys outside the content tree.
 
-Only the operator defines public slots. The [lobby schema](schemas/lobby.json) controls them. An empty `servers` array allows only private rooms. A slot is discoverable when idle and starts its simulation on demand. For example, with the Orchard pack installed, use the following file.
+Only the operator defines public slots. The [lobby schema](schemas/lobby.json) controls them. An empty `servers` array allows only private rooms. A slot is discoverable when idle and starts its simulation on demand. Every published room is human-only. The host ignores legacy bot fill settings in public slots, and the directory rejects listings that report bots. For example, with the Orchard pack installed, use the following file.
 
 ```json
 {

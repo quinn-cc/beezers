@@ -34,7 +34,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 ## Start playing
 
-[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** uses the base game. **Night Shift** offers the optional Moonrise pack. Both run in Northern Virginia. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
+[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** uses the base game. **Night Shift** offers the optional Moonrise pack. Both run in Northern Virginia and accept human players only. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
 
 The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. Sound works without a local library. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
 

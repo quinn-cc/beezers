@@ -224,10 +224,14 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
               <UsersRound />
               {room.humans}/{r.capacity}
             </span>
-            <span title="Bots">
-              <Bot />
-              {room.bots}
-            </span>
+            {!r.fill && !room.bots ? (
+              <span>No bots</span>
+            ) : (
+              <span title="Bots">
+                <Bot />
+                {room.bots}
+              </span>
+            )}
             <span title="Spectators">
               <Eye />
               {room.viewers}

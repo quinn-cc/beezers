@@ -69,12 +69,55 @@ test('private room, independent clients, authority, spectator, team chat and cle
   assert.equal(host.rooms.rooms.size, 0)
 })
 
-test('multiplayer reuses a public arena, replaces a bot and fills the vacated seat', async (t) => {
+test('public arenas stay human-only through joins, spectating, restarts and departures', async (t) => {
+  const { host, join } = await setup()
+  t.after(() => host.close())
+  for (const slot of host.rooms.list()) {
+    assert.equal(slot.rules.fill, 0)
+    assert.equal(slot.bots, 0)
+    const request = { ...pilot, code: slot.code, mods: slot.mods.map((m) => m.sha256) }
+    const watcher = await join({ ...request, action: 'watch' })
+    const preview = await watcher.next('welcome')
+    assert.deepEqual(preview.frame.pilots, [])
+    const a = await join(request)
+    const first = await a.next('welcome')
+    assert.equal(first.rules.fill, 0)
+    assert.deepEqual(
+      first.frame.pilots.map((p) => p.id),
+      [first.id],
+    )
+    const b = await join({ ...request, name: 'River', action: 'join' })
+    const second = await b.next('welcome')
+    assert.deepEqual(
+      second.frame.pilots.map((p) => p.id),
+      [first.id, second.id],
+    )
+    const room = host.rooms.rooms.get(slot.code)!
+    assert.equal(room.info().bots, 0)
+    room.match.countdown(3)
+    b.socket.close()
+    const after = await a.next(
+      'frame',
+      (p) => p.frame.round > second.frame.round && p.frame.pilots.every((t) => t.id !== second.id),
+    )
+    assert.deepEqual(
+      after.frame.pilots.map((p) => p.id),
+      [first.id],
+    )
+    a.socket.close()
+    await watcher.next('frame', (p) => p.frame.tick > after.frame.tick && !p.frame.pilots.length)
+    assert.equal(room.info().bots, 0)
+    watcher.socket.close()
+  }
+})
+
+test('a private game with bot fill still replaces a bot and fills the vacated seat', async (t) => {
   const { host, base, join } = await setup()
   t.after(() => host.close())
-  const a = await join(pilot)
+  const a = await join({ ...pilot, action: 'create', rules: { ...catalog.defaults, fill: 4 } })
   const first = await a.next('welcome')
-  const b = await join(pilot)
+  assert.equal(first.frame.pilots.filter((p) => p.bot).length, 3)
+  const b = await join({ ...pilot, action: 'join', code: first.code })
   const second = await b.next('welcome')
   assert.equal(first.code, second.code)
   assert.equal(second.frame.pilots.length, first.rules.fill)
@@ -135,9 +178,9 @@ test('public servers forbid arbitrary maps and modes, ignore rule edits and reje
   const { host, join } = await setup()
   t.after(() => host.close())
   const defaults = host.rooms.catalog.defaults
-  const a = await join({ ...pilot, rules: { ...defaults, fill: 0, goal: 94, minutes: 1 } })
+  const a = await join({ ...pilot, rules: { ...defaults, fill: 10, goal: 94, minutes: 1 } })
   const room = await a.next('welcome')
-  assert.deepEqual(room.rules, defaults)
+  assert.deepEqual(room.rules, { ...defaults, fill: 0 })
   const b = await join({ ...pilot, rules: { ...defaults, map: 'petal' } })
   const d = await join({ ...pilot, rules: { ...defaults, mode: 'relay' } })
   for (const peer of [b, d]) assert.match((await peer.next('error')).message, /matching public server/)

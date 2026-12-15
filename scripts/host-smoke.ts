@@ -35,6 +35,10 @@ if (origin === 'https://beezers.io') {
     lobby.filter((room: { remote?: string }) => !room.remote).map((room: { code: string }) => room.code),
     ['WINDCT', 'LUNAR2'],
   )
+  for (const room of lobby) {
+    assert.equal(room.rules.fill, 0, room.title + ' should have bot fill disabled')
+    assert.equal(room.bots, 0, room.title + ' should have no bots')
+  }
   const entry = lobby.find((room: { code: string }) => room.code === 'LUNAR2')
   assert.equal(entry.world.name, 'Moonrise Pass')
   assert.ok(entry.mods.some((mod: { id: string }) => mod.id === 'moonrise'))

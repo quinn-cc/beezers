@@ -106,6 +106,9 @@ export function loadLobby(
       ...lineup,
       goal: mode === defaults.mode ? defaults.goal : modeInfo[mode].goal,
       ...patch,
+      // Listed matches have human drivers only. Ignore legacy lobby fill
+      // values and the solo default, including for approved partner slots.
+      fill: 0,
       randomSpawn: patch.randomSpawn ?? defaults.randomSpawn,
     })
     return { code, title, rules, mods: packs.map((m) => m.info), catalog }

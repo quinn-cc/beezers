@@ -21,7 +21,7 @@ const presence = z.strictObject({
   idle: z.boolean(),
   membersOnly: z.boolean(),
   humans: z.int().min(0).max(128),
-  bots: z.int().min(0).max(128),
+  bots: z.literal(0),
   viewers: z.int().min(0).max(2048),
   stage: z.enum(['ready', 'play', 'over']),
   remaining: z.int().min(0).max(86400),
@@ -106,8 +106,8 @@ export class Directory {
       entry.time >= time ||
       Math.abs(now - time) > 35_000 ||
       entry.digest !== record.spec ||
-      humans + bots > entry.room.rules.capacity ||
-      (idle && (humans + bots + viewers > 0 || stage !== 'ready')) ||
+      humans > entry.room.rules.capacity ||
+      (idle && (humans + viewers > 0 || stage !== 'ready')) ||
       !verify(null, encoded(record), entry.key, Buffer.from(signature, 'base64url'))
     )
       return false

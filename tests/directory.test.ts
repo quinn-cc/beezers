@@ -31,6 +31,32 @@ function draft() {
   writeFileSync(file, privateKey.export({ format: 'pem', type: 'pkcs8' }), { mode: 0o600 })
   return { content, file, clean: () => rmSync(folder, { recursive: true }) }
 }
+test('public definitions ignore inherited and legacy fill without changing private defaults', (t) => {
+  const { content, clean } = draft()
+  t.after(clean)
+  const preset = { code: 'LEGACY', title: 'Legacy', rules: { fill: 8 } }
+  writeFileSync(
+    join(content, 'lobby.json'),
+    JSON.stringify({
+      version: 1,
+      servers: [preset, { code: 'EMPTY2', title: 'Unspecified' }],
+      community: [{ ...partner, rules: { fill: 6 } }],
+    }),
+  )
+  const original = catalog.defaults.fill
+  assert.ok(original > 0)
+  const lobby = loadLobby(catalog, 8, content)
+  assert.deepEqual(
+    [...lobby.servers.values()].map((s) => s.rules.fill),
+    [0, 0],
+  )
+  assert.deepEqual(
+    [...lobby.community.values()].map((p) => p.slot.rules.fill),
+    [0],
+  )
+  assert.equal(catalog.defaults.fill, original)
+})
+
 test('only exact canonical HTTPS hostnames can be listed', () => {
   assert.ok(communityOrigin(origin))
   for (const input of [
@@ -78,6 +104,7 @@ test('the operator pins the destination, key and room. Stale, altered, unapprove
   assert.equal(directory.list(stamp)[0].remote, origin)
   assert.equal(directory.list(stamp + 89999)[0].title, 'Independent')
   assert.equal(directory.list(stamp + 90000).length, 0)
+  assert.throws(() => announcement({ ...room, idle: false, bots: 1 }, origin, privateKey))
   assert.throws(() => announcement({ ...room, private: true }, origin, privateKey))
   assert.throws(() => announcement({ ...room, remote: origin }, origin, privateKey))
 })

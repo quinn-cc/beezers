@@ -49,6 +49,18 @@ function groundMask(m: Layout, resolution: number) {
       c.arc(...m.relay, 14 + 5 * (1 - f), 0, TAU)
       c.fill()
     }
+    // Keep the entire covered roadway paved through every bend, even if
+    // the nearest route to the center of the map cuts across it.
+    c.fillStyle = '#ffff00'
+    for (const b of m.blocks) {
+      if (!b.blackout) continue
+      c.save()
+      c.translate(...b.at)
+      c.rotate(DEG * b.yaw)
+      const [bw, bd] = b.size
+      c.fillRect(-bw / 2, -bd / 2, bw, bd)
+      c.restore()
+    }
     c.fillStyle = 'black'
     for (const b of m.blocks) {
       c.save()

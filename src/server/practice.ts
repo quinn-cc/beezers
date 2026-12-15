@@ -5,6 +5,10 @@ import { extents, initialMotion } from '../shared/motion.js'
 import { alive, HZ, type Pilot } from '../shared/types.js'
 import { aimPoint } from '../shared/vision.js'
 import type { Match } from './match.js'
+import { State } from './state.js'
+import { Combat } from './combat.js'
+import { Flags } from './flags.js'
+import { Objectives } from './objectives.js'
 
 // A private Test Drive can stage one of its bots. Neither the movement
 // simulation nor shot resolution is modified for the demonstration.
@@ -12,11 +16,15 @@ export class TestDrive {
   private partner?: Pilot
   private formation = new Set<Pilot>()
   private until = 0
+  private grace = 0
   constructor(
     private readonly game: Match,
     readonly power: Flag,
   ) {}
 
+  holdFire() {
+    return this.game.frame.tick < this.grace
+  }
   resting(p: Pilot) {
     if (!this.formation.has(p)) return false
     if (!alive(p) || this.game.frame.tick >= this.until) {
@@ -25,6 +33,23 @@ export class TestDrive {
       return false
     }
     return true
+  }
+
+  // A clear lane to the practice partner can still return a piercing
+  // beam to the driver's spawn after a long sequence of reflections.
+  // Preview in isolation so genuine hits, slots and RNG never change.
+  private clearOpening(p: Pilot, yaw: number) {
+    const { shot } = this.power
+    if (shot.kind !== 'beam' || !shot.pierce) return true
+    const preview = new State(this.game.catalog, { ...this.game.rules, flags: 'none', fill: 0 }, 1)
+    const combat = new Combat(preview, new Flags(preview), new Objectives(preview))
+    preview.frame.scores = { ...this.game.frame.scores }
+    const driver = { ...structuredClone(p), yaw, protected: 0, cooldown: 0 }
+    driver.slots.fill(0)
+    preview.frame.stage = 'play'
+    preview.frame.pilots.push(driver)
+    combat.fire(driver)
+    return driver.hp === p.hp
   }
 
   prepare(p: Pilot, spawn: boolean) {
@@ -65,6 +90,7 @@ export class TestDrive {
           )
         )
           continue
+        if (spawn && !this.clearOpening(p, yaw)) break
         p.yaw = yaw
         g.bots.remove(bot.id)
         g.flags.clear(bot)
@@ -104,6 +130,9 @@ export class TestDrive {
         }
         const ready = frame.stage === 'ready' ? frame.remaining : 0
         this.until = frame.tick + Math.ceil((ready + setup.hold) * HZ)
+        // Give the driver a chance to try the staged interaction before
+        // a nearby bot can knock a demo shield off the partner.
+        if (spawn) this.grace = Math.min(this.until, frame.tick + Math.ceil((ready + 2) * HZ))
         return
       }
   }

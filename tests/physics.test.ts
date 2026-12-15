@@ -45,6 +45,8 @@ for (const map of Object.values(catalog.maps)) {
           assert.ok(p.grounded, 'lost contact at ' + p.x + ' ' + p.z)
           assert.ok(clear(map, p, CONTACT_RADIUS, HEIGHT))
           const at = local(p, ramp)
+          if (map.id === 'estuary' || map.id === 'midnight')
+            assert.ok(Math.abs(at.x - x) < 0.001, 'obstruction on ' + map.id + ' ramp ' + ramp.at)
           if (ascending ? at.z < stop : at.z > stop) return
         }
         assert.fail('stalled at ' + p.x + ', ' + p.z + ' on ramp ' + ramp.at)
@@ -58,6 +60,57 @@ for (const map of Object.values(catalog.maps)) {
     }
   })
 }
+test('clipping a ramp corner while leaving a roof does not pitch or lower the chassis', () => {
+  const { g, a } = game({ map: 'midnight' })
+  // Oblique departure over the east rim. The leading corner crosses
+  // the adjacent ramp while the center of mass is still over flat stone.
+  place(a, 38.057, 114.714, 1.051, 9.5)
+  for (let i = 0; i < 20; i++) {
+    move(a, { ...neutral(), drive: 0.344, turn: 1 }, g)
+    assert.equal(a.y, 9.5)
+    assert.equal(a.pitch, 0)
+    assert.equal(a.bank, 0)
+    assert.ok(a.grounded && clear(g.map, a, CONTACT_RADIUS, HEIGHT))
+  }
+  assert.ok(a.x > 40)
+  // The turn now brings a tread onto the ramp after the flat roof ends.
+  for (let i = 0; i < 20; i++) {
+    const y = a.y
+    move(a, { ...neutral(), drive: 0.344, turn: 1 }, g)
+    assert.ok(y >= a.y && y - a.y < 0.2)
+    assert.ok(hullClear(g.map, a, outline(a.yaw, extents())))
+  }
+  assert.ok(a.y < 9.5)
+})
+
+test('a sideways exit from a ramp settles on the adjoining roof without a horizontal shove', () => {
+  const { g, a } = game({ map: 'midnight' })
+  place(a, -97.52, 40.74, 1.08, 8.6865625)
+  for (let i = 0; i < 56; i++) {
+    const { x, y, z } = a
+    move(a, { ...neutral(), drive: 0.3, turn: 0.5 }, g)
+    assert.ok(Math.abs(Math.hypot(a.x - x, a.z - z) - 0.125) < 0.0001, 'constant ground travel')
+    assert.ok(a.y >= y - 0.0001 && a.y - y < 0.075)
+    assert.ok(a.grounded && clear(g.map, a, CONTACT_RADIUS, HEIGHT))
+    assert.ok(hullClear(g.map, a, outline(a.yaw, extents())))
+  }
+  assert.equal(a.y, 9.5)
+  assert.ok(Math.abs(a.bank) < 0.001)
+})
+
+test('a neighboring roof cannot sink through the deck when the last tread catches a lower incline', () => {
+  const { g, a } = game({ map: 'estuary' })
+  place(a, -57.12, 36.93, 0.577, 7)
+  for (let i = 0; i < 18; i++) {
+    const { x, z } = a
+    move(a, { ...neutral(), drive: 0.817, turn: -1 }, g)
+    assert.ok(Math.hypot(a.x - x, a.z - z) < 0.35)
+    assert.ok(hullClear(g.map, a, outline(a.yaw, extents())))
+    assert.ok(clear(g.map, a, CONTACT_RADIUS, HEIGHT))
+    if (!i) assert.equal(a.y, 7)
+  }
+})
+
 test('a steep side wall is not an entrance to the ramp', () => {
   const b = blockSchema.parse({ kind: 'ramp', at: [0, 0], size: [8, 10], height: 4 })
   const { g, a } = game({}, { blocks: [b] })

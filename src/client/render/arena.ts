@@ -17,6 +17,7 @@ import { Wind } from './gpu/wind.js'
 import { PlumeSelection } from './gpu/plume-selection.js'
 import { Lamps } from './gpu/lamps.js'
 import { Pipeline } from './gpu/pipeline.js'
+import { Headlights } from './gpu/headlights.js'
 import { Cascades } from './gpu/cascades.js'
 import { LightProbe } from './gpu/environment.js'
 import { prepareSurfaces } from './gpu/surfaces.js'
@@ -45,6 +46,7 @@ export class Field {
   private waves: Waves
   private markers: Markers
   private sun: Cascades
+  readonly headlights?: Headlights
   private pipeline: Pipeline
   private world: ReturnType<typeof terrain>
   get traceWorld() {
@@ -78,8 +80,13 @@ export class Field {
     this.world = terrain(arena, low, this.sky, this.cloth)
     this.low = low
     scene.add(this.sky.root, this.world, this.markers.root, this.fx.root, this.flares.mesh, this.phase.mesh)
-    this.probe = new LightProbe(scene, this.sky.root, new THREE.Color(map.style.tile).multiplyScalar(0.49))
-    this.sun = new Cascades(scene, map)
+    this.probe = new LightProbe(
+      scene,
+      this.sky.root,
+      new THREE.Color(map.style.tile).multiplyScalar(map.style.night ? 0.024 : 0.49),
+    )
+    if (map.style.night || map.blocks.some((b) => b.blackout)) this.headlights = new Headlights(arena)
+    this.sun = new Cascades(scene, map, this.headlights)
   }
   resize(w: number, h: number) {
     this.camera.aspect = w / h
@@ -227,6 +234,7 @@ export class Field {
     this.world.tide?.update(f, viewer, this.camera.position, this.wind, dt, prefs.reduced, plan.low)
     this.fx.update(f, viewer, this.camera.position, dt, prefs.reduced, prefs.attachments, plan.volumes)
     if (!prefs.reduced) this.fx.wreckage.glow(this.flares, this.camera.position)
+    this.headlights?.update(f, viewer, this.tanks, this.camera.position, this.flares, plan.low)
     this.flares.end()
     this.fleet.removeDeparted(active)
     this.markers.update(f, this.camera, this.time, viewer, prefs.worldFlags, prefs.reduced)
@@ -284,6 +292,15 @@ export class Field {
     if (data.staticLights !== lampCount) data.staticLights = lampCount
     const cellPeak = String(plan.lights ? fixtures.population : 0)
     if (data.lightsPerCell !== cellPeak) data.lightsPerCell = cellPeak
+    if (this.headlights) {
+      const count = String(this.headlights.count)
+      if (data.headlights !== count) data.headlights = count
+      const driverLights = this.headlights.driverActive ? 'on' : 'off'
+      if (data.driverLights !== driverLights) data.driverLights = driverLights
+    } else if (data.headlights) {
+      delete data.headlights
+      delete data.driverLights
+    }
     this.sky.prepare(renderer, f.stage === 'play')
     this.probe.prepare(renderer)
     if (!plan.low) prepareSurfaces(renderer)
@@ -311,7 +328,13 @@ export class Field {
       this.camera,
       plan,
       prefs,
-      { world: this.world, tanks: this.tanks, bursts: this.lamps.bursts, wind: this.wind },
+      {
+        world: this.world,
+        tanks: this.tanks,
+        bursts: this.lamps.bursts,
+        wind: this.wind,
+        headlights: this.headlights,
+      },
       this.waves,
       this.fx.beams,
       this.fx.bolts,
@@ -326,12 +349,14 @@ export class Field {
     this.world.openings.views.dispose()
     this.world.openings.sconces.dispose()
     release(this.scene, true)
+    this.headlights?.dispose()
     this.probe.dispose()
     this.pipeline.dispose()
     this.pipeline = new Pipeline(this.arena.map)
   }
   dispose() {
     this.pipeline.dispose()
+    this.headlights?.dispose()
     this.probe.dispose()
     this.motes?.dispose()
     this.sky.dispose()

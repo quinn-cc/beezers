@@ -1,3 +1,4 @@
+import { lampFunctions } from '../src/client/render/gpu/lamplight.js'
 import { river } from '../src/client/render/gpu/river.js'
 import { lightVoxels } from '../src/client/render/gpu/prelight.js'
 import { volume, resolveFire } from '../src/client/render/gpu/fire.js'
@@ -36,6 +37,7 @@ layout(set=0,binding=4) uniform sampler2D sky;
 #define skyZenith g.zenith.rgb
 #define skyMist g.mist.rgb
 #define skyReady true
+#define nightSky (g.panorama.w>.5)
 ` + removeBindings(panoramaShader),
 )
 write(
@@ -46,6 +48,20 @@ write(
 #define uWakeShape g.wakeShape
 #define uWakeMotion g.wakeMotion
 ` + removeBindings(river),
+)
+write(
+  'headlights.glsl',
+  `
+#define uHeadState g.headState
+#define uCeiling g.ceiling
+#define uRoofAxes g.roofAxes
+#define uLamps g.headOrigin
+#define uBeamDir g.headAxis
+#define uLensSpan g.headWidth
+float blockerDistance(int row, int index){
+  return g.headDepth[row*24+(index>>2)][index&3];
+}
+` + lampFunctions,
 )
 write('pour.glsl', moltenVertex)
 write('forge.glsl', moltenFragment)

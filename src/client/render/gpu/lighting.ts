@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Layout } from '../../../shared/content.js'
+import type { Headlights } from './headlights.js'
 import type { Tank } from '../tank.js'
 import type { Fireball } from './lamps.js'
 import { SceneIndex } from './bvh.js'
@@ -13,6 +14,7 @@ import { SolarDepth } from './solar.js'
 export interface LightingInputs {
   world: THREE.Group
   tanks: Map<string, Tank>
+  headlights?: Headlights
   bursts: Fireball[]
   wind: number
 }
@@ -27,7 +29,7 @@ export class Lighting {
   constructor(private map: Layout) {
     this.depth = new SolarDepth(map)
   }
-  private allocate(world: THREE.Group, trace: boolean) {
+  private allocate(world: THREE.Group, trace: boolean, headlights?: Headlights) {
     if (this.pass && trace === !!this.index && this.world === world) return this.pass
     this.world = world
     this.pass?.dispose()
@@ -64,8 +66,9 @@ export class Lighting {
         diffuseReach: { value: 47 },
         pixel: { value: new THREE.Vector2() },
         ...this.index?.uniforms,
+        ...headlights?.uniforms,
       },
-      { TRACE: trace ? 1 : 0, SHALLOWS: this.map.wetlands?.length ? 1 : 0 },
+      { TRACE: trace ? 1 : 0, SHALLOWS: this.map.wetlands?.length ? 1 : 0, HEADS: headlights ? 1 : 0 },
     )
     return this.pass
   }
@@ -74,11 +77,11 @@ export class Lighting {
     camera: THREE.PerspectiveCamera,
     frame: THREE.WebGLRenderTarget,
     plan: RenderPlan,
-    { world, tanks, wind }: LightingInputs,
+    { world, tanks, wind, headlights }: LightingInputs,
     cover: THREE.Texture | null,
     region: THREE.Vector2,
   ) {
-    const pass = this.allocate(world, plan.tracing)
+    const pass = this.allocate(world, plan.tracing, headlights)
     const scale = Math.min(
       plan.ultra ? 0.71 : plan.high ? 0.545 : 0.4,
       Math.sqrt((plan.ultra ? 1040000 : plan.high ? 740000 : 317000) / (frame.width * frame.height)),
@@ -99,7 +102,7 @@ export class Lighting {
     u.inverseLens.value = camera.projectionMatrixInverse
     u.clipFromWorld.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     u.pixel.value.set(1 / frame.width, 1 / frame.height)
-    u.shafts.value = plan.shafts
+    u.shafts.value = plan.shafts && !this.map.style.night
     u.ambient.value = plan.ambient
     u.tracing.value = plan.tracing
     u.sampleSteps.value = plan.ultra ? 48 : plan.high ? 28 : 14

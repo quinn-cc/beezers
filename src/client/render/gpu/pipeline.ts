@@ -87,7 +87,7 @@ const display = `
   ${distortion}
   uniform sampler2D glowA,glowB,glowC,lighting;
   ${sampleFire}
-  uniform float bloom,exposure;
+  uniform float bloom,exposure,blackPoint;
   uniform bool burning;
   // Reconstruct the low-resolution lighting without leaking dark contact
   // shadows or bright sun across foreground silhouettes.
@@ -123,7 +123,7 @@ const display = `
   }
   // Leave midtones saturated and keep a continuous shoulder above paper white.
   vec3 film(vec3 rgb){
-    rgb=max(vec3(0.),(rgb-vec3(.012))*1.055);
+    rgb=max(vec3(0.),(rgb-vec3(blackPoint))*1.055);
     float top=max(rgb.r,max(rgb.g,rgb.b));
     float wide=max(0.,top-.53);
     float compressed=.53+.47*wide/(.47+wide);
@@ -205,6 +205,7 @@ export class Pipeline {
     glowC: { value: null },
     bloom: { value: 0 },
     exposure: { value: 1 },
+    blackPoint: { value: 0.012 },
     clarity: { value: 0 },
     smoothEdges: { value: false },
   })
@@ -215,6 +216,8 @@ export class Pipeline {
   private thermal = false
   private prepared?: string
   constructor(map: Layout) {
+    // Preserve the very low radiance of moonlit stone. Unlit geometry stays black.
+    if (map.style.night) this.final.material.uniforms.blackPoint.value = 0.0002
     this.indirect = new Lighting(map)
     this.clouds = new Volumes(sunVector(map))
   }

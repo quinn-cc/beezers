@@ -4,6 +4,7 @@ import { deflateRawSync } from 'node:zlib'
 import { loadCatalog } from '../src/server/catalog.js'
 import { Match } from '../src/server/match.js'
 import { clear } from '../src/shared/geometry.js'
+import { hullClear, outline } from '../src/shared/hull.js'
 import { extents } from '../src/shared/motion.js'
 import { alive, HZ, BROADCAST_EVERY } from '../src/shared/types.js'
 import { encode, decode } from '../src/shared/wire.js'
@@ -69,7 +70,10 @@ for (const [i, map] of Object.keys(catalog.maps).entries()) {
           continue
         }
         checked++
-        if (!clear(match.map, p, r - 0.015, h - 0.015)) {
+        if (
+          !hullClear(match.map, p, outline(p.yaw, extents(mod))) ||
+          !clear(match.map, p, r - 0.015, h - 0.015)
+        ) {
           throw new Error(JSON.stringify({ map, seed, tick: f.tick, pilot: p }))
         }
       }

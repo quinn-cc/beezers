@@ -87,7 +87,7 @@ float surfaceContact(vec2 uv,float z){
 }
 
 vec3 film(vec3 rgb){
-  rgb=max(vec3(0.),(rgb-vec3(.012))*1.055);
+  rgb=max(vec3(0.),(rgb-vec3(g.panorama.w>.5?.0002:.012))*1.055);
   float top=max(rgb.r,max(rgb.g,rgb.b));
   float wide=max(0.,top-.53);
   float compressed=.53+.47*wide/(.47+wide);

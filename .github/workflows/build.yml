@@ -43,6 +43,7 @@ jobs:
       - run: npm run build
       - run: npm run validate
       - run: npm test
+      - run: npm run test:ramps
       - run: npx --no-install tsc -p native --noEmit
       - run: node --import tsx scripts/package.ts && npm run check:package
       - name: Exercise HTTPS, email verification, restart and WSS behind the reverse proxy

@@ -9,6 +9,7 @@
 #endif
 #include "panorama.glsl"
 #include "river.glsl"
+#include "headlights.glsl"
 #include "forge.glsl"
 #include "sear-fragment.glsl"
 #include "bolt-fragment.glsl"
@@ -132,13 +133,14 @@ void main(){
     normal=bump(n,world,tex,slope);
   }
   vec3 c=base.rgb;
+  float outside=g.headState.y>.5?outdoorLight(world):1.;
   if(kind!=1){
     rough=clamp(rough+.011,.095,1.);
     vec3 sun=g.sunDir.xyz;
     float nl=max(0.,dot(normal,sun));
     vec3 f0=mix(vec3(.039),base.rgb,metal);
     vec3 diffuse=base.rgb*(1.-metal);
-    float visibility=nl>0.?sunExposure(n):0.;
+    float visibility=nl>0.&&outside>.001?sunExposure(n):0.;
 #ifdef RAY_QUERY
     vec3 origin=world+n*.037;
     bool local=g.queries.x>.5 && distanceToEye<g.queries.z;
@@ -150,16 +152,18 @@ void main(){
 #endif
     vec3 direct=(diffuse/PI+specular(v,sun,normal,f0,rough))*nl*g.sunlight.rgb*visibility*g.sunDir.w;
     vec3 ambient=mix(vec3(.29,.228,.17),vec3(.54,.64,.765),normal.y*.5+.5);
+    if(nightSky)ambient*=vec3(.055,.091,.153);
     c=ambient*(diffuse+.09*base.rgb)*occlusion+direct;
     if(g.wind.x>.5){
       vec3 rim=normalize(vec3(-2.,3.,6.));
       c+=vec3(.604,.85,1.)*(diffuse/PI+specular(v,rim,normal,f0,rough))*1.38*max(0.,dot(normal,rim));
     }
-    if(kind==3||metal>.06||rough<.53){
+    if(outside>.001&&(kind==3||metal>.06||rough<.53)){
       vec3 reflected=reflect(-v,normal);
       vec3 env=g.wind.x>.5?textureLod(sky,reflected.xy*.46+.5,rough*6.5+.5).rgb:
                    landscapeColor(reflected,rough*6.75+.12);
       vec3 horizon=mix(g.wild.rgb*.37,g.mist.rgb*.66,smoothstep(-.6,.08,reflected.y));
+      if(nightSky)horizon=mix(g.wild.rgb*.009,g.mist.rgb*.51,smoothstep(-.6,.08,reflected.y));
       env=mix(horizon,env,smoothstep(-.07,.1,reflected.y));
 #ifdef RAY_QUERY
       // The analytic ripples already spread the lobe. One exact ray
@@ -170,6 +174,18 @@ void main(){
       float angular=pow(1.-saturate(dot(v,normal)),5.);
       c+=env*mix(f0,vec3(1.),angular)*(1.-rough*.68)*occlusion;
       if(kind==3)c=mix(c,env*vec3(.72,.91,1.),.49+.34*angular);
+    }
+    c*=outside;
+    for(int i=0;i<int(g.headState.x);i++){
+      vec3 toPoint=world-g.headOrigin[i].xyz;
+      if(dot(toPoint,toPoint)>4100.)continue;
+      for(int side=0;side<2;side++){
+        vec3 l;
+        float power=headRadiance(i,side,world,l);
+        if(power<.0001)continue;
+        float gain=max(0.,dot(l,normal))*power;
+        c+=beamTint*(diffuse/PI+specular(v,l,normal,f0,rough))*gain;
+      }
     }
     for(int i=0;i<int(g.options.x);i++){
       vec4 lamp=g.lamps[2*i];
@@ -188,7 +204,7 @@ void main(){
   }
   c+=m.emission.rgb;
   if(kind==0 && aux.w>0.)c=hotMetal(c,aux.xyz,1.-saturate(dot(normal,v)),aux.w);
-  float fog=smoothstep(g.mist.w,g.zenith.w,depth);
+  float fog=outside*smoothstep(g.mist.w,g.zenith.w,depth);
   if(kind!=1||(int(m.pass.y)&2)==0)c=mix(c,g.mist.rgb,fog);
   target=vec4(max(vec3(0.),c),opacity);
 }

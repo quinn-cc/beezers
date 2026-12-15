@@ -1,6 +1,6 @@
 import type { Block, Layout } from './content.js'
 import type { Position, XZ } from './types.js'
-import { DEG, blockTop } from './geometry.js'
+import { DEG, blockTop, clamp, local, joinsCrest } from './geometry.js'
 
 export interface HullSize {
   r: number
@@ -75,6 +75,49 @@ export function hullContact(p: XZ, b: Block, h: Outline, tolerance = 0) {
   return { nx, nz, depth, u, v, spanZ }
 }
 
+function ease(n: number) {
+  const x = clamp(n, 0, 1)
+  // Uniform load across the contact patch, with a short eased section
+  // at either end so entering or leaving the seam doesn't kick the camera.
+  if (x < 0.12) return (x * x) / (2 * 0.12 * 0.88)
+  if (x > 0.88) return 1 - ((1 - x) * (1 - x)) / (2 * 0.12 * 0.88)
+  return (x - 0.06) / 0.88
+}
+
+// At a flared ramp exit the outer tread can be on the level deck while
+// the inner tread still touches the wedge. Distribute the load smoothly
+// across the two instead of tilting the hull until the last corner leaves.
+// The narrow band begins just inside the edge. Only a matching, adjoining
+// flat surface can hold the tank up, never a freestanding ramp or wall.
+function shoulder(map: Layout, p: XZ, h: Outline, b: Block, u: number, v: number) {
+  const band = Math.min(b.size[0] * 0.36, Math.max(0.44, 1.2 * h.r))
+  const side = Math.abs(u) - 0.5 * b.size[0]
+  const distance = v + b.size[1] * 0.5
+  if (side <= -band || distance <= 0 || distance > 3 * Math.hypot(h.r, h.length)) return 0
+  const top = b.floor + b.height
+  const overhang = Math.hypot(h.r, h.length)
+  const lateral = ease((side + band) / (band + 0.86 * h.r))
+  let blend = 0
+  for (const flat of map.blocks) {
+    if (flat.kind === 'ramp' || Math.abs(flat.floor + flat.height - top) > 0.001) continue
+    const joint = hullContact(p, flat, h, 2 * overhang)
+    if (!joint || !joinsCrest(b, flat)) continue
+    if (joint.depth >= 0) return lateral
+    // Move support toward the leading contact as the outer track
+    // approaches the lip. Taper this effect along two wheelbases.
+    const front = clamp(distance + joint.depth, 0, overhang)
+    const gain = front * clamp(1 + joint.depth / (2 * overhang), 0, 1)
+    blend = Math.max(blend, gain / distance)
+  }
+  return lateral * blend
+}
+
+export function drivingTop(map: Layout, p: XZ, h: Outline, b: Block, at = local(p, b)) {
+  const y = blockTop(b, at.z)
+  if (b.kind !== 'ramp') return y
+  return y + (b.floor + b.height - y) * shoulder(map, p, h, b, at.x, at.z)
+}
+
 // Capture the current deck once. At a seam this can mean two or more
 // tiles. Keep their indices through the fall so a descending ramp cannot
 // catch the moving hull again. Other decks still provide normal support.
@@ -84,7 +127,7 @@ export function currentFloor(map: Layout, p: Position, h: Outline) {
   for (const [i, b] of map.blocks.entries()) {
     if (p.y < b.floor - 0.015 || p.y > b.floor + b.height + 0.015) continue
     const hit = hullContact(p, b, h, 0.001)
-    if (hit && Math.abs(blockTop(b, hit.v) - p.y) <= 0.015) support.push(i)
+    if (hit && Math.abs(drivingTop(map, p, h, b, { x: hit.u, z: hit.v }) - p.y) <= 0.015) support.push(i)
   }
   return support
 }
@@ -99,8 +142,11 @@ export function hullSupport(map: Layout, p: Position, h: Outline, skip?: readonl
     if (b.floor > p.y + 0.015 || b.floor + b.height <= floor) continue
     const hit = hullContact(p, b, h, 1e-6)
     if (!hit) continue
-    const y = blockTop(b, hit.v)
-    if (y <= p.y + 0.015) floor = Math.max(floor, y)
+    const y = drivingTop(map, p, h, b, { x: hit.u, z: hit.v })
+    // An airborne hull can drop in below the blended ride height.
+    // The physical wedge remains solid in that case.
+    const surface = y <= p.y + 0.015 ? y : blockTop(b, hit.v)
+    if (surface <= p.y + 0.015) floor = Math.max(floor, surface)
   }
   return floor
 }
@@ -109,10 +155,14 @@ export function hullRamp(map: Layout, p: Position, h: Outline, step = 0.6) {
     if (b.kind !== 'ramp' || p.y > b.floor + b.height + step || p.y < b.floor - step) continue
     const hit = hullContact(p, b, h)
     if (!hit) continue
-    const center = blockTop(b, hit.v)
+    const level = shoulder(map, p, h, b, hit.u, hit.v)
+    const raw = blockTop(b, hit.v)
+    const center = raw + (b.floor + b.height - raw) * level
+    if (level >= 1 && p.y >= center - 0.001) continue
     if (Math.abs(p.y - center) > step) continue
     return {
       block: b,
+      level,
       center,
       depth: hit.v,
       yaw: b.yaw * DEG,
@@ -121,9 +171,11 @@ export function hullRamp(map: Layout, p: Position, h: Outline, step = 0.6) {
     }
   }
 }
-export function noseHeight(map: Layout, p: Position, h: Outline) {
+export function noseHeight(map: Layout, p: Position, h: Outline, deck: Block) {
   const plane = hullRamp(map, p, h, Math.max(h.hx, h.hz, 0.6))
-  return plane && p.y >= plane.center - 0.01 ? Math.max(p.y, plane.leading) : p.y
+  return plane && p.y >= plane.center - 0.01 && joinsCrest(plane.block, deck)
+    ? Math.max(p.y, plane.leading)
+    : p.y
 }
 export function hullClear(map: Layout, p: Position, h: Outline) {
   if (Math.abs(p.x) + h.hx > map.size[0] / 2 + 1e-9 || Math.abs(p.z) + h.hz > map.size[1] / 2 + 1e-9)
@@ -133,7 +185,7 @@ export function hullClear(map: Layout, p: Position, h: Outline) {
     const hit = hullContact(p, b, h)
     if (!hit || hit.depth <= 0.000001) continue
     const top = blockTop(b, hit.v)
-    if (p.y < top - 0.01 && noseHeight(map, p, h) < top - 0.01) return false
+    if (p.y < top - 0.01 && noseHeight(map, p, h, b) < top - 0.01) return false
   }
   return true
 }

@@ -2,6 +2,7 @@ import {
   outline,
   type Outline,
   hullContact,
+  drivingTop,
   hullRamp,
   hullSupport,
   currentFloor,
@@ -15,6 +16,7 @@ import {
   angleTo,
   approach,
   blockTop,
+  joinsCrest,
   clamp,
   distanceTo,
   local,
@@ -98,17 +100,27 @@ function slide(body: Motion, map: Layout, hull: Outline, phase: boolean, origin?
     }
     if (phase) return
     let ramp = body.grounded ? hullRamp(map, body, hull) : undefined
-    if (ramp && origin && Math.abs(blockTop(ramp.block, local(origin, ramp.block).z) - origin.y) > 0.025)
+    if (ramp && origin && Math.abs(drivingTop(map, origin, hull, ramp.block) - origin.y) > 0.025)
       ramp = undefined
     if (ramp) body.y = ramp.center
-    const clearance =
-      ramp?.leading ?? (body.grounded ? body.y : noseHeight(map, { ...body, y: body.y + lift }, hull))
     for (const b of map.blocks) {
       if (body.y + hull.h <= b.floor + 0.001 || body.y >= b.floor + b.height - 0.001) continue
       const hit = hullContact(body, b, hull)
       if (!hit || hit.depth <= 0.000001) continue
       const height = blockTop(b, hit.v)
-      if (clearance >= height - 0.001) continue
+      // A wall can project us uphill. Re-evaluate the occupied ramp
+      // at that point on the next iteration instead of treating its
+      // vertical side as a second collision.
+      if (body.y >= height - 0.001 || ramp?.block === b) continue
+      if (ramp && ramp.leading >= height - 0.001 && joinsCrest(ramp.block, b)) continue
+      if (!body.grounded && noseHeight(map, { ...body, y: body.y + lift }, hull, b) >= height - 0.001)
+        continue
+      // A corner reaching a lower slope cannot pull a tank through a
+      // different rooftop that is still carrying the other tread.
+      if (ramp && origin && b.kind !== 'ramp' && origin.y >= height - 0.001) {
+        body.y = height
+        continue
+      }
       if (
         b.kind === 'ramp' &&
         origin &&
@@ -200,7 +212,7 @@ function alignToGround(p: Motion, map: Layout, hull: Outline) {
   if (plane) {
     const { block: b, depth: z } = plane
     const reach = Math.max(0.001, plane.span * 0.883333)
-    const gradient = (blockTop(b, z - reach) - blockTop(b, z + reach)) / (2 * reach)
+    const gradient = ((1 - plane.level) * (blockTop(b, z - reach) - blockTop(b, z + reach))) / (2 * reach)
     const angle = plane.yaw - p.yaw
     pitch = Math.atan(gradient * Math.cos(angle))
     bank = Math.atan(gradient * Math.sin(angle) * Math.cos(pitch))

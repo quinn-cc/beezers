@@ -1,0 +1,1671 @@
+{
+  "id": "midnight",
+  "name": "Midnight Pass",
+  "order": 6,
+  "description": "A moonlit alpine pass above four unlit tunnels. Headlights switch on at the entrances and follow your turns underground.",
+  "size": [
+    376,
+    376
+  ],
+  "style": {
+    "biome": "alpine",
+    "panorama": {
+      "texture": "alpine",
+      "heading": 72,
+      "horizon": 0.396,
+      "verticalScale": 1.52
+    },
+    "sky": "#070e23",
+    "horizon": "#354673",
+    "mist": "#14223b",
+    "cloud": "#384a67",
+    "cloudShade": "#202b41",
+    "cliff": "#435465",
+    "grass": "#76a0b7",
+    "tile": "#74879e",
+    "lane": "#485769",
+    "trim": "#247696",
+    "paint": "#f7b94a",
+    "sun": "#9ec4ff",
+    "sunAzimuth": -17,
+    "sunElevation": 11.6,
+    "sunIntensity": 0.54,
+    "atmosphere": 0.15,
+    "night": true,
+    "wetness": 0.51
+  },
+  "bases": [
+    [
+      0,
+      158
+    ],
+    [
+      0,
+      -158
+    ],
+    [
+      -158,
+      0
+    ],
+    [
+      158,
+      0
+    ]
+  ],
+  "relay": [
+    0,
+    0
+  ],
+  "beacons": [
+    [
+      78,
+      115
+    ],
+    [
+      -115,
+      78
+    ],
+    [
+      -78,
+      -115
+    ],
+    [
+      115,
+      -78
+    ]
+  ],
+  "blocks": [
+    {
+      "kind": "rock",
+      "at": [
+        -12.5,
+        82
+      ],
+      "size": [
+        7,
+        92
+      ],
+      "height": 7,
+      "yaw": 0,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "right",
+          "offset": 10
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        23.5,
+        105
+      ],
+      "size": [
+        29,
+        46
+      ],
+      "height": 7,
+      "yaw": 0,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "back",
+          "offset": 1.5
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        34.5,
+        59
+      ],
+      "size": [
+        7,
+        46
+      ],
+      "height": 7,
+      "yaw": 0,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "left",
+          "offset": 13
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        2,
+        48.5
+      ],
+      "size": [
+        22,
+        25
+      ],
+      "height": 7,
+      "yaw": 0,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "front",
+          "offset": -2
+        }
+      ]
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        11,
+        82
+      ],
+      "size": [
+        54,
+        92
+      ],
+      "height": 2.5,
+      "yaw": 0,
+      "floor": 7,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "offset": -11,
+          "width": 18
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "offset": -11,
+          "width": 18
+        }
+      ]
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        54,
+        104
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": -90
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        -32,
+        55
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": 90
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        3,
+        80
+      ],
+      "size": [
+        9,
+        24
+      ],
+      "height": 3,
+      "yaw": 0,
+      "floor": 9.5
+    },
+    {
+      "kind": "tower",
+      "at": [
+        -30,
+        131
+      ],
+      "size": [
+        14,
+        17
+      ],
+      "height": 22,
+      "yaw": -7
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        62,
+        139
+      ],
+      "size": [
+        27,
+        15
+      ],
+      "height": 9,
+      "yaw": 14
+    },
+    {
+      "kind": "tower",
+      "at": [
+        130,
+        111
+      ],
+      "size": [
+        16,
+        19
+      ],
+      "height": 17,
+      "yaw": 16
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        95,
+        86
+      ],
+      "size": [
+        36,
+        14
+      ],
+      "height": 7,
+      "yaw": 45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -51,
+        95
+      ],
+      "size": [
+        13,
+        20
+      ],
+      "height": 5,
+      "yaw": 0
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        111,
+        155
+      ],
+      "size": [
+        8,
+        34
+      ],
+      "height": 6,
+      "yaw": -22
+    },
+    {
+      "kind": "glass",
+      "at": [
+        76,
+        53
+      ],
+      "size": [
+        19,
+        6
+      ],
+      "height": 7,
+      "yaw": -15
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        98,
+        124
+      ],
+      "size": [
+        8,
+        15
+      ],
+      "height": 3,
+      "yaw": 38
+    },
+    {
+      "kind": "rock",
+      "at": [
+        70,
+        82
+      ],
+      "size": [
+        9,
+        8
+      ],
+      "height": 7,
+      "yaw": 22
+    },
+    {
+      "kind": "tower",
+      "at": [
+        -14,
+        17
+      ],
+      "size": [
+        10,
+        10
+      ],
+      "height": 12,
+      "yaw": 43
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -76,
+        154
+      ],
+      "size": [
+        31,
+        6
+      ],
+      "height": 5,
+      "yaw": 12
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -82,
+        -12.5
+      ],
+      "size": [
+        7,
+        92
+      ],
+      "height": 7,
+      "yaw": 90,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "right",
+          "offset": 10
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -105,
+        23.5
+      ],
+      "size": [
+        29,
+        46
+      ],
+      "height": 7,
+      "yaw": 90,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "back",
+          "offset": 1.5
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -59,
+        34.5
+      ],
+      "size": [
+        7,
+        46
+      ],
+      "height": 7,
+      "yaw": 90,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "left",
+          "offset": 13
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -48.5,
+        2
+      ],
+      "size": [
+        22,
+        25
+      ],
+      "height": 7,
+      "yaw": 90,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "front",
+          "offset": -2
+        }
+      ]
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -82,
+        11
+      ],
+      "size": [
+        54,
+        92
+      ],
+      "height": 2.5,
+      "yaw": 90,
+      "floor": 7,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "offset": -11,
+          "width": 18
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "offset": -11,
+          "width": 18
+        }
+      ]
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        -104,
+        54
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": 0
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        -55,
+        -32
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": -180
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -80,
+        3
+      ],
+      "size": [
+        9,
+        24
+      ],
+      "height": 3,
+      "yaw": 90,
+      "floor": 9.5
+    },
+    {
+      "kind": "tower",
+      "at": [
+        -131,
+        -30
+      ],
+      "size": [
+        14,
+        17
+      ],
+      "height": 22,
+      "yaw": 83
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        -139,
+        62
+      ],
+      "size": [
+        27,
+        15
+      ],
+      "height": 9,
+      "yaw": 104
+    },
+    {
+      "kind": "tower",
+      "at": [
+        -111,
+        130
+      ],
+      "size": [
+        16,
+        19
+      ],
+      "height": 17,
+      "yaw": 106
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        -86,
+        95
+      ],
+      "size": [
+        36,
+        14
+      ],
+      "height": 7,
+      "yaw": 135
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -95,
+        -51
+      ],
+      "size": [
+        13,
+        20
+      ],
+      "height": 5,
+      "yaw": 90
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -155,
+        111
+      ],
+      "size": [
+        8,
+        34
+      ],
+      "height": 6,
+      "yaw": 68
+    },
+    {
+      "kind": "glass",
+      "at": [
+        -53,
+        76
+      ],
+      "size": [
+        19,
+        6
+      ],
+      "height": 7,
+      "yaw": 75
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -124,
+        98
+      ],
+      "size": [
+        8,
+        15
+      ],
+      "height": 3,
+      "yaw": 128
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -82,
+        70
+      ],
+      "size": [
+        9,
+        8
+      ],
+      "height": 7,
+      "yaw": 112
+    },
+    {
+      "kind": "tower",
+      "at": [
+        -17,
+        -14
+      ],
+      "size": [
+        10,
+        10
+      ],
+      "height": 12,
+      "yaw": 133
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -154,
+        -76
+      ],
+      "size": [
+        31,
+        6
+      ],
+      "height": 5,
+      "yaw": 102
+    },
+    {
+      "kind": "rock",
+      "at": [
+        12.5,
+        -82
+      ],
+      "size": [
+        7,
+        92
+      ],
+      "height": 7,
+      "yaw": -180,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "right",
+          "offset": 10
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -23.5,
+        -105
+      ],
+      "size": [
+        29,
+        46
+      ],
+      "height": 7,
+      "yaw": -180,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "back",
+          "offset": 1.5
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -34.5,
+        -59
+      ],
+      "size": [
+        7,
+        46
+      ],
+      "height": 7,
+      "yaw": -180,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "left",
+          "offset": 13
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -2,
+        -48.5
+      ],
+      "size": [
+        22,
+        25
+      ],
+      "height": 7,
+      "yaw": -180,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "front",
+          "offset": -2
+        }
+      ]
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        -11,
+        -82
+      ],
+      "size": [
+        54,
+        92
+      ],
+      "height": 2.5,
+      "yaw": -180,
+      "floor": 7,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "offset": -11,
+          "width": 18
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "offset": -11,
+          "width": 18
+        }
+      ]
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        -54,
+        -104
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": 90
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        32,
+        -55
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": -90
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -3,
+        -80
+      ],
+      "size": [
+        9,
+        24
+      ],
+      "height": 3,
+      "yaw": -180,
+      "floor": 9.5
+    },
+    {
+      "kind": "tower",
+      "at": [
+        30,
+        -131
+      ],
+      "size": [
+        14,
+        17
+      ],
+      "height": 22,
+      "yaw": 173
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        -62,
+        -139
+      ],
+      "size": [
+        27,
+        15
+      ],
+      "height": 9,
+      "yaw": -166
+    },
+    {
+      "kind": "tower",
+      "at": [
+        -130,
+        -111
+      ],
+      "size": [
+        16,
+        19
+      ],
+      "height": 17,
+      "yaw": -164
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        -95,
+        -86
+      ],
+      "size": [
+        36,
+        14
+      ],
+      "height": 7,
+      "yaw": -135
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        51,
+        -95
+      ],
+      "size": [
+        13,
+        20
+      ],
+      "height": 5,
+      "yaw": -180
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -111,
+        -155
+      ],
+      "size": [
+        8,
+        34
+      ],
+      "height": 6,
+      "yaw": 158
+    },
+    {
+      "kind": "glass",
+      "at": [
+        -76,
+        -53
+      ],
+      "size": [
+        19,
+        6
+      ],
+      "height": 7,
+      "yaw": 165
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        -98,
+        -124
+      ],
+      "size": [
+        8,
+        15
+      ],
+      "height": 3,
+      "yaw": -142
+    },
+    {
+      "kind": "rock",
+      "at": [
+        -70,
+        -82
+      ],
+      "size": [
+        9,
+        8
+      ],
+      "height": 7,
+      "yaw": -158
+    },
+    {
+      "kind": "tower",
+      "at": [
+        14,
+        -17
+      ],
+      "size": [
+        10,
+        10
+      ],
+      "height": 12,
+      "yaw": -137
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        76,
+        -154
+      ],
+      "size": [
+        31,
+        6
+      ],
+      "height": 5,
+      "yaw": -168
+    },
+    {
+      "kind": "rock",
+      "at": [
+        82,
+        12.5
+      ],
+      "size": [
+        7,
+        92
+      ],
+      "height": 7,
+      "yaw": -90,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "right",
+          "offset": 10
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        105,
+        -23.5
+      ],
+      "size": [
+        29,
+        46
+      ],
+      "height": 7,
+      "yaw": -90,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "back",
+          "offset": 1.5
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        59,
+        -34.5
+      ],
+      "size": [
+        7,
+        46
+      ],
+      "height": 7,
+      "yaw": -90,
+      "signs": [
+        {
+          "kind": "left",
+          "side": "left",
+          "offset": 13
+        }
+      ]
+    },
+    {
+      "kind": "rock",
+      "at": [
+        48.5,
+        -2
+      ],
+      "size": [
+        22,
+        25
+      ],
+      "height": 7,
+      "yaw": -90,
+      "signs": [
+        {
+          "kind": "right",
+          "side": "front",
+          "offset": -2
+        }
+      ]
+    },
+    {
+      "kind": "bridge",
+      "at": [
+        82,
+        -11
+      ],
+      "size": [
+        54,
+        92
+      ],
+      "height": 2.5,
+      "yaw": -90,
+      "floor": 7,
+      "blackout": true,
+      "signs": [
+        {
+          "kind": "entrance",
+          "side": "front",
+          "offset": -11,
+          "width": 18
+        },
+        {
+          "kind": "entrance",
+          "side": "back",
+          "offset": -11,
+          "width": 18
+        }
+      ]
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        104,
+        -54
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": -180
+    },
+    {
+      "kind": "ramp",
+      "at": [
+        55,
+        32
+      ],
+      "size": [
+        16,
+        32
+      ],
+      "height": 9.5,
+      "yaw": 0
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        80,
+        -3
+      ],
+      "size": [
+        9,
+        24
+      ],
+      "height": 3,
+      "yaw": -90,
+      "floor": 9.5
+    },
+    {
+      "kind": "tower",
+      "at": [
+        131,
+        30
+      ],
+      "size": [
+        14,
+        17
+      ],
+      "height": 22,
+      "yaw": -97
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        139,
+        -62
+      ],
+      "size": [
+        27,
+        15
+      ],
+      "height": 9,
+      "yaw": -76
+    },
+    {
+      "kind": "tower",
+      "at": [
+        111,
+        -130
+      ],
+      "size": [
+        16,
+        19
+      ],
+      "height": 17,
+      "yaw": -74
+    },
+    {
+      "kind": "hangar",
+      "at": [
+        86,
+        -95
+      ],
+      "size": [
+        36,
+        14
+      ],
+      "height": 7,
+      "yaw": -45
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        95,
+        51
+      ],
+      "size": [
+        13,
+        20
+      ],
+      "height": 5,
+      "yaw": -90
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        155,
+        -111
+      ],
+      "size": [
+        8,
+        34
+      ],
+      "height": 6,
+      "yaw": -112
+    },
+    {
+      "kind": "glass",
+      "at": [
+        53,
+        -76
+      ],
+      "size": [
+        19,
+        6
+      ],
+      "height": 7,
+      "yaw": -105
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        124,
+        -98
+      ],
+      "size": [
+        8,
+        15
+      ],
+      "height": 3,
+      "yaw": -52
+    },
+    {
+      "kind": "rock",
+      "at": [
+        82,
+        -70
+      ],
+      "size": [
+        9,
+        8
+      ],
+      "height": 7,
+      "yaw": -68
+    },
+    {
+      "kind": "tower",
+      "at": [
+        17,
+        14
+      ],
+      "size": [
+        10,
+        10
+      ],
+      "height": 12,
+      "yaw": -47
+    },
+    {
+      "kind": "barrier",
+      "at": [
+        154,
+        76
+      ],
+      "size": [
+        31,
+        6
+      ],
+      "height": 5,
+      "yaw": -78
+    }
+  ],
+  "pickups": [
+    {
+      "at": [
+        16,
+        149
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "shield",
+        "quick-turn",
+        "laser",
+        "wings",
+        "ricochet"
+      ]
+    },
+    {
+      "at": [
+        -28,
+        107
+      ]
+    },
+    {
+      "at": [
+        53,
+        125
+      ]
+    },
+    {
+      "at": [
+        23,
+        24
+      ]
+    },
+    {
+      "at": [
+        1,
+        67
+      ]
+    },
+    {
+      "at": [
+        22,
+        57
+      ]
+    },
+    {
+      "at": [
+        -42,
+        77
+      ]
+    },
+    {
+      "at": [
+        55,
+        67
+      ]
+    },
+    {
+      "at": [
+        92,
+        99
+      ]
+    },
+    {
+      "at": [
+        126,
+        133
+      ]
+    },
+    {
+      "at": [
+        144,
+        172
+      ]
+    },
+    {
+      "at": [
+        24,
+        102
+      ],
+      "floor": 9.5
+    },
+    {
+      "at": [
+        -149,
+        16
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "shield",
+        "quick-turn",
+        "laser",
+        "wings",
+        "ricochet"
+      ]
+    },
+    {
+      "at": [
+        -107,
+        -28
+      ]
+    },
+    {
+      "at": [
+        -125,
+        53
+      ]
+    },
+    {
+      "at": [
+        -24,
+        23
+      ]
+    },
+    {
+      "at": [
+        -67,
+        1
+      ]
+    },
+    {
+      "at": [
+        -57,
+        22
+      ]
+    },
+    {
+      "at": [
+        -77,
+        -42
+      ]
+    },
+    {
+      "at": [
+        -67,
+        55
+      ]
+    },
+    {
+      "at": [
+        -99,
+        92
+      ]
+    },
+    {
+      "at": [
+        -133,
+        126
+      ]
+    },
+    {
+      "at": [
+        -172,
+        144
+      ]
+    },
+    {
+      "at": [
+        -102,
+        24
+      ],
+      "floor": 9.5
+    },
+    {
+      "at": [
+        -16,
+        -149
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "shield",
+        "quick-turn",
+        "laser",
+        "wings",
+        "ricochet"
+      ]
+    },
+    {
+      "at": [
+        28,
+        -107
+      ]
+    },
+    {
+      "at": [
+        -53,
+        -125
+      ]
+    },
+    {
+      "at": [
+        -23,
+        -24
+      ]
+    },
+    {
+      "at": [
+        -1,
+        -67
+      ]
+    },
+    {
+      "at": [
+        -22,
+        -57
+      ]
+    },
+    {
+      "at": [
+        42,
+        -77
+      ]
+    },
+    {
+      "at": [
+        -55,
+        -67
+      ]
+    },
+    {
+      "at": [
+        -92,
+        -99
+      ]
+    },
+    {
+      "at": [
+        -126,
+        -133
+      ]
+    },
+    {
+      "at": [
+        -144,
+        -172
+      ]
+    },
+    {
+      "at": [
+        -24,
+        -102
+      ],
+      "floor": 9.5
+    },
+    {
+      "at": [
+        149,
+        -16
+      ],
+      "pool": [
+        "high-speed",
+        "rapid-fire",
+        "shield",
+        "quick-turn",
+        "laser",
+        "wings",
+        "ricochet"
+      ]
+    },
+    {
+      "at": [
+        107,
+        28
+      ]
+    },
+    {
+      "at": [
+        125,
+        -53
+      ]
+    },
+    {
+      "at": [
+        24,
+        -23
+      ]
+    },
+    {
+      "at": [
+        67,
+        -1
+      ]
+    },
+    {
+      "at": [
+        57,
+        -22
+      ]
+    },
+    {
+      "at": [
+        77,
+        42
+      ]
+    },
+    {
+      "at": [
+        67,
+        -55
+      ]
+    },
+    {
+      "at": [
+        99,
+        -92
+      ]
+    },
+    {
+      "at": [
+        133,
+        -126
+      ]
+    },
+    {
+      "at": [
+        172,
+        -144
+      ]
+    },
+    {
+      "at": [
+        102,
+        -24
+      ],
+      "floor": 9.5
+    }
+  ],
+  "balancedPickups": true,
+  "respawnSpread": 22,
+  "pads": [
+    {
+      "kind": "sprint",
+      "at": [
+        -61,
+        128
+      ]
+    },
+    {
+      "kind": "lift",
+      "at": [
+        46,
+        80
+      ]
+    },
+    {
+      "kind": "sprint",
+      "at": [
+        -128,
+        -61
+      ]
+    },
+    {
+      "kind": "lift",
+      "at": [
+        -80,
+        46
+      ]
+    },
+    {
+      "kind": "sprint",
+      "at": [
+        61,
+        -128
+      ]
+    },
+    {
+      "kind": "lift",
+      "at": [
+        -46,
+        -80
+      ]
+    },
+    {
+      "kind": "sprint",
+      "at": [
+        128,
+        61
+      ]
+    },
+    {
+      "kind": "lift",
+      "at": [
+        80,
+        -46
+      ]
+    }
+  ],
+  "gates": [
+    [
+      {
+        "at": [
+          151,
+          150
+        ],
+        "yaw": -45
+      },
+      {
+        "at": [
+          -151,
+          -150
+        ],
+        "yaw": 135
+      }
+    ],
+    [
+      {
+        "at": [
+          -150,
+          151
+        ],
+        "yaw": 45
+      },
+      {
+        "at": [
+          150,
+          -151
+        ],
+        "yaw": -135
+      }
+    ]
+  ]
+}

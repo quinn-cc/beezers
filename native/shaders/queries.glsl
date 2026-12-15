@@ -25,6 +25,7 @@ vec3 radiance(vec3 origin,vec3 d,float reach,vec3 skyLight){
   float t=rayQueryGetIntersectionTEXT(q,true);
   vec3 hit=origin+d*t;
   vec3 indirect=mix(vec3(.29,.225,.17),vec3(.55,.66,.81),.5+.5*normal.y);
+  if(g.panorama.w>.5)indirect*=vec3(.055,.091,.153);
   float lambert=max(0.,dot(normal,g.sunDir.xyz));
   if(lambert>.001 && blocked(hit+normal*.034,g.sunDir.xyz,reach))lambert=0.;
   vec3 color=albedo*(indirect+g.sunlight.rgb*(g.sunDir.w*.31831*lambert));

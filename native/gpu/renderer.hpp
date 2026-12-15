@@ -147,7 +147,8 @@ class Renderer {
  private:
   static constexpr unsigned flight = 2;
   static constexpr unsigned vertexStride = 12, instanceStride = 24, drawStride = 24,
-                            globalFloats = 1064 + 19 * 16 + 64 * 8 + 4 * 8 + 8 * 8;
+                            globalFloats = 1064 + 19 * 16 + 64 * 8 + 4 * 8 + 8 * 8
+                                           + (1 + 12 * 2 + 6 * 3 + 288) * 4;
   Options opts;
   VkInstance instance{};
   VkDebugUtilsMessengerEXT reporter{};

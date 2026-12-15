@@ -1,4 +1,4 @@
-import type { Block, Gate, Layout, Point } from './content.js'
+import type { Block, Gate, Layout, Point, WallSign } from './content.js'
 import { halfGate, gateHeight, gateSide } from './layout.js'
 import type { Position, XZ } from './types.js'
 
@@ -36,6 +36,17 @@ export function local(p: XZ, b: Pick<Block, 'at' | 'yaw'>): XZ {
 export function world(u: number, v: number, b: Pick<Block, 'at' | 'yaw'>) {
   const r = rotate(u, v, b.yaw * DEG)
   return { x: b.at[0] + r.x, z: b.at[1] + r.z }
+}
+// A wall sign looks outward. Positive offset moves right as seen from
+// outside that face. Renderers and approaching headlights use the same pose.
+export function signPose(b: Block, sign: WallSign) {
+  const index = { front: 0, right: 1, back: 2, left: 3 }[sign.side]
+  const span = b.size[index % 2]
+  const depth = b.size[1 - (index % 2)] * 0.5
+  const yaw = b.yaw * DEG - (index * Math.PI) / 2
+  const normal = rotate(0, 1, yaw)
+  const center = rotate(sign.offset, depth, yaw)
+  return { yaw, span, normal, x: b.at[0] + center.x, z: b.at[1] + center.z }
 }
 export function halfSize(map: Layout) {
   return { x: map.size[0] * 0.5, z: map.size[1] * 0.5 }
@@ -93,11 +104,23 @@ export function support(map: Layout, p: Position, radius = 0) {
   }
   return level
 }
+// Only a level deck sharing a ramp's upper edge can support a lifted
+// leading tread. Nearby walls and buildings stay solid at every yaw.
+export function joinsCrest(ramp: Block, deck: Block) {
+  const y = ramp.floor + ramp.height
+  if (deck.kind === 'ramp' || Math.abs(deck.floor + deck.height - y) > 0.001) return false
+  const half = ramp.size[0] * 0.5,
+    top = -ramp.size[1] * 0.5
+  const a = world(-half, top, ramp),
+    b = world(half, top, ramp)
+  return !!intersectBlock({ ...a, y }, { ...b, y }, deck, 0.002)
+}
 // The nose may extend over a flush roof while the center is still above
 // the ramp. This also applies for the first frame of an uphill jump.
-export function leadingHeight(map: Layout, p: Position, r: number) {
+export function leadingHeight(map: Layout, p: Position, r: number, deck?: Block) {
   const plane = rampContact(map, p, r, Math.max(0.6, r))
-  if (plane && p.y >= plane.center - 0.01) return Math.max(p.y, plane.leading)
+  if (plane && p.y >= plane.center - 0.01 && (!deck || joinsCrest(plane.block, deck)))
+    return Math.max(p.y, plane.leading)
   return p.y
 }
 export function clear(map: Layout, p: Position, r: number, h: number) {
@@ -106,7 +129,7 @@ export function clear(map: Layout, p: Position, r: number, h: number) {
     if (p.y + h <= b.floor + 0.001 || p.y >= b.floor + b.height - 0.001 || footprint(p, b) >= r - 0.001)
       continue
     const top = blockTop(b, local(p, b).z)
-    if (p.y < top - 0.01 && leadingHeight(map, p, r) < top - 0.01) return false
+    if (p.y < top - 0.01 && leadingHeight(map, p, r, b) < top - 0.01) return false
   }
   return true
 }

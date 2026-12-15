@@ -29,6 +29,13 @@
         }
       ]
     },
+    "headlights": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema2"
+        }
+      ]
+    },
     "parts": {
       "minItems": 1,
       "maxItems": 100,

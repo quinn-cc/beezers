@@ -374,7 +374,12 @@ export class Match extends State {
     if (cmd.use) this.combat.use(p)
     if (cmd.identify) this.combat.identify(p)
     const shot = this.catalog.flags[p.flag]?.shot
-    if (!resting && (cmd.fire || shot?.automatic || (cmd.held && shot?.repeat))) this.combat.fire(p)
+    if (
+      !resting &&
+      !(p.bot && this.lesson?.holdFire()) &&
+      (cmd.fire || shot?.automatic || (cmd.held && shot?.repeat))
+    )
+      this.combat.fire(p)
   }
   advance() {
     const f = this.frame

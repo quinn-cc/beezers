@@ -44,7 +44,7 @@ export class LightGrid {
             dz = (z + 0.5 - height * 0.5) * stride - p.z
           // Conservative cell/half-space rejection, with a half-cell diagonal
           // margin. The shader clips light at the back of the mounting wall.
-          if (dx * n.x + dz * n.z < -half * 0.61 - stride * 0.708) continue
+          if (dx * n.x + dz * n.z < -Math.max(1.9, half) * 0.61 - stride * 0.708) continue
           if (dx * dx + dz * dz > (bound + stride * 0.708) ** 2) continue
           buckets[z * width + x].push(offset)
         }
@@ -114,7 +114,8 @@ export const gridLights = `
        vec4 center=lookupFixture(key),shape=lookupFixture(key+1);
        vec3 delta=center.xyz-surfacePoint;
        float side=dot(-delta.xz,shape.xy);
-       float housing=smoothstep(-.61*shape.z,-.38*shape.z,side);
+       float recess=max(1.9,shape.z);
+       float housing=smoothstep(-.61*recess,-.38*recess,side);
        if(housing<=.001)continue;
        vec3 arm=vec3(shape.y,0.,-shape.x)*shape.z;
        for(int k=0;k<2;k++){

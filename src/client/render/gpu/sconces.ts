@@ -26,10 +26,13 @@ export class Sconces {
   register(pose: THREE.Matrix4, normal: THREE.Vector3) {
     const { x, y, z } = sconceMount
     const bulbs = [-x, x].map((u) => new THREE.Vector3(u, y, z).applyMatrix4(pose))
+    this.pair(bulbs, normal)
+  }
+  pair(bulbs: THREE.Vector3[], normal: THREE.Vector3, power?: number) {
     const center = bulbs[0].clone().lerp(bulbs[1], 0.5)
     const span = bulbs[0].distanceTo(bulbs[1])
     this.dispose()
-    this.pairs.push({ bulbs, center, normal, power: 1.27 * span * span })
+    this.pairs.push({ bulbs, center, normal, power: power ?? 1.27 * span * span })
   }
   update(map: Layout, enabled: boolean) {
     if (enabled && this.pairs.length) {

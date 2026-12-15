@@ -46,6 +46,7 @@
     "test:cadence": "tsx scripts/cadence.ts",
     "test:steering": "tsx scripts/steering.ts",
     "test:render": "tsx scripts/render-switch.ts",
+    "test:ramps": "tsx scripts/ramp-sweep.ts",
     "test:terrain": "tsx scripts/drive-terrain.ts",
     "test:graphics": "tsx scripts/graphics.ts",
     "test:skies": "tsx scripts/sky-check.ts",

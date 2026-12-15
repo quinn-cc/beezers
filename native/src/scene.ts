@@ -15,7 +15,7 @@ import type { Prefs } from '../../src/client/profile.js'
 import { gpu, emptySurface, type GraphicsInfo, type Surface } from './gpu.js'
 import { Materials } from './materials.js'
 import { maxBursts } from '../../src/client/render/gpu/lamps.js'
-import { frameFloats, gasOffset, tubeOffset, wakeOffset, RayScene } from './rays.js'
+import { frameFloats, gasOffset, tubeOffset, wakeOffset, lightOffset, RayScene } from './rays.js'
 import { Meshes } from './meshes.js'
 import { assetsReady, assets, canvas } from './platform.js'
 
@@ -85,6 +85,7 @@ export class Scene {
     new T.Color(style.sky).toArray(w, 31 * 4)
     new T.Color(style.mist).toArray(w, 32 * 4)
     this.field.lighting.sky.material.uniforms.skyPlacement.value.toArray(w, 33 * 4)
+    w[135] = Number(!!style.night)
     w.set(map.size, 38 * 4)
     w[38 * 4 + 2] = style.wetness ?? { coast: 0.21, blossom: 0.75, alpine: 0.61, mesa: 0 }[style.biome]
     new T.Color(style.grass).lerp(new T.Color('#fff6ec'), 0.87).toArray(w, 39 * 4)
@@ -117,6 +118,7 @@ export class Scene {
     field.advance(frame, viewer, prefs, dt, plan, height)
     scene.updateMatrixWorld()
     const { sky, waves, shutter, fixtures, wind, visor, lamps, tide } = field.lighting
+    field.headlights?.write(w, lightOffset)
     if (tide) {
       const { uWakeCount, uWakeMotion, uWakeShape } = tide.uniforms
       w[155] = 1 + uWakeCount.value
@@ -190,7 +192,7 @@ export class Scene {
     visor.state.toArray(w, 148)
     w[164] = camera.near
     w[165] = camera.far
-    w[166] = plan.shafts ? (plan.ultra ? 24 : plan.high ? 16 : 10) : 0
+    w[166] = plan.shafts && !field.arena.map.style.night ? (plan.ultra ? 24 : plan.high ? 16 : 10) : 0
     w[167] = plan.ambient && !plan.tracing ? 1 : 0
     this.optics.bind(waves, camera, prefs.reduced, field.fx.beams, field.fx.bolts)
     const optics = this.optics.uniforms

@@ -1,15 +1,19 @@
 import * as THREE from 'three'
 import type { Layout } from '../../shared/content.js'
 import { sunVector } from './gpu/environment.js'
+import { moonlight } from './gpu/night-sky.js'
 import { SkyTransfer } from './gpu/sky-transfer.js'
 
 // The panorama, PMREM sky probe and distant window reflections use one
 // coordinate system. At 8K the equatorial band has 22.8 samples per degree.
 // The poles fade to the map's atmosphere before reaching either vertical edge.
-export const panoramaShader = `
+export const panoramaShader =
+  moonlight +
+  `
   uniform sampler2D sky;
   uniform vec3 skyZenith, skyMist;
   uniform bool skyReady;
+  uniform bool nightSky;
   uniform vec3 skyPlacement;
   vec3 landscapeColor(vec3 v, float roughLod){
     float horizontal=max(1.e-7,dot(v.xz,v.xz));
@@ -31,6 +35,7 @@ export const panoramaShader = `
     } else {
       c=textureGrad(sky,uv,dx,dy).rgb;
     }
+    if(nightSky)c=moonLandscape(c,v,skyMist,skyZenith);
     c=mix(c,skyZenith,smoothstep(.824,.998,uv.y));
     return mix(skyMist,c,smoothstep(.002,.215,uv.y));
   }
@@ -45,6 +50,7 @@ function dome(map: Layout) {
     uniforms: {
       sky: { value: new THREE.Texture() },
       skyReady: { value: false },
+      nightSky: { value: !!style.night },
       skyPlacement: {
         value: new THREE.Vector3(
           (style.panorama?.heading ?? 5) / 360,
@@ -76,7 +82,8 @@ function dome(map: Layout) {
         vec3 c=landscapeColor(v,0.);
         float d=max(0.,dot(v,lightDirection));
         float disc=smoothstep(.999897,.999948,d);
-        c+=sun*(pow(d,9.)*.064 + pow(d,127.)*.22 + pow(d,1650.)*.64 + disc*(probe?1.5:7.5));
+        if(nightSky)c+=nightLights(v,lightDirection,probe?.37:1.43);
+        else c+=sun*(pow(d,9.)*.064 + pow(d,127.)*.22 + pow(d,1650.)*.64 + disc*(probe?1.5:7.5));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }
@@ -224,7 +231,8 @@ export class Sky {
   }
   inject(uniforms: Record<string, THREE.IUniform>) {
     const u = this.root.material.uniforms
-    for (const key of ['sky', 'skyReady', 'skyPlacement', 'skyZenith', 'skyMist']) uniforms[key] = u[key]
+    for (const key of ['sky', 'skyReady', 'skyPlacement', 'skyZenith', 'skyMist', 'nightSky'])
+      uniforms[key] = u[key]
   }
   animate(camera: THREE.Camera) {
     this.root.position.copy(camera.position)

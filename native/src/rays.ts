@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lightFloats } from '../../src/client/render/gpu/lamplight.js'
 import { wakeLimit } from '../../src/client/render/gpu/river.js'
 import { refractingSegments } from '../../src/client/render/gpu/waves.js'
 import { maxBursts } from '../../src/client/render/gpu/lamps.js'
@@ -14,7 +15,8 @@ const stride = 16
 export const gasOffset = start + 4 + (1 + maxReflectedTanks) * stride
 export const tubeOffset = gasOffset + maxBursts * 8
 export const wakeOffset = tubeOffset + refractingSegments * 8
-export const frameFloats = wakeOffset + wakeLimit * 8
+export const lightOffset = wakeOffset + wakeLimit * 8
+export const frameFloats = lightOffset + lightFloats
 
 export class RayScene {
   private level?: number

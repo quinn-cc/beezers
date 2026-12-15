@@ -1,4 +1,5 @@
 import type { Sky } from './sky.js'
+import { TunnelSigns } from './tunnel-signs.js'
 import { Openings } from './openings.js'
 import { hardware } from './gpu/finishes.js'
 import * as THREE from 'three'
@@ -67,6 +68,7 @@ export class Masonry {
   private decks = new TileBatch()
   private panes = new Batch()
   readonly openings = new Openings()
+  private signs = new TunnelSigns()
   private colors
   constructor(private map: Layout) {
     this.green = map.style.biome === 'coast' || map.style.biome === 'blossom'
@@ -282,6 +284,7 @@ export class Masonry {
     }
   }
   add(root: THREE.Group, low: boolean, sky: Sky) {
+    this.signs.add(root, this.map, low, this.trim, this.openings.sconces)
     if (!low) this.ivy.add(root)
     this.decks.add(root, 'courtyard', low)
     this.walls.add(root, 'limestone', low)

@@ -165,7 +165,14 @@ try {
     assert.ok(moved > 440 && returned < moved * 0.8, 'Wheel must scroll and restore ' + before)
   }
   const profile = join(temp, 'Beezers/profile.json')
-  if (browser && env.LOBBY) {
+  if (!browser && env.DRIVE) {
+    await until(() => !!log('LOBBY'), 'terrain menu')
+    await delay(650)
+    await click(216, 570)
+    await click(env.DRIVE === 'midnight' ? 1080 : 936, 430)
+    await capture('picker-' + env.DRIVE)
+    await click(917, 606)
+  } else if (browser && env.LOBBY) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
     p.setDefaultTimeout(7200)
     const press = (name: string) => p.getByRole('button', { name, exact: true }).click()
@@ -339,7 +346,62 @@ try {
   const room = Array.from(host.rooms.rooms.values())[0]
   assert.equal(code, room.code)
   const g = room.match
-  if (browser && env.LOBBY) {
+  if (!browser && env.DRIVE) {
+    assert.equal(g.map.id, env.DRIVE)
+    await until(() => g.frame.stage === 'play', 'driving start')
+    const p = g.humans[0]
+    async function drive(x: number, z: number, end: number) {
+      if (p.flag) g.flags.clear(p)
+      Object.assign(p, initialMotion(pos(x, z), 0), { protected: 30 })
+      await delay(600)
+      input('down:i')
+      await until(() => p.z < end, 'forward motion through ' + g.map.id)
+      input('up:i')
+      await until(() => !p.vz, 'stopped on ' + g.map.id)
+      await delay(310)
+      assert.ok(p.grounded && p.y === 0)
+    }
+    if (env.DRIVE === 'midnight') {
+      await drive(0, 152, 115)
+      await capture('tunnel')
+      await drive(22, 52, 21)
+      await capture('emerge')
+      Object.assign(p, initialMotion(pos(22, 109, 9.5), 0))
+      await delay(655)
+      await capture('overpass')
+      assert.equal(p.y, 9.5)
+      const patch = async (name: string) => {
+        const c = createCanvas(1280, 720).getContext('2d')
+        c.drawImage(await loadImage(join(out, name + '.png')), 0, 0)
+        const pixels = c.getImageData(556, 448, 174, 56).data
+        let r = 0,
+          b = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          r += pixels[i]
+          b += pixels[i + 2]
+        }
+        return { r: r / (174 * 56), b: b / (174 * 56) }
+      }
+      const beam = await patch('tunnel'),
+        deck = await patch('overpass')
+      console.log('Front light', beam, 'deck', deck)
+      assert.ok(beam.r > deck.r * 1.45 && beam.r > beam.b * 1.15, 'indoor headlights')
+    } else {
+      await drive(0, 109, 88)
+      await capture('shallows')
+      await drive(0, 83, 54)
+      await capture('mudbank')
+    }
+    const done = once(client, 'close')
+    client.kill('SIGINT')
+    const [exit] = await done
+    assert.equal(exit, 0)
+    const report = JSON.parse(log('RESULT')!)
+    assert.equal(report.errors, 0)
+    assert.equal(report.warnings, 0)
+    assert.deepEqual(errors, [])
+    console.log('Verified a Vulkan drive on ' + g.map.name)
+  } else if (browser && env.LOBBY) {
     await until(() => g.frame.stage === 'play', 'both clients in play')
     assert.equal(g.humans.length, 2)
     await capture('lobby-play')

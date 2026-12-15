@@ -71,6 +71,18 @@ The [shared shader](../src/client/render/gpu/river.ts) adds crossing wave slopes
 
 Use `SCENES=ford,river,mud,ripples,viaduct,basin npm run test:graphics` after installing the browser test dependencies. With a current local native build, `npm run test:vulkan:terrain` exercises matching camera poses offscreen. Set `RAYS=0` to cover the baseline Vulkan path.
 
+## Midnight Pass
+
+![A view from the cockpit after leaving the tunnel](images/exit.png)
+
+The [night sky](../src/client/render/gpu/night-sky.ts) places the moon along the directional light vector, with the same horizon reflected in wet stone and glass. The night exposure curve retains detail in cool shadows. Each covered road suppresses the sky probe, directional light, indirect light and haze under its roof. Vehicle lights and weapons can still illuminate the unlit surface. Entry lanterns sit on the outside faces.
+
+![The headlights catch the first turn marker](images/tunnel.png)
+
+[Beam profiles](../src/client/render/gpu/headlights.ts) project nearby wall and hull silhouettes into independent 96-sample depth strips for each lens. Both backends use the same [beam and cutoff equations](../src/client/render/gpu/lamplight.ts). The two lights follow the hull, including its pitch and roll. The driver has priority, followed by the nearest visible tanks, up to six pairs or three on low. The strips approximate horizontal shadows at lens height and cannot reproduce every vertical penumbra. A ramp uses its width at the beam elevation. No GPU ray query is necessary for headlights.
+
+To render the same views on both backends, set `SCENES=moon,mouth,tunnel,turn,bend,lamps,exitLane,roof,pass` for `npm run test:graphics` or use `MAP=midnight` for `npm run test:vulkan:terrain`. The Vulkan check needs built shaders and the native addon. To exercise both terrain maps from the menu, build the game and run `npm run test:terrain`.
+
 ## Effects and physical feedback
 
 The [bolt shader](../src/client/render/gpu/bolts.ts) shades a continuous profile inside a projected billboard. It produces a white core, a smooth halo, orange guided flares and a compact Super Bullet with a hot white center. The firing tank’s paint colors the spikes, wake, moving light, wall shimmer and sparks. The spark emitter samples the flight clock, so refresh rate leaves the spacing unchanged. A narrow ring of hot air bends the scene around the shot. The depth test keeps opaque cover in front of this distortion. [Launch position](BZFLAG-RESEARCH.md#where-a-shot-actually-starts) comes from a single server-side sightline shared with the cockpit.

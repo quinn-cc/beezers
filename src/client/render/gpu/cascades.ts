@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import type { Headlights } from './headlights.js'
+import { lampHeader, lampFunctions, headLighting } from './lamplight.js'
 import { fixtureUniforms, gridHeader, gridLights } from './light-grid.js'
 import type { RenderPlan } from './profile.js'
 import type { Layout } from '../../../shared/content.js'
@@ -28,8 +30,18 @@ const shadows = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
   '0.977',
 )
 if (shadows === THREE.ShaderChunk.shadowmap_pars_fragment) throw new Error('Shadow filter hook missing')
+const nightLights =
+  `
+ vec3 headPoint=cameraPosition-vViewPosition*mat3(viewMatrix);
+ float outside=outdoorLight(headPoint);
+` +
+  lighting.replace(directional, '$&\n directLight.color*=outside;') +
+  '\n' +
+  gridLights +
+  headLighting
+const shadowFog = THREE.ShaderChunk.fog_fragment.replace('fogColor, fogFactor', 'fogColor, outside*fogFactor')
 const configured = new WeakSet<THREE.Material>()
-export function cascadeLighting(mat: THREE.Material) {
+export function cascadeLighting(mat: THREE.Material, lamps?: Headlights) {
   if (configured.has(mat)) return
   configured.add(mat)
   if (!(
@@ -40,7 +52,7 @@ export function cascadeLighting(mat: THREE.Material) {
     return
   // Keep the existing per-surface extensions and their cache identities.
   const previous = mat.onBeforeCompile
-  const key = mat.customProgramCacheKey() + '/cascades'
+  const key = mat.customProgramCacheKey() + (lamps ? '/cascades/lamps' : '/cascades')
   mat.onBeforeCompile = function (shader, renderer) {
     previous.call(this, shader, renderer)
     Object.assign(shader.uniforms, fixtureUniforms)
@@ -49,27 +61,49 @@ export function cascadeLighting(mat: THREE.Material) {
       '\n' +
       shader.fragmentShader
         .replace('#include <shadowmap_pars_fragment>', shadows)
-        .replace('#include <lights_fragment_begin>', lighting + '\n' + gridLights)
+        .replace('#include <lights_fragment_begin>', lamps ? nightLights : lighting + '\n' + gridLights)
+    if (lamps) {
+      Object.assign(shader.uniforms, lamps.uniforms)
+      shader.fragmentShader =
+        lampHeader +
+        lampFunctions +
+        shader.fragmentShader.replace('#include <fog_fragment>', shadowFog).replace(
+          '#include <lights_fragment_end>',
+          `
+          #include <lights_fragment_end>
+          reflectedLight.indirectDiffuse*=outside;
+          reflectedLight.indirectSpecular*=outside;
+        `,
+        )
+    }
   }
   mat.customProgramCacheKey = () => key
 }
-function setup(node: THREE.Object3D) {
-  if (!(node instanceof THREE.Mesh)) return
-  if (Array.isArray(node.material)) node.material.forEach(cascadeLighting)
-  else cascadeLighting(node.material)
-}
 export class Cascades {
+  private setup = (node: THREE.Object3D) => {
+    if (!(node instanceof THREE.Mesh)) return
+    if (Array.isArray(node.material)) for (const m of node.material) cascadeLighting(m, this.lamps)
+    else cascadeLighting(node.material, this.lamps)
+  }
   readonly close: StableSun
   readonly far: THREE.DirectionalLight
   private radius: number
   constructor(
     private scene: THREE.Scene,
     map: Layout,
+    private lamps?: Headlights,
   ) {
     const { style } = map
     const sun = daylight(scene, 119, style.sun, true)
     sun.shadow.bias = -0.000065
     sun.intensity = style.sunIntensity
+    if (style.night)
+      for (const light of scene.children)
+        if (light instanceof THREE.HemisphereLight) {
+          light.color.set('#8bafff')
+          light.groundColor.set('#655579')
+          light.intensity = 0.37
+        }
     this.close = new StableSun(sun, sunVector(map))
     const far = (this.far = new THREE.DirectionalLight(style.sun, style.sunIntensity))
     const r = (this.radius = Math.hypot(...map.size) * 0.5 + 55)
@@ -84,6 +118,7 @@ export class Cascades {
     this.close.update(camera, plan.shadowSize)
     const { far, scene } = this
     if (plan.low) {
+      if (this.lamps) scene.traverse(this.setup)
       if (far.parent) {
         far.removeFromParent()
         far.target.removeFromParent()
@@ -104,6 +139,6 @@ export class Cascades {
     far.shadow.normalBias = (1.1 * this.radius) / size
     // The cockpit hull and carried cloth may become visible in a planar
     // mirror a few lines later. They need the same program as the main pass.
-    scene.traverse(setup)
+    scene.traverse(this.setup)
   }
 }

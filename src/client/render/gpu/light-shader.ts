@@ -1,3 +1,4 @@
+import { lampHeader, lampFunctions } from './lamplight.js'
 import { swell } from './river.js'
 import { rayQueries } from './rays.js'
 
@@ -16,6 +17,10 @@ export const illumination = `
  uniform vec2 pixel;
  #if TRACE
  ${rayQueries}
+ #if HEADS
+ ${lampHeader}
+ ${lampFunctions}
+ #endif
  #if SHALLOWS
  ${swell}
  #endif
@@ -186,7 +191,15 @@ export const illumination = `
           gloss=.103;
         }
         #endif
+        #if HEADS
+        float exposure=outdoorLight(p);
+        if(exposure>.01){
+          secondary(p,n,d,len,gloss,seed,result);
+          result.rgb*=exposure*(uHeadState.z>.5?.055:1.);
+        }
+        #else
         secondary(p,n,d,len,gloss,seed,result);
+        #endif
       }
       #endif
    }

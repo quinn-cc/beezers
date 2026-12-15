@@ -14,7 +14,8 @@ void main(){
   vec3 c=landscapeColor(ray,0.);
   float dotSun=max(0.,dot(ray,g.sunDir.xyz));
   float disk=smoothstep(.999897,.999948,dotSun);
-  c+=g.sunlight.rgb*(pow(dotSun,9.)*.064+pow(dotSun,127.)*.22+pow(dotSun,1650.)*.64+disk*7.5);
+  if(nightSky)c+=nightLights(ray,g.sunDir.xyz,1.43);
+  else c+=g.sunlight.rgb*(pow(dotSun,9.)*.064+pow(dotSun,127.)*.22+pow(dotSun,1650.)*.64+disk*7.5);
   target=vec4(c,g.rangeAndTime.y);
 }
 

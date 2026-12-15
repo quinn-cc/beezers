@@ -146,6 +146,7 @@ export const modelSchema = z.strictObject({
   summary: short,
   order: z.int().min(0).max(99),
   emitter: vec.optional(),
+  headlights: vec.optional(),
   parts: z.array(partSchema).min(1).max(100),
 })
 
@@ -449,6 +450,7 @@ export const flagSchema = z
   })
 export const styleSchema = z.strictObject({
   biome: z.enum(['coast', 'mesa', 'alpine', 'blossom']),
+  night: z.boolean().optional(),
   panorama: z
     .strictObject({
       texture: id.optional(),
@@ -484,6 +486,15 @@ const basePlatform = z.strictObject({
   spawn: z.strictObject({ at: point, floor: elevation, yaw: heading.optional() }).optional(),
 })
 
+const wallSign = z.strictObject({
+  side: z.enum(['front', 'right', 'back', 'left']),
+  offset: z.number().min(-180).max(180).default(0),
+})
+const sign = z.discriminatedUnion('kind', [
+  wallSign.extend({ kind: z.literal('entrance'), width: z.number().min(5).max(60) }),
+  wallSign.extend({ kind: z.enum(['left', 'right']) }),
+])
+export type WallSign = z.infer<typeof sign>
 export const blockSchema = z.strictObject({
   at: point,
   size: z.tuple([z.number().min(1).max(360), z.number().min(1).max(360)]),
@@ -494,6 +505,8 @@ export const blockSchema = z.strictObject({
   reflect: z.boolean().default(false),
   shootThrough: z.boolean().default(false),
   finish: z.literal('crystal').optional(),
+  blackout: z.boolean().optional(),
+  signs: z.array(sign).max(8).optional(),
 })
 const padSchema = z.strictObject({
   at: point,

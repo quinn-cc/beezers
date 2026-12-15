@@ -33,7 +33,13 @@ export const fragment = `
     vec3 color;
     float strength;
     float r2=dot(offset,offset);
-    if(params.x<.5){
+    if(params.x>2.5){
+      float disk=exp(-68.*r2);
+      float corona=.83*exp(-5.6*r2)+.12*exp(-1.36*r2);
+      float streak=exp(-offset.x*offset.x*1.7-offset.y*offset.y*129.);
+      color=light.rgb*(disk*9.5+corona+.25*streak);
+      strength=light.a*(1.-smoothstep(1.,1.68,r2));
+    }else if(params.x<.5){
       float age=params.z;
       float angle=atan(offset.y,offset.x+.00001)+params.y;
       float petals=pow(.5+.5*cos(6.*angle+.83*sin(3.*angle+age)),8.);
@@ -208,6 +214,11 @@ export class Flares {
         this.mesh.setMatrixAt(this.mesh.count++, matrix)
       }
     }
+  }
+  headlight(at: THREE.Vector3, energy: number, size: number) {
+    if (this.mesh.count >= this.mesh.instanceMatrix.count) return
+    matrix.set(at.x, 0, 1, energy, at.y, 0, 0.848, 3, at.z, 0, 0.621, 0, 0, 0, 0.68 * size, 0)
+    this.mesh.setMatrixAt(this.mesh.count++, matrix)
   }
   afterglow(center: THREE.Vector3, half: THREE.Vector3, radius: number, heat: number) {
     const i = this.mesh.count

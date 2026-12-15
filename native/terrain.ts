@@ -9,7 +9,7 @@ import { Match } from '../src/server/match.js'
 import { defaultPrefs } from '../src/client/profile.js'
 import { lineupFor } from '../src/shared/layout.js'
 import { randomSeed } from '../src/shared/geometry.js'
-import { terrainView, wetViews } from '../scripts/graphics/terrain.js'
+import { terrainView, wetViews, nightViews } from '../scripts/graphics/terrain.js'
 
 const env = process.env
 const width = Number(env.WIDTH ?? 1366),
@@ -49,7 +49,7 @@ console.log('Vulkan', JSON.stringify(info))
 try {
   if (env.RAYS === '1') assert.ok(info.rayQuery)
   const blank = { width: 1, height: 1, pixels: new Uint8Array(4), serial: 1 }
-  const scenes = env.SCENES?.split(',') ?? wetViews
+  const scenes = env.SCENES?.split(',') ?? (map === 'midnight' ? nightViews : wetViews)
   const costs: number[] = []
   for (const name of scenes) {
     Math.random = randomSeed(1937)
@@ -73,10 +73,17 @@ try {
       pixels.some((p, i) => i % 4 !== 3 && p > 68),
       'missing ' + name,
     )
+    const lamps = scene.field.headlights
+    if (map === 'midnight' && nightViews.some((n) => n === name)) {
+      const expected = !['moon', 'pass', 'roof'].includes(name)
+      assert.equal(lamps?.driverActive, expected, 'driver lamps on ' + name)
+    }
     console.log(
       name,
       'rays',
       gpu.info().rayTriangles,
+      'lamp pairs',
+      scene.field.headlights?.count,
       'wakes',
       scene.field.lighting.tide?.uniforms.uWakeCount.value,
       'spray',

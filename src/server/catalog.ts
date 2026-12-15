@@ -16,7 +16,7 @@ import {
   type Rules,
 } from '../shared/content.js'
 import { basePosition, gateSide, halfGate, lineupRules } from '../shared/layout.js'
-import { clear, distanceTo, inside, support, world } from '../shared/geometry.js'
+import { clear, distanceTo, inside, support, signPose, world } from '../shared/geometry.js'
 import { at, BASE_RADIUS, CONTACT_RADIUS, HEIGHT, type Position } from '../shared/types.js'
 
 function parse<T>(path: string, schema: z.ZodType<T>): T {
@@ -86,6 +86,20 @@ export function checkLayout(map: Layout, flags: Catalog['flags']) {
   })
   requireSpace(at(map.relay), 'Relay objective')
   for (const b of map.beacons) requireSpace(at(b), 'Beacon')
+  const roofs = map.blocks.filter((b) => b.blackout)
+  if (roofs.length > 12) errors.push('A map can include up to 12 unlit ceilings')
+  for (const roof of roofs)
+    if (roof.floor <= HEIGHT || roof.kind === 'ramp')
+      errors.push('An unlit ceiling needs a flat underside with clearance for a tank')
+  for (const b of map.blocks) {
+    for (const sign of b.signs ?? []) {
+      const { span } = signPose(b, sign)
+      const width = sign.kind === 'entrance' ? sign.width : 5
+      if (Math.abs(sign.offset) + width / 2 > span / 2 || b.kind === 'ramp')
+        errors.push('A sign must fit on a flat wall')
+      if (sign.kind === 'entrance' && !b.blackout) errors.push('A tunnel entrance needs an unlit ceiling')
+    }
+  }
   for (const b of map.blocks)
     for (const x of [-0.5, 0.5])
       for (const z of [-0.5, 0.5]) {

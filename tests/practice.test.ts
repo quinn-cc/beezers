@@ -9,12 +9,13 @@ import { angleTo, dist, wrap } from '../src/shared/geometry.js'
 import { HZ, position, ROUND_READY } from '../src/shared/types.js'
 import { catalog, game, step } from './fixture.js'
 
-function practice(id: string, team: string, map: string, seed = 27) {
+function practice(id: string, team: string, map: string, seed = 27, randomSpawn = true) {
   const g = new Match(
     catalog,
     {
       ...catalog.defaults,
       mode: 'solo',
+      randomSpawn,
       map,
       teams: lineupFor(catalog, catalog.maps[map]),
       flags: 'none',
@@ -34,33 +35,34 @@ function practice(id: string, team: string, map: string, seed = 27) {
 }
 
 test('each team and course offers a live first contact with both practice rays and default ricochets', () => {
-  for (const map of Object.keys(catalog.maps))
-    for (const team of lineupFor(catalog, catalog.maps[map])) {
-      for (const id of ['laser', 'thief']) {
-        const { g, p, bot } = practice(id, team, map)
-        const start = position(bot)
-        assert.equal(g.rules.ricochet, true)
-        assert.ok(Math.abs(wrap(angleTo(p, bot) - p.yaw)) < 1e-7)
-        assert.equal(g.frame.pickups.length, 0)
-        step(g, (ROUND_READY + 1) * HZ)
-        assert.deepEqual(position(bot), start)
-        g.drainEvents()
-        step(g, 1, p, { fire: true })
-        assert.ok(g.frame.events.some((e) => e.kind === 'beam'))
-        assert.equal(p.hp, 1)
-        assert.equal(p.losses, 0)
-        if (id === 'laser') {
-          assert.equal(p.kills, 1)
-          assert.equal(bot.hp, 0)
-          assert.equal(g.lesson!.resting(bot), false)
-        } else {
-          assert.equal(bot.hp, 1)
-          assert.equal(bot.flag, '')
-          assert.equal(p.shield, 1)
-          assert.equal(p.flag, g.catalog.flags[id].practice!.carry)
+  for (const randomSpawn of [false, true])
+    for (const map of Object.keys(catalog.maps))
+      for (const team of lineupFor(catalog, catalog.maps[map])) {
+        for (const id of ['laser', 'thief']) {
+          const { g, p, bot } = practice(id, team, map, 27, randomSpawn)
+          const start = position(bot)
+          assert.equal(g.rules.ricochet, true)
+          assert.ok(Math.abs(wrap(angleTo(p, bot) - p.yaw)) < 1e-7)
+          assert.equal(g.frame.pickups.length, 0)
+          step(g, (ROUND_READY + 1) * HZ)
+          assert.deepEqual(position(bot), start)
+          g.drainEvents()
+          step(g, 1, p, { fire: true })
+          assert.ok(g.frame.events.some((e) => e.kind === 'beam'))
+          assert.equal(p.hp, 1)
+          assert.equal(p.losses, 0)
+          if (id === 'laser') {
+            assert.equal(p.kills, 1)
+            assert.equal(bot.hp, 0)
+            assert.equal(g.lesson!.resting(bot), false)
+          } else {
+            assert.equal(bot.hp, 1)
+            assert.equal(bot.flag, '')
+            assert.equal(p.shield, 1)
+            assert.equal(p.flag, g.catalog.flags[id].practice!.carry)
+          }
         }
       }
-    }
 })
 
 test('practice refills retain the current view and restage the partner, including after a restart', () => {

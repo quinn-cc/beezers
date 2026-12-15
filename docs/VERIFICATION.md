@@ -45,30 +45,42 @@ A test that withheld the panorama until after play started initially measured a 
 
 ## Rules and networking
 
-The pack validates with 33 non-penalty flags, six maps, four vehicle models, four teams, four palettes and 84 registered slash commands. The automated tests include strict TypeScript checks, [room-specific names and four team colors](../tests/teams.test.ts), [single-floor drops](../tests/descend.test.ts), [disguises, portals and chain reactions](../tests/abilities.test.ts), and [beam distortion and duration](../tests/blueprints.test.ts).
+The pack validates with 33 non-penalty flags, seven maps, four vehicle models, four teams, four palettes and 84 registered slash commands. The automated tests include strict TypeScript checks, [room-specific names and four team colors](../tests/teams.test.ts), [single-floor drops](../tests/descend.test.ts), [disguises, portals and chain reactions](../tests/abilities.test.ts), and [beam distortion and duration](../tests/blueprints.test.ts).
 
-- [Field allocation](../tests/positive-powers.test.ts) covers the 36 sites on the original four maps, 48 on Tidal Basin and 68 on Castle Scarwall, filters and resets. [Flag behavior](../tests/flags.test.ts) and [visibility](../tests/field.test.ts) cover interactions and concealed pickups. The public room catalog omits pickup assignments.
+- [Field allocation](../tests/positive-powers.test.ts) covers the 36 sites on the original four maps, 48 each on Tidal Basin and Midnight Pass, and 68 on Castle Scarwall, filters and resets. [Flag behavior](../tests/flags.test.ts) and [visibility](../tests/field.test.ts) cover interactions and concealed pickups. The public room catalog omits pickup assignments.
 - [Driving](../tests/driving.test.ts), [prediction](../tests/prediction.test.ts), [collision](../tests/physics.test.ts) and [launch](../tests/launch.test.ts) cover simultaneous inputs, stop and turn, ramps, ground and roof support, size changes, sightline alignment and rebounds.
 - [Network tests](../tests/network.test.ts) connect real sockets. [Command tests](../tests/commands.test.ts) cover access control, custom handlers, sensitive traffic, administration, voting and recordings. The [API guide](COMMANDS.md) describes the differences from legacy server commands. [Loopback traffic](HOSTING.md#measured-traffic) covers both small rooms and 24 connected clients.
 - [Content](../tests/content.test.ts) and [documentation](../tests/docs.test.ts) tests validate the expanded pack, local links and generated command and power indexes. The browser suite also replaces stock identifiers to check that the client can use a new pack.
 
-[Portal tests](../tests/abilities.test.ts) exercise a muzzle inside a wall, a full hangar crossing, diagonal edge clearance, a falling shot above a raised deck and both vertical directions. They also cover blocked destinations, expiry, reloading and preserving momentum after a warp. The release check sampled 25,000 launches across six maps. Two muzzle positions reached the ground on a steep downward slope. The other 24,998 shots kept their expected launch vector. Every successful warp left the hull clear of solid geometry.
+[Portal tests](../tests/abilities.test.ts) exercise a muzzle inside a wall, a full hangar crossing, diagonal edge clearance, a falling shot above a raised deck and both vertical directions. They also cover blocked destinations, expiry, reloading and preserving momentum after a warp. The earlier six-map check sampled 25,000 launches. Two muzzle positions reached the ground on a steep downward slope. The other 24,998 shots kept their expected launch vector. Every successful warp left the hull clear of solid geometry.
 
 ## Bot matches
 
-[Bot tests](../tests/bots.test.ts) check observation delays, occlusion, radar visibility, anonymous pickups, aiming from observations and reactions to visible projectiles. [The playtest](../scripts/playtest.ts) ran eight bots per map and mode with fixed seeds. All 25 matches reached a result after 315,703 simulation steps in total. The two highest scores are shown for each round.
+[Bot tests](../tests/bots.test.ts) check observation delays, occlusion, radar visibility, anonymous pickups, aiming from observations and reactions to visible projectiles. [The playtest](../scripts/playtest.ts) ran eight bots per map and mode with fixed seeds. All 35 matches reached a result after 458,372 simulation steps in total. The two highest scores are shown for each round.
 
 | Arena | Capture | Sky Relay | Team Battle | Free-for-All | Crown Run |
 | --- | --- | --- | --- | --- | --- |
-| Frostfall | 4–2 | 1–1 | 20–15 | 12–11 | 47–28 |
-| Petal Plaza | 5–3 | 3–1 | 20–19 | 12–7 | 30–27 |
-| Red Rock Ridge | 4–3 | 1–1 | 20–19 | 12–10 | 40–31 |
-| Castle Scarwall | 5–3 | 2–2 | 20–16 | 12–11 | 26–21 |
-| Windward Isle | 3–3 | 2–0 | 20–15 | 12–10 | 38–35 |
+| Castle Scarwall | 5–3 | 3–2 | 20–17 | 12–10 | 29–27 |
+| Frostfall | 4–3 | 2–1 | 20–17 | 12–11 | 21–20 |
+| Midnight Pass | 5–4 | 2–2 | 20–19 | 12–9 | 34–30 |
+| Petal Plaza | 4–4 | 3–2 | 20–18 | 12–9 | 18–17 |
+| Red Rock Ridge | 4–3 | 2–1 | 20–18 | 12–10 | 45–23 |
+| Tidal Basin | 5–4 | 1–1 | 20–16 | 12–11 | 33–30 |
+| Windward Isle | 5–3 | 1–1 | 20–15 | 12–9 | 39–28 |
 
-Twenty-one rounds had a winner. Sky Relay ended in a draw on Frostfall, Red Rock Ridge and Castle Scarwall. The capture round on Windward Isle was also a draw. These runs establish that bots can complete objectives. Human play is still necessary to assess map balance and difficulty.
+Thirty-one rounds had a winner. Sky Relay ended in a draw on Tidal Basin, Midnight Pass and Windward Isle. The capture round on Petal Plaza was also a draw. These runs establish that bots can complete objectives. Human play is still necessary to assess map balance and difficulty.
 
-The [soak test](../scripts/soak.ts) uses 24 seats with repeated replacements, alternating Pilot and Ace opponents, scoring, compressed snapshots and round transitions. With seed `20261215` the five-map run covered 30 simulated minutes, 360 replacements, all 33 flags and 2,272,031 live vehicle poses. In the earlier four-map pack, seeds 90210, 155, 42, 888, 12056 and 90701 covered 144 simulated minutes, 1,728 guest arrivals and departures, and 10,725,800 live vehicle poses.
+The [soak test](../scripts/soak.ts) uses 24 seats with repeated replacements, alternating Pilot and Ace opponents, scoring, compressed snapshots and round transitions. With seed `20261215` the seven-map run covered 42 simulated minutes, 504 replacements, 18 rounds, all 33 flags and 3,162,141 live vehicle poses. Each ordinary pose had to clear both the full oriented hull check and a separate center clearance probe. In the earlier four-map pack, seeds 90210, 155, 42, 888, 12056 and 90701 covered 144 simulated minutes, 1,728 guest arrivals and departures, and 10,725,800 live vehicle poses.
+
+## Terrain and lighting
+
+The [ramp sweep](../scripts/ramp-sweep.ts) checks a ramp and adjoining deck in isolation. On 18,582 paths the chassis stayed clear at 623,710 successive positions. The test rejects excessive vertical steps or a horizontal shove greater than the commanded travel. Run it using `npm run test:ramps`.
+
+The [driving check](../scripts/drive-terrain.ts) selects Tidal Basin, crosses shallow water with keyboard input, measures speed and brakes on dry ground. It then selects Midnight Pass and checks the cockpit lights on approach, under a bridge, beyond an exit and on the roof. The [shadow checks](../tests/headlights.test.ts) compare individual depth samples to server intersections, including partial-height ramps. They also check the light contribution of a concealed opponent and a destroyed tank.
+
+The desktop test selected both maps in the packaged Vulkan menu, drove with the keyboard and sampled the light in the cockpit screenshots under and above the deck. Run it with `MENU=1 DRIVE=midnight npm run test:vulkan` or `MENU=1 DRIVE=estuary npm run test:vulkan` on Linux with Xvfb.
+
+The WebGL and Vulkan fixtures share [camera and pilot poses](../scripts/graphics/terrain.ts). Both passed at low and ultra quality on the RTX 5080 Laptop GPU. The Vulkan run with hardware ray queries and 4× MSAA exercised all nine night views at 1366 × 768. It reported no validation errors. These tests exercise the renderers offscreen. They do not measure input-to-display latency.
 
 ## Native and browser compatibility
 

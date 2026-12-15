@@ -118,7 +118,7 @@ export class Session implements ActiveView {
   teamChat = false
   to = ''
   nemesis = ''
-  lastFrom = ''
+  lastTo = ''
   zoom = 1
   private snapshot = false
   scroll: (n: number) => void = () => {}
@@ -352,10 +352,10 @@ export class Session implements ActiveView {
       this.chat = [...this.chat.slice(-50), { ...p, time: now }]
       const actor = this.frame.pilots.find((q) => q.id === p.id)
       const recipient = p.to ? this.frame.pilots.find((q) => q.id === p.to) : undefined
-      if (p.id !== this.welcome.id) {
-        this.lastFrom = p.id
-        this.engine.sound.message(!!p.to, p.team)
-      }
+      // Only the server echo confirms delivery. Browsing recipients,
+      // cancelling a draft and incoming chats leave the shortcut alone.
+      if (p.id === this.welcome.id && p.to) this.lastTo = p.to
+      if (p.id !== this.welcome.id) this.engine.sound.message(!!p.to, p.team)
       const prefix = recipient
         ? p.id === this.welcome.id
           ? 'To ' + recipient.name

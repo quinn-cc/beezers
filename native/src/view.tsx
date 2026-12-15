@@ -149,7 +149,7 @@ function refresh() {
   if (session) {
     session.engine.prefs = app.prefs
     session.engine.gpu = app.gpu
-    render(<Hud session={session} leave={leave} />, root)
+    render(<Hud session={session} leave={leave} keepConsole />, root)
   } else {
     render(
       <>
@@ -185,6 +185,7 @@ function scheduleLayout() {
     if (session?.panel === 'race') {
       const selectors = 'button, input, select, a, [role="button"], .stick-zone, .stick, .joystick'
       for (const element of root.querySelectorAll<HTMLElement>(selectors)) {
+        if (element.closest('[inert]')) continue
         const b = element.getBoundingClientRect()
         if (b.width && b.height && getComputedStyle(element).pointerEvents !== 'none')
           boxes.push([Math.floor(b.left), Math.floor(b.top), Math.ceil(b.right), Math.ceil(b.bottom)])

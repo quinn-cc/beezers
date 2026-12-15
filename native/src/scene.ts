@@ -7,6 +7,7 @@ import { PlumeFrame } from '../../src/client/render/gpu/fire.js'
 import { combustion } from '../../src/client/render/gpu/soot.js'
 import { Field } from '../../src/client/render/arena.js'
 import { renderPlan, type Adapter } from '../../src/client/render/gpu/profile.js'
+import { panelLayout } from '../../src/client/render/instruments.js'
 import { WaveOptics } from '../../src/client/render/gpu/waves.js'
 import { sunVector } from '../../src/client/render/gpu/environment.js'
 import type { Frame, Arena, Pilot } from '../../src/shared/types.js'
@@ -201,8 +202,27 @@ export class Scene {
     this.rays.update(field, w, plan)
     return this.meshes.gather(scene, camera, sky)
   }
-  draw(batch: ReturnType<Scene['advance']>, overlay: Surface, capture = false, menu = emptySurface) {
+  draw(
+    batch: ReturnType<Scene['advance']>,
+    overlay: Surface,
+    capture = false,
+    menu = emptySurface,
+    foldConsole = false,
+  ) {
     const { pixels, width, height, serial } = overlay
+    // The text layer keeps its console ready. Mask it in this very frame
+    // without waiting for a layout, paint and another trip through WebKit.
+    const u = this.u
+    u[248] = u[249] = u[250] = u[251] = 0
+    if (foldConsole) {
+      const layout = panelLayout(width, height, this.prefs, false)
+      if (!layout.compact) {
+        u[248] = (layout.x - 1) / width
+        u[249] = (height - layout.gap - layout.height - 1) / height
+        u[250] = (width - layout.gap + 1) / width
+        u[251] = (height - layout.gap + 1) / height
+      }
+    }
     const stats = gpu.render(
       this.u,
       batch.draws,

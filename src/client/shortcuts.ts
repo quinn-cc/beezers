@@ -1,3 +1,4 @@
+import { individual } from '../shared/types.js'
 import { clamp } from '../shared/geometry.js'
 import type { Shortcut } from './input.js'
 import type { Session } from './session.js'
@@ -21,7 +22,7 @@ type Target = Pick<
   | 'frame'
   | 'welcome'
   | 'to'
-  | 'lastFrom'
+  | 'lastTo'
   | 'nemesis'
   | 'teamChat'
   | 'send'
@@ -114,12 +115,16 @@ export function executeShortcut(s: Target, key: Shortcut) {
     case 'nemesis': {
       const command = key === 'slash' || key === 'commands'
       if (!command && key !== 'chat' && (!prefs.chat || s.watching || s.practice)) break
+      if (key === 'teamchat' && individual(s.welcome.rules.mode)) {
+        s.log('This mode has no team chat.', '#f1dc9c', 'server')
+        break
+      }
       s.chatStart = command || !prefs.chat || s.practice ? '/' : ''
       s.menuCommands = key === 'commands'
       const others = s.frame.pilots.filter((p) => !p.bot && p.id !== s.welcome.id)
       s.to = ''
       if (key === 'private' || key === 'nemesis') {
-        const chosen = key === 'private' ? s.lastFrom : s.nemesis
+        const chosen = key === 'private' ? s.lastTo : s.nemesis
         const other = others.find((p) => p.id === chosen) ?? (key === 'private' ? others[0] : undefined)
         if (!other) {
           s.log('No player available for that message.', '#f1dc9c', 'server')

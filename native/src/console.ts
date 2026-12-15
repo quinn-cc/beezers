@@ -19,7 +19,7 @@ export class ConsolePort implements CommandSurface {
   group: Group = 'all'
   teamChat = false
   to = ''
-  lastFrom = ''
+  lastTo = ''
   nemesis = ''
   chat: Message[] = []
   chatStart = ''
@@ -140,10 +140,14 @@ export class ConsolePort implements CommandSurface {
       chat = this.engine.prefs.chat
     if (p.op === 'chat') {
       if (!chat || block.has(p.name.toLowerCase())) return
-      if (p.to && p.id !== this.welcome.id) this.lastFrom = p.id
+      if (p.to && p.id === this.welcome.id) this.lastTo = p.to
       this.chat.push({ ...p, time: performance.now() })
       if (this.chat.length > 60) this.chat.shift()
-      const prefix = (p.to ? 'Direct   ' : p.team ? 'Team   ' : '') + p.name
+      const prefix = p.to
+        ? p.id === this.welcome.id
+          ? 'To ' + (this.frame.pilots.find((q) => q.id === p.to)?.name ?? 'player')
+          : 'From ' + p.name
+        : (p.team ? '[Team] ' : '') + p.name
       this.log(p.text, p.to ? '#fcb9fb' : p.team ? '#85ffe4' : '#e5f2ff', 'chat', prefix)
       return p.to ? 'privatechat' : p.team ? 'teamchat' : 'chat'
     }

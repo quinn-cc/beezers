@@ -1,0 +1,82 @@
+// End-to-end measurement includes the UI engine, event transport, renderer,
+// compositor and presentation. Run using the same Xvfb setup before and after.
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { createInterface } from 'node:readline'
+import { createHost } from '../src/server/host.js'
+
+const sdk = resolve('artifacts/.native/sdk/usr')
+const binary = resolve(process.env.BIN ?? 'artifacts/SkyTreads-Vulkan/SkyTreads')
+const host = await createHost({ root: resolve('dist/web') })
+const url = 'http://127.0.0.1:' + (await host.listen(0))
+const temp = await mkdtemp(join(tmpdir(), 'skytreads-timing-'))
+const base = {
+  ...process.env,
+  HOME: temp,
+  XDG_CONFIG_HOME: temp,
+  LIBGL_ALWAYS_SOFTWARE: '1',
+  SDL_VIDEODRIVER: 'x11',
+  SDL_AUDIODRIVER: 'dummy',
+  LD_LIBRARY_PATH: [sdk + '/lib/x86_64-linux-gnu', process.env.LD_LIBRARY_PATH].filter(Boolean).join(':'),
+}
+delete (base as NodeJS.ProcessEnv).WAYLAND_DISPLAY
+const display = spawn(
+  existsSync(sdk + '/bin/Xvfb') ? sdk + '/bin/Xvfb' : 'Xvfb',
+  ['-displayfd', '1', '-screen', '0', '1280x720x24', '-nolisten', 'tcp'],
+  { env: base, stdio: ['ignore', 'pipe', 'inherit'] },
+)
+try {
+  const n = (await once(display.stdout, 'data'))[0].toString().trim()
+  if (!/^\d+$/.test(n)) throw Error('Invalid test display')
+  const env = { ...base, DISPLAY: ':' + n, SKY_TEST_DISPLAY: n }
+  for (const mode of ['console', 'guide']) {
+    const proc = spawn(
+      binary,
+      [
+        '--server',
+        url,
+        '--width',
+        '1280',
+        '--height',
+        '720',
+        '--muted',
+        '--quality',
+        process.env.QUALITY ?? 'ultra',
+        ...(mode === 'console' ? ['--create', '--bots', '0'] : []),
+        ...(process.env.DEVICE ? ['--gpu', process.env.DEVICE] : []),
+      ],
+      { cwd: temp, env, stdio: ['ignore', 'pipe', 'inherit'] },
+    )
+    const done = once(proc, 'exit')
+    try {
+      let ready = false
+      const log = createInterface({ input: proc.stdout })
+      log.on('line', (line) => {
+        if (line.startsWith(mode === 'guide' ? 'LOBBY ' : 'READY ')) ready = true
+        if (line.startsWith('RESULT ') || line.startsWith('VULKAN ')) console.log(line)
+      })
+      const end = performance.now() + 30000
+      while (!ready) {
+        if (performance.now() > end || proc.exitCode !== null) throw Error('No ' + mode + ' ready signal')
+        await delay(15)
+      }
+      await delay(1100)
+      const probe = spawn('python3', ['native/latency.py', mode], { env, stdio: 'inherit' })
+      if ((await once(probe, 'exit'))[0]) throw Error('No visible response to ' + mode)
+    } finally {
+      proc.kill('SIGINT')
+      const force = setTimeout(() => proc.kill('SIGKILL'), 2500)
+      await done
+      clearTimeout(force)
+    }
+  }
+} finally {
+  display.kill()
+  await host.close()
+  await rm(temp, { recursive: true, force: true })
+}

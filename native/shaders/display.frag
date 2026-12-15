@@ -153,7 +153,10 @@ void main(){
   else c=silverEdge(film(c*g.options.y*dark),cracked);
   c=mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
   vec4 ui=texture(overlay,bottomUp(coord));
-  vec4 panel=texture(menus,bottomUp(coord)).bgra;
+  vec2 menuPoint=bottomUp(coord);
+  vec4 panel=texture(menus,menuPoint).bgra;
+  vec4 fold=g.reserved[0];
+  if(all(greaterThanEqual(menuPoint,fold.xy))&&all(lessThan(menuPoint,fold.zw)))panel=vec4(0.);
   if(phaseLens.x+phaseLens.w>0.)c=phaseDisplay(c,coord,fringe);
   vec3 cockpit=c*(1.-ui.a)+ui.rgb;
   target=vec4(cockpit*(1.-panel.a)+panel.rgb,1.);

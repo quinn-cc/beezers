@@ -234,7 +234,9 @@ function Tools({ s }: Props) {
   const { catalog: c, rules } = s.arena
   const current = p && c.flags[p.flag]
   const { prefs } = s.engine
-  const docked = prefs.showConsole && !panelLayout(innerWidth, innerHeight, prefs, s.watching).compact
+  const docked =
+    (prefs.showConsole || s.panel === 'chat') &&
+    !panelLayout(innerWidth, innerHeight, prefs, s.watching).compact
   const name = p?.banner
     ? p.banner === '*'
       ? rules.mode === 'relay'
@@ -335,7 +337,7 @@ const sections: [Group, string][] = [
   ['server', 'Server'],
   ['game', 'Match'],
 ]
-function Console({ s }: Props) {
+function Console({ s, retained }: Props & { retained: boolean }) {
   const element = useRef<HTMLDivElement>(null)
   const scrolled = useRef(false)
   const {
@@ -343,7 +345,8 @@ function Console({ s }: Props) {
     viewer: p,
   } = s
   const key = (a: Action) => keyName(s.engine.prefs.bindings, a)
-  const group = s.group
+  const composing = s.panel === 'chat'
+  const group = composing && s.group !== 'all' && !s.chatStart ? 'chat' : s.group
   const touch = wantsTouch(s.engine.prefs)
   const docked = !panelLayout(innerWidth, innerHeight, s.engine.prefs, s.watching).compact
   const entries = s.feed.filter(
@@ -419,7 +422,7 @@ function Console({ s }: Props) {
       : modeInfo[r.mode].name + '   /   ' + goalLabel(r)
   }
   return (
-    <section class="field-log" aria-label="Console">
+    <section class="field-log" aria-label="Console" aria-hidden={retained || undefined} inert={retained}>
       <div class="console-tabs">
         {sections.map(([g, label]) => (
           <button
@@ -448,14 +451,18 @@ function Console({ s }: Props) {
         ))}
         {!entries.length && <div class="no-log">No messages yet.</div>}
       </div>
-      <div class="console-status">
-        <span>{hint()}</span>
-        {p && (
-          <b>
-            {Math.round(Math.hypot(p.vx, p.vz))} m/s · {Math.round(p.y)} m
-          </b>
-        )}
-      </div>
+      {composing ? (
+        <Chat session={s} />
+      ) : (
+        <div class="console-status">
+          <span>{hint()}</span>
+          {p && (
+            <b>
+              {Math.round(Math.hypot(p.vx, p.vz))} m/s · {Math.round(p.y)} m
+            </b>
+          )}
+        </div>
+      )}
     </section>
   )
 }
@@ -517,7 +524,7 @@ function Spectate({ s }: Props) {
     </div>
   )
 }
-export function Hud(props: MatchProps) {
+export function Hud(props: MatchProps & { keepConsole?: boolean }) {
   const { session: s, leave } = props
   const [, tick] = useState(0)
   useEffect(() => {
@@ -541,6 +548,8 @@ export function Hud(props: MatchProps) {
     watch = s.watching
   const { x, gap, height, compact, touch, side } = panelLayout(innerWidth, innerHeight, prefs, watch)
   const racing = s.panel === 'race' && s.frame.stage !== 'over'
+  const showLog = prefs.showConsole || s.panel === 'chat'
+  const retained = !!(props.keepConsole && racing && !watch && !compact && !showLog)
   const me = s.viewer
   const style = {
     '--gap': gap + 'px',
@@ -559,13 +568,13 @@ export function Hud(props: MatchProps) {
           (watch ? 'observer ' : '') +
           (compact ? 'compact-hud ' : '') +
           (prefs.showRadar ? 'has-radar ' : '') +
-          (prefs.showConsole ? 'has-log' : '')
+          (showLog ? 'has-log' : '')
         }
         style={style}
       >
         <Tools s={s} />
         {prefs.scores && <Scores s={s} />}
-        {prefs.showConsole && <Console s={s} />}
+        {(showLog || retained) && <Console s={s} retained={retained} />}
         {me && s.frame.stage !== 'over' && (
           <>
             <Intro s={s} />
@@ -583,7 +592,6 @@ export function Hud(props: MatchProps) {
           </>
         )}
         {watch && <Spectate s={s} />}
-        <Chat session={s} />
       </main>
       <MatchPanels {...props} />
     </>

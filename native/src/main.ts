@@ -259,7 +259,13 @@ async function run() {
         const shot = ui.snapshot || (!waitForUi && rendered === target - 1 ? o.capture : '')
         const overlay = await hud.draw(time, f, viewer, width, height, !!shot)
         const prepared = performance.now() - time
-        const result = scene.draw(batch, overlay, !!shot, desktop.panel.frame())
+        const result = scene.draw(
+          batch,
+          overlay,
+          !!shot,
+          desktop.panel.frame(),
+          port.panel === 'race' && f.stage !== 'over' && !p.showConsole && !port.watching,
+        )
         if (o.benchmark && time - checkpoint >= 1000) {
           checkpoint = time
           console.log(

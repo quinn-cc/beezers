@@ -24,61 +24,70 @@
   color: var(--flag);
   font-size: 1.1em;
 }
-.chat {
-  bottom: calc(var(--bottom) + min(30vh, 300px));
-  left: var(--gap);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: min(420px, 40vw);
-}
-.chat.active {
-  pointer-events: auto;
-  width: min(470px, 96vw);
+/* The composer replaces the status strip at the foot of the log. */
+.field-log .chat {
+  flex: none;
+  position: relative;
   z-index: 4;
+  width: 100%;
+  pointer-events: auto;
+  color: #fff7e5;
 }
-.message-list {
+.field-log .chat form {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  max-height: 32vh;
-  overflow: auto;
-  scrollbar-width: thin;
-}
-.message-list div,
-.message-list p {
-  background: #0e2039da;
-  color: white;
-  max-width: 100%;
-  border-radius: 5px;
-  padding: 4px 8px;
-  overflow-wrap: anywhere;
-  font-weight: 600;
-}
-.message-list b {
-  color: #efd397;
-  margin-right: 5px;
-}
-.chat form {
-  display: flex;
+  gap: 0.43em;
   align-items: center;
-  gap: 11px;
-  background: var(--glass);
-  padding: 0.7em;
-  border-radius: 4px;
-  box-shadow: var(--rim);
+  min-height: 2.3em;
+  padding: 0.12em 0.42em;
+  border-top: 1px solid #c6d3c837;
+  background: rgba(4, 14, 19, 0.78);
 }
-.chat form input {
-  padding: 8px;
+.field-log .chat form svg {
+  width: 1.18em;
+  height: 1.18em;
 }
-.chat form svg {
-  width: 1.38em;
-  height: 1.38em;
+.hud .field-log .chat input {
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.33em 0.25em;
+  color: #fffdf4;
+  background: none;
+  box-shadow: none;
+  caret-color: var(--gold);
 }
-.chat-channel {
-  color: #ffdc58;
+.field-log .chat input::placeholder {
+  color: #bed0d2;
+}
+.field-log .chat-channel,
+.field-log .chat select {
+  color: var(--gold);
   font-weight: 800;
+}
+.field-log .chat select {
+  max-width: 30%;
+  padding: 0.2em 0.4em;
+}
+.field-log .chat form button {
+  padding: 0.25em 0.43em;
+  min-width: 1.9em;
+  min-height: 1.9em;
+}
+.field-log .command-box {
+  width: min(574px, 100%);
+  max-height: calc(100dvh - var(--safe) - 4em);
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 0;
+  overflow: auto;
+}
+.field-log[aria-hidden='true'],
+.field-log[aria-hidden='true'] * {
+  pointer-events: none !important;
 }
 .share,
 .copy-row {
@@ -427,8 +436,7 @@
 .notice,
 .refill,
 .spectate,
-.center-title,
-.chat {
+.center-title {
   position: absolute;
 }
 .hud-title {
@@ -816,39 +824,6 @@
 .spectate button {
   padding: 0.3em;
 }
-.chat {
-  z-index: 3;
-  bottom: calc(var(--log-height) + 2.2 * var(--gap));
-  left: var(--log-left);
-}
-.chat.active {
-  width: min(480px, calc(100vw - var(--log-left) - var(--gap)));
-}
-.chat form {
-  background: #07191cf5;
-  box-shadow: none;
-  border: var(--line);
-  border-radius: 2px;
-}
-.chat input {
-  min-width: 0;
-  flex: 1;
-}
-.chat select {
-  max-width: 28%;
-  padding: 5px;
-}
-.hud .message-list div,
-.hud .message-list p {
-  background: #081c21db;
-  border-radius: 2px;
-}
-.hud .chat-channel {
-  color: var(--gold);
-}
-.hud:not(.has-log) .chat {
-  bottom: var(--safe);
-}
 .compact-hud {
   font-size: 12px;
   --top-row: 32px;
@@ -932,9 +907,11 @@
   min-width: 56vw;
   top: 31%;
 }
-.compact-hud .chat {
-  width: min(96vw, 480px);
-  bottom: calc(var(--safe) + 1em);
+.compact-hud .field-log:has(.chat) {
+  min-height: min(123px, 34vh);
+}
+.compact-hud .chat form {
+  gap: 0.2em;
 }
 .compact-hud .console-status span {
   white-space: nowrap;
@@ -1068,8 +1045,7 @@
     height: 15px;
   }
 }
-.hud .command-line {
-  width: min(574px, calc(100vw - var(--log-left) - var(--gap)));
+.hud .field-log .command-line {
   font-size: clamp(12px, 1.48vh, 15px);
 }
 .command-box {
@@ -1158,11 +1134,6 @@
   font-size: 1em;
 }
 @media (max-height: 510px), (max-width: 650px) {
-  .hud .command-line {
-    left: var(--gap);
-    bottom: var(--gap);
-    width: calc(100vw - 2 * var(--gap));
-  }
   .hud .command-items button {
     grid-template-columns: 8.9em 1fr;
   }

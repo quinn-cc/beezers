@@ -15,7 +15,6 @@ function Composer({ s }: { s: Session }) {
   const [history, recall] = useState(s.commands.history.length)
   const [browsing, browse] = useState(s.menuCommands)
   const input = useRef<HTMLInputElement>(null)
-  const log = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const line = text.trimStart()
   const slash = line.startsWith('/') && !line.startsWith('//')
@@ -24,14 +23,20 @@ function Composer({ s }: { s: Session }) {
   const selected = entries[index] ?? entries[0]
   const team = !s.to && !individual(s.arena.rules.mode) && s.teamChat
   const people = s.frame.pilots
+  const recipients = s.to ? people.filter((p) => !p.bot && p.id !== s.welcome.id) : []
+  const gone = !!s.to && !recipients.some((p) => p.id === s.to)
+  const cycle = (direction: number) => {
+    if (!recipients.length) return
+    const at = recipients.findIndex((p) => p.id === s.to)
+    const start = at < 0 ? (direction > 0 ? -1 : 0) : at
+    s.to = recipients[(start + direction + recipients.length) % recipients.length].id
+    s.change()
+  }
   const targetName = target >= 0 ? people[target]?.name : undefined
   const close = () => s.show('race')
   useLayoutEffect(() => {
     input.current?.focus()
   }, [])
-  useLayoutEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [s.chat, slash])
   useLayoutEffect(() => {
     const panel = list.current,
       button = panel?.querySelector<HTMLElement>('[aria-selected=true]')
@@ -60,7 +65,8 @@ function Composer({ s }: { s: Session }) {
         return
       }
       if (line.trim() !== '/') s.commands.run(line.trim())
-    } else if (line.trim() && s.engine.prefs.chat)
+    } else if (gone) return
+    else if (line.trim() && s.engine.prefs.chat)
       s.send({ op: 'chat', text: line.trim().slice(0, 140), team, to: s.to || undefined })
     close()
   }
@@ -104,20 +110,7 @@ function Composer({ s }: { s: Session }) {
           </div>
           {entries.length > 0 && <footer>↑ ↓ Browse　 Tab Complete　 Enter Select　 Esc Close</footer>}
         </div>
-      ) : (
-        <div ref={log} class="message-list">
-          {!s.chat.length && <p>Message the room or enter / for commands.</p>}
-          {s.chat.map((m, i) => (
-            <div key={i}>
-              <b>
-                {m.to ? '[Direct] ' : m.team ? '[Team] ' : ''}
-                {m.name}
-              </b>{' '}
-              {m.text}
-            </div>
-          ))}
-        </div>
-      )}
+      ) : null}
       <form
         autoComplete="off"
         onSubmit={(e) => {
@@ -141,20 +134,26 @@ function Composer({ s }: { s: Session }) {
           </button>
         ) : s.to ? (
           <select
+            title="Change recipient with Left and Right"
             aria-label="Message recipient"
             value={s.to}
             onChange={(e) => {
+              if (!e.currentTarget.value) return
               s.to = e.currentTarget.value
               s.change()
+              input.current?.focus()
             }}
           >
-            {people
-              .filter((p) => !p.bot && p.id !== s.welcome.id)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
+            {gone && (
+              <option disabled value={s.to}>
+                Player left
+              </option>
+            )}
+            {recipients.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
           </select>
         ) : (
           <button
@@ -174,7 +173,15 @@ function Composer({ s }: { s: Session }) {
           ref={input}
           value={text}
           aria-label="Chat message"
-          placeholder="Say something…"
+          placeholder={
+            gone && !slash
+              ? 'Choose another recipient'
+              : s.to && !slash
+                ? 'Direct message  ·  ← → to switch players'
+                : team && !slash
+                  ? 'Message your team…'
+                  : 'Say something…'
+          }
           maxLength={slash ? 500 : 140}
           {...(definition?.sensitive && line.includes(' ')
             ? { type: 'password' as const }
@@ -191,6 +198,19 @@ function Composer({ s }: { s: Session }) {
           }}
           onKeyDown={(e) => {
             if (e.isComposing) return
+            if (
+              !slash &&
+              s.to &&
+              !e.altKey &&
+              !e.metaKey &&
+              !e.ctrlKey &&
+              !e.shiftKey &&
+              (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+            ) {
+              e.preventDefault()
+              cycle(e.key === 'ArrowLeft' ? -1 : 1)
+              return
+            }
             if (e.key === 'Tab' && selected) {
               e.preventDefault()
               fill(selected)
@@ -224,7 +244,7 @@ function Composer({ s }: { s: Session }) {
             }
           }}
         />
-        <button type="submit" aria-label="Send">
+        <button type="submit" aria-label="Send" disabled={!slash && gone}>
           <Send />
         </button>
         <button type="button" aria-label="Cancel chat" onClick={close}>

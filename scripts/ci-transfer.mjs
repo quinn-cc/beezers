@@ -202,13 +202,21 @@ switch (verb) {
       'artifacts/releases/SHA256SUMS',
       'artifacts/Beezers-Downloads.tar.gz',
     ])
-    api(
-      'PATCH',
-      'releases/' + draft,
-      '-f',
-      'name=Beezers installer check · ' + run,
-      '-f',
-      'body=Verified installers and unsigned phone builds for this private repository. The desktop update manifest is signed. OS installer certificates are not configured.',
+    // A title-only edit can replace an unpublished tag with an "untagged-"
+    // reference, breaking subsequent downloads by run ID.
+    validate(
+      api(
+        'PATCH',
+        'releases/' + draft,
+        '-f',
+        'tag_name=' + tag,
+        '-F',
+        'draft=true',
+        '-f',
+        'name=Beezers installer check · ' + run,
+        '-f',
+        'body=Verified installers and unsigned phone builds for this private repository. The desktop update manifest is signed. OS installer certificates are not configured.',
+      ),
     )
     break
   }

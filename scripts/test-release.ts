@@ -124,6 +124,8 @@ try {
   const installer = join(root, desktop)
   await file.saveAs(installer)
   await verified(installer, desktop)
+  const packageId = execFileSync('dpkg-deb', ['-f', installer, 'Package'], { encoding: 'utf8' }).trim()
+  assert.ok(packageId === 'beezers' || packageId === 'beezers-nightly', 'Unexpected Linux package')
   execFileSync('dpkg-deb', ['-x', installer, join(root, 'app')])
   console.log('Downloaded and verified the Linux package through the release website.')
 
@@ -155,7 +157,7 @@ try {
   await page.screenshot({ path: join(output, 'community.png') })
   console.log('Verified private test mail, registration and a website group.')
 
-  game = run(join(root, 'app', 'usr', 'lib', 'beezers', 'Beezers'), [
+  game = run(join(root, 'app', 'usr', 'lib', packageId, 'Beezers'), [
     '--server',
     url,
     '--create',

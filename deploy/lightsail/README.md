@@ -42,9 +42,11 @@ sudo beezers-activate "$version"
 4. From the repository, check live gameplay and download range requests. The smoke test opens one temporary unlisted room and closes both connections. The optional full room test uses 22 bots and two clients for about 15 seconds on an idle server. Run it only on a host you operate.
 
 ```sh
-npm run test:public -- https://beezers.io --release 2.5.0 --neural
+npm run test:public -- https://beezers.io --release 2.5.0 --neural --nightly
 npm run test:public -- https://beezers.io --release 2.5.0 --neural --full-room
 ```
+
+The first command checks the checksum lists and byte ranges on both channels. Omit `--nightly` on hosts with only Stable downloads. Add `--full-downloads` to stream every selected file and compare its SHA-256 digest. Both channels together transfer about 1.1 GB for this release.
 
 5. Check `systemctl status beezers caddy`, `journalctl -u beezers`, disk space, CPU burst capacity and transfer. Close the temporary SSH rule and confirm the firewall. Stable builds stay private in GitHub until promoted explicitly to the public host. No GitHub or AWS token is needed by the serving process.
 

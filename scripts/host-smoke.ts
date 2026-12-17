@@ -5,7 +5,7 @@ import { bankSchema, verifyMod } from '../src/shared/mods.js'
 import { starterModel } from '../src/shared/garage.js'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { WebSocket } from 'ws'
 import { decode } from '../src/shared/wire.js'
 import { neutral, PROTOCOL, type Frame, type JoinRequest } from '../src/shared/types.js'
@@ -33,6 +33,7 @@ for (const path of ['/api/lan', '/api/sounds']) assert.equal((await fetch(origin
 await verifyServedAudio(get)
 const lobby = await (await get('/api/rooms')).json()
 const mods = bankSchema.parse(await (await get('/api/mods')).json())
+const metadata = await (await get('/downloads/manifest.json')).text()
 if (origin === 'https://beezers.io') {
   const account = await (await get('/api/account/session')).json()
   assert.ok(account.enabled && account.secure && account.delivery === 'ses' && !account.player)
@@ -40,7 +41,6 @@ if (origin === 'https://beezers.io') {
     lobby.filter((room: { remote?: string }) => !room.remote).map((room: { code: string }) => room.code),
     ['WINDCT', 'LUNAR2', 'ROGUE2', 'APOCTF'],
   )
-  const metadata = await (await get('/downloads/manifest.json')).text()
   for (const target of ['windows', 'mac', 'linux', 'deb'] as const)
     assert.ok(readRelease(metadata, target, '0.0.0'), 'Missing signed update for ' + target)
   for (const room of lobby) {
@@ -72,20 +72,68 @@ for (const info of mods) {
   verifyMod(info, new Uint8Array(await body.arrayBuffer()))
 }
 console.log('Public lobby and', mods.length, 'verified mod packs')
-const files = await (await get('/downloads/manifest.json')).json()
-assert.ok(files.files.length >= 5)
+type Asset = { name: string; bytes: number; sha256: string }
+const files: { version: string; files: Asset[] } = JSON.parse(metadata)
 if (process.argv.includes('--release')) {
   const version = process.argv[process.argv.indexOf('--release') + 1]
   assert.equal(files.version, version)
 }
-for (const asset of files.files) {
-  const r = await fetch(origin + '/downloads/' + asset.name, { headers: { Range: 'bytes=0-31' } })
-  assert.equal(r.status, 206, asset.name)
-  assert.equal(r.headers.get('Content-Range'), 'bytes 0-31/' + asset.bytes)
-  assert.equal((await r.arrayBuffer()).byteLength, 32)
+async function checkFiles(assets: Asset[], build?: string) {
+  const base = build ? '/downloads/nightly/' + build + '/' : '/downloads/'
+  const prefix = build ? 'Beezers-Nightly-' + build + '-' : 'Beezers-'
+  const expected = ['Windows-x64.exe', 'macOS-arm64.pkg', 'Linux-x64.run', 'Linux-x64.deb', 'Server.zip']
+  assert.deepEqual(assets.map((f) => f.name).sort(), expected.map((s) => prefix + s).sort())
+  const sums = await (await get(base + 'SHA256SUMS')).text()
+  assert.equal(sums, assets.map((f) => f.sha256 + '  ' + f.name + '\n').join(''))
+  for (const asset of assets) {
+    assert.match(asset.sha256, /^[0-9a-f]{64}$/)
+    assert.ok(Number.isSafeInteger(asset.bytes) && asset.bytes >= 32 && asset.bytes <= 1024 ** 3)
+    const url = origin + base + asset.name
+    const r = await fetch(url, {
+      headers: { Range: 'bytes=0-31', 'Accept-Encoding': 'identity' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    })
+    assert.equal(r.status, 206, asset.name)
+    assert.equal(r.headers.get('Content-Range'), 'bytes 0-31/' + asset.bytes)
+    assert.equal((await r.arrayBuffer()).byteLength, 32)
+    if (!process.argv.includes('--full-downloads')) continue
+    const response = await fetch(url, {
+      headers: { 'Accept-Encoding': 'identity' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(180000),
+    })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-length'), String(asset.bytes))
+    assert.ok(response.body)
+    let bytes = 0
+    const hash = createHash('sha256')
+    await response.body.pipeTo(
+      new WritableStream<Uint8Array>({
+        write(chunk) {
+          bytes += chunk.byteLength
+          assert.ok(bytes <= asset.bytes)
+          hash.update(chunk)
+        },
+      }),
+    )
+    assert.equal(bytes, asset.bytes)
+    assert.equal(hash.digest('hex'), asset.sha256, asset.name)
+  }
+  console.log(build ? 'Nightly ' + build : 'Stable', 'download checks passed')
+}
+await checkFiles(files.files)
+if (process.argv.includes('--nightly')) {
+  const nightly = await (await get('/downloads/nightly/manifest.json')).json()
+  const build = nightly.nightly + '.' + nightly.attempt
+  assert.equal(nightly.channel, 'nightly')
+  assert.match(build, /^[1-9]\d{0,9}\.[1-9]\d{0,5}$/)
+  assert.match(nightly.revision, /^[a-f0-9]{40}$/)
+  await checkFiles(nightly.files, build)
 }
 const full = process.argv.includes('--full-room')
-if (full && health.clients) throw Error('Wait for an idle host before testing a full room')
+if (full && (await (await get('/health')).json()).clients)
+  throw Error('Wait for an idle host before testing a full room')
 const clients: WebSocket[] = []
 const base = {
   op: 'join' as const,

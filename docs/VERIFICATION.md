@@ -2,12 +2,20 @@
 
 ## Beezers 2.5.0
 
-The release uses protocol 15. These checks ran in a local environment with disposable identities. The payment provider was simulated. The phone check loaded the installed web bundle in Chromium. Desktop checks used Linux, Vulkan and an RTX 5080 Laptop GPU.
+The release uses protocol 15. Local checks used disposable identities and a simulated payment provider. The desktop rendering checks used Linux, Vulkan and an RTX 5080 Laptop GPU.
+
+### Release verification on 17 December 2026
+
+* [Stable 2.5.0](https://beezers.io/downloads/) and [Nightly 62.1](https://beezers.io/downloads/?channel=nightly) came from commit `67cc84c`. The server and desktop jobs passed in [the Stable run](https://github.com/quinn-cc/bzflag3/actions/runs/50172531231) and [the Nightly run](https://github.com/quinn-cc/bzflag3/actions/runs/50172535991). The operator finished signing and publishing both channels after the phone smoke tests timed out and the Actions budget blocked new jobs. The update manifest uses the pinned desktop key. Nightly publication uses a separate key.
+* All ten public downloads matched the GitHub asset sizes and SHA-256 hashes. HTTP ranges returned the requested bytes. The four desktop targets accepted the update from 2.4.3, rejected a modified manifest and offered no repeat upgrade from 2.5.0. Both Linux packages played a match with a browser using their respective packaged servers.
+* A temporary production match with 22 bots and two clients sustained 60.24 simulation ticks and 20.08 snapshots per second over the sample interval. The phone web bundle in Chromium joined a private match on the public host. A browser player saw the touch jump.
+* The APK, Play bundle, iOS device archive and iPhone simulator ZIP matched all 83 game files. Both hosted phones reached the new spawn screen. Their tests still expected a countdown and an automatic spawn. The corrected probes in `8abc6d9` passed against the offline bundle in Chromium. The hosted rerun was budget-blocked. Store signing and physical device tests remain outstanding.
 
 ### Public worlds
 
 * [Apocalypse](APOCALYPSE.md) matches the supplied source geometry. Collision tests cover the rooftop routes, raised flags, shots and one-way gates. A 20-second loopback run with 40 moving drivers and six observers sustained 1,200 simulation ticks. Each connection received 20 snapshots per second. The 95th percentile room step, including compression and broadcast, was 2.52 ms on the development machine.
 * [Admission tests](../tests/worlds.test.ts) fill all four public rooms simultaneously with 40 drivers and ten observers per room, reject an extra driver, and check team limits. A separate test checks the private observer limit.
+* A separate 45-second loopback run used the production heap limit, 160 moving drivers and 40 observers across the same four rooms. All 200 connections stayed open. Each room sustained 60 ticks per second and each client received 20 snapshots per second. The peak resident host memory was 163 MiB.
 * The [Ashfall Abbey depth test](../scripts/abbey-glass.ts) samples 100 camera positions. It measured no gaps or lost glass on the NVIDIA GPU. The worst glass loss on SwiftShader was 0.031%. Seven native Vulkan views passed validation.
 
 ### From submission to a running mod

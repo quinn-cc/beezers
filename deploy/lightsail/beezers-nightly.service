@@ -1,0 +1,35 @@
+[Unit]
+Description=Beezers nightly download receiver
+After=network.target
+
+[Service]
+User=beezers-nightly
+Group=beezers-nightly
+ExecStart=/usr/local/bin/node --max-old-space-size=96 /usr/local/lib/beezers-nightly/nightly.mjs
+StateDirectory=beezers-nightly
+StateDirectoryMode=0755
+UMask=0022
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/var/lib/beezers -/etc/beezers -/opt/beezers
+RestrictAddressFamilies=AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+LimitNOFILE=128
+MemoryMax=256M
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

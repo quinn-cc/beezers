@@ -33,21 +33,29 @@ const env = {
   SDL_AUDIODRIVER: 'dummy',
   BEEZERS_NO_DIALOG: '1',
 }
-const bin = join(data, 'beezers', 'Beezers')
+const { nightly } = JSON.parse(readFileSync('src/shared/build.json', 'utf8'))
+const id = nightly ? 'beezers-nightly' : 'beezers'
+const entry = nightly ? 'io.github.quinn_cc.BeezersNightly.desktop' : 'io.github.quinn_cc.Beezers.desktop'
+const bin = join(data, id, 'Beezers')
 const command = (tool, args) =>
   execFileSync(tool, args, { env, encoding: 'utf8', cwd: folder, timeout: 120000 })
 const host = await createHost({ root: resolve('dist/web') })
 try {
   const url = 'http://127.0.0.1:' + (await host.listen(0))
-  const prefs = join(env.XDG_CONFIG_HOME, 'Beezers')
+  const prefs = join(env.XDG_CONFIG_HOME, nightly ? 'Beezers Nightly' : 'Beezers')
   mkdirSync(prefs, { recursive: true })
   writeFileSync(join(prefs, 'profile.json'), '{"name":"Moon Pilot"}')
+  if (nightly) {
+    mkdirSync(join(data, 'beezers'), { recursive: true })
+    writeFileSync(join(data, 'beezers', 'Beezers'), 'stable')
+  }
   command(run, ['--quiet'])
+  assert.equal(command(bin, ['--help']).includes('Nightly #'), !!nightly)
   assert.match(command(bin, ['--help']), /Quick Play/)
-  const desktop = join(data, 'applications/io.github.quinn_cc.Beezers.desktop')
+  const desktop = join(data, 'applications', entry)
   command('desktop-file-validate', [desktop])
   assert(readFileSync(desktop, 'utf8').includes('Exec="' + bin + '"'))
-  assert(statSync(join(data, 'icons/hicolor/256x256/apps/beezers.png')).size > 2048)
+  assert(statSync(join(data, 'icons/hicolor/256x256/apps', id + '.png')).size > 2048)
   const frame = join(folder, 'game.png')
   const render = await promisify(execFile)(
     bin,
@@ -83,7 +91,7 @@ try {
   if (process.env.MENU_CHECK === '1')
     execFileSync(process.execPath, ['--import', 'tsx', 'native/test.ts'], {
       stdio: 'inherit',
-      env: { ...env, VULKAN_OUT: join(data, 'beezers'), MENU: '1' },
+      env: { ...env, VULKAN_OUT: join(data, id), MENU: '1' },
     })
   const before = statSync(bin).ino
   command(run, ['--quiet'])
@@ -101,9 +109,10 @@ try {
   assert.equal(JSON.parse(readFileSync(join(prefs, 'profile.json'), 'utf8')).name, 'Moon Pilot')
   const root = join(folder, 'deb')
   command('dpkg-deb', ['-x', deb, root])
-  command('desktop-file-validate', [join(root, 'usr/share/applications/io.github.quinn_cc.Beezers.desktop')])
-  assert.match(command(join(root, 'usr/bin/beezers'), ['--help']), /Quick Play/)
-  assert.equal(command('dpkg-deb', ['-f', deb, 'Package']).trim(), 'beezers')
+  command('desktop-file-validate', [join(root, 'usr/share/applications', entry)])
+  assert.match(command(join(root, 'usr/bin', id), ['--help']), /Quick Play/)
+  assert.equal(command('dpkg-deb', ['-f', deb, 'Package']).trim(), id)
+  if (nightly) assert.equal(readFileSync(join(data, 'beezers', 'Beezers'), 'utf8'), 'stable')
   console.log(
     'Verified launchers, upgrade, damaged download handling, uninstall, saved profile and Debian package.',
   )

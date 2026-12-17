@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0d1a20" />
     <meta
       name="description"
-      content="Download Beezers for Windows, macOS or Linux. Play online from your browser or run a multiplayer server."
+      content="Get the stable release or try a nightly build of Beezers for Windows, macOS or Linux. Download the matching multiplayer server."
     />
     <link rel="icon" href="./bee.svg" type="image/svg+xml" />
     <title>Download Beezers</title>
@@ -54,21 +54,43 @@
         <div class="wrap">
           <p class="tag" id="release">Beezers for desktop</p>
           <h1>Download <br />Beezers</h1>
-          <p class="lead">
-            Download the desktop game for smoother play and richer graphics. Vulkan adds ray tracing on supported GPUs.
+          <div class="channels" role="group" aria-label="Build channel">
+            <button type="button" data-channel="stable" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="m8 12 3 3 5-6" />
+              </svg>
+              Stable
+            </button>
+            <button type="button" data-channel="nightly" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+                <path d="M18 2v5m-2.5-2.5h5" />
+              </svg>
+              Nightly
+            </button>
+          </div>
+          <p class="lead" id="stable-copy">
+            Download the desktop game for smoother play and richer graphics. Vulkan adds ray tracing on
+            supported GPUs.
             <br />Play in the same matches as friends on the web.
+          </p>
+          <p class="lead" id="nightly-copy" hidden>
+            Try the latest changes alongside Stable. Nightly builds can have bugs and may be incompatible with
+            public servers. Use the matching server below for multiplayer.
           </p>
           <div id="suggestion" aria-live="polite"></div>
         </div>
       </section>
       <section class="wrap builds" id="builds">
         <div class="title">
-          <h2>All downloads</h2>
+          <h2 id="channel-heading">All downloads</h2>
           <a href="./SHA256SUMS" download hidden id="checksums"
             >SHA-256 checksums <svg><use href="#get" /></svg
           ></a>
         </div>
-        <div id="files"><p>Checking available builds…</p></div>
+        <p id="build-info" hidden></p>
+        <div id="files" aria-live="polite"><p>Checking available builds…</p></div>
         <p class="requirements" id="requirements" hidden>
           Desktop play requires a Vulkan 1.1 graphics driver. On macOS, Beezers uses MoltenVK with Metal.
           These installers are unsigned. Check your download against the SHA-256 checksums before installing.
@@ -77,7 +99,9 @@
     </main>
     <footer class="wrap">
       <span>Beezers</span
-      ><a href="https://beezers.io/community/#support">Support me</a>
+      ><a href="https://donate.stripe.com/aFa28sd199jZ5Yubdnew800" target="_blank" rel="noopener noreferrer"
+        >Donate</a
+      >
       <a href="https://beezers.io/community/#updates">Updates</a>
       <a href="../" data-game
         >Return to the game <svg><use href="#arrow" /></svg

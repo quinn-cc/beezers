@@ -151,7 +151,7 @@ function SoundOutput({ sound }: { sound: Sound }) {
         <strong>{state === 'Playing' ? 'Audio ready' : state}</strong>
         <meter ref={level} min={0} max={1} aria-label="Output level" />
         {state === 'Audio paused' && (
-          <button class="secondary compact" onClick={() => sound.preview('fire')}>
+          <button data-ui-sound="none" class="secondary compact" onClick={() => sound.preview('fire')}>
             Resume
           </button>
         )}
@@ -174,7 +174,7 @@ function SoundOutput({ sound }: { sound: Sound }) {
             )}
           </select>
           {devices?.selectAudioOutput && (
-            <button class="secondary compact" onClick={() => void route()}>
+            <button data-ui-sound="none" class="secondary compact" onClick={() => void route()}>
               Choose output
             </button>
           )}
@@ -313,6 +313,7 @@ function AudioLibrary({ sound, muted }: { sound: Sound; muted: boolean }) {
         </select>
         <button
           class="secondary compact"
+          data-ui-sound="none"
           disabled={muted || busy || !bank.get(key)}
           onClick={() => sound.preview(key)}
         >
@@ -341,7 +342,12 @@ function AudioLibrary({ sound, muted }: { sound: Sound; muted: boolean }) {
           Choose clip
         </button>
         {bank.override(key) && (
-          <button class="secondary compact" disabled={busy || !!batch || reset} onClick={() => void change()}>
+          <button
+            data-ui-sound="none"
+            class="secondary compact"
+            disabled={busy || !!batch || reset}
+            onClick={() => void change()}
+          >
             Reset sound
           </button>
         )}
@@ -406,6 +412,7 @@ function AudioLibrary({ sound, muted }: { sound: Sound; muted: boolean }) {
             </button>
             <button
               class="secondary compact"
+              data-ui-sound="drop"
               disabled={busy}
               onClick={() => {
                 review(undefined)
@@ -942,7 +949,7 @@ export function Settings({
             <AudioLibrary sound={sound} muted={silenced(p)} />
           </div>
         )}
-        <button class="primary" onClick={close}>
+        <button data-ui-sound="drop" class="primary" onClick={close}>
           Done
         </button>
       </div>

@@ -122,7 +122,13 @@ export function TeamEditor({
       }}
     >
       <div class="team-heading">
-        <button type="button" class="icon" aria-label="Back to room" onClick={() => done()}>
+        <button
+          data-ui-sound="drop"
+          type="button"
+          class="icon"
+          aria-label="Back to room"
+          onClick={() => done()}
+        >
           <ChevronLeft size={18} />
         </button>
         <h3>{current ? 'Edit team' : 'Create team'}</h3>
@@ -169,7 +175,7 @@ export function TeamEditor({
               {error}
             </span>
           )}
-          <button type="button" class="secondary compact" onClick={() => done()}>
+          <button data-ui-sound="drop" type="button" class="secondary compact" onClick={() => done()}>
             Cancel
           </button>
           <button class="primary compact" type="submit" disabled={!!error}>

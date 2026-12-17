@@ -3,10 +3,11 @@
   "code": "SB",
   "name": "Super Bullet",
   "family": "shot",
-  "description": "Your shots cross solid cover. The arena boundary still reflects them in ricochet rooms.",
+  "description": "Shots pass through buildings.",
   "color": "#f5ae53",
   "shot": {
     "through": true,
+    "bounces": 0,
     "crossZone": true,
     "visual": {
       "body": "filament",

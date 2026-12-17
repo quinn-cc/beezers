@@ -1,3 +1,4 @@
+import { menuDismissed } from './menu-sounds.js'
 import {
   currentServer,
   publicArena,
@@ -18,7 +19,15 @@ import { applyMods, type ModRecord } from '../../shared/mods.js'
 import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
 import { useMods, PrivateMods, ModLabel, DownloadGame } from './mods.js'
-import { designRules, roomCatalog } from '../../shared/teams.js'
+import {
+  allowsRogues,
+  designRules,
+  matchSides,
+  playableSides,
+  rogue,
+  roguePalette,
+  roomCatalog,
+} from '../../shared/teams.js'
 import { TeamEditor, TeamList } from './teams.js'
 import { useEffect, useState, useRef } from 'preact/hooks'
 import { Bot, Eye, KeyRound, LockKeyhole, Plus, RotateCw, UsersRound } from 'lucide-preact'
@@ -147,8 +156,11 @@ function WorldDetails({
     ['Flags', r.flags === 'none' ? 'Off' : r.flags === 'all' ? 'All' : 'Positive'],
     ['Jumping', r.jump ? 'On' : 'Off'],
     ['Ricochets', r.ricochet ? 'On' : 'Off'],
-    ['Friendly fire', r.friendlyFire ? 'On' : 'Off'],
-    ['Spawn', r.randomSpawn ? 'Anywhere' : 'Bases'],
+    ...(r.mode === 'capture'
+      ? [['Defenders explode on capture', r.captureWipe === false ? 'Off' : 'On']]
+      : []),
+    ...(r.mode !== 'solo' && r.mode !== 'crown' ? [['Friendly fire', r.friendlyFire ? 'On' : 'Off']] : []),
+    ['Spawn', r.randomSpawn || r.mode === 'solo' ? 'Anywhere' : 'Bases'],
     ['Gravity', w.gravity + ' m/s²'],
     ['World', w.size.join(' × ') + ' m'],
     ...extraSettings(r, catalog, room.mods),
@@ -172,6 +184,12 @@ function WorldDetails({
             {t.name}
           </span>
         ))}
+        {allowsRogues(r) && (
+          <span>
+            <i style={{ background: roguePalette.body }} />
+            Rogue
+          </span>
+        )}
       </div>
       <p class="small">
         {w.buildings} structures · {w.gates} gate pairs · {r.flags === 'none' ? 0 : w.pickups} flag sites
@@ -246,13 +264,14 @@ function RoomCard({
       }
       confirm(undefined)
       const rules = validateRules(catalog, r)
-      const team = rules.teams.includes(p.team) ? p.team : rules.teams[0]
+      const choices = playableSides(rules)
+      const team = choices.includes(p.team) ? p.team : choices[0]
       launch(
         {
           ...joinPrefs(p, c),
           team,
           action,
-          ...(action === 'join' ? { chooseTeam: true } : {}),
+          ...(action === 'join' && rules.mode !== 'solo' ? { chooseTeam: true } : {}),
           code: room.code,
           mods: room.mods.map((m) => m.sha256),
         },
@@ -286,6 +305,7 @@ function RoomCard({
           <h3>{room.world.name}</h3>
           <b>
             {r.maxPerTeam ? r.teams.length + ' teams of ' + r.maxPerTeam + ' · ' : ''}
+            {allowsRogues(r) && (r.mode === 'solo' ? 'Rogue · ' : 'Rogue allowed · ')}
             {modeInfo[r.mode].name} · {roundDuration(r.minutes)}
           </b>
           {room.membersOnly && <span class="small">Members only</span>}
@@ -343,6 +363,7 @@ function RoomCard({
           <div class="join-pair">
             <button
               class="secondary compact"
+              data-ui-sound={visit ? 'drop' : undefined}
               onClick={() => {
                 expand(true)
                 ask(!visit)
@@ -379,7 +400,7 @@ function RoomCard({
             required mods before joining.
           </p>
           <div class="mod-actions">
-            <button class="secondary compact" onClick={() => ask(false)}>
+            <button data-ui-sound="drop" class="secondary compact" onClick={() => ask(false)}>
               Cancel
             </button>
             <button
@@ -404,8 +425,9 @@ function RoomCard({
           tabIndex={-1}
           aria-label="Beezers app required"
           onKeyDown={(e) => {
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && !e.repeat && !e.isComposing) {
               e.stopPropagation()
+              menuDismissed()
               confirm(undefined)
             }
           }}
@@ -418,7 +440,7 @@ function RoomCard({
             {intent === 'watch' ? 'to join this world as an observer' : 'to join this world'}.
           </p>
           <div class="mod-actions">
-            <button class="secondary compact" onClick={() => confirm(undefined)}>
+            <button data-ui-sound="drop" class="secondary compact" onClick={() => confirm(undefined)}>
               Cancel
             </button>
             <DownloadGame />
@@ -451,6 +473,7 @@ function RoomCard({
           <div class="mod-actions">
             <button
               class="secondary compact"
+              data-ui-sound="drop"
               onClick={() => {
                 library.cancel()
                 confirm(undefined)
@@ -687,13 +710,14 @@ function adjust(c: Catalog, old: Rules, patch: Partial<Rules>): Rules {
   const result = { ...old, ...patch }
   if (patch.mode && old.goal)
     result.goal = (patch.mode === c.defaults.mode && c.defaults.goal) || modeInfo[patch.mode].goal
-  result.capacity = Math.max(result.capacity, result.teams.length)
-  if (result.maxPerTeam)
+  if (result.mode !== 'solo') result.capacity = Math.max(result.capacity, result.teams.length)
+  if (result.mode !== 'solo' && result.maxPerTeam)
     result.maxPerTeam = Math.min(result.capacity, Math.max(result.maxPerTeam, seatsPerTeam(result)))
   result.fill = Math.min(result.fill, result.capacity)
   return result
 }
 function seatsPerTeam(rules: Rules) {
+  if (allowsRogues(rules)) return 1
   return Math.ceil(rules.capacity / Math.max(2, rules.teams.length))
 }
 function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: MenuProps) {
@@ -711,8 +735,12 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
     map.bases.length,
     new Set(Object.values(c.teams).map((t) => c.palettes[t.palette].body.toLowerCase())).size,
   )
-  const eligible = r.teams.length >= 2 && r.teams.length <= teamLimit
-  const roomTeams = roomCatalog(c, r)
+  const solo = r.mode === 'solo'
+  const eligible = solo || (r.teams.length >= 2 && r.teams.length <= teamLimit)
+  // Keep custom designs in the draft if the host switches back from FFA.
+  // Only send the sides that are active in the selected mode.
+  const rules = matchSides(r)
+  const roomTeams = roomCatalog(c, rules)
   const changeTeams = (teams: TeamDesign[]) => update(designRules(c, teams))
   if (editing !== undefined)
     return (
@@ -737,14 +765,14 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
         e.preventDefault()
         if (!eligible || initial) return
         try {
-          validateRules(c, r)
+          validateRules(c, rules)
           warn('')
           launch(
             {
               ...joinPrefs(p, c),
               action: 'create',
-              chooseTeam: true,
-              rules: r,
+              ...(solo ? { team: rogue } : { chooseTeam: true }),
+              rules,
               lobby,
               mods: mods.map((m) => m.info.sha256),
             },
@@ -801,7 +829,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
       )}
       <div class="host-grid">
         <div class="map-config">
-          <MapArt map={map} catalog={roomTeams} teams={r.teams} />
+          <MapArt map={map} catalog={roomTeams} teams={rules.teams} />
           <div class="stack tight">
             <label class="form-label">
               Map
@@ -833,7 +861,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
           <div class="numeric-grid">
             <NumberField
               label="Player limit"
-              items={numberRange(Math.max(2, r.teams.length), MAX_PLAYERS)}
+              items={numberRange(Math.max(2, rules.teams.length), MAX_PLAYERS)}
               value={r.capacity}
               change={(capacity) => update({ capacity })}
             />
@@ -859,22 +887,34 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
               value={r.goal}
               change={(goal) => update({ goal })}
             />
-            <NumberField
-              label="Limit per team"
-              items={[0, ...numberRange(seatsPerTeam(r), r.capacity)]}
-              zero="No team limit"
-              value={r.maxPerTeam ?? 0}
-              change={(value) => update({ maxPerTeam: value || undefined })}
-            />
+            {!solo && (
+              <NumberField
+                label="Limit per team"
+                items={[0, ...numberRange(seatsPerTeam(r), r.capacity)]}
+                zero="No team limit"
+                value={r.maxPerTeam ?? 0}
+                change={(value) => update({ maxPerTeam: value || undefined })}
+              />
+            )}
           </div>
 
-          <TeamList
-            catalog={c}
-            teams={r.teamDesigns ?? []}
-            limit={teamLimit}
-            change={changeTeams}
-            edit={edit}
-          />
+          {solo ? (
+            <div class="team-tags">
+              <span>
+                <i style={{ background: roguePalette.body }} />
+                Rogue
+              </span>
+              <p>Everyone plays for themselves.</p>
+            </div>
+          ) : (
+            <TeamList
+              catalog={c}
+              teams={r.teamDesigns ?? []}
+              limit={teamLimit}
+              change={changeTeams}
+              edit={edit}
+            />
+          )}
         </div>
       </div>
       <div class="form-list">
@@ -898,13 +938,35 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
             }
           />
         </Row>
-        <Row title="Random spawns" description="Start anywhere with open space. Turn off for team bases.">
-          <Switch
-            label="Random spawns"
-            on={r.randomSpawn}
-            toggle={(randomSpawn) => update({ randomSpawn })}
-          />
-        </Row>
+        {!solo && (
+          <Row
+            title="Allow Rogues"
+            description="Independent gray tanks can fight anyone, including each other."
+          >
+            <Switch label="Allow Rogues" on={!!r.rogues} toggle={(rogues) => update({ rogues })} />
+          </Row>
+        )}
+        {r.mode === 'capture' && (
+          <Row
+            title="Defenders explode on capture"
+            description="Destroy every surviving tank on the team that lost its flag."
+          >
+            <Switch
+              label="Defenders explode on capture"
+              on={r.captureWipe !== false}
+              toggle={(captureWipe) => update({ captureWipe })}
+            />
+          </Row>
+        )}
+        {!solo && (
+          <Row title="Random spawns" description="Start anywhere with open space. Turn off for team bases.">
+            <Switch
+              label="Random spawns"
+              on={r.randomSpawn}
+              toggle={(randomSpawn) => update({ randomSpawn })}
+            />
+          </Row>
+        )}
         <Row title="Jumping">
           <Switch label="Jumping" on={r.jump} toggle={(jump) => update({ jump })} />
         </Row>

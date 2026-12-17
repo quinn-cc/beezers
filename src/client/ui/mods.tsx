@@ -292,7 +292,7 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
     <section class="stack studio">
       <div class="subhead">
         <h3>Blueprint editor</h3>
-        <button class="link" onClick={close}>
+        <button data-ui-sound="drop" class="link" onClick={close}>
           <X />
           Close
         </button>

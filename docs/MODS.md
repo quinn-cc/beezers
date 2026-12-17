@@ -6,7 +6,11 @@ Rooms with mods require an installed client to play or observe. Browser players 
 
 ## Configure a world
 
-Open **Multiplayer → Private server**, choose a map and add at least two teams. The default time and score limits are both off. A timer can run from 1 to 30 minutes and a goal can run from 1 to 200 scoring units. With both enabled, whichever limit the room reaches first ends the round.
+Open **Multiplayer → Private server**, choose a map and add at least two teams for team play. In Free-for-All every driver is a grey Rogue, including bots. Turn on **Allow Rogues** to offer an independent seat alongside the teams. Rogues can fight anyone, including each other. They have no base or team chat. They can collect power flags and the Crown, but only team members can carry a team flag or relay baton.
+
+In room settings, `rogues` defaults to `false` except in Free-for-All (`mode: "solo"`), which always uses `teams: []`. A Rogue uses one of the world’s driver slots and is exempt from `maxPerTeam`. In Capture the Flag, `captureWipe` defaults to `true`. Set it to `false` to keep defenders alive after a capture.
+
+The default time and score limits are both off. A timer can run from 1 to 30 minutes and a goal can run from 1 to 200 scoring units. With both enabled, whichever limit the room reaches first ends the round.
 
 **World settings** applies to the whole room. Set gravity here for low-gravity jumps on any map. **Flag settings** shows the controls for one power at a time. Changing the selected flag keeps edits made to earlier flags. **Reset** restores the current group or flag. Installed packs can add more flags, each identified by its pack name, and a separate group of mod controls.
 

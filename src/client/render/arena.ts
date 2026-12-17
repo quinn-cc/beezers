@@ -142,7 +142,7 @@ export class Field {
       sight = m?.sight
     const cam = this.camera
     this.fog.near = sight?.haze ? 4 : 65
-    this.fog.far = sight?.haze ? 33 : Math.max(...map.size) * 1.44
+    this.fog.far = sight?.haze ? 33 : Math.max(...map.size) * (map.style.dusk ? 0.87 : 1.44)
     cam.fov = cockpitFov(cam.aspect, sight)
     cam.zoom = this.roam?.zoom ?? (alive(p) ? this.zoom : 1)
     cam.updateProjectionMatrix()

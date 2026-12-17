@@ -3,7 +3,7 @@
   "code": "V",
   "name": "High Speed",
   "family": "drive",
-  "description": "Travel fifty percent faster in either direction.",
+  "description": "Drive faster.",
   "color": "#aee8b4",
   "motion": {
     "speed": 1.5

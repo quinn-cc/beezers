@@ -18,7 +18,7 @@
       "maxItems": 32,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema9"
+        "$ref": "#/definitions/__schema11"
       }
     }
   },
@@ -41,7 +41,7 @@
           "$ref": "#/definitions/__schema3"
         },
         "mods": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema10"
         }
       },
       "required": [
@@ -81,19 +81,35 @@
           ]
         },
         "teams": {
-          "minItems": 2,
           "maxItems": 6,
           "type": "array",
           "items": {
             "$ref": "#/definitions/__schema4"
-          }
+          },
+          "description": "Two to six base-owning teams. Empty in Free-for-All."
+        },
+        "rogues": {
+          "description": "Allow independent grey drivers. Always on in Free-for-All.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema5"
+            }
+          ]
+        },
+        "captureWipe": {
+          "description": "Explode surviving defenders on a flag capture. Defaults to true.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema6"
+            }
+          ]
         },
         "teamDesigns": {
           "minItems": 2,
           "maxItems": 6,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema5"
+            "$ref": "#/definitions/__schema7"
           }
         },
         "capacity": {
@@ -258,7 +274,7 @@
         "flagSettings": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/definitions/__schema6"
+            "$ref": "#/definitions/__schema8"
           },
           "additionalProperties": {
             "type": "object",
@@ -282,35 +298,35 @@
                   "speed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
                   "turn": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
                   "accel": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
                   "traction": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
                   "gravity": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
@@ -332,14 +348,14 @@
                   "dashRate": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
                   "dashPower": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
@@ -360,14 +376,14 @@
                   "burrowSpeed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
                   "burrowTurn": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
@@ -382,7 +398,7 @@
                   "agilitySpeed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema7"
+                        "$ref": "#/definitions/__schema9"
                       }
                     ]
                   },
@@ -631,12 +647,12 @@
         "modSettings": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/definitions/__schema6"
+            "$ref": "#/definitions/__schema8"
           },
           "additionalProperties": {
             "type": "object",
             "propertyNames": {
-              "$ref": "#/definitions/__schema6"
+              "$ref": "#/definitions/__schema8"
             },
             "additionalProperties": {
               "type": [
@@ -654,6 +670,12 @@
       "pattern": "^[a-z][a-z0-9-]{0,31}$"
     },
     "__schema5": {
+      "type": "boolean"
+    },
+    "__schema6": {
+      "type": "boolean"
+    },
+    "__schema7": {
       "type": "object",
       "properties": {
         "palette": {
@@ -670,26 +692,26 @@
       ],
       "additionalProperties": false
     },
-    "__schema6": {
+    "__schema8": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema4"
         }
       ]
     },
-    "__schema7": {
+    "__schema9": {
       "type": "number",
       "minimum": 0.05,
       "maximum": 5
     },
-    "__schema8": {
+    "__schema10": {
       "maxItems": 6,
       "type": "array",
       "items": {
         "$ref": "#/definitions/__schema4"
       }
     },
-    "__schema9": {
+    "__schema11": {
       "type": "object",
       "properties": {
         "code": {
@@ -702,7 +724,7 @@
           "$ref": "#/definitions/__schema3"
         },
         "mods": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema10"
         },
         "origin": {
           "type": "string"

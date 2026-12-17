@@ -1,5 +1,6 @@
 import type { Block, Gate, Layout, Point, WallSign } from './content.js'
 import { halfGate, gateHeight, gateSide } from './layout.js'
+import { meshCast, meshClear, meshSupport } from './mesh-collision.js'
 import type { Position, XZ } from './types.js'
 
 export const TAU = Math.PI * 2
@@ -94,7 +95,7 @@ export function inside(map: Layout, p: XZ, margin = 0) {
   return Math.abs(p.x) <= map.size[0] / 2 - margin && Math.abs(p.z) <= map.size[1] / 2 - margin
 }
 export function support(map: Layout, p: Position, radius = 0) {
-  let level = 0
+  let level = map.surface ? meshSupport(p, radius) : 0
   for (const b of map.blocks) {
     if (Math.abs(p.x - b.at[0]) + Math.abs(p.z - b.at[1]) > b.size[0] + b.size[1] + 2 * radius) continue
     const l = local(p, b)
@@ -128,6 +129,7 @@ export function leadingHeight(map: Layout, p: Position, r: number, deck?: Block)
 }
 export function clear(map: Layout, p: Position, r: number, h: number) {
   if (!inside(map, p, r)) return false
+  if (map.surface && !meshClear(p, r, h)) return false
   for (const b of map.blocks) {
     if (p.y + h <= b.floor + 0.001 || p.y >= b.floor + b.height - 0.001 || footprint(p, b) >= r - 0.001)
       continue
@@ -143,6 +145,7 @@ export interface Intersection {
   ny: number
   nz: number
   block?: Block
+  reflect?: boolean
 }
 // Clip a segment against the convex half-spaces of an oriented prism. A slope
 // adds one inclined plane. All callers get the first face and its world normal.
@@ -224,6 +227,11 @@ export function cast(
     if (!best || t < best.t) best = { t, nx: 0, ny: 1, nz: 0 }
   }
   if (mode === 'boundary') return best
+  if (map.surface) {
+    const hit = meshCast(from, to, margin, mode === 'shot')
+    // Some authored reflectors are exactly flush with the world edge.
+    if (hit && (!best || hit.t < best.t || (hit.reflect && hit.t <= best.t + 1e-9))) best = hit
+  }
   const cx = (from.x + to.x) / 2,
     cz = (from.z + to.z) / 2
   const hx = Math.abs(from.x - to.x) / 2 + margin,
@@ -260,7 +268,7 @@ export function travelGate(map: Layout, from: Position, to: Position, radius: nu
   for (const pair of map.gates)
     for (let i = 0; i < 2; i++) {
       const a = pair[i],
-        b = pair[1 - i]
+        b = a.loop ? a : pair[1 - i]
       const h = gateHeight(a),
         f = a.floor ?? 0
       if (Math.max(from.y, to.y) < f - 0.001 || Math.min(from.y, to.y) > f + h) continue
@@ -277,7 +285,7 @@ export function travelGate(map: Layout, from: Position, to: Position, radius: nu
       // Facing the same side at both ends reverses both local axes. Map
       // normalized aperture coordinates so that links can change size.
       const { out, turn, sx, sy } = gateLink(a, b, side)
-      const exit = world(x * sx, out * (radius + 0.35), b)
+      const exit = world(x * sx, out * (radius + 0.35 + (b.halfDepth ?? 0)), b)
       const level = (b.floor ?? 0) + Math.max(0, y) * sy
       hit = { t, exit: b, turn, next: { ...exit, y: level } }
     }

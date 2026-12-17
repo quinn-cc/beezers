@@ -120,6 +120,7 @@ async function verify(disabled: boolean) {
     await page.goto(url, { waitUntil: 'networkidle' })
     const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
     await click('Settings')
+    await page.waitForFunction(() => window.playedSamples.length > 0)
     await click('Audio')
     {
       await page.getByText(new RegExp('^' + keys.length + ' installed WAVs')).waitFor()
@@ -128,6 +129,11 @@ async function verify(disabled: boolean) {
       await page.getByText('Sound library refreshed.').waitFor()
       assert.equal(await page.evaluate(() => window.audioAttempts), 3)
       await page.screenshot({ path: 'artifacts/checks/local-sounds.png' })
+      const buttons = await page.evaluate(() => window.playedSamples.splice(0))
+      assert.equal(buttons.length, 3, 'one pickup each for Settings, Audio and Rescan')
+      assert.equal(buttons[0].index, buttons[1].index)
+      // Rescan replaces the bank with newly decoded buffers.
+      assert.equal(buttons[0].seconds, buttons[2].seconds)
       for (const cue of keys) {
         await page.getByLabel('Sound event').selectOption(cue)
         await page.getByText(samples[cue] + '.wav · Installed', { exact: true }).waitFor()
@@ -139,8 +145,48 @@ async function verify(disabled: boolean) {
     assert.equal(initial.length, keys.length)
     assert.equal(new Set(initial.map((b) => b.index)).size, keys.length)
     assert.ok(initial.every((b) => b.speed === 1 && b.seconds > 0 && b.seconds <= 6))
+    const menu = async (...expected: ('pickup' | 'drop')[]) => {
+      const events = await page.evaluate(() => window.playedSamples.splice(0))
+      assert.deepEqual(
+        events.map((e) => e.index),
+        expected.map((cue) => initial[keys.indexOf(cue)].index),
+      )
+    }
     await click('Done')
+    await menu('drop')
+    const settings = page.getByRole('button', { name: 'Settings', exact: true })
+    await settings.press('Enter')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape') // Nothing left to dismiss.
+    await menu('pickup', 'drop')
+    await settings.press('Space')
+    await page.getByRole('button', { name: 'Close', exact: true }).locator('svg').click()
+    await menu('pickup', 'drop')
+    await click('Settings')
+    await page.mouse.click(5, 5)
+    await menu('pickup', 'drop')
+    await click('Mute')
+    await click('Garage')
+    await click('Done')
+    await menu()
+    await click('Unmute')
+    await menu('pickup')
+    await click('Settings')
+    await click('Audio')
+    await page.getByRole('slider', { name: 'Volume' }).press('Home')
+    await click('Done')
+    await menu('pickup', 'pickup') // Zero volume suppresses Done.
+    await click('Unmute')
+    await click('Flag Guide')
+    await page.getByRole('searchbox', { name: 'Search flags' }).pressSequentially('wings')
+    await menu('pickup', 'pickup')
+    await page.keyboard.press('Escape')
+    await menu('drop')
     await localMultiplayer(page)
+    await click('Back')
+    await menu('pickup', 'drop')
+    console.log('Single menu pickups and dismissals, keyboard, nested icons, backdrop and mute verified.')
+    await click('Multiplayer')
     await click('Private server')
     await addTeams(page, 4)
     await page.getByLabel('Fill with bots to').selectOption('0')

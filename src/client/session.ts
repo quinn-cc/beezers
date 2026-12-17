@@ -1,6 +1,7 @@
 import { ObserverCamera } from './observer.js'
 import { arenaSocket, phoneApp } from './transport.js'
 import { activeCatalog } from '../shared/world.js'
+import { preferredSide } from '../shared/teams.js'
 import { listeningSpace } from './acoustics.js'
 import { ClientCommands } from './commands.js'
 import { keyName, driveKeys, type Action } from './bindings.js'
@@ -9,7 +10,6 @@ import { executeShortcut } from './shortcuts.js'
 import { dist } from '../shared/geometry.js'
 import { identifyTarget } from '../shared/vision.js'
 import {
-  allied,
   OFFLINE_VIEW_TIMEOUT_MS,
   paletteFor,
   type Arena,
@@ -101,7 +101,7 @@ export function connect(
         else if (msg.op === 'teams')
           room.send({
             kind: 'team',
-            team: msg.state.rules.teams.includes(request.team) ? request.team : msg.state.rules.teams[0],
+            team: preferredSide(msg.state.rules, request.team),
           })
         else room.send({ kind: 'ready', value: true })
         return
@@ -387,6 +387,9 @@ export class Session implements ActiveView {
         this.zoom = 1
         if (this.panel === 'scores') this.show('race')
       }
+      // Consume once on arrival, even if this frame's effects are culled.
+      for (const line of p.frame.reports ?? [])
+        this.log(line.text, paletteFor(this.arena.catalog, line.team).hud)
       if (this.review && (!this.playback || p.frame.tick < this.playback.latest.tick)) {
         this.playback = new Prediction(this.arena, '', p.frame, () => {})
         this.events.push(...p.frame.events)
@@ -438,25 +441,19 @@ export class Session implements ActiveView {
       this.field.event(e, self, this.engine.prefs)
     }
     const color = paletteFor(catalog, e.team ?? self.team).hud
-    const announce = (text: string, hue = color, duration = 2150) => {
-      this.log(text, hue)
+    const notice = (text: string, hue = color, duration = 2150) => {
       this.notice = { text, color: hue, time: now + duration, id: ++this.serial }
     }
-    const feed = (text: string, tint = color) => {
-      this.log(text, tint)
+    const announce = (text: string, hue = color, duration = 2150) => {
+      this.log(text, hue)
+      notice(text, hue, duration)
     }
     if (mine && e.kind === 'hit' && self.hp > 0) announce(combatReport(e, this.arena, other), '#ffca8b')
     if (mine && e.kind === 'blast') {
       this.nemesis = e.other ?? ''
       this.lastKnockout = combatReport(e, this.arena, other)
-      feed(this.lastKnockout, '#ffca8b')
-    } else if (e.kind === 'blast' && actor && other) {
-      if (e.other === self.id) announce('Defeated ' + actor.name, '#ffde47', 1240)
-      else
-        feed(
-          other === actor ? actor.name + ' caught a ricochet' : other.name + ' defeated ' + actor.name,
-          paletteFor(catalog, other.team).hud,
-        )
+    } else if (e.kind === 'blast' && actor && e.other === self.id) {
+      notice('Defeated ' + actor.name, '#ffde47', 1240)
     }
     if (mine && e.kind === 'spawn') {
       this.lastKnockout = ''
@@ -467,17 +464,13 @@ export class Session implements ActiveView {
       const team = e.source?.team ?? other?.team
       announce(combatReport(e, this.arena, other), team ? paletteFor(catalog, team).hud : '#e4f5ee')
     }
-    if (mine && (e.kind === 'grab' || e.kind === 'squall') && e.info) {
-      const f = catalog.flags[e.info]
-      feed('Picked up ' + f.name + ' (' + f.code + '). ' + f.description, f.color)
-    }
-    if (mine && e.kind === 'drop') announce('Flag dropped', '#e0f2ff', 1250)
+    if (mine && e.kind === 'drop') notice('Flag dropped', '#e0f2ff', 1250)
     if (mine && e.kind === 'clean' && e.info && catalog.flags[e.info].sticky)
       announce('Sticky flag cleared', '#7bf9ca')
     if (e.kind === 'score' && actor) announce(catalog.teams[actor.team].name + ' scored!', color, 2650)
     if (e.kind === 'take' && actor) {
       if (mine)
-        announce(
+        notice(
           e.team === '*'
             ? this.arena.rules.mode === 'relay'
               ? 'Baton secured'
@@ -486,14 +479,12 @@ export class Session implements ActiveView {
           '#ffdb44',
         )
       else if (e.team === self.team && actor.team !== self.team)
-        announce(actor.name + ' took your banner', '#ff895e')
-      else if (allied(self, actor, this.arena.rules.mode))
-        feed(actor.name + (e.team === '*' ? ' has the baton' : ' has a banner'))
+        notice(actor.name + ' took your banner', '#ff895e')
     }
     if (e.kind === 'charge' && actor) announce(actor.name + ' charged the baton!', '#ffdd57')
-    if (e.kind === 'return' && e.team === self.team) feed('Your banner is back home')
+    if (e.kind === 'return' && e.team === self.team) this.log('Your banner is back home', color)
     if ((e.kind === 'join' || e.kind === 'leave') && e.info && !mine && !actor?.bot && !e.who.startsWith('b'))
-      feed(e.info + (e.kind === 'join' ? ' joined' : ' left'))
+      this.log(e.info + (e.kind === 'join' ? ' joined' : ' left'), color)
   }
   // An ID request alone is silent for a rival. Play the warning only while
   // a guided shot is in flight against the local pilot. Rate-limit volleys.

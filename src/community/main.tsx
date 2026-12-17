@@ -1,9 +1,11 @@
+import { donationUrl } from '../shared/support.js'
 import { render } from 'preact'
 import { useState, useEffect } from 'preact/hooks'
 import { ArrowUpRight, BadgeCheck, Download, MessageSquare, Users, UserRound } from 'lucide-preact'
 import { AccountProvider, AccountForm, useAccount } from '../client/ui/account.js'
 import { gameTitle, gameVersion } from '../client/version.js'
 import { Marketplace } from './marketplace.js'
+import { TankShop } from './garage.js'
 import { Groups } from './groups.js'
 import { SupportPage } from './support.js'
 import { Admins } from './admins.js'
@@ -25,21 +27,23 @@ function Home() {
   const signing = page === 'account' || page === 'register'
   const owner = account?.player?.role === 'owner'
   const info =
-    page === 'mods'
-      ? 'Mod Bank'
-      : feedback
-        ? 'Feedback'
-        : page === 'updates'
-          ? 'Updates'
-          : page === 'about'
-            ? 'About'
-            : page === 'privacy'
-              ? 'Privacy'
-              : page === 'support'
-                ? 'Support'
-                : page === 'admins'
-                  ? 'Admins'
-                  : ''
+    page === 'garage'
+      ? 'Supporter tanks'
+      : page === 'mods'
+        ? 'Mod Bank'
+        : feedback
+          ? 'Feedback'
+          : page === 'updates'
+            ? 'Updates'
+            : page === 'about'
+              ? 'About'
+              : page === 'privacy'
+                ? 'Privacy'
+                : page === 'support'
+                  ? 'Support'
+                  : page === 'admins'
+                    ? 'Admins'
+                    : ''
   const title = info || (groups ? 'Groups' : signing ? 'Account' : 'Forums')
   useEffect(() => {
     const next = () => {
@@ -62,9 +66,9 @@ function Home() {
             <img src="/crest.svg" width="44" height="44" alt="" />
             Beezers
           </a>
-          <a class="me-link" href="#support">
+          <a class="me-link" href={donationUrl} target="_blank" rel="noopener noreferrer">
             <Heart />
-            Support me
+            Donate
           </a>
           <a class="get" href="/downloads/">
             <Download />
@@ -88,6 +92,9 @@ function Home() {
           </a>
           <a href="#mods" aria-current={page === 'mods' ? 'page' : undefined}>
             Mod Bank
+          </a>
+          <a href="#garage" aria-current={page === 'garage' ? 'page' : undefined}>
+            Garage
           </a>
           <a href="#feedback" aria-current={feedback ? 'page' : undefined}>
             Feedback
@@ -129,6 +136,8 @@ function Home() {
           <Updates />
         ) : page === 'support' ? (
           <SupportPage step={key} id={offset} key={route} />
+        ) : page === 'garage' ? (
+          <TankShop model={key} />
         ) : page === 'mods' ? (
           <Marketplace section={key} item={offset} key={route} />
         ) : !account ? (
@@ -200,7 +209,9 @@ function Home() {
         <span>Beezers {gameVersion}</span>
         <a href="#feedback">Feedback</a>
         <a href="#privacy">Privacy</a>
-        <a href="#support">Support me</a>
+        <a href={donationUrl} target="_blank" rel="noopener noreferrer">
+          Donate
+        </a>
         <a href="/downloads/">Downloads</a>
         <a href="/">
           Return to game <ArrowUpRight />

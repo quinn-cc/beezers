@@ -47,6 +47,7 @@ a:hover {
   color: #ffe0a4;
 }
 a:focus-visible,
+button:focus-visible,
 summary:focus-visible {
   outline: 3px solid #fff;
   outline-offset: 5px;
@@ -104,8 +105,47 @@ footer span {
     url(./highland.jpg) 60% 57% / cover no-repeat;
 }
 .hero .wrap {
-  padding-top: clamp(46px, 4.5vw, 90px);
-  padding-bottom: clamp(47px, 6vw, 132px);
+  padding-top: clamp(38px, 3.7vw, 82px);
+  padding-bottom: clamp(40px, 4.5vw, 110px);
+}
+.channels {
+  display: inline-flex;
+  margin-bottom: 18px;
+  background: #091a21de;
+  border: 1px solid #587179;
+  border-radius: 8px;
+  padding: 4px;
+  gap: 4px;
+}
+.channels button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  gap: 9px;
+  padding: 9px 21px;
+  font: inherit;
+  color: #d3e0df;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+}
+.channels button:hover {
+  background: #243940;
+}
+.channels [aria-pressed='true'] {
+  border-color: #f5d18b99;
+  color: #ffe3ad;
+  background: #f5d18b20;
+}
+.channels svg {
+  width: 18px;
+  height: 18px;
+}
+#build-info {
+  margin: -5px 0 18px;
+  font-size: 15px;
+  color: var(--muted);
 }
 .tag {
   font-size: 14px;
@@ -143,7 +183,7 @@ h1 {
   line-height: 1.46;
 }
 #suggestion {
-  margin-top: 27px;
+  margin-top: 21px;
   min-height: 73px;
 }
 .download {
@@ -320,6 +360,17 @@ footer span {
   }
   .lead br {
     display: none;
+  }
+  .channels {
+    width: 100%;
+    margin-bottom: 14px;
+  }
+  .channels button {
+    flex: 1;
+    padding-inline: 4px;
+  }
+  .tag {
+    letter-spacing: 0.09em;
   }
   .download {
     width: 100%;

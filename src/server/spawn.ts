@@ -1,6 +1,7 @@
 import { angleTo, DEG, distanceTo, dist, support } from '../shared/geometry.js'
 import { outline, hullClear } from '../shared/hull.js'
 import { basePosition } from '../shared/layout.js'
+import { rogue } from '../shared/teams.js'
 import { extents } from '../shared/motion.js'
 import { alive, at, BASE_RADIUS, FLAG_RADIUS, TANK_RADIUS, type Pilot } from '../shared/types.js'
 import type { State } from './state.js'
@@ -69,16 +70,18 @@ function openGround(s: State, others: Pilot[], random: () => number) {
 export function spawnPoint(s: State, p: Pilot, random: () => number) {
   const { map, rules } = s
   const others = s.frame.pilots.filter((t) => alive(t) && t !== p)
-  if (rules.randomSpawn) {
+  if (rules.randomSpawn || p.team === rogue) {
     const free = openGround(s, others, random)
     if (free) return free
   }
-  const index = rules.teams.indexOf(p.team)
+  // On a packed custom map a Rogue can use any authored start as a
+  // last resort. A start never grants ownership of a base.
+  const index = p.team === rogue ? Math.floor(random() * map.bases.length) : rules.teams.indexOf(p.team)
   const site = map.basePlatforms?.[index]?.spawn
   const home = site ? at(site.at, site.floor) : basePosition(map, index)
   let best = home
   let quality = -Infinity
-  const flank = others.some((t) => t.team === p.team && !t.bot)
+  const flank = p.team !== rogue && others.some((t) => t.team === p.team && !t.bot)
   const bearing = !p.bot
     ? 0
     : flank

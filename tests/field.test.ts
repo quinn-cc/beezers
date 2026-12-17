@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog, equip, game, place, step } from './fixture.js'
 import { lineupFor } from '../src/shared/layout.js'
+import { roomFlags } from '../src/shared/flag-settings.js'
 import { Match } from '../src/server/match.js'
 import { visible } from '../src/shared/vision.js'
 import { blockSchema } from '../src/shared/content.js'
@@ -60,6 +61,30 @@ test('room defaults reflect a shot, off absorbs it, explicit Ricochet still take
   equip(g, a, 'laser')
   g.combat.fire(a)
   assert.equal(a.hp, 0)
+})
+test('Super Bullet passes through mirrors and stops on all four outer walls without ricocheting', () => {
+  for (const ricochet of [true, false]) {
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const x = Math.sin(yaw),
+        z = -Math.cos(yaw)
+      const { g, a } = game(
+        { ricochet },
+        { blocks: [blockSchema.parse({ at: [x * 204, z * 204], size: [4, 4], height: 6, reflect: true })] },
+      )
+      place(a, x * 192, z * 192, yaw)
+      equip(g, a, 'super-bullet')
+      g.combat.fire(a)
+      const q = g.frame.shots[0]
+      assert.equal(q.bounces, 0)
+      step(g, 20)
+      assert.equal(g.frame.shots.length, 0)
+      assert.equal(a.hp, 1)
+      assert.ok(!g.frame.events.some((e) => e.kind === 'bounce'))
+      const impact = g.frame.events.find((e) => e.kind === 'spark' && e.shot === q.id)
+      assert.ok(impact && impact.x * x + impact.z * z > 215)
+    }
+  }
+  assert.throws(() => roomFlags(catalog.flags, { 'super-bullet': { shot: { bounces: 1 } } }))
 })
 test('sight, contact, cover and transfer powers have distinct game effects', () => {
   const { g, a, b } = game({}, { blocks: [barrier] })

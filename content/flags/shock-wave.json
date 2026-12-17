@@ -3,7 +3,7 @@
   "code": "SW",
   "name": "Shock Wave",
   "family": "shot",
-  "description": "Expand a sphere through cover in all directions. Its radius grows from 6 to 60 m in 0.7 seconds.",
+  "description": "Blast everything around you.",
   "color": "#e8b279",
   "shot": {
     "kind": "wave",

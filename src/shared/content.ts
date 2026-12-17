@@ -469,6 +469,7 @@ export const styleSchema = z.strictObject({
   biome: z.enum(['coast', 'mesa', 'alpine', 'blossom']),
   architecture: z.enum(['viaduct', 'gothic']).optional(),
   night: z.boolean().optional(),
+  dusk: z.boolean().optional(),
   panorama: z
     .strictObject({
       texture: id.optional(),
@@ -540,6 +541,9 @@ const gateSchema = z.strictObject({
   height: z.number().min(3).max(60).optional(),
   entry: face.optional(),
   exit: face.optional(),
+  // A one-way portal can also be an exit that routes back to its own face.
+  loop: z.boolean().optional(),
+  halfDepth: z.number().min(0.01).max(2).optional(),
 })
 const pickupSchema = z.strictObject({
   at: point,
@@ -566,6 +570,9 @@ export const mapSchema = z.strictObject({
   order: z.int().min(0).max(99),
   size: z.tuple([z.number().min(50).max(1000), z.number().min(50).max(1000)]),
   style: styleSchema,
+  // A reference to geometry compiled into the clients and host. World
+  // settings and downloaded maps cannot inject meshes or asset URLs.
+  surface: z.literal('apocalypse').optional(),
   bases: z.array(point).min(2).max(6), // first two are the primary pair
   basePlatforms: z.array(basePlatform).min(2).max(6).optional(),
   lineup: z.array(id).min(2).max(6).optional(),
@@ -640,7 +647,12 @@ export const MODES = ['capture', 'relay', 'skirmish', 'solo', 'crown'] as const
 export const rulesSchema = z.strictObject({
   map: id,
   mode: z.enum(MODES),
-  teams: z.array(id).min(2).max(6),
+  teams: z.array(id).max(6).describe('Two to six base-owning teams. Empty in Free-for-All.'),
+  rogues: z.boolean().optional().describe('Allow independent grey drivers. Always on in Free-for-All.'),
+  captureWipe: z
+    .boolean()
+    .optional()
+    .describe('Explode surviving defenders on a flag capture. Defaults to true.'),
   teamDesigns: z.array(teamDesignSchema).min(2).max(6).optional(),
   capacity: z.int().min(2).max(MAX_PLAYERS),
   maxPerTeam: z.int().min(1).max(MAX_PLAYERS).optional(),

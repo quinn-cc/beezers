@@ -6,6 +6,7 @@ import { join, basename } from 'node:path'
 import { keysRevision, readPrefs, type Prefs } from '../../src/client/profile.js'
 import type { Catalog } from '../../src/shared/content.js'
 import { CommandError } from '../../src/shared/commands.js'
+import build from '../../src/shared/build.json' with { type: 'json' }
 
 export const profileDirectory = join(
   process.env.XDG_CONFIG_HOME ||
@@ -15,15 +16,16 @@ export const profileDirectory = join(
         ? join(homedir(), 'Library', 'Application Support')
         : undefined) ||
     join(homedir(), '.config'),
-  'Beezers',
+  build.nightly ? 'Beezers Nightly' : 'Beezers',
 )
 const profilePath = join(profileDirectory, 'profile.json')
 // SDL needs the saved mode before the server supplies a catalog. Keep one
 // snapshot so opening a window and validating preferences agree on startup.
 export function profileSnapshot() {
-  const source = existsSync(profilePath)
-    ? profilePath
-    : join(profileDirectory, '..', 'SkyTreads', 'profile.json')
+  const source =
+    build.nightly || existsSync(profilePath)
+      ? profilePath
+      : join(profileDirectory, '..', 'SkyTreads', 'profile.json')
   try {
     return readFileSync(source, 'utf8')
   } catch {

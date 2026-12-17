@@ -1,4 +1,4 @@
-import { roomCatalog } from './teams.js'
+import { allowsRogues, matchSides, reservedTeamName, rogue, roomCatalog } from './teams.js'
 import { resolveTriggers } from './mod-effects.js'
 import { roomFlags } from './flag-settings.js'
 import { starterModel } from './garage.js'
@@ -8,15 +8,17 @@ import { clear, distanceTo, inside, support, signPose, world } from './geometry.
 import { at, BASE_RADIUS, CONTACT_RADIUS, HEIGHT, type Position } from './types.js'
 
 export function validateRules(c: Catalog, input: unknown) {
-  const rules = rulesSchema.parse(input)
+  const rules = matchSides(rulesSchema.parse(input))
   if (rules.modSettings) resolveTriggers(c.extensions, rules.modSettings)
   if (rules.flagSettings) roomFlags(c.flags, rules.flagSettings)
   if (!Object.hasOwn(c.maps, rules.map)) throw new Error('Choose an existing map.')
+  if (rules.mode !== 'solo' && rules.teams.length < 2) throw new Error('Choose at least two teams.')
+  if (rules.teams.includes(rogue)) throw new Error('Rogue cannot own a base.')
   if (rules.teams.length > c.maps[rules.map].bases.length || new Set(rules.teams).size !== rules.teams.length)
     throw new Error('Each team needs a separate base.')
   if (rules.teamDesigns) roomCatalog(c, rules)
   else if (!rules.teams.every((id) => Object.hasOwn(c.teams, id))) throw new Error('Unknown team.')
-  if (rules.maxPerTeam && rules.capacity > rules.maxPerTeam * rules.teams.length)
+  if (!allowsRogues(rules) && rules.maxPerTeam && rules.capacity > rules.maxPerTeam * rules.teams.length)
     throw new Error('The player limit exceeds the available team seats.')
   if (rules.fill > rules.capacity || rules.teams.length > rules.capacity)
     throw new Error('Choose a larger player limit.')
@@ -83,11 +85,22 @@ export function checkLayout(map: Layout, flags: Catalog['flags']) {
   for (const pad of map.pads) requireSpace(at(pad.at), pad.kind + ' pad')
   for (const g of map.gates.flat()) {
     const y = g.floor ?? 0
+    // The imported loop portals have physical posts inside the visual
+    // opening. Probe a hull width in from either end. Actual crossings
+    // still require the entire oriented hull to clear the destination.
+    const inset = map.surface && g.loop ? 2 * CONTACT_RADIUS : CONTACT_RADIUS
     requireSpace(at(g.at, y), 'Gate')
     for (const side of g.exit ? [gateSide(g.exit)] : [-1, 1])
       for (const d of [0, 1, -1])
         requireSpace(
-          { ...world(d * (halfGate(g) - CONTACT_RADIUS), side * (CONTACT_RADIUS + 0.35), g), y },
+          {
+            ...world(
+              d * Math.max(0, halfGate(g) - inset),
+              side * (CONTACT_RADIUS + 0.35 + (g.halfDepth ?? 0)),
+              g,
+            ),
+            y,
+          },
           'Gate exit',
         )
   }
@@ -95,6 +108,12 @@ export function checkLayout(map: Layout, flags: Catalog['flags']) {
 }
 export function validateDefinitions(catalog: Catalog) {
   starterModel(catalog.models)
+  if (
+    catalog.teams[rogue] ||
+    catalog.palettes[rogue] ||
+    Object.values(catalog.teams).some((t) => reservedTeamName(t.name))
+  )
+    throw new Error('Rogue is reserved for independent drivers.')
   for (const t of Object.values(catalog.teams))
     if (!Object.hasOwn(catalog.palettes, t.palette))
       throw new Error(t.id + ' has unknown palette ' + t.palette)

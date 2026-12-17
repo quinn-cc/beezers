@@ -11,6 +11,7 @@ import {
 import { useState, useRef, useEffect } from 'preact/hooks'
 import { request } from '../client/ui/account.js'
 import {
+  donationUrl,
   supportPresets,
   supportValue,
   stripeDestination,
@@ -180,14 +181,28 @@ export function SupportPage({ step, id }: { step: string; id: string }) {
         </p>
         <p>
           Beezers stays free and open source. Tips don’t unlock tanks. You can also support the game with a
-          one-time cosmetic purchase in the <a href="/?garage">Garage</a>. Everyone gets the same hitbox,
+          one-time cosmetic purchase in the <a href="#garage">Garage</a>. Everyone gets the same hitbox,
           speed, firepower and access to matches.
         </p>
         <a class="line-link" href="#forum">
           <MessageSquare /> Share a suggestion instead
         </a>
       </div>
-      {data?.enabled && step === 'receipt' ? (
+      {!data?.enabled ? (
+        <section class="panel pad stack contribution">
+          <div class="title">
+            <h3>One-time donation</h3>
+            <span>USD</span>
+          </div>
+          <p>Choose your amount on Stripe. We suggest $5.</p>
+          <a class="primary checkout" href={donationUrl} target="_blank" rel="noopener noreferrer">
+            <Heart /> Donate <ArrowUpRight />
+          </a>
+          <p class="muted">
+            <ShieldCheck /> You can donate without a Beezers account.
+          </p>
+        </section>
+      ) : step === 'receipt' ? (
         <Receipt id={id} test={data.test} />
       ) : (
         <section class="panel pad stack contribution">
@@ -236,37 +251,14 @@ export function SupportPage({ step, id }: { step: string; id: string }) {
             </label>
           )}
           {state}
-          {data && !data.enabled && (
-            <p class="soft-message" role="status">
-              Tips aren’t open yet. You’ll be able to pay by card or Google Pay on eligible devices.
-            </p>
-          )}
-          <button
-            type="button"
-            class="primary checkout"
-            disabled={!data?.enabled || busy || !cents}
-            onClick={start}
-          >
-            {data?.enabled ? (
-              <>
-                <LockKeyhole />
-                {busy
-                  ? 'Opening checkout…'
-                  : 'Continue' + (cents ? ' with ' + money(cents) : '') + ' on Stripe'}
-                <ArrowUpRight />
-              </>
-            ) : (
-              <>
-                <Heart />
-                Checkout coming soon
-              </>
-            )}
+          <button type="button" class="primary checkout" disabled={busy || !cents} onClick={start}>
+            <LockKeyhole />
+            {busy ? 'Opening checkout…' : 'Continue' + (cents ? ' with ' + money(cents) : '') + ' on Stripe'}
+            <ArrowUpRight />
           </button>
           <p class="muted">
             <ShieldCheck />
-            {data?.enabled
-              ? 'Pay by card or Google Pay where available. Stripe handles your payment details.'
-              : 'Stripe will handle payments. No account is required to leave a tip.'}
+            Pay by card or Google Pay where available. Stripe handles your payment details.
           </p>
         </section>
       )}

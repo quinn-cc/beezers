@@ -3,7 +3,7 @@
   "code": "US",
   "name": "Useless",
   "family": "signal",
-  "description": "Takes up your flag slot without changing your tank. Drop it whenever you want.",
+  "description": "Does nothing.",
   "color": "#ced5d3",
   "chassis": {
     "blank": true

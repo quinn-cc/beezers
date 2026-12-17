@@ -1,4 +1,5 @@
 import type { Model } from './content.js'
+import { localHost, publicArena } from './lan.js'
 
 // Prices are one-time USD amounts in cents. An arbitrary mod blueprint cannot
 // set a price, change a purchase, or affect the simulation.
@@ -11,6 +12,20 @@ export const supporterTanks = [
 export type TankOffer = (typeof supporterTanks)[number]
 export const tankOffer = (model: string) => supporterTanks.find((offer) => offer.model === model)
 export const tankPrice = (offer: TankOffer) => '$' + offer.cents / 100
+export const tankSite = (offer: TankOffer) => publicArena + '/community/#garage/' + offer.model
+
+// Test checkout on the local web fixture uses its own signed-in browser.
+// Game servers, native menus and payment responses cannot choose a destination.
+export function checkoutSite(origin: string, test = false) {
+  if (origin === publicArena) return true
+  if (!test) return false
+  try {
+    const url = new URL(origin)
+    return url.origin === origin && url.protocol === 'http:' && localHost(url.hostname)
+  } catch {
+    return false
+  }
+}
 export const canDrive = (model: string, owned: readonly string[] = []) =>
   !tankOffer(model) || owned.includes(model)
 

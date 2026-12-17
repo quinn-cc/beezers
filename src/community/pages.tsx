@@ -92,8 +92,10 @@ export function Updates() {
         <h3>Pick your team</h3>
         <p>
           Harbor League has four teams of ten on Windward Isle XL. Night Shift has two teams of twenty on
-          Moonrise Pass. Both rooms run continuously and reserve all 40 seats for drivers. Observers can watch
-          separately. Choose a side and press Spawn when you’re ready.
+          Moonrise Pass. Join Red Rock Rumble for a Rogue free-for-all or raid the rooftop bases in
+          Apocalypse, a 20-a-side Red versus Green capture match. All four worlds run continuously and reserve
+          40 seats for drivers. Observers can watch separately. Choose a side and press Spawn when you’re
+          ready.
         </p>
         <a class="primary" href="/?multiplayer=1">
           Browse arenas <ArrowUpRight />

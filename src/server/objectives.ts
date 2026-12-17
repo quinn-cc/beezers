@@ -4,7 +4,17 @@ import { flightPose, warpHeight, airTime } from '../shared/flag-flight.js'
 import type { Point } from '../shared/content.js'
 import { cast, dist, distanceTo, lerpPos, support } from '../shared/geometry.js'
 import { tickDown } from '../shared/motion.js'
-import { alive, at, BEACON_RADIUS, HEIGHT, DT, HZ, type Banner, type Pilot } from '../shared/types.js'
+import {
+  alive,
+  at,
+  BEACON_RADIUS,
+  canCarryObjective,
+  HEIGHT,
+  DT,
+  HZ,
+  type Banner,
+  type Pilot,
+} from '../shared/types.js'
 import type { State } from './state.js'
 
 function banner(team: string, home: Point, floor = 0): Banner {
@@ -17,7 +27,10 @@ export class Objectives {
   private away = new WeakSet<Banner>()
   private stolen = new WeakSet<Banner>()
   private crownTicks = 0
-  constructor(private readonly s: State) {}
+  constructor(
+    private readonly s: State,
+    private readonly eliminateDefender?: (p: Pilot) => void,
+  ) {}
   reset() {
     const { rules, map, frame } = this.s
     if (rules.mode === 'capture') frame.captures = {}
@@ -30,7 +43,11 @@ export class Objectives {
           : []
     this.crownTicks = 0
   }
+  canCarry(p: Pilot) {
+    return canCarryObjective(p.team, this.s.rules.mode)
+  }
   assign(b: Banner, p: Pilot) {
+    if (!this.canCarry(p)) return
     this.home(b)
     this.carry(b, p)
   }
@@ -40,6 +57,10 @@ export class Objectives {
     const own = this.s.frame.banners.find((b) => b.team === p.team)
     if (own && !own.owner && !own.reset && canGrab(p, own, this.s)) this.onPedestal.add(p)
     else this.onPedestal.delete(p)
+  }
+  private label(b: Banner) {
+    if (b.team === '*') return this.s.rules.mode === 'relay' ? 'the baton' : 'the crown'
+    return this.s.catalog.teams[b.team].name + ' flag'
   }
   private carry(b: Banner, p: Pilot) {
     this.released.delete(b)
@@ -52,6 +73,7 @@ export class Objectives {
     p.banner = b.team
     p.protected = 0
     this.crownTicks = 0
+    this.s.report(p, 'grabbed ' + this.label(b))
     this.s.emit('take', p, p.id, { team: b.team })
   }
   home(b: Banner) {
@@ -68,7 +90,7 @@ export class Objectives {
   }
   transfer(from: Pilot, to: Pilot) {
     const b = this.s.frame.banners.find((b) => b.owner === from.id)
-    if (!b || to.banner || to.flag) return false
+    if (!b || to.banner || to.flag || !this.canCarry(to)) return false
     from.banner = ''
     from.handoff = 0.85
     this.carry(b, to)
@@ -101,6 +123,7 @@ export class Objectives {
       }
     }
     b.reset = this.s.catalog.physics.returnTime
+    this.s.report(p, (pass ? 'passed ' : 'dropped ') + this.label(b))
     if (p.hp) this.s.emit(pass ? 'pass' : 'drop', b, p.id, { team: b.team })
   }
   private moveDropped(b: Banner) {
@@ -148,6 +171,7 @@ export class Objectives {
           this.released.delete(b)
         if (b.flight) continue
         for (const p of frame.pilots) {
+          if (!this.canCarry(p)) continue
           if (p.team === b.team && this.onPedestal.has(p)) {
             if (!b.reset && !p.flag && !p.banner && canGrab(p, b, this.s)) continue
             this.onPedestal.delete(p)
@@ -210,6 +234,9 @@ export class Objectives {
       frame.scores[p.team]++
       p.points++
       this.s.emit('score', p, p.id, { team: p.team, info: b.team })
+      if (rules.mode === 'capture' && rules.captureWipe !== false)
+        for (const defender of frame.pilots)
+          if (defender.team === b.team && alive(defender)) this.eliminateDefender?.(defender)
       this.s.heal(p, 2)
     }
   }

@@ -1,3 +1,5 @@
+export const donationUrl = 'https://donate.stripe.com/aFa28sd199jZ5Yubdnew800'
+
 // One-time USD amounts in integer cents, shared by the checkout form and host.
 export const supportPresets = [500, 1000, 2500] as const
 export const supportMin = 100

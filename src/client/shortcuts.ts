@@ -1,6 +1,6 @@
 import { byScore } from '../shared/pilots.js'
 import { cockpitZoom } from '../shared/vision.js'
-import { individual } from '../shared/types.js'
+import { hasTeam } from '../shared/types.js'
 import { clamp } from '../shared/geometry.js'
 import type { Shortcut } from './input.js'
 import type { Session } from './session.js'
@@ -121,8 +121,11 @@ export function executeShortcut(s: Target, key: Shortcut) {
     case 'nemesis': {
       const command = key === 'slash' || key === 'commands'
       if (!command && key !== 'chat' && (!prefs.chat || s.watching || s.practice)) break
-      if (key === 'teamchat' && individual(s.welcome.rules.mode)) {
-        s.log('This mode has no team chat.', '#f1dc9c', 'server')
+      if (
+        key === 'teamchat' &&
+        !hasTeam(s.frame.pilots.find((p) => p.id === s.welcome.id)?.team ?? '', s.welcome.rules.mode)
+      ) {
+        s.log('No team chat for independent drivers.', '#f1dc9c', 'server')
         break
       }
       s.chatStart = command || !prefs.chat || s.practice ? '/' : ''

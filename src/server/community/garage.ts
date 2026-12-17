@@ -5,7 +5,11 @@ import { id, Problem } from './db.js'
 import { sessionId, type CheckoutSession, type Support } from './support.js'
 import { stripeDestination } from '../../shared/support.js'
 
-const action = z.strictObject({ op: z.enum(['checkout', 'check']), model: z.string().max(32) })
+const action = z.strictObject({
+  op: z.enum(['checkout', 'check']),
+  model: z.string().max(32),
+  pilot: z.string().min(1).max(16).optional(),
+})
 const receipt = z.strictObject({ id: sessionId })
 type Order = {
   id: string
@@ -107,7 +111,11 @@ export class Garage {
     return { status: current.state, model: current.model }
   }
   async handle(player: Actor, input: unknown): Promise<TankCheckout> {
-    const { op, model } = action.parse(input)
+    const { op, model, pilot } = action.parse(input)
+    // Another browser tab may have changed the session since confirmation.
+    // Only the authenticated identity can own the order.
+    if (pilot !== undefined && pilot !== player.name)
+      throw new Problem('Your signed-in pilot changed. Confirm the new pilot before continuing.', 409)
     const offer = tankOffer(model)
     if (!offer || (this.models && !this.models.has(model))) throw new Problem('Choose a supporter tank.')
     const provider = this.support
@@ -147,7 +155,7 @@ export class Garage {
     const { id } = receipt.parse(input)
     const order = this.db.one<Order>('SELECT * FROM tank_orders WHERE session=? AND live=?', id, this.live)
     if (!order || !this.support) throw mismatch()
-    // Desktop checkout can finish in a signed-out browser. Only return the
+    // Checkout can finish in a signed-out browser. Only return the
     // product and its status, never the buyer, their login or their inventory.
     if (order.state !== 'pending') return { model: order.model, status: order.state }
     return this.settle(order, await this.support.tankSession(id))

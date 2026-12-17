@@ -1,0 +1,27 @@
+# Import within the main site. Both handlers precede the game's reverse proxy.
+@publishNightly {
+	method PUT
+	path /api/nightly-publish
+}
+handle @publishNightly {
+	request_body {
+		max_size 1GiB
+	}
+	reverse_proxy 127.0.0.1:4174
+}
+handle_path /downloads/nightly/* {
+	root * /var/lib/beezers-nightly/public
+	header {
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; sandbox"
+	}
+	@currentNightly path /manifest.json
+	header @currentNightly Cache-Control no-cache
+	@installers path_regexp nightly ^/[0-9]+\.[0-9]+/(Beezers-Nightly-[0-9]+\.[0-9]+-[a-zA-Z0-9-]+\.(exe|pkg|run|deb|zip)|SHA256SUMS)$
+	header @installers {
+		Content-Type application/octet-stream
+		Content-Disposition "attachment; filename=\"{re.nightly.1}\""
+		Cache-Control "public, max-age=86400, immutable"
+	}
+	file_server
+}

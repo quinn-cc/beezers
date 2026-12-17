@@ -4,6 +4,8 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  schedule:
+    - cron: '17 7 * * *'
   workflow_dispatch:
     inputs:
       candidate:
@@ -13,8 +15,11 @@ on:
       platforms:
         type: choice
         description: Installer targets
-        options: [all, windows, macos, linux, mobile, android, ios]
+        options: [all, nightly, windows, macos, linux, mobile, android, ios]
         default: all
+
+env:
+  NIGHTLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly') }}
 
 permissions:
   contents: read
@@ -24,6 +29,9 @@ concurrency:
 
 jobs:
   verify:
+    if: (github.event_name != 'schedule' && inputs.platforms != 'nightly') || (github.repository == 'quinn-cc/bzflag3' && github.ref == 'refs/heads/main')
+    outputs:
+      build_attempt: ${{ steps.identity.outputs.attempt }}
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -38,6 +46,12 @@ jobs:
             package-lock.json
             native/package-lock.json
             native/panel-runtime/package-lock.json
+      - name: Identify nightly builds
+        if: env.NIGHTLY == 'true'
+        id: identity
+        run: |
+          node scripts/nightly.mjs stamp
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - run: npm ci --no-fund --no-audit
       - name: Build server and website without desktop dependencies
         run: npm run build
@@ -50,28 +64,28 @@ jobs:
       - run: npx --no-install tsc -p native --noEmit
       - run: node --import tsx scripts/package.ts && npm run check:package
       - name: Exercise HTTPS, email verification, restart and WSS behind the reverse proxy
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
+        if: env.NIGHTLY == 'true' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
         run: npm run test:deployment
       - name: Compile and validate platform-independent SPIR-V
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: env.NIGHTLY == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y glslang-tools spirv-tools
           node --import tsx native/shaders.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: env.NIGHTLY == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         with:
           name: compiled-shaders
           path: artifacts/.native/shaders/*.spv
           if-no-files-found: error
           retention-days: 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: env.NIGHTLY == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
         with:
           name: server
           path: artifacts/Beezers.zip
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ env.NIGHTLY == 'true' && 1 || 7 }}
 
   phones:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","mobile","android","ios"]'), inputs.platforms))
@@ -81,7 +95,7 @@ jobs:
 
   linux:
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.platforms == 'all' || inputs.platforms == 'linux'))
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","nightly","linux"]'), inputs.platforms))
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     steps:
@@ -96,6 +110,11 @@ jobs:
             package-lock.json
             native/package-lock.json
             native/panel-runtime/package-lock.json
+      - name: Use the verified nightly build identity
+        if: env.NIGHTLY == 'true'
+        env:
+          BEEZERS_BUILD_ATTEMPT: ${{ needs.verify.outputs.build_attempt }}
+        run: node scripts/nightly.mjs stamp
       - run: npm ci --no-fund --no-audit
       - name: Get SDL, Vulkan and WebKitGTK
         run: |
@@ -128,11 +147,11 @@ jobs:
           name: linux
           path: artifacts/releases/Beezers-Linux-*
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ env.NIGHTLY == 'true' && 1 || 7 }}
 
   portable:
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","windows","macos"]'), inputs.platforms))
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","nightly","windows","macos"]'), inputs.platforms))
     strategy:
       fail-fast: false
       matrix:
@@ -151,6 +170,11 @@ jobs:
             package-lock.json
             native/package-lock.json
             native/panel-runtime/package-lock.json
+      - name: Use the verified nightly build identity
+        if: env.NIGHTLY == 'true'
+        env:
+          BEEZERS_BUILD_ATTEMPT: ${{ needs.verify.outputs.build_attempt }}
+        run: node scripts/nightly.mjs stamp
       - run: npm ci --no-fund --no-audit
       - run: npm ci --prefix native --no-fund --no-audit
       - run: npm ci --prefix native/panel-runtime --no-fund --no-audit
@@ -174,13 +198,49 @@ jobs:
           brew install sdl2 sdl3 vulkan-loader vulkan-headers molten-vk
           npm run native:portable
           sudo installer -pkg artifacts/releases/Beezers-macOS-*.pkg -target /
-          node native/installers/test-mac.mjs /Applications/Beezers.app/Contents/MacOS/Beezers
+          app="Beezers"
+          if [[ "$NIGHTLY" == 'true' ]]; then app="Beezers Nightly"; fi
+          node native/installers/test-mac.mjs "/Applications/$app.app/Contents/MacOS/Beezers"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ${{ matrix.target }}
           path: artifacts/releases/Beezers-*
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ env.NIGHTLY == 'true' && 1 || 7 }}
+
+  nightly:
+    if: github.ref == 'refs/heads/main' && github.repository == 'quinn-cc/bzflag3' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly'))
+    environment:
+      name: nightly-downloads
+      url: https://beezers.io/downloads/?channel=nightly
+    needs: [verify, linux, portable]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: beezers-nightly-publication
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.x'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: "{windows,macos,linux,server}"
+          path: artifacts/releases
+          merge-multiple: true
+      - name: Verify all five nightly downloads
+        run: |
+          mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip
+          node scripts/downloads.mjs --all
+          (cd artifacts/releases && sha256sum --check SHA256SUMS)
+      - name: Publish to the nightly channel and check the live files
+        env:
+          BEEZERS_BUILD_ATTEMPT: ${{ needs.verify.outputs.build_attempt }}
+          BEEZERS_NIGHTLY_SIGNING_KEY: ${{ secrets.BEEZERS_NIGHTLY_SIGNING_KEY }}
+        run: node scripts/nightly.mjs publish
 
   distribution:
     environment: desktop-updates

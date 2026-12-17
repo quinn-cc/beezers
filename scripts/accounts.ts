@@ -240,6 +240,10 @@ async function community(p: Page, friend: Page) {
   await guest.getByLabel('Feedback type').selectOption('feature')
   await guest.getByText('No matches').waitFor()
   await link(guest, 'Show all feedback').click()
+  // Let the hash change reset all three filters before setting the status.
+  await guest.locator('.report-row').nth(1).waitFor()
+  assert.equal(await guest.getByLabel('Feedback type').inputValue(), '')
+  assert.equal(await guest.getByLabel('Search titles').inputValue(), '')
   await Promise.all([
     guest.waitForResponse((r) => r.url().endsWith('/api/community/feedback?status=In+progress') && r.ok()),
     guest.getByLabel('Filter by status').selectOption('In progress'),

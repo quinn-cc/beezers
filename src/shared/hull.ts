@@ -1,6 +1,7 @@
 import type { Block, Layout } from './content.js'
 import type { Position, XZ } from './types.js'
 import { DEG, blockTop, clamp, local, joinsCrest } from './geometry.js'
+import { meshClear, meshFloors, meshSupport } from './mesh-collision.js'
 
 export interface HullSize {
   r: number
@@ -124,6 +125,7 @@ export function drivingTop(map: Layout, p: XZ, h: Outline, b: Block, at = local(
 export function currentFloor(map: Layout, p: Position, h: Outline) {
   const support: number[] = []
   if (p.y <= 0.001) return support
+  if (map.surface) meshFloors(p, h, support)
   for (const [i, b] of map.blocks.entries()) {
     if (p.y < b.floor - 0.015 || p.y > b.floor + b.height + 0.015) continue
     const hit = hullContact(p, b, h, 0.001)
@@ -135,7 +137,7 @@ export function currentFloor(map: Layout, p: Position, h: Outline) {
 // Floor support uses the same overlap as wall and ceiling contacts so
 // a corner cannot become an invisible floor when the driver turns.
 export function hullSupport(map: Layout, p: Position, h: Outline, skip?: readonly number[]) {
-  let floor = 0
+  let floor = map.surface ? meshSupport(p, h, skip) : 0
   for (let i = 0; i < map.blocks.length; i++) {
     if (skip?.includes(i)) continue
     const b = map.blocks[i]
@@ -180,6 +182,7 @@ export function noseHeight(map: Layout, p: Position, h: Outline, deck: Block) {
 export function hullClear(map: Layout, p: Position, h: Outline) {
   if (Math.abs(p.x) + h.hx > map.size[0] / 2 + 1e-9 || Math.abs(p.z) + h.hz > map.size[1] / 2 + 1e-9)
     return false
+  if (map.surface && !meshClear(p, h, h.h)) return false
   for (const b of map.blocks) {
     if (p.y + h.h <= b.floor + 0.001 || p.y >= b.floor + b.height - 0.001) continue
     const hit = hullContact(p, b, h)

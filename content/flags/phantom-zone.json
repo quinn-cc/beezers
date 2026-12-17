@@ -3,7 +3,7 @@
   "code": "PZ",
   "name": "Phantom Zone",
   "family": "drive",
-  "description": "Cross a gate to switch planes, pass through walls and target shifted rivals. Waves and super bullets cross planes. Use a gate again to return.",
+  "description": "Cross a gate to enter another dimension.",
   "color": "#9fe6f5",
   "shot": { "bounces": 0 },
   "motion": {

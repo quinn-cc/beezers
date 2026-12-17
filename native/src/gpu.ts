@@ -54,7 +54,7 @@ export interface Surface {
 }
 interface Graphics {
   open(o: GraphicsOptions & { shaders: string; title: string }): GraphicsInfo
-  openCheckout(url: string): boolean
+  openGarage(url: string): boolean
   openCreator(): boolean
   info(): GraphicsInfo
   geometry(points: Float32Array, indices: Uint32Array, temporary?: boolean): number

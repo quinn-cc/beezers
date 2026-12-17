@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { createHost } from '../src/server/host.js'
+import { donationUrl } from '../src/shared/support.js'
 import { launchBrowser } from './chromium.js'
 // Include the account and community actions. They share space with downloads
 // on narrow screens and when the desktop window is exactly square.
@@ -73,6 +74,10 @@ try {
       )
       await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
       await page.getByRole('link', { name: 'Community' }).waitFor()
+      assert.equal(
+        await page.getByRole('link', { name: 'Donate', exact: true }).getAttribute('href'),
+        donationUrl,
+      )
       await page.evaluate(() => document.fonts.ready)
       for (const [w, h] of [
         [320, 568],
@@ -118,7 +123,7 @@ try {
     await page.locator('article').first().waitFor()
     await page.evaluate(() => document.fonts.ready)
     assert.equal(page.url(), url)
-    assert.match(await page.locator('.lead').innerText(), /smoother play and richer graphics/)
+    assert.match(await page.locator('#stable-copy').innerText(), /smoother play and richer graphics/)
     const target = new URL(meta.play, url).href
     const links = await page
       .locator('a[data-game]')
@@ -142,6 +147,60 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     assert.deepEqual(warnings, [])
     await page.screenshot({ path: 'artifacts/checks/download-' + width + '.png', fullPage: true })
+    const stable = page.getByRole('button', { name: 'Stable', exact: true })
+    const nightly = page.getByRole('button', { name: 'Nightly', exact: true })
+    const nightlyMeta = {
+      version: '2.5.0',
+      channel: 'nightly',
+      protocol: 15,
+      revision: 'a'.repeat(40),
+      nightly: 153,
+      attempt: 2,
+      created: '2026-12-16T07:30:01Z',
+      files: meta.files.map((f: { name: string }) => ({
+        ...f,
+        name: f.name.replace('Beezers-', 'Beezers-Nightly-153.2-'),
+      })),
+    }
+    const source = url + 'nightly/manifest.json'
+    await page.route(source, (r) => r.fulfill({ json: nightlyMeta }))
+    assert.equal(
+      await page.getByRole('link', { name: 'Donate', exact: true }).getAttribute('href'),
+      donationUrl,
+    )
+    assert.equal(await stable.getAttribute('aria-pressed'), 'true')
+    await nightly.click()
+    await page.getByText('Nightly #153.2 · 2.5.0').waitFor()
+    assert.equal(page.url(), url + '?channel=nightly')
+    assert.equal(await nightly.getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('#checksums').getAttribute('href'), './nightly/153.2/SHA256SUMS')
+    const nightlyFiles = page.locator('article a')
+    assert.equal(await nightlyFiles.count(), nightlyMeta.files.length)
+    for (const [i, file] of nightlyMeta.files.entries()) {
+      assert.equal(await nightlyFiles.nth(i).getAttribute('href'), './nightly/153.2/' + file.name)
+      assert.equal(await nightlyFiles.nth(i).getAttribute('download'), file.name)
+    }
+    assert.match(await page.locator('#build-info').innerText(), /07:30 UTC.*aaaaaaaa.*Protocol 15/)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.deepEqual(warnings, [])
+    await page.screenshot({ path: 'artifacts/checks/nightly-' + width + '.png', fullPage: true })
+    await page.goBack()
+    await page.getByText('Version ' + meta.version, { exact: true }).waitFor()
+    assert.equal(await page.locator('#checksums').getAttribute('href'), './SHA256SUMS')
+    assert.equal(await page.locator('article a').first().getAttribute('download'), meta.files[0].name)
+    await page.goto(url + '?channel=nightly')
+    await page.getByText('Nightly #153.2 · 2.5.0').waitFor()
+    await page.route(source, (r) => r.fulfill({ json: { ...nightlyMeta, nightly: '../' } }))
+    await nightly.click()
+    await page.getByText(/Nightly is currently unavailable/).waitFor()
+    assert.equal(await page.locator('a[download]:visible').count(), 0)
+    assert.equal(
+      await page.getByRole('link', { name: 'Check Nightly on Beezers.io' }).getAttribute('href'),
+      'https://beezers.io/downloads/?channel=nightly',
+    )
+    await stable.click()
+    await page.locator('article a').first().waitFor()
+    assert.deepEqual(warnings, [])
     await page.close()
   }
   // Simulate OS hints from different browsers using the same manifest.

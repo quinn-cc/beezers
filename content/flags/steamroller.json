@@ -3,7 +3,7 @@
   "code": "SR",
   "name": "Steamroller",
   "family": "guard",
-  "description": "Crush nearby rivals. Elevated tanks can escape your reach.",
+  "description": "Crush nearby tanks.",
   "color": "#db9d62",
   "chassis": {
     "ram": 1,

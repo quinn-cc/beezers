@@ -138,8 +138,11 @@ export class Tracery {
   ) {
     const rib = Math.min(0.34, width * 0.083)
     const face = mount.clone().multiply(transform([center, base, depth]))
+    const edge = (u: number, v: number) => new THREE.Vector2(center + u * width * 0.5, base + v * height)
+    const right = [edge(1, 0)],
+      left = [edge(-1, 0)]
     const point = (u: number, v: number) => {
-      const p = this.v.set(u * width * 0.5, v * height, 0.062).applyMatrix4(face)
+      const p = this.v.set(u * width * 0.5, v * height, 0).applyMatrix4(face)
       this.positions.push(p.x, p.y, p.z)
       this.uv.push((u + 1) * 0.5, v)
       this.colors.push(light, light * 0.89, light * 0.78)
@@ -166,6 +169,8 @@ export class Tracery {
     const parts = 8
     for (let i = 0; i <= parts; i++) {
       const [u, v] = profile(i / parts)
+      left.push(edge(-u, v))
+      if (i < parts) right.push(edge(u, v))
       point(-u0, v0)
       point(u0, v0)
       point(-u, v)
@@ -191,20 +196,23 @@ export class Tracery {
       stone(s * (width + rib) * 0.5, spring * height, rib * 2.05, rib * 1.3, 0, '#ada9a4', 0.15, 0.31)
       stone(s * width * 0.142, 0.248 * height, 0.42 * height, rib * 0.42, Math.PI / 2, '#393146', 0.11, 0.14)
     }
+    return right.concat(left.reverse())
   }
   rose(mount: THREE.Matrix4, x: number, y: number, depth: number, r: number, light: number) {
     // Reuse the central rosette from the lancet atlas. The stone ring is
     // independent of the luminous panes and casts real shadows.
     const n = 24,
       step = TAU / n
+    const outline: THREE.Vector2[] = []
     const point = (u: number, v: number) => {
-      const p = this.v.set(x + u * r, y + v * r, depth + 0.055).applyMatrix4(mount)
+      const p = this.v.set(x + u * r, y + v * r, depth).applyMatrix4(mount)
       this.positions.push(p.x, p.y, p.z)
       this.uv.push((256 + u * 130) / 512, 1 - (329 - v * 130) / 1024)
       this.colors.push(light, light * 0.8, light * 0.6)
     }
     for (let i = 0; i < n; i++) {
       const a = i * step
+      outline.push(new THREE.Vector2(x + r * Math.cos(a), y + r * Math.sin(a)))
       point(0, 0)
       point(Math.cos(a), Math.sin(a))
       point(Math.cos(a + step), Math.sin(a + step))
@@ -224,6 +232,7 @@ export class Tracery {
           ),
       )
     }
+    return outline
   }
   add(root: THREE.Group) {
     if (!this.positions.length) return
@@ -234,6 +243,9 @@ export class Tracery {
     g.computeVertexNormals()
     const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: stainedGlass() }))
     mesh.name = 'Leaded lancets'
+    // These faces complete the wall, including for shadow and reflection rays.
+    mesh.castShadow = true
+    mesh.userData.trace = 'glass'
     root.add(mesh)
   }
 }

@@ -66,7 +66,7 @@ export function HostedGarage({ switchServer, model }: Pick<MenuProps, 'switchSer
         else location.assign(publicArena + '/?garage=' + encodeURIComponent(model))
       }}
     >
-      <Globe2 /> Open Beezers.io garage <ArrowRight />
+      <Globe2 /> Connect game to Beezers.io <ArrowRight />
     </button>
   )
 }
@@ -266,7 +266,7 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
                     {confirm ? 'Disconnect LAN players' : 'Stop sharing'}
                   </button>
                   {confirm && (
-                    <button class="link" onClick={() => ask(false)}>
+                    <button data-ui-sound="drop" class="link" onClick={() => ask(false)}>
                       Cancel
                     </button>
                   )}

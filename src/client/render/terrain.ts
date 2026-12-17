@@ -10,6 +10,7 @@ import { ground } from './ground.js'
 import { bedAt, waterline } from '../../shared/wetlands.js'
 import { Tide } from './gpu/spray.js'
 import type { Sky } from './sky.js'
+import { apocalypseWorld } from './apocalypse.js'
 import { Masonry } from './masonry.js'
 import { grove, Planting } from './landscape.js'
 
@@ -215,9 +216,13 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
   const root = new THREE.Group()
   const tide = map.wetlands?.length ? new Tide(arena) : undefined
   if (tide) root.add(tide.mesh)
-  root.add(ground(map, low, tide), padSurface(map, arena), wayfinding(arena, low, clock))
   const stonework = new Masonry(map),
     garden = new Planting(12732)
+  if (map.surface === 'apocalypse') {
+    apocalypseWorld(root, arena, low)
+    return Object.assign(root, { openings: stonework.openings, tide })
+  }
+  root.add(ground(map, low, tide), padSurface(map, arena), wayfinding(arena, low, clock))
   const rng = randomSeed(618)
   for (const block of map.blocks) {
     stonework.block(block)

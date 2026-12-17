@@ -575,6 +575,100 @@ strong {
   width: 0.54em;
   height: 0.54em;
 }
+/* Keep the turntable arrows in place when a price appears beside the name. */
+.home .carousel {
+  width: clamp(254px, min(30vw, 40vh), 420px);
+  font-size: clamp(12px, min(1.45vw, 1.82vh), 19px);
+  gap: 0.5em;
+  background: linear-gradient(90deg, transparent, #071f24d9 20%, #071f24d9 80%, transparent);
+}
+.home .nav-arrow {
+  flex: none;
+  height: clamp(36px, 3em, 54px);
+}
+.home .model-name {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0.22em 0 0;
+}
+.tank-caption,
+.tank-caption button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 2.18em;
+  gap: 0.58em;
+}
+.tank-caption strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.36em;
+  letter-spacing: 0.04em;
+}
+.tank-price {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.32em;
+  font-weight: 800;
+  color: var(--ink);
+  background: linear-gradient(#fff1cb, #f3cf86);
+  box-shadow: 0 2px 5px #06161780;
+  border-radius: 3px;
+  padding: 0.16em 0.48em;
+}
+.tank-price svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.6;
+}
+.home .dots {
+  max-width: 100%;
+}
+.home .dots button {
+  width: max(24px, 1.76em);
+  height: 1.52em;
+}
+.home .dots button:hover:before {
+  background: var(--lemon);
+}
+@media (max-aspect-ratio: 1/1) {
+  .home .carousel {
+    width: clamp(256px, min(85vw, 39vh), 394px);
+    font-size: clamp(12px, 1.53vh, 17px);
+  }
+  .home .nav-arrow {
+    height: clamp(36px, 5vh, 48px);
+  }
+}
+@media (orientation: landscape) and (max-width: 705px) {
+  .home .carousel {
+    width: 210px;
+    gap: 3px;
+    font-size: 11px;
+  }
+  .home .nav-arrow {
+    height: 28px;
+  }
+  .tank-caption button {
+    gap: 0.35em;
+  }
+  .tank-caption strong {
+    font-size: 1.22em;
+    letter-spacing: 0.02em;
+  }
+  .tank-price {
+    padding-inline: 0.31em;
+    gap: 0.2em;
+  }
+  .home .dots button {
+    width: 1.86em;
+  }
+}
 .garage-list {
   scrollbar-width: thin;
 }
@@ -704,10 +798,15 @@ strong {
     gap: 0.4em;
   }
 }
-@media (orientation: landscape) and (max-width: 560px) {
+@media (orientation: landscape) and (max-width: 630px) {
   .home .model-nav {
-    left: 52%;
+    left: calc(50% + 20px);
   }
+  .home .carousel {
+    width: min(210px, 100vw - 271px);
+  }
+}
+@media (orientation: landscape) and (max-width: 560px) {
   .home .menu .bar {
     gap: 0.45em;
     padding-inline: 0.62em;
@@ -725,7 +824,16 @@ strong {
     gap: 5px;
   }
 }
+@media (orientation: landscape) and (max-width: 480px) {
+  .home .carousel {
+    font-size: 10px;
+    gap: 2px;
+  }
+}
 @media (orientation: landscape) and (max-width: 450px) {
+  .home .game-version {
+    bottom: calc(100% + 12px);
+  }
   .home .corner-right .quiet {
     width: 32px;
     height: 28px;
@@ -735,10 +843,25 @@ strong {
     display: none;
   }
   .home .model-nav {
-    left: 60%;
+    left: calc(50% + 50px);
+  }
+  .home .carousel {
+    width: clamp(168px, 100vw - 213px, 200px);
   }
   .home .tools :is(.profile, .icon) {
     height: 28px;
+  }
+}
+@media (orientation: landscape) and (max-width: 380px) {
+  .home .model-nav {
+    left: calc(50% + 22px);
+  }
+  .home .network-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .home .connection-actions {
+    display: contents;
   }
 }
 @media (max-aspect-ratio: 1/1) {

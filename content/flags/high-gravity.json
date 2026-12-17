@@ -3,7 +3,7 @@
   "code": "HG",
   "name": "High Gravity",
   "family": "drive",
-  "description": "Double gravity for your tank. Make shorter hops and drop back into cover faster.",
+  "description": "Jump lower and fall faster.",
   "color": "#aee8b4",
   "motion": {
     "gravity": 2

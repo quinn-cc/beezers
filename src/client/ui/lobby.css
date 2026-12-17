@@ -454,9 +454,6 @@ button.link svg {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .room-card .map-art {
-    display: none;
-  }
   .room-card .room-title {
     padding-left: 14px;
   }
@@ -688,7 +685,7 @@ button.link svg {
     max-width: 64ch;
   }
   .quick .map-cards {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
   }
   .quick .map-cards button span {
@@ -699,7 +696,15 @@ button.link svg {
 }
 @media (min-width: 1010px) {
   .quick .map-cards {
-    grid-template-columns: repeat(auto-fit, minmax(83px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
+    gap: min(0.65vw, 8px);
+  }
+  .quick .map-cards button {
+    container-type: inline-size;
+  }
+  .quick .map-cards button span {
+    padding-inline: 4px;
+    font-size: clamp(12.5px, 16.5cqi, 16px);
   }
 }
 @media (min-width: 796px) and (max-height: 850px) {
@@ -774,13 +779,16 @@ button.link svg {
 }
 .tank-action {
   display: grid;
+  overflow-wrap: anywhere;
   margin-top: 7px;
   gap: 6px;
   font-size: clamp(13px, 1.64vh, 16px);
   color: var(--yellow);
 }
+.tank-buttons {
+  flex-wrap: wrap;
+}
 .tank-action > .secondary,
-.tank-buttons .secondary,
 .equip-tank {
   flex: auto;
   font-size: 15px;
@@ -792,7 +800,7 @@ button.link svg {
   border-color: #e8c78677;
 }
 .tank-action > .secondary svg,
-.tank-buttons .secondary svg {
+.tank-buttons .link svg {
   width: 16px;
   height: 16px;
 }

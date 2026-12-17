@@ -2,6 +2,7 @@
 import { readRelease } from '../native/src/updates.js'
 import { verifyServedAudio } from './sound-assets.js'
 import { bankSchema, verifyMod } from '../src/shared/mods.js'
+import { starterModel } from '../src/shared/garage.js'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { randomBytes } from 'node:crypto'
@@ -37,13 +38,28 @@ if (origin === 'https://beezers.io') {
   assert.ok(account.enabled && account.secure && account.delivery === 'ses' && !account.player)
   assert.deepEqual(
     lobby.filter((room: { remote?: string }) => !room.remote).map((room: { code: string }) => room.code),
-    ['WINDCT', 'LUNAR2'],
+    ['WINDCT', 'LUNAR2', 'ROGUE2', 'APOCTF'],
   )
   const metadata = await (await get('/downloads/manifest.json')).text()
   for (const target of ['windows', 'mac', 'linux', 'deb'] as const)
     assert.ok(readRelease(metadata, target, '0.0.0'), 'Missing signed update for ' + target)
   for (const room of lobby) {
-    if (!room.remote) assert.equal(room.rules.minutes, 0, room.title + ' should have no time limit')
+    if (room.remote) continue
+    assert.equal(room.rules.minutes, 0, room.title + ' should have no time limit')
+    assert.equal(room.rules.goal, 0)
+    assert.equal(room.rules.capacity, 40)
+    assert.equal(room.rules.rogues, room.code === 'ROGUE2')
+    if (room.rules.mode === 'capture') assert.equal(room.rules.captureWipe, true)
+    if (room.code === 'APOCTF') {
+      assert.equal(room.world.name, 'Apocalypse')
+      assert.equal(room.rules.mode, 'capture')
+      assert.deepEqual(room.rules.teams, ['kites', 'finches'])
+      assert.equal(room.rules.maxPerTeam, 20)
+    }
+    if (room.code === 'ROGUE2') {
+      assert.equal(room.rules.mode, 'solo')
+      assert.deepEqual(room.rules.teams, [])
+    }
     assert.equal(room.rules.fill, 0, room.title + ' should have bot fill disabled')
     assert.equal(room.bots, 0, room.title + ' should have no bots')
   }
@@ -76,7 +92,7 @@ const base = {
   version: PROTOCOL,
   revision: catalog.revision,
   team: catalog.defaults.teams[0],
-  model: Object.keys(catalog.models)[0],
+  model: starterModel(catalog.models),
 }
 async function join(request: JoinRequest) {
   const ws = new WebSocket(origin.replace('https:', 'wss:') + '/arena', { origin, handshakeTimeout: 8000 })

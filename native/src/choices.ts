@@ -1,3 +1,5 @@
+import { menuDismissed } from '../../src/client/ui/menu-sounds.js'
+
 // A WebKit popup normally lives in another native window, which cannot
 // be captured in our offscreen surface. Keep the real select and its
 // change handlers, and place its list within the composited interface.
@@ -64,6 +66,7 @@ export function mountSelectMenus() {
       if (ev.target === shield) {
         ev.preventDefault()
         close?.()
+        menuDismissed()
       }
     }
     let prefix = '',
@@ -78,6 +81,7 @@ export function mountSelectMenus() {
       e.preventDefault()
       if (e.key === 'Escape') {
         close?.()
+        menuDismissed()
         return
       }
       if (e.key === 'Enter' || e.key === ' ') {

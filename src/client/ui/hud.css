@@ -262,6 +262,10 @@
   width: 30px;
   height: 30px;
 }
+.roster-name i.rogue {
+  text-transform: none;
+  background: #44484c;
+}
 .roster-name strong {
   overflow-wrap: anywhere;
 }

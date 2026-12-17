@@ -2,12 +2,13 @@ import { lineupFor } from '../../shared/layout.js'
 import { useState } from 'preact/hooks'
 import { Check, Crown, Flag, Play, Route, Shield, Swords, type LucideIcon } from 'lucide-preact'
 import type { Catalog, Layout, Mode, Point } from '../../shared/content.js'
-import { DEG, rotate, world } from '../../shared/geometry.js'
+import { world } from '../../shared/geometry.js'
 import { botLevels, modeInfo, paletteFor } from '../../shared/types.js'
 import { ordered } from '../profile.js'
 import { Row } from './options.js'
 import { Picker, Popup, type PopupProps } from './common.js'
-import { joinPrefs, newRules, type MenuProps } from './home.js'
+import { quickRequest, type MenuProps } from './home.js'
+import { mapProjection } from '../map-projection.js'
 
 const symbols: Record<Mode, LucideIcon> = {
   capture: Flag,
@@ -32,12 +33,7 @@ export function MapArt({
     style: h,
     size: [w, d],
   } = map
-  const angle = -25 * DEG
-  const scale = 185 / Math.max(w, d)
-  const projection = (x: number, z: number, y = 0): Point => {
-    const r = rotate(x, z, angle)
-    return [r.x * scale, (r.z * 0.52 - y) * scale]
-  }
+  const { projection, scale, offset } = mapProjection(Math.max(w, d), map.surface)
   const prism = (outline: Point[], rise: number[], floor: number, roof: string, side: string) => {
     const bottom = outline.map(([x, z]) => projection(x, z, floor))
     const top = outline.map(([x, z], i) => projection(x, z, floor + rise[i]))
@@ -103,9 +99,17 @@ export function MapArt({
         h.tile,
         h.trim,
       )}
-      <g transform={'translate(0 ' + -3 * scale + ') scale(' + scale + ' ' + scale * 0.52 + ') rotate(-25)'}>
-        <rect x={-x} y={-d * 0.07} width={w} height={d * 0.14} fill={h.lane} />
-        <rect y={-z} x={-w * 0.07} height={d} width={w * 0.14} fill={h.lane} />
+      <g
+        transform={
+          'translate(0 ' + (offset - 3 * scale) + ') scale(' + scale + ' ' + scale * 0.52 + ') rotate(-25)'
+        }
+      >
+        {!map.surface && (
+          <>
+            <rect x={-x} y={-d * 0.07} width={w} height={d * 0.14} fill={h.lane} />
+            <rect y={-z} x={-w * 0.07} height={d} width={w * 0.14} fill={h.lane} />
+          </>
+        )}
         {map.wetlands?.map((wet, i) => (
           <polyline
             key={i}
@@ -119,7 +123,16 @@ export function MapArt({
             stroke-width={wet.width}
           />
         ))}
-        <circle cx={map.relay[0]} cy={map.relay[1]} r="10" fill={h.trim} stroke={h.paint} stroke-width="2" />
+        {!map.surface && (
+          <circle
+            cx={map.relay[0]}
+            cy={map.relay[1]}
+            r="10"
+            fill={h.trim}
+            stroke={h.paint}
+            stroke-width="2"
+          />
+        )}
         {!map.basePlatforms &&
           map.bases
             .slice(0, teams.length)
@@ -138,6 +151,9 @@ export function MapArt({
           <circle key={i} cx={px} cy={pz} r="1.38" fill={h.paint} />
         ))}
       </g>
+      {map.surface === 'apocalypse' && (
+        <image href="/art/apocalypse.webp" x="-140" y="-84" width="280" height="168" />
+      )}
       {obstacles.map((b, i) => {
         const [x, z] = b.size.map((a) => a / 2)
         const corners: Point[] = [
@@ -233,7 +249,7 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
         <div class="map-cards">
           {ordered(c.maps).map((m) => (
             <button key={m.id} aria-pressed={map === m.id} onClick={() => select(m.id)}>
-              <MapArt map={m} catalog={c} />
+              <MapArt map={m} catalog={c} teams={mode === 'solo' ? [] : undefined} />
               <span>
                 {m.name}
                 {map === m.id && <Check />}
@@ -252,7 +268,7 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
           class="primary"
           onClick={() => {
             apply()
-            launch({ ...joinPrefs(p, c), action: 'quick', rules: newRules(next, c) })
+            launch(quickRequest(next, c))
           }}
         >
           <Play fill="currentColor" />

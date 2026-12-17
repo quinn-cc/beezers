@@ -1,12 +1,13 @@
 import { prepareTransport, arenaData } from './transport.js'
 import { gameTitle } from './version.js'
 import { render } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../shared/content.js'
 import { Engine } from './engine.js'
 import { readPrefs, save, type Update } from './profile.js'
 import type { MenuProps, Screen } from './ui/home.js'
 import { Lobby } from './ui/lobby.js'
+import { menuDismissed, mountMenuSounds } from './ui/menu-sounds.js'
 import { afterPaint, Loading } from './ui/loading.js'
 import { Session, JoinDenied, connect } from './session.js'
 import { Hud } from './ui/hud.js'
@@ -35,18 +36,20 @@ function App({ engine }: { engine: Engine }) {
   const [pending, setPending] = useState(false)
   const [loading, setLoading] = useState('')
   const abort = useRef<AbortController | null>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (playing) return
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat && !e.isComposing) {
         if (pending) abort.current?.abort()
         else if (error) setError('')
-        else show('home')
+        else if (screen !== 'home') show('home')
+        else return
+        menuDismissed()
       }
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
-  }, [playing, pending, error])
+  }, [playing, pending, error, screen])
   const update: Update = (patch) => {
     const p = { ...engine.prefs, ...patch }
     change(p)
@@ -150,6 +153,7 @@ async function main() {
     delete catalog.sounds
     await document.fonts.load('700 226px "Barlow Condensed"')
     const engine = new Engine(canvas, catalog, readPrefs(catalog))
+    mountMenuSounds(ui, (cue) => engine.sound.menu(cue))
     render(<App engine={engine} />, ui)
   } catch (error) {
     console.error(error)

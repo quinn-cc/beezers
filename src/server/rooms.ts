@@ -1,6 +1,7 @@
+import { structureCount } from './catalog.js'
 import type { Lobby, PublicServer } from './lobby.js'
 import { applyMods, modsRequireApp, type ModRef } from '../shared/mods.js'
-import { roomCatalog, teamFull } from '../shared/teams.js'
+import { playableSides, roomCatalog, teamFull } from '../shared/teams.js'
 import { starterModel, tankOffer } from '../shared/garage.js'
 import type { Portal } from './community/portal.js'
 import type { Actor } from './community/identity.js'
@@ -74,7 +75,7 @@ export function describeWorld(base: Catalog, catalog: Catalog, rules: Rules): Wo
     size,
     gravity: rules.world?.gravity ?? gravity,
     bases,
-    buildings: map.blocks.length,
+    buildings: structureCount(map),
     gates: map.gates.length,
     pickups: map.pickups.length,
     teams: rules.teams.map((id) => ({
@@ -471,7 +472,7 @@ export class Rooms {
       room.membersOnly = !!room.hostAccount && !!this.community?.groups.restricted(room.hostAccount)
     }
     c.version = request.version
-    if (request.chooseTeam) {
+    if (request.chooseTeam && room.match.rules.mode !== 'solo') {
       this.checkAdmission(c, room)
       if (room.match.humans.length >= room.match.rules.capacity) throw Error('This room is full.')
       c.room = room
@@ -583,6 +584,7 @@ export class Rooms {
       frame: {
         ...room.match.frame,
         events: [],
+        reports: undefined,
         // Welcome uses JSON. Match the allow-list in the binary frame.
         pickups: room.match.frame.pickups.map(({ id, x, y, z, cooldown, expires, flight }) => ({
           id,
@@ -712,7 +714,7 @@ export class Rooms {
       if (choice) {
         if (packet.op !== 'lobby' || packet.action.kind !== 'team') return
         const { team } = packet.action
-        if (!c.room.match.rules.teams.includes(team)) {
+        if (!playableSides(c.room.match.rules).includes(team)) {
           c.room.roster(c, 'Choose a team in this room.')
           return
         }

@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import app from '../../package.json' with { type: 'json' }
 import trust from '../update-public.json' with { type: 'json' }
+import build from '../../src/shared/build.json' with { type: 'json' }
 
 // The update channel never follows a match server, a LAN address, a mod,
 // a web view URL or a URL supplied in a manifest.
@@ -218,6 +219,8 @@ export class DesktopUpdates {
     private quit: () => void,
   ) {}
   async check() {
+    // Nightly is a separate installation. It must never invoke the stable installer.
+    if (build.nightly) return
     const target = updateTarget(process.platform, process.arch, process.execPath)
     if (!target || this.controller) return
     const ctrl = (this.controller = new AbortController())

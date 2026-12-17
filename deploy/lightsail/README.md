@@ -1,6 +1,6 @@
 # Beezers on one Linux host
 
-The [site](https://beezers.io/), [lobby](https://beezers.io/?multiplayer), [community](https://beezers.io/community/) and [downloads](https://beezers.io/downloads/) share one HTTPS origin. The same Node process accepts browser and desktop WebSocket connections on `/arena` and simulates each room at 60 Hz. The [configured lobby](../../content/lobby.json) lists Harbor League and Night Shift even when empty. A simulation starts on demand and stops when the last client leaves. Quick Play creates a private bot match.
+The [site](https://beezers.io/), [lobby](https://beezers.io/?multiplayer), [community](https://beezers.io/community/) and [downloads](https://beezers.io/downloads/) share one HTTPS origin. The same Node process accepts browser and desktop WebSocket connections on `/arena` and simulates each room at 60 Hz. The [configured lobby](../../content/lobby.json) lists Harbor League, Night Shift, Red Rock Rumble and Apocalypse even when empty. A simulation starts on demand and stops when the last client leaves. Quick Play creates a private bot match.
 
 The production installation uses one Ubuntu 24.04 LTS Lightsail instance in Northern Virginia (`us-east-1`) and an attached static IPv4 address. Check the [current instance prices](https://aws.amazon.com/lightsail/pricing/) and [billing FAQ](https://docs.aws.amazon.com/lightsail/latest/userguide/amazon-lightsail-frequently-asked-questions-faq-billing-and-account-management.html) before resizing or detaching an address. The website and installers share the instance transfer allowance. Use `--region us-east-1` explicitly for the host. The [mail relay](../mail-relay/README.md) and sending identity remain in the original project region, Ohio (`us-east-2`). The [project Region rules](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html) apply to regional services.
 
@@ -29,7 +29,7 @@ curl --fail https://beezers.io/health
 
 ```sh
 set -eu
-version=v2.4.3
+version=v2.5.0
 (cd stage/releases && sha256sum --check SHA256SUMS)
 python3 -m zipfile -e stage/releases/Beezers-Server.zip "stage/$version"
 sudo mkdir "/opt/beezers/builds/$version" "/opt/beezers/releases/$version"
@@ -42,8 +42,18 @@ sudo beezers-activate "$version"
 4. From the repository, check live gameplay and download range requests. The smoke test opens one temporary unlisted room and closes both connections. The optional full room test uses 22 bots and two clients for about 15 seconds on an idle server. Run it only on a host you operate.
 
 ```sh
-npm run test:public -- https://beezers.io --release 2.4.3 --neural
-npm run test:public -- https://beezers.io --release 2.4.3 --neural --full-room
+npm run test:public -- https://beezers.io --release 2.5.0 --neural
+npm run test:public -- https://beezers.io --release 2.5.0 --neural --full-room
 ```
 
-5. Check `systemctl status beezers caddy`, `journalctl -u beezers`, disk space, CPU burst capacity and transfer. Close the temporary SSH rule and confirm the firewall. Download builds stay private in GitHub until promoted explicitly to the public host. No GitHub or AWS token is needed by the serving process.
+5. Check `systemctl status beezers caddy`, `journalctl -u beezers`, disk space, CPU burst capacity and transfer. Close the temporary SSH rule and confirm the firewall. Stable builds stay private in GitHub until promoted explicitly to the public host. No GitHub or AWS token is needed by the serving process.
+
+## Nightly downloads
+
+The [Caddyfile](Caddyfile) imports [nightly.caddy](nightly.caddy) as `/etc/caddy/beezers-nightly.caddy`. Caddy serves `/downloads/nightly/` from `/var/lib/beezers-nightly/public/`. It passes only PUT requests on `/api/nightly-publish` to the separate loopback listener at port 4174.
+
+1. Provision a dedicated system user and group named `beezers-nightly` with no login shell. Install [nightly.mjs](nightly.mjs) as `/usr/local/lib/beezers-nightly/nightly.mjs` and [beezers-nightly.service](beezers-nightly.service) under `/etc/systemd/system/`. Keep the script, service unit and public key owned by root. The unit creates the state directory. Its process has no access to game data or release links.
+2. Generate an Ed25519 key pair for this publishing channel. Store only the PEM public key as `/etc/beezers-nightly/public.pem` on the host. Put the private PEM in the GitHub environment secret `nightly-downloads / BEEZERS_NIGHTLY_SIGNING_KEY` and restrict that environment to the main branch. Keep the production update key separate.
+3. Reload systemd, enable and start `beezers-nightly`, validate the Caddy configuration and reload Caddy. An unsigned PUT must return 403. Run the [nightly workflow](../../docs/RELEASES.md#try-a-nightly-build) and check the published manifest, installer sizes and SHA-256 hashes. No inbound firewall change is needed for publication.
+
+The receiver authenticates the manifest before reading file data. It checks the timestamp, build order, names, lengths and hashes, stores a complete build and replaces the public manifest with one rename. It keeps the latest three builds. A failed upload never changes the stable downloads or the game.

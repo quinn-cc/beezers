@@ -90,10 +90,6 @@ export class Hud {
       actor = f.pilots.find((p) => p.id === e.who)
     const catalog = this.room.arena.catalog
     const color = paletteFor(catalog, e.team ?? me.team).hud
-    if (mine && e.kind === 'grab') {
-      const flag = catalog.flags[e.info ?? '']
-      if (flag) this.log(flag.code + '   ' + flag.name + '   ·   ' + flag.description, '#f9fbf0')
-    }
     if (mine && e.kind === 'spawn') this.lastKnockout = ''
     if (mine && e.kind === 'door' && e.info === 'blocked') this.note('Portal blocked')
     if (mine && (e.kind === 'identify' || (e.kind === 'hit' && me.hp > 0))) {
@@ -104,14 +100,7 @@ export class Hud {
     if (mine && e.kind === 'blast') {
       this.console.nemesis = e.other ?? ''
       this.lastKnockout = combatReport(e, this.room.arena, other)
-      this.log(this.lastKnockout, '#ffca8b')
-    } else if (e.kind === 'blast' && actor && other) {
-      this.log(
-        actor === other ? actor.name + ' caught a ricochet' : other.name + ' defeated ' + actor.name,
-        color,
-      )
-      if (other.id === me.id && !mine) this.note('Defeated ' + actor.name)
-    }
+    } else if (e.kind === 'blast' && actor && e.other === me.id) this.note('Defeated ' + actor.name)
     if (e.kind === 'score' && actor) this.log(actor.name + ' scored', color)
     if (e.kind === 'join' || e.kind === 'leave')
       this.log((actor?.name ?? e.info ?? 'Pilot') + (e.kind === 'join' ? ' joined' : ' left'), color)

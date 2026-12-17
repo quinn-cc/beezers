@@ -3,7 +3,7 @@
   "code": "WG",
   "name": "Wings",
   "family": "drive",
-  "description": "Steer above the ground and tap jump once more to extend your flight.",
+  "description": "Steer and flap in midair.",
   "color": "#aee8b4",
   "motion": {
     "air": 1,

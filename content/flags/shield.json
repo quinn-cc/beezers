@@ -3,7 +3,7 @@
   "code": "SH",
   "name": "Shield",
   "family": "guard",
-  "description": "Absorb a single hit. The impact knocks this flag out of your possession.",
+  "description": "Absorb incoming hits.",
   "color": "#94cdee",
   "release": { "height": 29.7 },
   "chassis": {

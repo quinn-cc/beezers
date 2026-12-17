@@ -3,7 +3,7 @@
   "code": "BU",
   "name": "Burrow",
   "family": "drive",
-  "description": "Lower the cab to tread level to dodge level shots. Handling slows, jumping is disabled and other tanks can crush you.",
+  "description": "Sink underground to dodge shots.",
   "color": "#c3aa82",
   "motion": {
     "bury": 1.14,

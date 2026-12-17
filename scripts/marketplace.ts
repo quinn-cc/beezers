@@ -79,7 +79,7 @@ async function sizes(p: Page, name: string) {
     await p.setViewportSize({ width, height })
     const bad = await p.evaluate(() => {
       const elements = document.querySelectorAll<HTMLElement>(
-        'body, .market, .market-card, .market-nav, .review-files, .market-submit, .garage-list, .home, .directory',
+        'body, .market, .market-card, .market-nav, .review-files, .market-submit, .garage-list, .tank-shop, .tank-order, .tank-choices, .home, .directory',
       )
       return Array.from(elements)
         .filter((el) => el.scrollWidth > el.clientWidth + 2)
@@ -101,6 +101,11 @@ async function playAfterglow(preview: (p: Page) => Promise<void>) {
   })
   const requests: string[] = []
   await installedPhone(p, base, (_, path) => requests.push(path))
+  await button(p, 'Previous tank').click()
+  await button(p, 'View Monarch in Garage, locked, $100').click()
+  await p.getByText('Preview only · Guest play').waitFor()
+  assert.equal(await p.locator('.tank-action button, .tank-action a').count(), 0)
+  await button(p, 'Done').click()
   await button(p, 'Mod Bank').click()
   await p.locator('.mod-entry').filter({ hasText: 'Afterglow' }).click()
   await preview(p)
@@ -273,26 +278,89 @@ try {
   console.log(
     'Verified author package, owner grant, reviewer inspection, publication, public browsing, revocation and reviewer removal passed.',
   )
+  await guest.goto(base + '/community/#garage/monarch')
+  await guest.getByText('Use the same Beezers.io pilot in your browser and the game.').waitFor()
+  assert.equal(await button(guest, 'Buy Monarch · $100').count(), 0)
+  await sizes(guest, 'shop-guest')
   await author.goto(base + '/?garage=monarch')
-  await author.getByText('Test mode · No real payments').waitFor()
   await author.getByText('1 / 5 unlocked').waitFor()
   await sizes(author, 'garage')
+  await button(author, 'Buy Monarch on Beezers.io').click()
+  await author.waitForURL(base + '/community/#garage/monarch')
+  await author.getByText('Test mode · No real payments').waitFor()
+  const unlock = author.getByRole('checkbox', { name: 'Unlock Monarch for Clover on Beezers.io.' })
+  await unlock.waitFor()
+  assert.equal(await button(author, 'Buy Monarch · $100').isDisabled(), true)
+  await author.waitForFunction(() =>
+    [...document.querySelectorAll<HTMLImageElement>('.tank-shop img')].every((img) => img.naturalWidth > 0),
+  )
+  assert.equal(await author.locator('.tank-choices img').count(), 4)
+  await sizes(author, 'shop')
+  await button(author, 'Check purchase').click()
+  await author.getByText('No active purchase found for this pilot.').waitFor()
+  await unlock.check()
+  await link(author, 'Osprey $5').click()
+  await author.getByRole('checkbox', { name: 'Unlock Osprey for Clover on Beezers.io.' }).waitFor()
+  assert.equal(await button(author, 'Buy Osprey · $5').isDisabled(), true)
+  await link(author, 'Monarch $100').click()
+  await unlock.check()
+  assert.equal(stripe.sessions.size, 0)
   await button(author, 'Buy Monarch · $100').click()
   await author.getByText('Test checkout').waitFor()
   const session = stripe.pay()
   assert.equal(session.amount_total, 10000)
+  await author.goto(base + '/community/#support/tank/' + session.id)
+  await author.getByText('Monarch unlocked').waitFor()
   assert.equal((await stripe.notify(base)).status, 200)
+  await author.goto(base + '/community/#garage/monarch')
+  await author.getByText('Monarch is in your garage.').waitFor()
+  assert.equal(await button(author, 'Buy Monarch · $100').count(), 0)
   await guest.goto(base + '/community/#support/tank/' + session.id)
   await guest.getByText('Monarch unlocked').waitFor()
   await link(guest, 'Open Garage in browser').click()
-  await button(guest, 'Sign in to buy Monarch').waitFor()
+  await button(guest, 'Buy Monarch on Beezers.io').waitFor()
+  // An independent game host can advertise local payments. Leave the game
+  // for the official preview with only a stock model in the URL.
+  await guest.route(base + '/api/account/session', (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        secure: true,
+        player: { name: 'OtherPilot' },
+        garage: { enabled: true, test: false, owned: [] },
+      },
+    }),
+  )
+  await guest.route(base + '/api/account/garage', (route) => {
+    errors.push('The in-game Garage tried to start checkout.')
+    return route.abort()
+  })
+  await guest.route('https://beezers.io/community/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: 'Official tank preview' }),
+  )
+  await guest.reload({ waitUntil: 'networkidle' })
+  await button(guest, 'Buy Monarch on Beezers.io').click()
+  await guest.waitForURL('https://beezers.io/community/#garage/monarch')
+  await guest.getByText('Official tank preview').waitFor()
+  assert.equal(stripe.sessions.size, 1)
   await author.goto(base + '/?garage=monarch')
   await author.getByText('2 / 5 unlocked').waitFor()
   await button(author, 'Equip Monarch').click()
   await author.locator('.vehicle-grid .chosen [aria-label="Equipped"]').waitFor()
   await button(author, 'Done').click()
   await author.locator('.model-name strong').filter({ hasText: 'Monarch' }).waitFor()
+  const equipped = () => author.evaluate(() => JSON.parse(localStorage.getItem('beezers.profile.v3')!).model)
+  assert.equal(await author.locator('.tank-price').count(), 0)
+  await button(author, 'Next tank').click()
+  assert.equal(await equipped(), 'comet')
+  await button(author, 'Previous tank').click()
+  assert.equal(await equipped(), 'monarch')
   assert.equal((await stripe.refund(base)).status, 200)
+  await author.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await author.locator('.model-name strong').filter({ hasText: 'Comet' }).waitFor()
+  await button(author, 'Previous tank').click()
+  await button(author, 'View Monarch in Garage, locked, $100').waitFor()
+  assert.equal(await equipped(), 'monarch', 'Preview and ownership checks must not rewrite the saved model')
   await author.reload()
   await author.locator('.vehicle-grid').getByText('Free').waitFor()
   await author.getByText('1 / 5 unlocked').waitFor()

@@ -1,3 +1,4 @@
+import build from '../../shared/build.json' with { type: 'json' }
 import { z } from 'zod'
 import { isIP } from 'node:net'
 import { homedir } from 'node:os'
@@ -14,6 +15,7 @@ import { Forum } from './forum.js'
 import { Marketplace } from './marketplace.js'
 import { MAX_SUBMISSION_BYTES, type ModRecord } from '../../shared/mods.js'
 import type { Catalog } from '../../shared/content.js'
+import { publicArena } from '../../shared/lan.js'
 
 export interface PortalOptions {
   database: string
@@ -38,7 +40,7 @@ export function portalOptions(bind: string): PortalOptions | undefined {
       : process.platform === 'darwin'
         ? join(homedir(), 'Library', 'Application Support')
         : env.XDG_DATA_HOME || join(homedir(), '.local', 'share')
-  const data = env.BEEZERS_DATA_DIR || join(platformRoot, 'Beezers')
+  const data = env.BEEZERS_DATA_DIR || join(platformRoot, build.nightly ? 'Beezers Nightly' : 'Beezers')
   if (env.BEEZERS_SES_URL && env.BEEZERS_SMTP_HOST) throw Error('Select one email service.')
   const delivery =
     env.BEEZERS_SES_URL || env.BEEZERS_SES_PRIVATE_KEY
@@ -327,6 +329,10 @@ export class Portal {
     const data = await read(req)
     if (me && !this.active(me)) throw new Problem('Please sign in again.', 401)
     if (path === '/api/account/garage') {
+      // Only browser sessions on the official site can place an order.
+      // With no configured public origin, secure requests are loopback fixtures.
+      if (agent !== 'web' || (this.config.origin && this.config.origin !== publicArena))
+        throw new Problem('Use the Garage on Beezers.io to buy a supporter tank.', 403)
       if (!me) throw new Problem('Sign in to buy a tank.', 401)
       auth.limits.take('garage:' + me.id, 15, 60000)
       auth.limits.take('support-total', 180, 60000)

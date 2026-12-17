@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs'
 import type { Page } from 'playwright'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
+import { supporterTanks, tankPrice } from '../src/shared/garage.js'
 import { launchBrowser } from './chromium.js'
 import { defineFlag, defineTeam } from '../src/shared/blueprints.js'
 import { loadCatalog } from '../src/server/catalog.js'
@@ -64,7 +65,7 @@ async function panel(p: Page, title: string) {
 }
 async function checkFit(p: Page) {
   const overflow = await p
-    .locator('.popup, .pop-body, .guide-list, .garage-list, .hud, .home')
+    .locator('.popup, .pop-body, .guide-list, .garage-list, .hud, .home, .carousel, .tank-caption strong')
     .evaluateAll((nodes) =>
       nodes
         .filter(
@@ -163,6 +164,28 @@ async function audio(p: Page) {
   await press(p, 'Done')
   console.log('Local sound import, invalid file recovery, persistence and reset passed.')
 }
+async function previewTanks(p: Page) {
+  const stored = () => p.evaluate(() => localStorage.getItem('beezers.profile.v3'))
+  const before = await stored()
+  const label = p.locator('.model-name strong')
+  assert.equal(await label.textContent(), 'Comet')
+  assert.equal(await p.locator('.dots button').count(), supporterTanks.length + 1)
+  assert.equal(await p.locator('.tank-price').count(), 0)
+  for (const offer of supporterTanks) {
+    await press(p, 'Next tank')
+    assert.equal(await label.textContent(), offer.name)
+    assert.equal(await p.locator('.tank-price').textContent(), tankPrice(offer))
+    assert.equal(await p.locator('.tank-price svg').count(), 1)
+    assert.equal(await stored(), before)
+  }
+  await snap(p, 'home-monarch')
+  await press(p, 'View Monarch in Garage, locked, $100')
+  await p.locator('.vehicle-grid .chosen').filter({ hasText: 'Monarch' }).waitFor()
+  await p.locator('.vehicle-grid button').filter({ hasText: 'Comet' }).getByLabel('Equipped').waitFor()
+  await press(p, 'Done')
+  assert.equal(await label.textContent(), 'Comet')
+  assert.equal(await stored(), before)
+}
 async function lobby(p: Page) {
   await snap(p, 'home')
   await audio(p)
@@ -179,6 +202,7 @@ async function lobby(p: Page) {
   )
   await press(p, 'Blue Team')
   await press(p, 'Save profile')
+  await previewTanks(p)
   await press(p, 'Garage')
   await press(p, 'Next tank')
   assert.equal(await p.locator('.model-name strong').textContent(), 'Osprey')
@@ -250,10 +274,25 @@ async function lobby(p: Page) {
   assert.match(await button(p, 'Edit pilot').innerText(), /Cloud Nine/)
   assert.equal(await p.locator('.model-name strong').textContent(), 'Comet')
   await press(p, 'Choose mode and map')
+  const quick = p.locator('.popup.quick .stack')
+  const apoc = button(p, 'Apocalypse')
+  await apoc.click()
+  assert.equal(await apoc.locator('image').getAttribute('href'), '/art/apocalypse.webp')
+  await p.setViewportSize({ width: 1440, height: 900 })
+  assert.ok(await quick.evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
+  assert.equal(
+    await apoc.locator('span').evaluate((label) => {
+      const text = document.createRange()
+      text.selectNodeContents(label.firstChild!)
+      return text.getClientRects().length
+    }),
+    1,
+    'Apocalypse should fit on one line',
+  )
+  await p.setViewportSize({ width: 1280, height: 720 })
   await press(p, 'Crown Run')
   await press(p, 'Frostfall')
   await press(p, 'Neural')
-  const quick = p.locator('.popup.quick .stack')
   assert.ok(
     await quick.evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
     'Quick Play should fit at 720p',
@@ -262,8 +301,20 @@ async function lobby(p: Page) {
   await checkFit(p)
   await press(p, 'Save choice')
   assert.match(await button(p, 'Choose mode and map').innerText(), /Frostfall/)
+  // Check the outgoing request too. Server-side fallback alone would mask
+  // an accidental attempt to equip the locked preview on the client.
+  const joinModels: string[] = []
+  p.once('websocket', (socket) => {
+    socket.on('framesent', ({ payload }) => {
+      if (typeof payload !== 'string' || !payload.startsWith('{')) return
+      const packet = JSON.parse(payload)
+      if (packet.op === 'join') joinModels.push(packet.model)
+    })
+  })
+  await press(p, 'Preview Badger, locked, $10')
   await press(p, 'Quick Play')
   await play(p)
+  assert.deepEqual(joinModels, ['comet'])
   const { match: m } = roomOf()
   assert.equal(m.rules.mode, 'crown')
   assert.equal(m.rules.difficulty, 'neural')
@@ -333,6 +384,7 @@ async function multi(p: Page) {
   const directory = p.getByRole('main', { name: 'Multiplayer' })
   await directory.getByText('Public servers · beezers.io').waitFor()
   await directory.getByText('Harbor League').first().waitFor()
+  await button(p, 'Preview Apocalypse').locator('image').waitFor()
   assert.equal(await button(p, 'Play online at beezers.io').count(), 0)
   const area = await directory.boundingBox()
   await press(p, 'Join by code')
@@ -342,6 +394,22 @@ async function multi(p: Page) {
   await directory.getByText('Harbor League').first().waitFor()
   await press(p, 'Private server')
   await p.getByLabel('Map', { exact: true }).selectOption('red-rock')
+  const mode = p.getByLabel('Mode', { exact: true })
+  await mode.selectOption('capture')
+  const allowRogues = p.getByRole('switch', { name: 'Allow Rogues' })
+  const wipe = p.getByRole('switch', { name: 'Defenders explode on capture' })
+  assert.equal(await allowRogues.isChecked(), false)
+  assert.equal(await wipe.isChecked(), true)
+  await wipe.click()
+  assert.equal(await wipe.isChecked(), false)
+  await wipe.click()
+  await mode.selectOption('solo')
+  assert.equal(await allowRogues.count(), 0)
+  assert.equal(await wipe.count(), 0)
+  assert.equal(await button(p, 'Create team').count(), 0)
+  assert.equal(await p.getByLabel('Limit per team').count(), 0)
+  assert.equal(await button(p, 'Create private room').isEnabled(), true)
+  assert.equal(await p.locator('.host-form .team-tags span').innerText(), 'Rogue')
   await p.getByLabel('Mode', { exact: true }).selectOption('relay')
   assert.equal(await button(p, 'Create private room').isEnabled(), false)
   await press(p, 'Create team')
@@ -363,8 +431,14 @@ async function multi(p: Page) {
   assert.equal(await button(p, 'Blue').getAttribute('aria-pressed'), 'true')
   await p.getByLabel('Team name').fill('red Team')
   assert.equal(await button(p, 'Save team').isEnabled(), false)
+  await p.getByLabel('Team name').fill('Rogue')
+  assert.equal(await button(p, 'Save team').isEnabled(), false)
   await p.getByLabel('Team name').fill('Pacific')
   await press(p, 'Save team')
+  await mode.selectOption('solo')
+  await mode.selectOption('relay')
+  assert.ok(await button(p, 'Edit Pacific').isVisible())
+  await allowRogues.click()
   await p.getByLabel('Fill with bots to').selectOption('0')
   await p.getByLabel('Player limit').selectOption('4')
   const ricochet = p.getByRole('switch', { name: 'Ricochets' })
@@ -375,6 +449,7 @@ async function multi(p: Page) {
   await snap(p, 'private')
   await press(p, 'Create private room')
   await button(p, 'Join Pacific').waitFor()
+  assert.ok(await button(p, 'Join Rogue').isEnabled())
   await chooseTeam(p)
   await press(p, 'Start match')
   await play(p)
@@ -389,6 +464,7 @@ async function multi(p: Page) {
       !m.rules.fill,
   )
   assert.deepEqual(m.rules.teams, ['kites', 'rays'])
+  assert.equal(m.rules.rogues, true)
   assert.equal(m.catalog.teams.kites.name, 'Red Team')
   assert.equal(m.catalog.teams.kites.palette, 'coral')
   assert.equal(m.catalog.teams.rays.palette, 'cobalt')
@@ -451,6 +527,17 @@ async function multi(p: Page) {
   const first = await viewer.locator('.spectate b').innerText()
   await press(viewer, 'Next driver')
   assert.notEqual(await viewer.locator('.spectate b').innerText(), first)
+  m.flags.equip(left, m.catalog.flags['high-speed'])
+  m.flags.clear(left, true)
+  for (const page of [p, friend, viewer]) {
+    for (const verb of ['grabbed', 'dropped']) {
+      const line = page
+        .locator('.console-lines')
+        .getByText(left.name + ' ' + verb + ' High Speed flag', { exact: true })
+      await line.waitFor()
+      assert.equal(await line.count(), 1)
+    }
+  }
   await p.keyboard.press('n')
   const composer = p.getByLabel('Chat message')
   await composer.waitFor()
@@ -632,6 +719,11 @@ async function rayPractice() {
     if (id === 'laser') {
       await until(() => !partner.hp && me.kills === 1, 'practice laser')
       assert.equal(me.hp, 1)
+      const line = p
+        .locator('.console-lines')
+        .getByText(partner.name + ' got shot by ' + me.name, { exact: true })
+      await line.waitFor()
+      assert.equal(await line.count(), 1)
     } else {
       await until(() => me.shield === 1 && !partner.flag, 'practice transfer')
       await p.locator('.flag-hits[aria-label="1 shield hit left"]').waitFor()
@@ -656,6 +748,15 @@ async function rayPractice() {
 async function phone() {
   const p = await open('', 390, 844, true)
   await snap(p, 'phone-home')
+  await p.setViewportSize({ width: 320, height: 568 })
+  await button(p, 'Previous tank').tap()
+  await checkFit(p)
+  await snap(p, 'phone-home-monarch')
+  await button(p, 'View Monarch in Garage, locked, $100').tap()
+  await p.locator('.vehicle-grid .chosen').filter({ hasText: 'Monarch' }).waitFor()
+  await press(p, 'Done')
+  assert.equal(await p.locator('.model-name strong').textContent(), 'Comet')
+  await p.setViewportSize({ width: 390, height: 844 })
   for (const name of ['Settings', 'Garage', 'Flag Guide', 'Choose mode and map', 'Multiplayer']) {
     await press(p, name)
     await checkFit(p)
@@ -667,7 +768,13 @@ async function phone() {
         assert.match(await p.locator('.guide-top p').innerText(), /tap refill/i)
         await snap(p, 'phone-guide')
       }
+      if (name === 'Choose mode and map') {
+        await button(p, 'Apocalypse').tap()
+        assert.equal(await button(p, 'Apocalypse').getAttribute('aria-pressed'), 'true')
+        await checkFit(p)
+      }
       if (name === 'Multiplayer') {
+        await button(p, 'Preview Apocalypse').locator('image').waitFor()
         await press(p, 'Private server')
         await checkFit(p)
         await press(p, 'Create team')
@@ -723,7 +830,7 @@ async function guideExpansion() {
   try {
     const url = 'http://127.0.0.1:' + (await server.listen(0))
     const p = await open('', 1320, 880, false, url)
-    await press(p, 'Previous tank')
+    await press(p, 'Choose Glider')
     assert.equal(await p.locator('.model-name strong').textContent(), 'Glider')
     await press(p, 'Multiplayer')
     await press(p, 'Private server')
@@ -862,7 +969,7 @@ async function replacementPack() {
       const [me] = match.humans
       assert.equal(me.model, 'probe')
       assert.equal(me.flag, 'lift')
-      assert.ok(teams.includes(me.team))
+      assert.equal(me.team, 'rogue')
       assert.equal(match.map.id, 'test')
       await p.locator('.flag-status b').filter({ hasText: /^Z9$/ }).waitFor()
       await p.locator('.flag-hits[aria-label="3 shield hits left"]').waitFor()

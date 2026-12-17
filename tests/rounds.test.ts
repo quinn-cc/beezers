@@ -2,17 +2,18 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadLobby } from '../src/server/lobby.js'
 import { Match } from '../src/server/match.js'
+import { playableSides } from '../src/shared/teams.js'
 import { HZ, INTERMISSION, ROUND_READY } from '../src/shared/types.js'
 import { catalog, game, step } from './fixture.js'
 
-test('both official arenas play past the old time and score limits', () => {
+test('all official arenas play past the old time and score limits', () => {
   const { servers } = loadLobby(catalog, 10)
-  assert.deepEqual([...servers.keys()], ['WINDCT', 'LUNAR2'])
+  assert.deepEqual([...servers.keys()], ['WINDCT', 'LUNAR2', 'ROGUE2', 'APOCTF'])
   for (const { catalog: pack, rules } of servers.values()) {
     const match = new Match(pack, rules)
     const { frame } = match
-    const team = rules.teams[0]
-    match.add('p1', 'River', team, 'comet')
+    const team = playableSides(rules)[0]
+    const driver = match.add('p1', 'River', team, 'comet')
     assert.equal(rules.minutes, 0)
     assert.equal(rules.goal, 0)
     assert.equal(frame.stage, 'play')
@@ -21,7 +22,8 @@ test('both official arenas play past the old time and score limits', () => {
     assert.equal(frame.round, round)
     assert.equal(frame.stage, 'play')
     assert.equal(frame.remaining, 0)
-    frame.scores[team] = 201
+    if (rules.mode === 'solo') driver.points = 201
+    else frame.scores[team] = 201
     match.advance()
     assert.equal(frame.round, round)
     assert.equal(frame.stage, 'play')

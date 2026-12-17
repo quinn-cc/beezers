@@ -1,9 +1,36 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { stripeDestination } from '../../src/shared/support.js'
+import { tankOffer, tankSite } from '../../src/shared/garage.js'
 export type AccountEndpoint = { url: string; auth?: string }
 
 export function gameHeaders(endpoint: AccountEndpoint): Record<string, string> {
   return { 'X-Beezers-Native': '1', ...(endpoint.auth ? { Authorization: 'Bearer ' + endpoint.auth } : {}) }
+}
+
+// A local menu command, completely separate from the account proxy. It never
+// receives the host endpoint, player credentials or a payment destination.
+export function openGarageSite(
+  req: IncomingMessage,
+  res: ServerResponse,
+  host: string,
+  nonce: string,
+  open: (url: string) => boolean,
+) {
+  const model = /^\/api\/garage-site\/([a-z]+)$/.exec(req.url ?? '')?.[1]
+  const offer = model && tankOffer(model)
+  if (
+    !offer ||
+    req.method !== 'POST' ||
+    req.headers.host !== host ||
+    req.headers.origin !== 'http://' + host ||
+    req.headers['x-beezers-view'] !== nonce ||
+    req.headers['x-beezers'] !== 'garage'
+  )
+    return res.writeHead(403).end()
+  try {
+    return res.writeHead(open(tankSite(offer)) ? 204 : 503).end()
+  } catch {
+    return res.writeHead(503).end()
+  }
 }
 
 // Only the local menu document is allowed to ask the main process for an
@@ -14,7 +41,6 @@ export async function signIn(
   endpoint: AccountEndpoint,
   host: string,
   nonce: string,
-  openCheckout?: (url: string) => boolean,
 ) {
   res.setHeader('Content-Type', 'application/json')
   res.setHeader('Cache-Control', 'no-store')
@@ -29,7 +55,7 @@ export async function signIn(
       ? req.method === 'GET'
       : req.method === 'POST' &&
         req.headers.origin === 'http://' + host &&
-        /^\/api\/account\/(?:register|login|verify|forgot|reset|resend|logout|garage)$/.test(path))
+        /^\/api\/account\/(?:register|login|verify|forgot|reset|resend|logout)$/.test(path))
   )
     return fail('Use the Beezers menu.')
   const base = endpoint.url
@@ -51,8 +77,6 @@ export async function signIn(
     // belonging to the old session must never clear a newer credential.
     const prior = endpoint.auth
     const body = get ? undefined : Buffer.concat(chunks).toString('utf8')
-    const garage = path === '/api/account/garage'
-    if (garage && !prior) return fail('Sign in to buy a tank.', 401)
     const response = await fetch(base + path, {
       method: req.method,
       headers: { ...gameHeaders(endpoint), 'Content-Type': 'application/json', 'X-Beezers': 'account' },
@@ -62,19 +86,6 @@ export async function signIn(
     })
     const result = (await response.json()) as Record<string, unknown>
     if (base !== endpoint.url) return fail('The game server changed. Sign in again.')
-    if (garage && response.ok && result.status === 'checkout') {
-      // The embedded menu stays on its private origin. The browser receives
-      // only a validated hosted Checkout URL, never the pilot's bearer token.
-      if (
-        endpoint.auth !== prior ||
-        JSON.parse(body!).op !== 'checkout' ||
-        typeof result.url !== 'string' ||
-        !stripeDestination(result.url)
-      )
-        return fail('Invalid checkout request.')
-      if (!openCheckout?.(result.url)) return fail('Could not open your browser for checkout.', 503)
-      delete result.url
-    }
     if (response.ok && endpoint.auth === prior) {
       if ((get && result.player === null) || path.endsWith('/logout')) delete endpoint.auth
       else if (

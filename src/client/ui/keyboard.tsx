@@ -1,3 +1,4 @@
+import { menuDismissed } from './menu-sounds.js'
 import { useLayoutEffect, useState } from 'preact/hooks'
 import { RotateCcw, X } from 'lucide-preact'
 import {
@@ -45,6 +46,7 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
       e.stopImmediatePropagation()
       if (e.repeat) return
       if (e.code === 'Escape') {
+        menuDismissed()
         listen(undefined)
         notify('')
         return
@@ -105,6 +107,7 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
           {listening ? (
             <button
               class="key-reset"
+              data-ui-sound="drop"
               onClick={() => {
                 listen(undefined)
                 notify('')
@@ -126,6 +129,7 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
               </button>
               <button
                 class="key-reset"
+                data-ui-sound="drop"
                 onClick={() => {
                   ask(false)
                   notify('')

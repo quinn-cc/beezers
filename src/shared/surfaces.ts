@@ -39,7 +39,7 @@ export function redirect(
   if (
     !wall ||
     !canReflect ||
-    (q.bounces <= 0 && !wall.block?.reflect) ||
+    (q.bounces <= 0 && !wall.block?.reflect && !wall.reflect) ||
     Math.hypot(wall.nx, wall.ny, wall.nz) < 0.5
   )
     return 'stop'

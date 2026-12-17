@@ -35,7 +35,7 @@ export function Touch({ session: s }: { session: Session }) {
   }
   const flag = s.arena.catalog.flags[me?.flag]
   return (
-    <div class="touch-play">
+    <div class="touch-play" data-ui-sound="none">
       <div
         class="stick"
         role="application"

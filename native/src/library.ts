@@ -8,6 +8,7 @@ import { assets } from './platform.js'
 import { gpu } from './gpu.js'
 import type { Profile } from './preferences.js'
 import type { Library, FromView } from './ipc.js'
+import { silenced } from '../../src/client/profile.js'
 
 // Imports are local player settings. A clip name is a display label only.
 // The fixed cue key determines its file, including when resetting it.
@@ -83,7 +84,8 @@ export class Recordings {
     gpu.audioListen(p.muted ? 0 : p.volume, 0, clear || p.muted || !p.volume)
   }
   preview(key: Cue) {
-    if (this.connected && cueIds.includes(key)) gpu.audioPlay(cueIds.indexOf(key), 0.8, 0, -1, 1)
+    if (this.connected && !silenced(this.profile.prefs) && cueIds.includes(key))
+      gpu.audioPlay(cueIds.indexOf(key), 0.8, 0, -1, 1)
   }
   async change(msg: Extract<FromView, { type: 'library' }>) {
     const { cue, name, data } = msg

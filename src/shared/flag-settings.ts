@@ -104,6 +104,9 @@ export function flagControls(flag: Flag) {
     const names: Record<string, Display> = labels[name]
     for (const [key, initial] of Object.entries(values)) {
       if (!Object.hasOwn(names, key)) continue
+      // A penetrating shot with an explicit reflection opt-out must also
+      // stop at the outer wall, even in worlds with ricochets enabled.
+      if (name === 'shot' && key === 'bounces' && initial === 0 && flag.shot.through) continue
       const [label, unit] = names[key]
       if (typeof initial === 'boolean') fields.push({ group: name, key, label, initial })
       else if (typeof initial === 'number') {

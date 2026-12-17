@@ -12,6 +12,7 @@ import assert from 'node:assert/strict'
 import { addTeams, chooseTeam } from '../scripts/host-teams.js'
 import { launchBrowser } from '../scripts/chromium.js'
 import { spawnDriver } from '../scripts/spawn.js'
+import { ordered } from '../src/client/profile.js'
 import { createHost } from '../src/server/host.js'
 import { initialMotion, relocate } from '../src/shared/motion.js'
 import { HZ, pos } from '../src/shared/types.js'
@@ -263,9 +264,32 @@ try {
     await until(() => !!log('LOBBY'), 'terrain menu')
     await delay(650)
     await click(216, 603)
-    await click(env.DRIVE === 'midnight' ? 795 : 691, 418)
+    // The stock map cards share one row at this test's 1280x720 viewport.
+    // Choose by the same catalogue order as Quick Play when maps are added.
+    const maps = ordered(host!.rooms.catalog.maps)
+    const index = maps.findIndex((m) => m.id === env.DRIVE)
+    assert.ok(index >= 0, 'Unknown DRIVE map ' + env.DRIVE)
+    const x = Math.round(125 + (1030 * (index + 0.5)) / maps.length)
+    await click(x, 418)
     await click(1120, 536)
     await capture('picker-' + env.DRIVE)
+    if (env.DRIVE === 'apocalypse') {
+      // A missing image in the local panel draws a blue question mark over
+      // the map. The real cutaway leaves much of the slate floor visible.
+      const c = createCanvas(1280, 720).getContext('2d')
+      c.drawImage(await loadImage(join(out, 'picker-apocalypse.png')), 0, 0)
+      const patch = c.getImageData(x - 20, 386, 40, 27).data
+      const floor = Number.parseInt(maps[index].style.tile.slice(1), 16)
+      let visible = 0
+      for (let i = 0; i < patch.length; i += 4) {
+        const error =
+          Math.abs(patch[i] - (floor >> 16)) +
+          Math.abs(patch[i + 1] - ((floor >> 8) & 255)) +
+          Math.abs(patch[i + 2] - (floor & 255))
+        if (error < 12) visible++
+      }
+      assert.ok(visible > 160, 'Expected the Apocalypse thumbnail in the local menu')
+    }
     await click(980, 609)
   } else if (browser && env.LOBBY) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
@@ -366,6 +390,17 @@ try {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
     await capture('intro')
+    await click(758, 672) // Previous tank wraps from Comet to the locked Monarch.
+    await capture('home-monarch')
+    if (existsSync(profile)) assert.equal(JSON.parse(readFileSync(profile, 'utf8')).model, 'comet')
+    await click(930, 663) // The price opens the matching Garage listing.
+    await capture('home-monarch-garage')
+    const listing = createCanvas(1280, 720).getContext('2d')
+    listing.drawImage(await loadImage(join(out, 'home-monarch-garage.png')), 0, 0)
+    const [r, g, b] = listing.getImageData(300, 350, 1, 1).data
+    assert.ok(r > 220 && g > 180 && b < 185, 'Expected the gold selection on the Monarch row')
+    input('Escape')
+    await delay(460)
     await click(198, 350)
     await click(120, 304)
     await capture('rooms')
@@ -552,18 +587,29 @@ try {
     assert.equal(g.rules.difficulty, 'neural')
     await until(() => g.frame.stage === 'play', 'driving start')
     const p = g.humans[0]
-    const drive = async (x: number, z: number, end: number) => {
+    const drive = async (x: number, z: number, end: number, height = 0) => {
       if (p.flag) g.flags.clear(p)
-      relocate(p, initialMotion(pos(x, z), 0), { protected: 30 })
+      relocate(p, initialMotion(pos(x, z, height), 0), { protected: 30 })
       await delay(600)
       input('down:i')
       await until(() => p.z < end, 'forward motion through ' + g.map.id)
       input('up:i')
       await until(() => !p.vz, 'stopped on ' + g.map.id)
       await delay(310)
-      assert.ok(p.grounded && p.y === 0)
+      assert.ok(p.grounded && Math.abs(p.y - height) < 0.01, 'Expected to stay on deck at ' + height)
     }
-    if (env.DRIVE === 'midnight') {
+    if (env.DRIVE === 'apocalypse') {
+      await drive(0, 162, 115)
+      await capture('apocalypse-ground')
+      // Cross the same footprint under the green bridge and on its deck.
+      await drive(103.5, -46, -90)
+      await capture('apocalypse-under')
+      await drive(103.5, -46, -90, 30)
+      await capture('apocalypse-deck')
+      relocate(p, initialMotion(pos(103.5, -112, 30), 1.15), { protected: 30 })
+      await delay(580)
+      await capture('apocalypse-tower')
+    } else if (env.DRIVE === 'midnight') {
       await drive(0, 152, 115)
       await capture('tunnel')
       await drive(22, 52, 21)

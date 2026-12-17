@@ -97,12 +97,12 @@ export class Cascades {
     const sun = daylight(scene, 119, style.sun, true)
     sun.shadow.bias = -0.000065
     sun.intensity = style.sunIntensity
-    if (style.night)
+    if (style.night || style.dusk)
       for (const light of scene.children)
         if (light instanceof THREE.HemisphereLight) {
-          light.color.set('#8bafff')
-          light.groundColor.set('#655579')
-          light.intensity = 0.37
+          light.color.set(style.night ? '#8bafff' : '#b4d0ff')
+          light.groundColor.set(style.night ? '#655579' : '#bc9081')
+          light.intensity = style.night ? 0.37 : 1.08
         }
     this.close = new StableSun(sun, sunVector(map))
     const far = (this.far = new THREE.DirectionalLight(style.sun, style.sunIntensity))

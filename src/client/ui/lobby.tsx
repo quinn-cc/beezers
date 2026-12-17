@@ -58,6 +58,7 @@ function Content(input: LobbyProps) {
       ? input.serverView.model
       : (new URLSearchParams(location.search).get('garage') ?? ''),
   )
+  const [homePreview, browse] = useState('')
   const [worldMod, chooseMod] = useState('')
   function createWorld(mod: string) {
     if (input.switchServer && !publicHost()) {
@@ -67,13 +68,15 @@ function Content(input: LobbyProps) {
     chooseMod(mod)
     show('rooms')
   }
-  const shown = screen === 'garage' && Object.hasOwn(models, preview) ? preview : model
+  const visible = screen === 'garage' ? preview : screen === 'home' && !pending ? homePreview : ''
+  const shown = Object.hasOwn(models, visible) ? visible : model
   // Viewing a locked style never changes the saved selection or join packet.
   useLayoutEffect(() => {
     if (screen !== 'garage') inspect('')
+    if (screen !== 'home' || pending) browse('')
     if (screen !== 'rooms') chooseMod('')
     input.displayTank(shown)
-  }, [shown, screen, input.prefs])
+  }, [shown, screen, pending, input.prefs])
   const close = () => show('home')
   const reserved = error === registeredName || error === nameClaimed
   const restricted = error === groupRequired || error === membershipEnded
@@ -102,7 +105,15 @@ function Content(input: LobbyProps) {
       ) : screen === 'garage' ? (
         <GarageMenu {...props} shown={shown} inspect={inspect} />
       ) : (
-        <Home {...props} />
+        <Home
+          {...props}
+          shown={shown}
+          browse={browse}
+          garage={() => {
+            inspect(shown)
+            show('garage')
+          }}
+        />
       )}
       {screen === 'controls' && <ControlsHelp close={close} update={update} prefs={prefs} />}
       {screen === 'pilot' && <PilotForm {...props} close={close} />}
@@ -155,7 +166,7 @@ function Content(input: LobbyProps) {
                 </button>
               )
             )}
-            <button class={disconnected ? 'primary' : 'secondary'} onClick={cancel}>
+            <button data-ui-sound="drop" class={disconnected ? 'primary' : 'secondary'} onClick={cancel}>
               {pending ? 'Cancel' : disconnected ? 'Main menu' : 'Back'}
             </button>
           </div>

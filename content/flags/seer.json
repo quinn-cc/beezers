@@ -3,7 +3,7 @@
   "code": "SE",
   "name": "Seer",
   "family": "signal",
-  "description": "See cloaked tanks in the world and hidden tanks and shots on radar.",
+  "description": "Reveal hidden tanks and shots.",
   "color": "#59e0da",
   "sight": {
     "reveal": true

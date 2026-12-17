@@ -1,3 +1,4 @@
+import build from '../src/shared/build.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
@@ -77,7 +78,7 @@ test('native metadata is local and bounded, and only selected files are verified
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous
   })
-  const user = join(dir, 'Beezers')
+  const user = join(dir, build.nightly ? 'Beezers Nightly' : 'Beezers')
   assert.equal((await import('../native/src/preferences.js')).profileDirectory, user)
   const folder = join(user, 'mods')
   mkdirSync(folder, { recursive: true })

@@ -30,7 +30,10 @@ const tmp = resolve('artifacts/.native'),
   release = resolve('artifacts/releases')
 const version = JSON.parse(read('package.json')).version
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Use a three-part release version.')
-const name = 'Beezers.app'
+const { nightly, attempt } = JSON.parse(read('src/shared/build.json'))
+const appName = nightly ? 'Beezers Nightly' : 'Beezers'
+const bundleId = 'io.github.quinn-cc.beezers' + (nightly ? '.nightly' : '')
+const name = appName + '.app'
 const dir = join(tmp, win ? 'windows' : 'mac')
 rmSync(dir, { recursive: true, force: true })
 mkdirSync(release, { recursive: true })
@@ -146,12 +149,12 @@ if (win) {
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleExecutable</key><string>Beezers</string>
 <key>CFBundleIconFile</key><string>Beezers.icns</string>
-<key>CFBundleIdentifier</key><string>io.github.quinn-cc.beezers</string>
-<key>CFBundleDisplayName</key><string>Beezers</string>
-<key>CFBundleName</key><string>Beezers</string>
+<key>CFBundleIdentifier</key><string>${bundleId}</string>
+<key>CFBundleDisplayName</key><string>${appName}</string>
+<key>CFBundleName</key><string>${appName}</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
-<key>CFBundleVersion</key><string>${version}</string>
+<key>CFBundleVersion</key><string>${nightly ? nightly + '.' + attempt : version}</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Find and join Beezers matches on your network.</string>
@@ -181,7 +184,12 @@ if (win) {
     killSignal: 'SIGKILL',
     env: { ...process.env, BEEZERS_NO_DIALOG: '1' },
   })
-  run(existsSync(nsis) ? nsis : 'makensis.exe', ['/V2', '/DVERSION=' + version, join(tools, 'windows.nsi')])
+  run(existsSync(nsis) ? nsis : 'makensis.exe', [
+    '/V2',
+    '/DVERSION=' + version,
+    ...(nightly ? ['/DNIGHTLY=' + nightly + '.' + attempt] : []),
+    join(tools, 'windows.nsi'),
+  ])
 } else {
   const bundled = new Set()
   const prefixes = ['sdl2', 'sdl3', 'vulkan-loader', 'molten-vk'].map(brew)
@@ -244,9 +252,9 @@ if (win) {
     '--root',
     dir,
     '--identifier',
-    'io.github.quinn-cc.beezers',
+    bundleId,
     '--version',
-    version,
+    nightly ? nightly + '.' + attempt : version,
     '--install-location',
     '/Applications',
     join(release, 'Beezers-macOS-' + process.arch + '.pkg'),

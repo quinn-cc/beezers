@@ -1,8 +1,14 @@
 # Verification record
 
-## Beezers 2.5.0 candidate
+## Beezers 2.5.0
 
-The candidate uses protocol 15. These checks ran in a local environment with disposable identities. The payment provider was simulated. The phone check loaded the installed web bundle in Chromium. Desktop checks used Linux, Vulkan and an RTX 5080 Laptop GPU.
+The release uses protocol 15. These checks ran in a local environment with disposable identities. The payment provider was simulated. The phone check loaded the installed web bundle in Chromium. Desktop checks used Linux, Vulkan and an RTX 5080 Laptop GPU.
+
+### Public worlds
+
+* [Apocalypse](APOCALYPSE.md) matches the supplied source geometry. Collision tests cover the rooftop routes, raised flags, shots and one-way gates. A 20-second loopback run with 40 moving drivers and six observers sustained 1,200 simulation ticks. Each connection received 20 snapshots per second. The 95th percentile room step, including compression and broadcast, was 2.52 ms on the development machine.
+* [Admission tests](../tests/worlds.test.ts) fill all four public rooms simultaneously with 40 drivers and ten observers per room, reject an extra driver, and check team limits. A separate test checks the private observer limit.
+* The [Ashfall Abbey depth test](../scripts/abbey-glass.ts) samples 100 camera positions. It measured no gaps or lost glass on the NVIDIA GPU. The worst glass loss on SwiftShader was 0.031%. Seven native Vulkan views passed validation.
 
 ### From submission to a running mod
 

@@ -318,17 +318,19 @@ test('private rooms retain the host-configured observer quota', async (t) => {
   assert.equal(host.rooms.lookup(code)?.humans, 1)
 })
 
-test('both full public worlds still admit observers beyond the private quota', async (t) => {
-  const { host, join } = await setup()
+test('all full public worlds still admit observers beyond the private quota', async (t) => {
+  const { host, join } = await setup(undefined, { trackFrames: false })
   t.after(() => host.close())
   for (const [code, cap] of [
     ['WINDCT', 10],
     ['LUNAR2', 20],
+    ['ROGUE2', undefined],
+    ['APOCTF', 20],
   ] as const) {
     const info = host.rooms.lookup(code)!
     assert.equal(info.rules.capacity, 40)
     assert.equal(info.rules.maxPerTeam, cap)
-    assert.equal(info.rules.teams.length, 40 / cap)
+    assert.equal(info.rules.teams.length, cap ? 40 / cap : 0)
     const request = { ...pilot, code, mods: info.mods.map((m) => m.sha256), action: 'join' as const }
     const drivers = await Promise.all(
       Array.from({ length: 40 }, (_, i) => join({ ...request, name: 'Driver' + i })),
@@ -337,6 +339,7 @@ test('both full public worlds still admit observers beyond the private quota', a
     const full = await join(request)
     assert.match((await full.next('error')).message, /full/)
     const room = host.rooms.rooms.get(code)!
+    if (code === 'ROGUE2') assert.ok(room.match.humans.every((p) => p.team === 'rogue'))
     for (const team of info.rules.teams)
       assert.equal(room.match.humans.filter((p) => p.team === team).length, cap)
     const observers = await Promise.all(

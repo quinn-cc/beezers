@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useState, useRef } from 'preact/hooks'
 import { Send, X, Terminal } from 'lucide-preact'
-import { individual } from '../../shared/types.js'
+import { hasTeam } from '../../shared/types.js'
 import { syntax, type CommandInfo } from '../../shared/commands.js'
 import { TabCycle, quoteName } from '../completion.js'
 import { suggestions } from '../commands.js'
@@ -24,7 +24,8 @@ function Composer({ s }: { s: Session }) {
   const commands = slash && !/\s/.test(line) ? s.commands.visible() : undefined
   const entries = useMemo(() => (commands ? suggestions(commands, line) : []), [commands, line])
   const selected = entries[index] ?? entries[0]
-  const team = !s.to && !individual(s.arena.rules.mode) && s.teamChat
+  const canTeamChat = !!s.viewer && !s.watching && hasTeam(s.viewer.team, s.arena.rules.mode)
+  const team = !s.to && canTeamChat && s.teamChat
   const people = s.frame.pilots
   const recipients = s.to ? people.filter((p) => !p.bot && p.id !== s.welcome.id) : []
   const gone = !!s.to && !recipients.some((p) => p.id === s.to)
@@ -109,7 +110,7 @@ function Composer({ s }: { s: Session }) {
             </span>
           </header>
           {entries.length > 0 ? (
-            <div role="listbox" ref={list} aria-label="Commands" class="command-items">
+            <div data-ui-sound="none" role="listbox" ref={list} aria-label="Commands" class="command-items">
               {options}
             </div>
           ) : null}
@@ -177,7 +178,7 @@ function Composer({ s }: { s: Session }) {
           <button
             class="chat-channel"
             type="button"
-            disabled={individual(s.arena.rules.mode)}
+            disabled={!canTeamChat}
             onClick={() => {
               s.teamChat = !team
               s.change()
@@ -275,10 +276,10 @@ function Composer({ s }: { s: Session }) {
             }
           }}
         />
-        <button type="submit" aria-label="Send" disabled={!slash && gone}>
+        <button data-ui-sound="none" type="submit" aria-label="Send" disabled={!slash && gone}>
           <Send />
         </button>
-        <button type="button" aria-label="Cancel chat" onClick={close}>
+        <button data-ui-sound="drop" type="button" aria-label="Cancel chat" onClick={close}>
           <X />
         </button>
       </form>

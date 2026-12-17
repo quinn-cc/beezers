@@ -4,7 +4,7 @@
     {
       "code": "WINDCT",
       "title": "Harbor League",
-      "rules": { "map": "windward-xl", "mode": "capture", "capacity": 40, "maxPerTeam": 10, "minutes": 0, "goal": 0, "fill": 0 }
+      "rules": { "map": "windward-xl", "mode": "capture", "rogues": false, "capacity": 40, "maxPerTeam": 10, "minutes": 0, "goal": 0, "fill": 0 }
     },
     {
       "code": "LUNAR2",
@@ -20,6 +20,27 @@
         "goal": 0,
         "fill": 0,
         "world": { "gravity": 6.5 }
+      }
+    },
+    {
+      "code": "ROGUE2",
+      "title": "Red Rock Rumble",
+      "rules": { "map": "red-rock", "mode": "solo", "teams": [], "rogues": true, "capacity": 40, "minutes": 0, "goal": 0, "fill": 0 }
+    },
+    {
+      "code": "APOCTF",
+      "title": "Apocalypse",
+      "rules": {
+        "map": "apocalypse",
+        "mode": "capture",
+        "teams": ["kites", "finches"],
+        "capacity": 40,
+        "maxPerTeam": 20,
+        "rogues": false,
+        "minutes": 0,
+        "goal": 0,
+        "fill": 0,
+        "world": { "jump": 20.1, "slots": 4 }
       }
     }
   ]

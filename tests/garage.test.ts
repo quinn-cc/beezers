@@ -5,9 +5,17 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join as path } from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { signIn, type AccountEndpoint } from '../native/src/signin.js'
+import { openGarageSite, signIn, type AccountEndpoint } from '../native/src/signin.js'
 import { sessionEnded } from '../src/shared/community.js'
-import { canDrive, starterModel, supporterTanks, tankPrice, type GarageState } from '../src/shared/garage.js'
+import {
+  canDrive,
+  checkoutSite,
+  starterModel,
+  supporterTanks,
+  tankPrice,
+  tankSite,
+  type GarageState,
+} from '../src/shared/garage.js'
 import { accountFixture, password } from './account-fixture.js'
 import { catalog, game, place, step } from './fixture.js'
 import { pilot } from './network-fixture.js'
@@ -76,6 +84,7 @@ test('checkout only accepts a signed-in buyer and the server sets every USD pric
   assert.deepEqual(await state(''), { enabled: true, test: true, owned: [] })
   assert.equal((await call('garage', checkout)).status, 401)
   assert.equal((await call('garage', checkout, buyer, { Origin: 'https://elsewhere.test' })).status, 403)
+  assert.equal((await call('garage', { ...checkout, pilot: 'DifferentPilot' }, buyer)).status, 409)
   for (const extra of [
     { model: starter },
     { model: 'fake' },
@@ -86,7 +95,7 @@ test('checkout only accepts a signed-in buyer and the server sets every USD pric
     assert.equal((await call('garage', { ...checkout, ...extra }, buyer)).status, 400)
   assert.equal(stripe.requests.length, 0)
   for (const offer of supporterTanks) {
-    const result = await call('garage', { ...checkout, model: offer.model }, buyer)
+    const result = await call('garage', { ...checkout, model: offer.model, pilot: 'Juniper' }, buyer)
     const session = stripe.latest()
     assert.deepEqual(result.data, { status: 'checkout', url: session.url })
     const { key, method, form } = stripe.requests.at(-1)!
@@ -350,18 +359,34 @@ test('a refund while choosing a team or already in play switches both drivers to
   )
 })
 
-test('desktop signs in through the local bridge, opens hosted checkout once and checks payment without exposing credentials', async (t) => {
-  const { base, stripe, state } = await garage(t)
+test('the website shop is pinned to Beezers.io with a local test-mode exception', () => {
+  assert.equal(checkoutSite('https://beezers.io'), true)
+  assert.equal(checkoutSite('http://127.0.0.1:4173', true), true)
+  for (const origin of [
+    'https://beezers.io.test',
+    'http://beezers.io',
+    'https://beezers.io@other.test',
+    'https://example.org',
+    'null',
+  ])
+    assert.equal(checkoutSite(origin, true), false)
+  assert.equal(checkoutSite('http://127.0.0.1:4173'), false)
+})
+
+test('desktop only opens a fixed website preview and syncs the website purchase via its session', async (t) => {
+  const { base, stripe, buy } = await garage(t)
   const endpoint: AccountEndpoint = { url: base }
   const opened: string[] = []
   let browserAvailable = false
   const nonce = '/panel/garage-test'
   const server = createServer((req, res) => {
-    void signIn(req, res, endpoint, address, nonce, (url) => {
-      if (!browserAvailable) return false
-      opened.push(url)
-      return true
-    })
+    if (req.url?.startsWith('/api/garage-site/')) {
+      openGarageSite(req, res, address, nonce, (url) => {
+        if (!browserAvailable) return false
+        opened.push(url)
+        return true
+      })
+    } else void signIn(req, res, endpoint, address, nonce)
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -383,18 +408,44 @@ test('desktop signs in through the local bridge, opens hosted checkout once and 
     assert.ok(!('token' in data) && !('url' in data))
     return { status: response.status, data }
   }
-  assert.equal((await request('garage', checkout)).status, 401)
+  const open = (id: string, tag = nonce, origin = local) =>
+    fetch(local + '/api/garage-site/' + id, {
+      method: 'POST',
+      headers: { origin, 'x-beezers': 'garage', 'x-beezers-view': tag },
+    })
+  assert.equal((await open(model)).status, 503)
+  browserAvailable = true
+  assert.equal((await open(model, 'wrong-view')).status, 403)
+  assert.equal((await open(model, nonce, 'https://other.test')).status, 403)
+  for (const id of ['unknown', 'comet', 'osprey?ref=abc', 'bubble/extra'])
+    assert.equal((await open(id)).status, 403)
+  for (const offer of supporterTanks) assert.equal((await open(offer.model)).status, 204)
+  assert.deepEqual(opened, supporterTanks.map(tankSite))
+  assert.equal((await request('garage', checkout)).status, 403)
   assert.equal((await request('login', { login: 'Juniper', password })).status, 200)
   assert.ok(endpoint.auth)
-  assert.equal((await request('garage', checkout, 'wrong-view')).status, 403)
-  assert.equal((await request('garage', checkout)).status, 503)
-  browserAvailable = true
-  assert.deepEqual((await request('garage', checkout)).data, { status: 'checkout' })
-  assert.equal(stripe.sessions.size, 1)
-  assert.deepEqual(opened, [stripe.latest().url])
-  assert.ok(!opened[0].includes(endpoint.auth))
-  stripe.pay()
-  assert.deepEqual((await request('garage', check)).data, { status: 'paid', model })
-  assert.equal(opened.length, 1)
-  assert.deepEqual((await state()).owned, [model])
+  assert.equal((await request('garage', checkout)).status, 403)
+  assert.equal((await request('garage', check)).status, 403)
+  assert.equal((await open(model)).status, 204)
+  assert.equal(opened.at(-1), 'https://beezers.io/community/#garage/monarch')
+  const nativeOrder = await fetch(base + '/api/account/garage', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-beezers': 'account',
+      'x-beezers-native': '1',
+      authorization: 'Bearer ' + endpoint.auth,
+    },
+    body: JSON.stringify(checkout),
+  })
+  assert.equal(nativeOrder.status, 403)
+  assert.equal(stripe.requests.length, 0)
+  stripe.pay(await buy())
+  await stripe.notify(base)
+  const response = await fetch(local + '/api/account/session', {
+    headers: { 'x-beezers': 'account', 'x-beezers-view': nonce },
+  })
+  const session = await response.json()
+  assert.deepEqual(session.garage.owned, [model])
+  assert.ok(!('token' in session))
 })

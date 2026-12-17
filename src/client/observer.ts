@@ -1,6 +1,7 @@
 import { byScore, newPilot } from '../shared/pilots.js'
 import type { Arena, Pilot } from '../shared/types.js'
 import { basePosition } from '../shared/layout.js'
+import { playableSides } from '../shared/teams.js'
 
 // Clients choose locally from the same roster and frame as the HUD. A
 // manual selection follows the driver's ID, even through a knockout.
@@ -29,7 +30,7 @@ export class ObserverCamera {
     if (!this.empty) {
       const origin = basePosition(map, 0)
       origin.y += Math.max(...map.size) * 0.12
-      this.empty = newPilot(origin, '', '', rules.teams[0], '')
+      this.empty = newPilot(origin, '', '', playableSides(rules)[0], '')
       this.empty.hp = 1
       this.empty.yaw = Math.atan2(-origin.x, origin.z)
     }

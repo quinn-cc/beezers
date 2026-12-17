@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { equip, game, step } from './fixture.js'
+import { equip, game, place, step } from './fixture.js'
 import { combatReport } from '../src/client/combat-report.js'
 import { decode, encode } from '../src/shared/wire.js'
 
@@ -45,5 +45,113 @@ test('shot reports use the firing loadout even if the shooter changes flags befo
     assert.ok(report)
     assert.equal(report.source?.flag, 'high-speed')
     assert.match(combatReport(report, g, a), /^Shot by April \(Red Team\) with High Speed /)
+    const kills = msg.frame.reports?.filter((line) => line.text.includes('got shot'))
+    assert.deepEqual(kills, health === 1 ? [{ team: b.team, text: 'Brook got shot by April' }] : [])
   }
+})
+
+test('flag reports retain names after leaving and carry no pickup ID, location or audio', () => {
+  const { g, a } = game()
+  equip(g, a, 'laser')
+  g.flags.clear(a, true)
+  g.flags.clear(a, true)
+  g.remove(a.id)
+  const packet = decode(encode(g.frame))
+  if (packet.op !== 'frame') assert.fail()
+  assert.deepEqual(packet.frame.reports, [
+    { team: a.team, text: 'April grabbed Laser flag' },
+    { team: a.team, text: 'April dropped Laser flag' },
+  ])
+  assert.ok(packet.frame.pickups.every((p) => !('flag' in p)))
+  assert.equal(packet.frame.events.filter((e) => e.kind === 'drop').length, 1)
+  g.drainEvents()
+  assert.equal(g.frame.reports, undefined)
+})
+
+test('both friendly and enemy carriers use the room’s team name in the public log', () => {
+  const { g, a, b } = game()
+  const flag = g.frame.banners[0]
+  for (const p of [a, b]) {
+    g.goals.assign(flag, p)
+    g.goals.release(p)
+  }
+  assert.deepEqual(g.frame.reports, [
+    { team: a.team, text: 'April grabbed Red Team flag' },
+    { team: a.team, text: 'April dropped Red Team flag' },
+    { team: b.team, text: 'Brook grabbed Red Team flag' },
+    { team: b.team, text: 'Brook dropped Red Team flag' },
+  ])
+  g.countdown(3)
+  assert.equal(g.frame.reports, undefined)
+})
+
+test('a pass and a dropped neutral objective use the game’s own terms', () => {
+  for (const mode of ['relay', 'crown'] as const) {
+    const { g, a } = game({ mode })
+    g.goals.assign(g.frame.banners[0], a)
+    g.goals.release(a, mode === 'relay')
+    assert.deepEqual(
+      g.frame.reports?.map((line) => line.text),
+      mode === 'relay'
+        ? ['April grabbed the baton', 'April passed the baton']
+        : ['April grabbed the crown', 'April dropped the crown'],
+    )
+  }
+})
+
+test('defeat publishes one drop and one death, without a second spatial effect', () => {
+  for (const contact of [false, true]) {
+    const { g, a, b } = game()
+    if (contact) equip(g, a, 'steamroller')
+    equip(g, b, 'quick-turn')
+    g.drainEvents()
+    if (contact) {
+      place(b, 0, 9)
+      step(g, 1, a, { drive: 1 })
+    } else {
+      g.combat.fire(a)
+      step(g, 25)
+    }
+    assert.equal(b.hp, 0)
+    g.combat.eliminate(b)
+    assert.deepEqual(g.frame.reports, [
+      { team: b.team, text: 'Brook dropped Quick Turn flag' },
+      { team: b.team, text: contact ? 'Brook got run over by April' : 'Brook got shot by April' },
+    ])
+    assert.ok(g.frame.events.every((e) => e.kind !== 'drop'))
+  }
+})
+
+test('Rogue ricochets, manual elimination and capture wipes never credit a phantom shooter', () => {
+  const duel = game({ mode: 'solo' })
+  equip(duel.g, duel.a, 'laser')
+  duel.g.drainEvents()
+  duel.g.combat.fire(duel.a)
+  assert.deepEqual(duel.g.frame.reports, [
+    { team: 'rogue', text: 'Brook got shot by April' },
+    { team: 'rogue', text: 'April dropped Laser flag' },
+    { team: 'rogue', text: 'April caught a ricochet' },
+  ])
+
+  const { g, a, b } = game({ captureWipe: true })
+  const c = g.add('c', 'Casey', b.team, a.model, false, 'exact')
+  place(c, 12, 0)
+  equip(g, b, 'laser')
+  g.goals.assign(g.frame.banners[1], a)
+  g.goals.assign(g.frame.banners[0], c)
+  place(a, ...g.base(a))
+  g.drainEvents()
+  for (let i = 0; i < 256; i++) g.emit('spark', a, a.id)
+  g.goals.update()
+  assert.deepEqual(g.frame.reports, [
+    { team: b.team, text: 'Brook dropped Laser flag' },
+    { team: b.team, text: 'Brook died in the capture' },
+    { team: c.team, text: 'Casey dropped Red Team flag' },
+    { team: c.team, text: 'Casey died in the capture' },
+  ])
+  const blast = g.frame.events.find((e) => e.kind === 'blast' && e.who === b.id)!
+  assert.equal(combatReport(blast, g), 'Your flag was captured')
+  g.drainEvents()
+  g.combat.eliminate(a)
+  assert.deepEqual(g.frame.reports, [{ team: a.team, text: 'April died' }])
 })

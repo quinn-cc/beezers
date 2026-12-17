@@ -3,7 +3,7 @@
   "code": "DD",
   "name": "Dimension Door",
   "family": "drive",
-  "description": "Send a glowing portal through buildings at 2.5× shot speed. It inherits your full velocity. Follow the cyan dot on radar and press Use again to warp.",
+  "description": "Fire a portal and warp to it.",
   "color": "#5ae8ea",
   "use": {
     "kind": "door",

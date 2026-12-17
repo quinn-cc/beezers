@@ -339,6 +339,9 @@
             "night": {
               "type": "boolean"
             },
+            "dusk": {
+              "type": "boolean"
+            },
             "panorama": {
               "type": "object",
               "properties": {
@@ -449,6 +452,10 @@
             "sun"
           ],
           "additionalProperties": false
+        },
+        "surface": {
+          "type": "string",
+          "const": "apocalypse"
         },
         "bases": {
           "minItems": 2,
@@ -964,6 +971,14 @@
               "$ref": "#/definitions/__schema38"
             }
           ]
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "halfDepth": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 2
         }
       },
       "required": [

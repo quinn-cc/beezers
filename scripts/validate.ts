@@ -1,3 +1,4 @@
+import { structureCount } from '../src/server/catalog.js'
 import { loadLobby } from '../src/server/lobby.js'
 import { loadCatalog } from '../src/server/catalog.js'
 
@@ -16,7 +17,7 @@ for (const map of Object.values(catalog.maps))
     map.name,
     map.size.join(' × '),
     '·',
-    map.blocks.length,
+    structureCount(map),
     'obstacles ·',
     map.pickups.length,
     'flag pads',

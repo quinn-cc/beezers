@@ -2,7 +2,12 @@ import { ClientCommands, type CommandSurface } from '../../src/client/commands.j
 import { FrameHistory, FrameRate } from '../../src/client/frame-rate.js'
 import type { Group, Feed, Message, Panel } from '../../src/client/session.js'
 import type { Prefs } from '../../src/client/profile.js'
-import type { ClientPacket, ServerPacket, CommandIndex } from '../../src/shared/types.js'
+import {
+  paletteFor,
+  type ClientPacket,
+  type ServerPacket,
+  type CommandIndex,
+} from '../../src/shared/types.js'
 import type { GraphicsInfo, Stats } from './gpu.js'
 import type { Room } from './network.js'
 import type { Scene } from './scene.js'
@@ -131,6 +136,8 @@ export class ConsolePort implements CommandSurface {
     void amount
   }
   sync() {
+    for (const line of this.room.reports) this.log(line.text, paletteFor(this.arena.catalog, line.team).hud)
+    this.room.reports.length = 0
     if (this.known !== this.room.commands && this.room.commands) {
       this.commands.load((this.known = this.room.commands))
     }

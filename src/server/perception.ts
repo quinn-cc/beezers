@@ -2,7 +2,7 @@ import { readTrail, type Trail } from './flight-path.js'
 import { clamp, dist } from '../shared/geometry.js'
 import {
   alive,
-  individual,
+  hasTeam,
   paletteFor,
   HZ,
   HEIGHT,
@@ -157,7 +157,7 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     incoming: Track[] = [],
     flags: XZ[] = [],
     banners: Objective[] = []
-  const solo = individual(rules.mode)
+  const solo = !hasTeam(me.team, rules.mode)
   const draw = silhouettes(frame, me, s).filter((p) => p.id !== me.id && alive(p))
   // Work front to back for occlusion, then sort the emitted observations
   // independently of roster order and unobserved distances.

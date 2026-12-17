@@ -69,7 +69,7 @@ test('only configured public rooms show up, and the required digests apply equal
   const servers = await list()
   assert.deepEqual(
     servers.map((r) => r.code),
-    ['WINDCT', 'LUNAR2'],
+    ['WINDCT', 'LUNAR2', 'ROGUE2', 'APOCTF'],
   )
   const slot = servers[1]
   assert.equal(slot.world.name, 'Moonrise Pass')

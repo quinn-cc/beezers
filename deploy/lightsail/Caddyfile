@@ -18,7 +18,9 @@ https://{$BEEZERS_DOMAIN:beezers.io} {
 	respond @private 404
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"
+	import /etc/caddy/beezers-*.caddy
 	reverse_proxy 127.0.0.1:4173 {
+		stream_close_delay 1h
 		header_up X-Real-IP {http.request.remote.host}
 		header_up X-Forwarded-Proto https
 	}

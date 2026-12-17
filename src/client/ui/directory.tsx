@@ -27,7 +27,7 @@ export function DirectoryScreen({
   return (
     <main ref={view} class={'directory ' + extra} aria-label={title} tabIndex={-1}>
       <header class="directory-heading">
-        <button class="secondary compact" onClick={close} aria-label="Back">
+        <button data-ui-sound="drop" class="secondary compact" onClick={close} aria-label="Back">
           <ArrowLeft /> <span>Back</span>
         </button>
         <h1>{title}</h1>

@@ -16,6 +16,18 @@ These builds are for testing. The Windows and macOS installers have no publisher
 
 Desktop version 2.4.2 and later check the [signed release manifest](UPDATES.md) at startup. The manifest signature covers the installer hashes. Windows and macOS may also require separate platform signing or approval.
 
+## Try a nightly build
+
+Use [Nightly downloads](https://beezers.io/downloads/?channel=nightly) for builds from the latest verified main branch. The page shows the UTC publication time, short commit, protocol, and a checksum list. Install **Beezers Nightly** alongside **Beezers**. The two apps keep separate preferences and installed mods. To update a nightly, install another nightly manually. For private multiplayer use the server archive from the same build. Stable remains the default download and the only automatic desktop update channel.
+
+GitHub Actions schedules a run at 07:17 UTC every day. The same job can be started from **Actions → Beezers → Run workflow → nightly** or with the command below.
+
+```sh
+gh workflow run build.yml --ref main -f platforms=nightly
+```
+
+A complete set contains four desktop installers and the matching server. CI checks the build and installers before sending the signed manifest and files to the [nightly receiver](../deploy/lightsail/README.md#nightly-downloads). The last successful build stays available if a new run fails. Nightlies cannot update the stable manifest or restart the game host.
+
 ## Build and test a candidate
 
 The [workflow](../.github/workflows/build.yml) checks pushes to main and pull requests. In **Actions → Beezers → Run workflow**, select **all** for a complete build. With **candidate** enabled on the private repository this also prepares a draft release. A draft leaves the public download site unchanged. You can also run the workflow with the GitHub CLI.

@@ -3,7 +3,7 @@
   "code": "ST",
   "name": "Stealth",
   "family": "signal",
-  "description": "Stay off enemy radar and break guided locks. You are still visible in the field.",
+  "description": "Disappear from enemy radar.",
   "color": "#d6b2f6",
   "sight": {
     "noBlip": true

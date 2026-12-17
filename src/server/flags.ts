@@ -170,6 +170,7 @@ export class Flags {
         p.surge = 1.5
         break
     }
+    this.s.report(p, 'grabbed ' + f.name + ' flag')
     this.s.emit(f.sticky ? 'squall' : 'grab', p, p.id, { info: f.id })
   }
   clear(p: Pilot, drop = false) {
@@ -216,8 +217,8 @@ export class Flags {
       for (const site of frame.pickups)
         if (site.expires === undefined && site.cooldown && dist(p, site) <= grabReach(p, this.s))
           this.released.set(site, p)
-      // Authoritative flight state also covers an automatic release on defeat.
-      // Only live releases should announce a drop or play the pickup chime.
+      // An automatic release on defeat gets a line, but no second sound.
+      this.s.report(p, 'dropped ' + catalog.flags[id].name + ' flag')
       if (p.hp) this.s.emit('drop', p, p.id)
     } else if (p.hp) this.s.emit('clean', p, p.id, { info: id })
   }

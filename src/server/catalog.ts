@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { apocalypse } from '../shared/apocalypse.js'
+import factory from '../shared/maps/apocalypse.json' with { type: 'json' }
 import { roomCatalog } from '../shared/teams.js'
 import { z } from 'zod'
 import {
@@ -11,6 +13,7 @@ import {
   paletteSchema,
   teamSchema,
   type Catalog,
+  type Layout,
   type Rules,
 } from '../shared/content.js'
 import { lineupRules } from '../shared/layout.js'
@@ -51,11 +54,25 @@ export function loadCatalog(root = process.env.CONTENT_DIR ?? join(process.cwd()
     maps: folder(join(root, 'maps'), mapSchema),
     flags: folder(join(root, 'flags'), flagSchema),
   }
+  // A solo-first host may specify no sides. Retain a preferred paint and
+  // usable lineup for the garage, practice and switching back to team modes.
+  if (config.defaults.mode === 'solo' && !config.defaults.teams.length) {
+    config.defaults.teams = Object.values(catalog.teams)
+      .sort((a, b) => a.order - b.order)
+      .slice(0, 6)
+      .map((t) => t.id)
+  }
   validateRules(catalog, config.defaults)
-  if (config.defaults.teamDesigns) Object.assign(catalog, roomCatalog(catalog, config.defaults))
+  if (config.defaults.teamDesigns) {
+    const { teams, teamDesigns } = config.defaults
+    Object.assign(catalog, roomCatalog(catalog, { teams, teamDesigns }))
+  }
   validateDefinitions(catalog)
   // Hash the normalized game data. Server admission limits never affect a client.
-  catalog.revision = createHash('sha256').update(JSON.stringify(catalog)).digest('hex').slice(0, 16)
+  const digest = createHash('sha256').update(JSON.stringify(catalog))
+  // Stock mesh data is distributed with the client and host, outside the lobby JSON.
+  if (Object.values(catalog.maps).some((map) => map.surface === 'apocalypse')) digest.update(factory.packed)
+  catalog.revision = digest.digest('hex').slice(0, 16)
   return { catalog, limits: config.limits }
 }
 export function quickRules(c: Catalog, map: string, mode: Rules['mode'], goal: number): Rules {
@@ -67,4 +84,11 @@ export function quickRules(c: Catalog, map: string, mode: Rules['mode'], goal: n
     mode,
     goal,
   })
+}
+
+let meshCount: number | undefined
+export function structureCount(map: Layout) {
+  if (map.surface !== 'apocalypse') return map.blocks.length
+  meshCount ??= apocalypse().meshes.filter((m) => m.faces.some((f) => !f.driveThrough)).length
+  return map.blocks.length + meshCount
 }

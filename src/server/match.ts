@@ -2,7 +2,7 @@ import { DriverTrack } from './driver.js'
 import { advanceReload } from '../shared/launch.js'
 import { awaitingSpawn, newPilot } from '../shared/pilots.js'
 import { basePosition } from '../shared/layout.js'
-import { teamFull } from '../shared/teams.js'
+import { allowsRogues, matchSides, playableSides, rogue, teamFull } from '../shared/teams.js'
 import { activeCatalog } from '../shared/world.js'
 import type { Catalog, Rules } from '../shared/content.js'
 import { spawnPoint } from './spawn.js'
@@ -119,7 +119,7 @@ interface Held {
 export class Match extends State {
   lesson?: TestDrive
   readonly flags = new Flags(this)
-  readonly goals = new Objectives(this)
+  readonly goals = new Objectives(this, (victim) => this.combat.eliminate(victim, 'capture'))
   readonly combat = new Combat(this, this.flags, this.goals)
   readonly bots = new Bots(this)
   private readonly triggerMods = gameplayMods(this)
@@ -129,6 +129,7 @@ export class Match extends State {
   private tracks = new WeakMap<Pilot, DriverTrack>()
 
   constructor(catalog: Catalog, rules: Rules, seed = 1) {
+    rules = matchSides(rules)
     super(activeCatalog(catalog, rules), rules, seed)
     this.spawnRoll = randomSeed(seed ^ 0x66731aaf)
     this.restart(true)
@@ -157,7 +158,7 @@ export class Match extends State {
     f.stage = opening ? 'play' : 'ready'
     f.remaining = opening ? this.rules.minutes * 60 : ROUND_READY
     f.winner = ''
-    f.events = []
+    this.drainEvents()
     f.scores = Object.fromEntries(this.rules.teams.map((t) => [t, 0]))
     this.flags.reset()
     this.goals.reset()
@@ -200,11 +201,16 @@ export class Match extends State {
     this.emit('spawn', p, p.id, { team: p.team })
   }
   private selectTeam(request: string, bot: boolean) {
-    const counts = this.rules.teams.map((team) => ({
+    if (this.rules.mode === 'solo' || (request === rogue && allowsRogues(this.rules))) return rogue
+    // Honour a human's choice to play independently. Automatic balancing
+    // otherwise keeps regular teams even, with bots also filling Rogue slots.
+    const sides = bot ? playableSides(this.rules) : this.rules.teams
+    const counts = sides.map((team) => ({
       team,
       count: this.frame.pilots.filter((p) => p.team === team && (bot || !p.bot)).length,
     }))
     const min = Math.min(...counts.map((c) => c.count))
+    if (this.rules.maxPerTeam && min >= this.rules.maxPerTeam && allowsRogues(this.rules)) return rogue
     const preferred = counts.find((c) => c.team === request)
     if (preferred && preferred.count <= min) return request
     return counts.find((c) => c.count === min)!.team
@@ -220,7 +226,8 @@ export class Match extends State {
   ) {
     if (this.player(id)) throw new Error('Pilot already exists.')
     if (!Object.hasOwn(this.catalog.models, model)) throw new Error('Select a valid model.')
-    if (selection === 'exact' && !this.rules.teams.includes(team)) throw Error('Choose a team in this room.')
+    if (selection === 'exact' && !playableSides(this.rules).includes(team))
+      throw Error('Choose a team in this room.')
     const selected = selection === 'exact' ? team : this.selectTeam(team, bot)
     if (teamFull(this.rules, this.frame.pilots, selected)) throw Error('That team is full.')
     if (
@@ -238,7 +245,7 @@ export class Match extends State {
     while (this.frame.pilots.some((p) => p.name.toLowerCase() === unique.toLowerCase()))
       unique = label.slice(0, 13) + ' ' + dup++
     const p = newPilot(
-      basePosition(this.map, this.rules.teams.indexOf(selected)),
+      selected === rogue ? at(this.map.relay) : basePosition(this.map, this.rules.teams.indexOf(selected)),
       id,
       unique,
       selected,
@@ -511,5 +518,6 @@ export class Match extends State {
   }
   drainEvents() {
     this.frame.events = []
+    this.frame.reports = undefined
   }
 }

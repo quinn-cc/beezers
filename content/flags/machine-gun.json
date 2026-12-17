@@ -3,7 +3,7 @@
   "code": "MG",
   "name": "Machine Gun",
   "family": "shot",
-  "description": "Hold fire for short bursts of instant tracer hits. Each shot reaches 52.5 m from the tip.",
+  "description": "Hold fire for rapid bursts.",
   "color": "#e8b279",
   "shot": {
     "kind": "beam",

@@ -19,7 +19,7 @@ test('each enterable teleporter face projects the exact destination plane from e
     for (const pair of map.gates)
       for (let i = 0; i < 2; i++) {
         const a = pair[i],
-          b = pair[1 - i]
+          b = a.loop ? a : pair[1 - i]
         const view = new ExitView(a, b)
         const { half, rise, center } = view.shape
         for (const side of [-1, 1] as const) {

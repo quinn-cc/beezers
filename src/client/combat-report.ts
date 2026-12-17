@@ -21,6 +21,7 @@ export function combatReport(e: GameEvent, arena: Arena, other?: Combatant) {
   const source = e.source ?? other
   if (e.kind === 'identify')
     return source ? (e.info === 'lock' ? 'Locked on ' : '') + describe(source, arena) : 'No tank in sight'
+  if (e.kind === 'blast' && e.info === 'capture') return 'Your flag was captured'
   if (e.who === e.other) return 'Hit by your own ricochet'
   if (!source) return 'Knocked out'
   return (e.info === 'contact' ? 'Run over by ' : 'Shot by ') + describe(source, arena)

@@ -53,7 +53,7 @@ export function UpgradeDialog({ state, dismiss, start }: Props) {
         )}
         {stage !== 'install' && (
           <div class="actions">
-            <button class="secondary" onClick={dismiss}>
+            <button data-ui-sound="drop" class="secondary" onClick={dismiss}>
               {busy ? 'Cancel download' : 'Later'}
             </button>
             {!busy && (

@@ -1,7 +1,7 @@
 import { roomVisibility, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { ArrowRight, Check, Crown, Eye, LogOut, Play, Send, UserMinus, UsersRound } from 'lucide-preact'
-import { roomCatalog, teamFull } from '../../shared/teams.js'
+import { playableSides, rogue, roomCatalog, teamFull } from '../../shared/teams.js'
 import {
   modeInfo,
   paletteFor,
@@ -62,7 +62,7 @@ function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
           </p>
         )}
         <div class="choice-grid">
-          {rules.teams.map((id) => {
+          {playableSides(rules).map((id) => {
             const team = c.teams[id]
             const paint = paletteFor(c, id)
             const members = players.filter((p) => p.team === id)
@@ -90,6 +90,7 @@ function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
                   {!taken && <ArrowRight />}
                 </span>
                 <span class="choice-players" id={'lineup-' + id}>
+                  {id === rogue && <span class="choice-empty">Fight everyone, including other Rogues.</span>}
                   {members.length ? (
                     members.map((p) => (
                       <span key={p.id}>
@@ -234,7 +235,7 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
                 value={message}
                 onInput={(e) => compose(e.currentTarget.value)}
               />
-              <button aria-label="Send message" disabled={!message.trim()} class="icon">
+              <button data-ui-sound="none" aria-label="Send message" disabled={!message.trim()} class="icon">
                 <Send />
               </button>
             </form>
@@ -246,7 +247,7 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
           </p>
         )}
         <div class="wait-actions">
-          <button class="secondary" onClick={close}>
+          <button data-ui-sound="drop" class="secondary" onClick={close}>
             <LogOut />
             Leave lobby
           </button>

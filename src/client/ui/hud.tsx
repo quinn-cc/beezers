@@ -1,4 +1,6 @@
+import { menuDismissed } from './menu-sounds.js'
 import { awaitingSpawn, byScore, pilotScore } from '../../shared/pilots.js'
+import { rogue } from '../../shared/teams.js'
 import { keyName, type Action } from '../bindings.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
@@ -15,6 +17,7 @@ import { countLabel } from '../../shared/flag-guide.js'
 import {
   HZ,
   bannerCode,
+  canCarryObjective,
   goalLabel,
   individual,
   modeInfo,
@@ -143,9 +146,12 @@ function Teams({ s }: Props) {
   const { frame: f, arena: a } = s,
     { catalog: c, rules: r } = a
   const solo = individual(r.mode)
-  const viewer = s.watching ? undefined : s.viewer?.team
+  const viewer = s.watching || s.viewer?.team === rogue ? undefined : s.viewer?.team
   return (
-    <section class={'field-teams' + (solo ? ' individual' : '')} aria-label="Team scores">
+    <section
+      class={'field-teams' + (solo ? ' individual' : '')}
+      aria-label={solo ? 'Individual scores' : 'Team scores'}
+    >
       <div class="team-line heading">
         <span>{solo ? 'Leaders' : 'Team'}</span>
         <span>{r.mode === 'capture' ? 'Captures' : 'Points'}</span>
@@ -310,7 +316,10 @@ function Tools({ s }: Props) {
       )}
       <div class="hud-title">
         <span class="field-name" style={{ color: p ? paletteFor(c, p.team).hud : '#ffffff' }}>
-          <span>{p?.name ?? 'Observer'}</span>
+          <span>
+            {p?.name ?? 'Observer'}
+            {p?.team === rogue && ' (Rogue)'}
+          </span>
           {p && <b>{pilotScore(p)}</b>}
         </span>
         <span
@@ -458,7 +467,11 @@ function Console({ s, retained }: Props & { retained: boolean }) {
             : Math.round((Math.abs(bearing) * 180) / Math.PI) + '° ' + (bearing > 0 ? 'right' : 'left')
       return 'Nearest flag   ·   ' + Math.round(nearby.distance) + ' m   ·   ' + cue
     }
-    if (p.flag && s.frame.banners.some((b) => !b.owner && dist(b, p) < 10))
+    if (
+      p.flag &&
+      canCarryObjective(p.team, r.mode) &&
+      s.frame.banners.some((b) => !b.owner && dist(b, p) < 10)
+    )
       return flag.sticky
         ? 'Sticky flag blocks pickup.'
         : 'Drop ' + flag.code + (touch ? ' with ×' : ' with ' + key('drop')) + ' to take the objective.'
@@ -477,6 +490,8 @@ function Console({ s, retained }: Props & { retained: boolean }) {
           : 'Visit a beacon. Use ' + key('pass') + ' to pass.'
       return 'Return to your base and touch down.'
     }
+    if (p.team === rogue && (r.mode === 'capture' || r.mode === 'relay'))
+      return 'Rogue   /   Fight every tank. Only teams can carry the objective.'
     return s.practice
       ? touch
         ? 'Tap Refill to restore your flag.'
@@ -556,6 +571,7 @@ function Intro({ s }: Props) {
               s.controls.tap('restart')
             }}
             class="respawn"
+            data-ui-sound="none"
             aria-label={first ? 'Spawn' : 'Restart'}
           >
             {wantsTouch(s.engine.prefs)
@@ -611,11 +627,12 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
     s.left = leave
     s.change = () => tick((t) => (t + 1) % 1000)
     const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || s.panel === 'race') return
+      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.isComposing || s.panel === 'race') return
       e.preventDefault()
       e.stopPropagation()
       if (s.error) leave()
       else s.show(s.panel === 'controls' || s.panel === 'settings' ? 'menu' : 'race')
+      menuDismissed()
     }
     document.addEventListener('keydown', escape)
     return () => {
@@ -662,6 +679,7 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
             {s.practice && (
               <button
                 class="refill"
+                data-ui-sound="none"
                 onClick={() => s.shortcut('refill')}
                 disabled={!me.hp || s.frame.stage !== 'play'}
               >

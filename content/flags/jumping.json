@@ -3,7 +3,7 @@
   "code": "JP",
   "name": "Jumping",
   "family": "drive",
-  "description": "Jump even when a room has ordinary jumping turned off.",
+  "description": "Jump even when jumping is disabled.",
   "color": "#aee8b4",
   "motion": {
     "lift": 1

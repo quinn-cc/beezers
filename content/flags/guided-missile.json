@@ -3,7 +3,7 @@
   "code": "GM",
   "name": "Guided Missile",
   "family": "shot",
-  "description": "Press Use to lock on or retarget in flight. Missiles arm after half a second and do not ricochet.",
+  "description": "Missiles chase your locked target.",
   "color": "#e8b279",
   "practice": {"distance":100,"turn":0,"hold":12},
   "use": { "kind": "lock" },

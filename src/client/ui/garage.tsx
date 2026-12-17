@@ -1,9 +1,16 @@
-import { Check, Heart, LockKeyhole, RefreshCw, ArrowUpRight } from 'lucide-preact'
+import { Check, LockKeyhole, RefreshCw, ArrowUpRight } from 'lucide-preact'
 import { useEffect, useState } from 'preact/hooks'
-import { canDrive, tankOffer, tankPrice, type TankCheckout, type TankOffer } from '../../shared/garage.js'
-import { stripeDestination } from '../../shared/support.js'
+import {
+  canDrive,
+  checkoutSite,
+  tankOffer,
+  tankPrice,
+  tankSite,
+  type TankOffer,
+} from '../../shared/garage.js'
+import { phoneApp, publicHost } from '../transport.js'
 import { ordered } from '../profile.js'
-import { AccountForm, nativeMenu, request, useAccount } from './account.js'
+import { AccountForm, nativeMenu, useAccount } from './account.js'
 import { Carousel, Popup, TeamPick } from './common.js'
 import { HostedGarage } from './lan.js'
 import type { MenuProps } from './home.js'
@@ -14,98 +21,80 @@ function Purchase({
   switchServer,
 }: Pick<MenuProps, 'switchServer'> & { offer: TankOffer; sign: () => void }) {
   const { account, refresh } = useAccount()
-  const [busy, working] = useState(false)
+  const [opening, working] = useState(false)
   const [pending, wait] = useState(false)
-  const [message, report] = useState('')
-  const { name, model } = offer
-  const player = account?.player
-  const enabled = account?.garage?.enabled
-  const test = account?.garage?.test
+  const [error, report] = useState(false)
+  const webShop = !nativeMenu() && checkoutSite(location.origin, account?.garage?.test)
+  const connected = publicHost() || webShop
   useEffect(() => {
-    if (!pending) return
-    // A native webview does not necessarily receive focus events when the
-    // system browser closes. Check the local entitlement, never poll Stripe.
+    // Only refresh this game's account. Stripe payment checks stay on the website.
+    if (!pending || !connected || !account?.player) return
     const interval = setInterval(refresh, 4500)
     const timeout = setTimeout(() => clearInterval(interval), 180000)
     return () => {
       clearInterval(interval)
       clearTimeout(timeout)
     }
-  }, [pending, refresh])
-  const buy = async (op: 'checkout' | 'check') => {
-    if (busy) return
+  }, [pending, connected, account?.player?.name, refresh])
+
+  async function visit() {
+    if (opening) return
+    if (!nativeMenu()) {
+      // The website can keep its own signed-in pilot. Never forward the
+      // current server address, pilot name, credentials or an order.
+      location.assign(webShop ? '/community/#garage/' + offer.model : tankSite(offer))
+      return
+    }
     working(true)
-    report('')
+    report(false)
     try {
-      const payment = await request<TankCheckout>('account/garage', { op, model })
-      if (payment.status === 'checkout') {
-        if (nativeMenu()) {
-          wait(true)
-          report('Finish checkout in your browser.')
-        } else {
-          if (!stripeDestination(payment.url)) throw Error('Couldn’t open Stripe Checkout.')
-          location.assign(payment.url)
-        }
-      } else if (payment.status === 'paid') {
-        refresh()
-      } else if (payment.status === 'pending') {
-        wait(true)
-        report('Waiting for confirmation from Stripe.')
-      } else {
-        wait(false)
-        report(payment.status === 'refunded' ? 'Payment refunded.' : 'Checkout expired.')
-      }
-    } catch (error) {
-      report(error instanceof Error ? error.message : 'Could not open checkout.')
-      refresh()
+      const response = await fetch('/api/garage-site/' + offer.model, {
+        method: 'POST',
+        headers: { 'X-Beezers-View': location.pathname, 'X-Beezers': 'garage' },
+        credentials: 'omit',
+        redirect: 'error',
+        signal: AbortSignal.timeout(6000),
+      })
+      if (!response.ok) throw Error()
+      wait(true)
+    } catch {
+      report(true)
     } finally {
       working(false)
     }
   }
-  if (!account)
-    return (
-      <div class="tank-action" role="status">
-        Checking your garage…
-      </div>
-    )
-  if (!enabled)
-    return (
-      <div class="tank-action">
-        <span>Preview only · Purchases are off on this server.</span>
-        <HostedGarage switchServer={switchServer} model={model} />
-      </div>
-    )
+
+  // Packaged guest apps have no account or payment flow.
+  if (phoneApp()) return <div class="tank-action">Preview only · Guest play</div>
   return (
     <div class="tank-action">
-      {test && <b>Test mode · No real payments</b>}
-      {player ? (
-        <>
+      <button class="secondary" disabled={opening} onClick={visit}>
+        Buy {offer.name} on Beezers.io <ArrowUpRight />
+      </button>
+      {error ? (
+        <span role="status">Open beezers.io/community/#garage/{offer.model} in your browser.</span>
+      ) : connected && account?.player ? (
+        <div class="tank-buttons">
           <span>
-            One-time purchase for <b>{player.name}</b> · USD
+            {pending ? 'Use pilot ' : 'Pilot · '}
+            <b>{account.player.name}</b>
+            {pending ? ' on the website.' : ''}
           </span>
-          <div class="tank-buttons">
-            <button class="secondary" disabled={busy} onClick={() => buy('checkout')}>
-              <Heart />
-              {pending ? 'Resume checkout' : 'Buy ' + name + ' · ' + tankPrice(offer)}
-              <ArrowUpRight />
-            </button>
-            {pending && (
-              <button class="secondary" disabled={busy} onClick={() => buy('check')}>
-                <RefreshCw /> Check
-              </button>
-            )}
-          </div>
-          {busy ? (
-            <span role="status">Checking with Stripe…</span>
-          ) : (
-            message && <span role="status">{message}</span>
-          )}
+          <button class="link" onClick={refresh}>
+            <RefreshCw /> Refresh garage
+          </button>
+        </div>
+      ) : connected && account?.secure ? (
+        <button class="link" onClick={sign}>
+          Sign in to sync tanks
+        </button>
+      ) : nativeMenu() && !connected ? (
+        <>
+          <span>Use the same pilot on Beezers.io to equip your tank.</span>
+          <HostedGarage switchServer={switchServer} model={offer.model} />
         </>
       ) : (
-        <button class="secondary" onClick={sign}>
-          <LockKeyhole />
-          Sign in to buy {name}
-        </button>
+        <span>Unlocks on your Beezers.io pilot account.</span>
       )}
     </div>
   )
@@ -163,7 +152,7 @@ export function GarageMenu({
                   ) : (
                     !available && <LockKeyhole aria-label="Locked" />
                   )}
-                  {!item ? 'Free' : available ? 'Owned' : tankPrice(item)}
+                  {!item ? 'Free' : available ? 'Owned' : phoneApp() ? 'Preview' : tankPrice(item)}
                 </small>
               </button>
             )
@@ -210,7 +199,7 @@ export function GarageMenu({
             </select>
           </label>
         )}
-        <button class="primary" onClick={() => show('home')}>
+        <button data-ui-sound="drop" class="primary" onClick={() => show('home')}>
           Done
         </button>
       </div>

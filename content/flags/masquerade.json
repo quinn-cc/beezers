@@ -3,7 +3,7 @@
   "code": "MQ",
   "name": "Masquerade",
   "family": "signal",
-  "description": "Rivals see their own colors on your hull. Radar, the roster and a revealing sensor still give you away.",
+  "description": "Your tank wears the enemy’s colors.",
   "color": "#dea3ec",
   "sight": {
     "disguise": true

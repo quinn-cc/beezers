@@ -2,7 +2,7 @@
 
 An original multiplayer arcade tank game set among mountain forts, spring gardens, snowfields and red-rock mesas. Three.js renders the browser game and Vulkan renders the desktop game. Both connect to the same authoritative Node.js host.
 
-[Play Beezers](https://beezers.io/) · [Public lobby](https://beezers.io/?multiplayer) · [Download](https://beezers.io/downloads/) · [Bots](docs/BOTS.md) · [Mods and servers](docs/MODS.md) · [Phone builds](mobile/README.md) · [Installers and releases](docs/RELEASES.md) · [Host a server](deploy/README.md)
+[Play Beezers](https://beezers.io/) · [Public lobby](https://beezers.io/?multiplayer) · [Download](https://beezers.io/downloads/) · [Nightly](https://beezers.io/downloads/?channel=nightly) · [Donate](https://donate.stripe.com/aFa28sd199jZ5Yubdnew800) · [Bots](docs/BOTS.md) · [Mods and servers](docs/MODS.md) · [Phone builds](mobile/README.md) · [Installers and releases](docs/RELEASES.md) · [Host a server](deploy/README.md)
 
 ![Quick Play on the left, Download for desktop below and the Comet on the terrace](docs/images/home.png)
 
@@ -14,11 +14,11 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **Reserve a pilot name** · On a host with email delivery, choose **Sign in** and **Create account** on the game menu in either build. Open [Community](https://beezers.io/community/) in a browser for forums, groups and host sharing. For a local host, use [its community page](http://127.0.0.1:4173/community/). A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
 
-**Garage** · Comet is free. Preview four optional supporter tanks in the garage. Osprey costs $5, Badger $10, Bumble $20 and Monarch $100 when checkout is enabled. They share Comet’s hitbox and gameplay stats. Purchases belong to the signed-in pilot on the host. The server verifies ownership when you join. [Set up checkout](docs/ACCOUNTS.md#supporter-tanks).
+**Garage** · Comet is free. Preview four optional supporter tanks on the home screen or in the [website Garage](https://beezers.io/community/#garage). Osprey costs $5, Badger $10, Bumble $20 and Monarch $100 when checkout is enabled. They share Comet’s hitbox and gameplay stats. Purchases belong to the signed-in pilot on the host. The server verifies ownership when you join. The separate [Donate](https://donate.stripe.com/aFa28sd199jZ5Yubdnew800) link accepts any amount allowed by Stripe and grants no unlocks. [Set up checkout](docs/ACCOUNTS.md#supporter-tanks).
 
 **Free mods** · Open **Mod Bank** on the main menu or [browse on the web](https://beezers.io/mods). Install a pack in the downloaded game and select **Create world**. Hosts can adjust gravity, Shield strength, Wings jumps, shot speed and [per-mod settings](docs/MODS.md). Verified players can submit a [ZIP with code, blueprints, art and sound](docs/MOD-PACKAGES.md) for [review](docs/MARKETPLACE.md).
 
-**What ships** · Five models with independent team paint, ten maps, four team colors, five modes, 36 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
+**What ships** · Five models with independent team paint, eleven maps, four team colors and grey Rogue tanks, five modes, 36 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
 **Try the new maps** · Select the mode and map strip under **Flag Guide**, choose a map, then press **Play now**. Both maps are also available under **Multiplayer → Private server**.
 
@@ -49,7 +49,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 Starting with version 2.4.2, the desktop game checks for [updates](docs/UPDATES.md) on launch. Select **Update now** or **Later**. Earlier versions need a one-time install from [Downloads](https://beezers.io/downloads/).
 
-[Play online](https://beezers.io/) or open **Multiplayer → Public lobby** in the [desktop game](native/README.md). Select a preview to inspect the world and required mods. **Harbor League** seats four teams of ten on Windward Isle XL. **Night Shift** seats two teams of twenty and uses the Moonrise pack. Install the game to play or observe rooms that use mods. Both rooms are human-only and run without time or score limits. Choose **Join**, pick an open team and press **Spawn** when ready. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
+[Play online](https://beezers.io/) or open **Multiplayer → Public lobby** in the [desktop game](native/README.md). Select a preview to inspect the world and required mods. **Harbor League** seats four teams of ten on Windward Isle XL. **Night Shift** seats two teams of twenty and uses the Moonrise pack. **Red Rock Rumble** seats 40 independent drivers in Free-for-All on Red Rock Ridge. In [Apocalypse](docs/APOCALYPSE.md), Red and Green each have 20 drivers defending rooftop flags at dusk. A capture knocks out the defending side by default. Install the game to play or observe rooms that use mods. All four public rooms are human-only and run without time or score limits. Choose **Join**, pick a side if prompted and press **Spawn** when ready. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
 
 The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. Sound works without a local library. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
 
@@ -101,8 +101,10 @@ Private rooms are unlisted. Guests can join with the code unless the host restri
 | Capture the Flag | 5 captures | Bring a rival banner to your base and touch down. Your own banner may be away. Pick up your own banner and carry it back to base to return it. |
 | Sky Relay | 3 deliveries | Take the central baton through any beacon, then return it home. A pass keeps the charge. |
 | Team Battle | 20 knockouts | Knock out opponents to earn team points. A self-hit or friendly knockout can cost a point. |
-| Free-for-All | 12 knockouts | Everyone is a rival, including tanks of the same color. |
+| Free-for-All | 12 knockouts | Every tank is a grey Rogue. Each knockout counts toward your own total. |
 | Crown Run | 60 seconds | Carry the crown for full seconds. A drop resets the fractional second. |
+
+By default, capturing a flag explodes every surviving tank on the team whose flag was taken. They drop their flags and restart normally. The capture adds one point and awards no extra knockouts or losses. Private hosts can turn this off.
 
 In Capture the Flag, the Captures column shows captures made and conceded. Each rival row puts your captures against them first and their captures against you second. Your own row shows totals. Stock rooms and Quick Play run continuously. A host can set a score goal or time limit in [world settings](docs/MODS.md#configure-a-world). A tied lead when time expires is a draw. Results stay up for 12 seconds before another round. The match continues while the menu is open.
 

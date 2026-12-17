@@ -10,6 +10,8 @@ import { Batch, box, transform, type V3, type Color } from './shapes.js'
 import { physicalTile } from './gpu/surfaces.js'
 import { surface, Vines } from './landscape.js'
 
+type Bay = { windows: THREE.Vector2[][] }
+
 // Develop UVs along each face in world units before applying the block's
 // rotation. Sloped decks preserve distance along the slope. All of the
 // geometry for a given material goes into the same static buffer.
@@ -18,27 +20,76 @@ class TileBatch {
   readonly rgb: number[] = []
   readonly uv: number[] = []
   private v = new THREE.Vector3()
-  cuboid(base: THREE.Matrix4, center: V3, size: V3, color: Color, tile: number, ramp = false, tilt = 0) {
+  private facades: { first: number; end: number; normal: THREE.Vector3 }[] = []
+  cuboid(
+    base: THREE.Matrix4,
+    center: V3,
+    size: V3,
+    color: Color,
+    tile: number,
+    ramp = false,
+    tilt = 0,
+    openings?: Bay[][],
+  ) {
     const p = box().attributes.position,
       n = box().attributes.normal
     const world = base.clone().multiply(transform(center, size, [tilt, 0, 0]))
     const tint = new THREE.Color(color)
     const [w, h, d] = size
     const u0 = (world.elements[12] + world.elements[14]) * 0.017
-    for (let i = 0; i < p.count; i++) {
-      const v = this.v.fromBufferAttribute(p, i)
-      if (ramp && v.z > 0) v.y = -0.5
-      const top = Math.abs(n.getY(i)) > 0.9
-      const along = Math.abs(n.getX(i)) > 0.9
+    const emit = (v: THREE.Vector3, top: boolean, along: boolean) => {
       this.uv.push(
         u0 + (along ? v.z * d : v.x * w) / tile,
         (top ? v.z * (ramp ? Math.hypot(d, h) : d) : (v.y + 0.5) * h) / tile,
       )
-      const c = top ? 1 : v.y < 0 ? 0.8 : 1.04
+      const c = top ? 1 : 0.8 + (v.y + 0.5) * 0.24
       this.rgb.push(tint.r * c, tint.g * c, tint.b * c)
       v.applyMatrix4(world)
       this.positions.push(v.x, v.y, v.z)
     }
+    for (let i = 0; i < p.count; i++) {
+      const v = this.v.fromBufferAttribute(p, i)
+      if (ramp && v.z > 0) v.y = -0.5
+      const top = Math.abs(n.getY(i)) > 0.9
+      if (openings && !top) continue
+      emit(v, top, Math.abs(n.getX(i)) > 0.9)
+    }
+    // At the far end of the Abbey, a depth-buffer step is wider than the
+    // gap between a pane and its wall. Tile right up to each glass outline
+    // so the two materials never compete for a fragment, in either renderer.
+    openings?.forEach((bays, side) => {
+      const along = side % 2 === 1
+      const s = side < 2 ? 1 : -1
+      const first = this.positions.length / 3
+      const length = along ? d : w
+      const count = Math.max(1, bays.length)
+      // A whole row of level sills would be merged into a single long edge
+      // by the triangulator. Keep their endpoints to avoid T-junctions.
+      for (let j = 0; j < count; j++) {
+        const left = (j / count - 0.5) * length
+        const right = ((j + 1) / count - 0.5) * length
+        const border = [
+          new THREE.Vector2(left, 0),
+          new THREE.Vector2(right, 0),
+          new THREE.Vector2(right, h),
+          new THREE.Vector2(left, h),
+        ]
+        const holes = bays[j]?.windows ?? []
+        const triangles = THREE.ShapeUtils.triangulateShape(border, holes)
+        const points = border.concat(...holes)
+        for (const triangle of triangles)
+          for (const i of triangle) {
+            const { x, y } = points[i]
+            emit(
+              this.v.set(along ? 0.5 * s : (s * x) / w, y / h - 0.5, along ? (-s * x) / d : 0.5 * s),
+              false,
+              along,
+            )
+          }
+      }
+      const normal = new THREE.Vector3(along ? s : 0, 0, along ? 0 : s).transformDirection(base)
+      this.facades.push({ first, end: this.positions.length / 3, normal })
+    })
   }
   add(root: THREE.Group, kind: 'limestone' | 'courtyard', low: boolean) {
     if (!this.positions.length) return
@@ -47,6 +98,11 @@ class TileBatch {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.rgb, 3))
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
     geometry.computeVertexNormals()
+    // Tiny triangles beside the arches lose normal precision when rounded
+    // to the GPU's float coordinates. Each wall has one exact orientation.
+    const normals = geometry.getAttribute('normal')
+    for (const { first, end, normal } of this.facades)
+      for (let i = first; i < end; i++) normals.setXYZ(i, normal.x, normal.y, normal.z)
     const map = surface(kind)
     const mat = low
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
@@ -212,7 +268,8 @@ export class Masonry {
         : limestone
     const cap = glass ? upper : moulding
     const roof = Math.min(h * 0.08, 0.32)
-    this.walls.cuboid(base, [0, (h - roof) / 2, 0], [w, h - roof, d], facing, rock ? 16 : 8.15)
+    const openings: Bay[][] | undefined = this.tracery && tower && h > 7 ? [[], [], [], []] : undefined
+    if (!openings) this.walls.cuboid(base, [0, (h - roof) / 2, 0], [w, h - roof, d], facing, rock ? 16 : 8.15)
     this.decks.cuboid(base, [0, h - roof / 2, 0], [w + 0.1, roof, d + 0.1], limestone, 9.3)
     if (this.map.style.architecture === 'viaduct' && b.kind === 'bridge') {
       // Set-in strips mark the two long edges of a high crossing.
@@ -328,7 +385,9 @@ export class Masonry {
           part('#b3986c', px, sill * 0.56, width * 1.12, 0.25, 0.355)
         }
         if (j === columns) continue
-        if (this.tracery && tower && h > 7) {
+        if (this.tracery && openings) {
+          const windows: THREE.Vector2[][] = []
+          openings[side].push({ windows })
           const middle = j === (columns - 1) / 2
           const x0 = x + bay * 0.5
           const doorWidth = Math.min(bay * 0.63, h * 0.165, 3.64)
@@ -348,9 +407,13 @@ export class Masonry {
               const y = bottom + (room / n) * (k + 0.5) - height * 0.5
               const phase = (k + 3 * j + side + Math.round(Math.abs(b.at[0]))) % 7
               const lit = phase === 1 ? 0.17 : phase === 4 ? 0.46 : 1.28
-              if ((height < pane * 1.55 || (k === n - 1 && n > 1 && j % 2 === 0)) && height > pane * 0.98)
-                this.tracery.rose(mount, x0, y + height * 0.5, depth, pane * 0.54, lit)
-              else this.tracery.place(mount, x0, y, depth, pane, height, lit)
+              const rose =
+                (height < pane * 1.55 || (k === n - 1 && n > 1 && j % 2 === 0)) && height > pane * 0.98
+              windows.push(
+                rose
+                  ? this.tracery.rose(mount, x0, y + height * 0.5, depth, pane * 0.54, lit)
+                  : this.tracery.place(mount, x0, y, depth, pane, height, lit),
+              )
             }
           }
           continue
@@ -376,6 +439,8 @@ export class Masonry {
         }
       }
     }
+    if (openings)
+      this.walls.cuboid(base, [0, (h - roof) / 2, 0], [w, h - roof, d], facing, 8.15, false, 0, openings)
   }
 
   boundary(size: number, distance: number, angle: number) {

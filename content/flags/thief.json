@@ -3,7 +3,7 @@
   "code": "TH",
   "name": "Thief",
   "family": "signal",
-  "description": "Drive a smaller, faster tank. A short, white-centered cyan ray trades your flag for another tank’s power or banner.",
+  "description": "Steal another tank’s flag.",
   "color": "#d7b3ff",
   "release": {
     "grabs": 1

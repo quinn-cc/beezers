@@ -14,7 +14,12 @@ export const panoramaShader =
   uniform vec3 skyZenith, skyMist;
   uniform bool skyReady;
   uniform bool nightSky;
+  uniform bool duskSky;
   uniform vec3 skyPlacement;
+  vec3 duskLight(float d){
+    float disc=smoothstep(.99982,.9999,d);
+    return vec3(1.,.42,.23)*(.065*pow(d,16.)+.15*pow(d,1160.)+.78*disc);
+  }
   vec3 landscapeColor(vec3 v, float roughLod){
     float horizontal=max(1.e-7,dot(v.xz,v.xz));
     float a=horizontal>1.e-6?atan(v.x,-v.z):0.;
@@ -36,6 +41,13 @@ export const panoramaShader =
       c=textureGrad(sky,uv,dx,dy).rgb;
     }
     if(nightSky)c=moonLandscape(c,v,skyMist,skyZenith);
+    else if(duskSky) {
+      float l=dot(c,vec3(.2126,.7152,.0722));
+      float rim=exp(-abs(latitude-.036)*8.2);
+      vec3 blue=mix(skyZenith,vec3(.205,.26,.44),l);
+      c=blue*.68+c*.081+vec3(.36,.14,.085)*rim*(.18+l);
+      c=mix(c,skyMist,.38*rim);
+    }
     c=mix(c,skyZenith,smoothstep(.824,.998,uv.y));
     return mix(skyMist,c,smoothstep(.002,.215,uv.y));
   }
@@ -51,6 +63,7 @@ function dome(map: Layout) {
       sky: { value: new THREE.Texture() },
       skyReady: { value: false },
       nightSky: { value: !!style.night },
+      duskSky: { value: !!style.dusk },
       skyPlacement: {
         value: new THREE.Vector3(
           (style.panorama?.heading ?? 5) / 360,
@@ -83,6 +96,7 @@ function dome(map: Layout) {
         float d=max(0.,dot(v,lightDirection));
         float disc=smoothstep(.999897,.999948,d);
         if(nightSky)c+=nightLights(v,lightDirection,probe?.37:1.43);
+        else if(duskSky)c+=duskLight(d);
         else c+=sun*(pow(d,9.)*.064 + pow(d,127.)*.22 + pow(d,1650.)*.64 + disc*(probe?1.5:7.5));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -231,7 +245,7 @@ export class Sky {
   }
   inject(uniforms: Record<string, THREE.IUniform>) {
     const u = this.root.material.uniforms
-    for (const key of ['sky', 'skyReady', 'skyPlacement', 'skyZenith', 'skyMist', 'nightSky'])
+    for (const key of ['sky', 'skyReady', 'skyPlacement', 'skyZenith', 'skyMist', 'nightSky', 'duskSky'])
       uniforms[key] = u[key]
   }
   animate(camera: THREE.Camera) {

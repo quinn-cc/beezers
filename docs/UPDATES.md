@@ -23,6 +23,10 @@ The desktop client pins the [public key](../native/update-public.json). The GitH
 
 Publish the complete matching set of installers, checksums and the original signed `manifest.json` together. Rewriting a signed field breaks the signature. Run `npm run test:public -- https://beezers.io` on an idle deployment to check the feed, room list and a private match. OS publisher certificates and macOS notarization are separate from the update signature.
 
+## Nightly channel
+
+[Nightly builds](RELEASES.md#try-a-nightly-build) use a separate app identity and skip the startup update check. The nightly publishing key and the stable release key have different purposes. Clients only trust the pinned stable key for automatic updates.
+
 ## Phone release checks
 
 Use an increasing build number and a new public version in the [phone release workflow](../mobile/README.md). An unsigned archive, local debug APK or unpublished store record cannot demonstrate the full store installation. Test Android with the same package and signing identity using [Google Play internal app sharing](https://developer.android.com/guide/playcore/in-app-updates/test). Test iPhone with an older installed version after the new version is available in the device's storefront. Verify accept, defer, launch offline and launch with the current version. The store handles installation on both platforms.

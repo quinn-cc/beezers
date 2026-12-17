@@ -3,7 +3,7 @@
   "code": "ID",
   "name": "Identify",
   "family": "signal",
-  "description": "Locate the nearest white flag within 50 m by bearing and distance. Its effect stays hidden until pickup.",
+  "description": "Locate the nearest power flag.",
   "color": "#d6b2f6",
   "sight": {
     "identify": true

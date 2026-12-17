@@ -86,7 +86,7 @@ export class Clips {
   override(cue: Cue) {
     return this.clips.get(cue)
   }
-  private async scan() {
+  private async scan(menuReady: () => void) {
     const local =
       ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
       !document.querySelector('meta[name="beezers-preview"],meta[name="beezers-phone"]')
@@ -122,8 +122,11 @@ export class Clips {
         /* Static builds work without a local game API. */
       }
     }
-    const queue = [...cueIds]
-    // Keep the first shots responsive without 34 simultaneous decodes.
+    // The first interaction can be the very click that unlocks audio.
+    // Decode its feedback alongside the first shot and jump.
+    const priority: Cue[] = ['pickup', 'drop']
+    const queue = [...priority, ...cueIds.filter((cue) => !priority.includes(cue))]
+    let pending = priority.length
     await Promise.all(
       Array.from({ length: 4 }, async () => {
         while (queue.length) {
@@ -141,11 +144,13 @@ export class Clips {
               /* A bad override must not mute the built-in cue. */
             }
           }
+          if (priority.includes(cue) && --pending === 0) menuReady()
         }
       }),
     )
   }
   loaded: Promise<void> = Promise.resolve()
+  menuLoaded: Promise<void> = Promise.resolve()
   load(ctx: AudioContext) {
     this.context = ctx
     return this.refresh(true)
@@ -153,9 +158,13 @@ export class Clips {
   refresh(first = false) {
     if (this.scanning || !this.context) return this.loaded
     this.scanning = true
-    this.loaded = Promise.all([first ? this.restore() : undefined, this.scan()])
+    const restore = first ? this.restore() : Promise.resolve()
+    let ready!: () => void
+    this.menuLoaded = new Promise<void>((resolve) => (ready = resolve)).then(() => restore)
+    this.loaded = Promise.all([restore, this.scan(ready)])
       .then(() => {})
       .finally(() => {
+        ready()
         this.scanning = false
       })
     return this.loaded

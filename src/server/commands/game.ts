@@ -290,6 +290,7 @@ export function game(api: ServerAPI) {
     )
     const banner = frame.banners.find((b) => bannerCode(catalog, b.team).toLowerCase() === code)
     requireValue(f || banner, 'Unknown or unavailable flag.')
+    requireValue(!banner || goals.canCarry(pilot), 'Rogues cannot carry team objectives.')
     requireValue(!banner?.owner || last === 'force', 'The flag is held. Use force to transfer it.')
     clear()
     if (f) {

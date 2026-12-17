@@ -3,7 +3,7 @@
   "code": "L",
   "name": "Laser",
   "family": "shot",
-  "description": "Fire a piercing ray that remains visible for 0.35 seconds. Cloaked tanks are immune. Each slot takes twice as long to reload.",
+  "description": "Fire a piercing beam.",
   "color": "#e8b279",
   "practice": {
     "turn": 16,

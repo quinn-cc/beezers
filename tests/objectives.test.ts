@@ -112,7 +112,7 @@ test('carrying a home flag needs an empty slot and a complete trip, with no scor
 })
 test('a four-team CTF record separates total captures from each opponent', () => {
   const { g, a, b } = game(
-    { teams: ['kites', 'rays', 'finches', 'wasps'] },
+    { teams: ['kites', 'rays', 'finches', 'wasps'], captureWipe: false },
     {
       bases: [
         [0, 60],
@@ -222,7 +222,7 @@ test('personal battle ignores paint and respawns with temporary protection', () 
   g.combat.pulse(a, 6, a, { damage: 3 })
   assert.equal(c.hp, 0)
   assert.equal(a.points, 1)
-  assert.equal(g.frame.scores[a.team], 0)
+  assert.deepEqual(g.frame.scores, {})
   step(g, g.catalog.physics.respawn * HZ)
   assert.equal(c.hp, 0)
   step(g, 1, c, { identify: true })

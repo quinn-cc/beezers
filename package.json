@@ -42,7 +42,7 @@
     "play:rtx": "node Play-RTX.mjs",
     "check": "tsc --noEmit",
     "validate": "tsx scripts/validate.ts",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts tests/*.test.mjs",
     "test:attachments": "tsx scripts/attachments.ts",
     "test:audio": "tsx scripts/audio.ts",
     "test:browser": "tsx scripts/browser.ts",

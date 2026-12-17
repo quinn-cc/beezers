@@ -1,4 +1,5 @@
 import type { ModRef } from './mods.js'
+import { rogue, roguePalette } from './teams.js'
 import type { Door } from './door.js'
 import type { CommandInfo, Rank } from './commands.js'
 import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './content.js'
@@ -54,7 +55,7 @@ export const modeInfo: Record<Mode, { name: string; goal: number; unit: string; 
     name: 'Free-for-All',
     goal: 12,
     unit: 'knockouts',
-    description: 'Every driver for themselves. All other tanks are rivals, even those with matching paint.',
+    description: 'Every driver is a Rogue. All tanks are grey and every knockout scores for you alone.',
   },
   crown: {
     name: 'Crown Run',
@@ -268,6 +269,11 @@ export interface GameEvent extends Position {
   request?: number
   value?: number
 }
+/** Public console text, independent of effect positions and loose pickup IDs. */
+export interface BattleReport {
+  team: string
+  text: string
+}
 export interface Frame<T extends Pickup = Pickup> {
   // Fractional snapshot clock for purely visual interpolation.
   presentationTick?: number
@@ -285,6 +291,7 @@ export interface Frame<T extends Pickup = Pickup> {
   banners: Banner[]
   echoes: Echo[]
   events: GameEvent[]
+  reports?: BattleReport[]
 }
 export interface Arena {
   catalog: Catalog
@@ -454,8 +461,14 @@ export type ServerPacket =
 export function alive(p: Pilot) {
   return p.hp > 0
 }
+export function hasTeam(team: string, mode: Mode) {
+  return !!team && team !== rogue && !individual(mode)
+}
+export function canCarryObjective(team: string, mode: Mode) {
+  return team !== rogue || mode === 'crown'
+}
 export function allied(a: Pick<Pilot, 'team' | 'id'>, b: Pick<Pilot, 'team' | 'id'>, mode: Mode) {
-  return a.id === b.id || (!individual(mode) && a.team === b.team)
+  return a.id === b.id || (hasTeam(a.team, mode) && a.team === b.team)
 }
 export function bannerCode(c: Catalog, team: string) {
   if (team === '*') return '◇'
@@ -463,6 +476,7 @@ export function bannerCode(c: Catalog, team: string) {
   return (t?.code ?? t?.name.slice(0, 1).toUpperCase() ?? '?') + '*'
 }
 export function paletteFor(c: Catalog, team: string) {
+  if (team === rogue) return roguePalette
   return (
     c.palettes[c.teams[team]?.palette] ?? {
       id: 'gold',

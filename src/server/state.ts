@@ -46,10 +46,23 @@ export class State implements Arena {
     return this.map.bases[this.rules.teams.indexOf(p.team)]
   }
   emit(kind: GameEvent['kind'], p: Position, who: string, more: Partial<GameEvent> = {}) {
-    if (this.frame.events.length >= 256) return
+    // A burst of shots can fill the effect queue in one broadcast. Keep a
+    // capture and each tank's explosion together, even in a full room.
+    if (this.frame.events.length >= 256) {
+      if (kind !== 'score' && kind !== 'blast') return
+      const replace = this.frame.events.findIndex((e) => e.kind !== 'score' && e.kind !== 'blast')
+      if (replace < 0) return
+      this.frame.events.splice(replace, 1)
+    }
     const event = { kind, ...position(p), who, ...more }
     this.frame.events.push(event)
     return event
+  }
+  // Snapshot the name now. A driver can leave or change flags before the
+  // next broadcast. Keep the report independent of spatial effects and audio.
+  report(p: Pilot, action: string) {
+    const reports = (this.frame.reports ??= [])
+    if (reports.length < 256) reports.push({ team: p.team, text: p.name + ' ' + action })
   }
   heal(p: Pilot, amount = 1) {
     if (p.hp <= 0 || p.hp >= this.catalog.physics.health) return

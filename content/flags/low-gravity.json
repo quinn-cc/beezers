@@ -3,7 +3,7 @@
   "code": "LG",
   "name": "Low Gravity",
   "family": "drive",
-  "description": "Halve gravity for your tank. Jump twice as high and float longer on the way down.",
+  "description": "Jump higher and fall slower.",
   "color": "#aee8b4",
   "motion": {
     "gravity": 0.5

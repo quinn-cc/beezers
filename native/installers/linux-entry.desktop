@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Beezers
+Name=@LABEL@
 Comment=Multiplayer arcade tank battles
-Icon=beezers
-Exec=/usr/bin/beezers
+Icon=@COMMAND@
+Exec=/usr/bin/@COMMAND@
 Terminal=false
 Categories=Game;ActionGame;
 Keywords=Tanks;Capture the flag;Multiplayer;

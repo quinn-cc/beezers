@@ -44,7 +44,7 @@ export class NativeMixer implements SoundPanel {
   unlock() {}
   async route() {}
   preview(cue: Cue) {
-    tell({ type: 'preview', cue })
+    if (!silenced(this.prefs)) tell({ type: 'preview', cue })
   }
   override(cue: Cue) {
     const name = this.status.replaced[cue]

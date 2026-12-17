@@ -79,6 +79,7 @@ class Grid {
     // Sparsely sample raised deck surfaces, leaving the ground graph intact
     // below them. Shafts, holes, and walls must break a smoothing shortcut.
     for (const y of levels) this.deck(y)
+    if (map.surface === 'apocalypse' && levels.has(30)) this.rooftops()
     if (levels.size)
       for (const b of map.blocks)
         if (b.kind === 'ramp' && levels.has(b.floor + b.height) && (b.floor === 0 || levels.has(b.floor)))
@@ -86,6 +87,52 @@ class Grid {
     this.cost = new Float32Array(this.points.length)
     this.prev = new Int32Array(this.points.length)
     this.cells.clear()
+  }
+  // Sample the actual mesh, including the exposed bridges between roofs.
+  // Ground and roof cells can share X/Z while remaining different nodes.
+  private rooftops() {
+    const locations = new Map<number, number>()
+    const step = 4
+    for (let iz = -100; iz <= 100; iz++)
+      for (let ix = -100; ix <= 100; ix++) {
+        const p = { x: ix * step, y: 30, z: iz * step }
+        if (Math.abs(support(this.map, p) - p.y) > 0.01 || !clear(this.map, p, 1.96, 2.3)) continue
+        const k = iz * 512 + ix
+        const id = this.add(p, true)
+        this.upper.push(id)
+        locations.set(k, id)
+        for (const n of [-513, -512, -511, -1]) {
+          const j = locations.get(k + n)
+          if (j !== undefined && this.direct(p, this.points[j])) this.connect(id, j)
+        }
+      }
+    // Each factory has a 13 m ledge within two ordinary jumps of the
+    // ground. Link verified launch and landing points in both directions.
+    for (const side of [-1, 1]) {
+      const point = (x: number, y: number, z: number) => ({ x: side * x, y, z: side * z })
+      for (const z of [-170, -225]) {
+        const ground = point(255, 0, z),
+          ledge = point(285, 13, z),
+          roof = point(304, 30, z)
+        const a = this.near(ground),
+          b = this.near(roof)
+        if (a < 0 || b < 0 || !this.direct(ground, this.points[a]) || !this.direct(roof, this.points[b]))
+          continue
+        const lo = this.add(ground, true),
+          mid = this.add(ledge, true),
+          hi = this.add(roof, true)
+        this.upper.push(mid, hi)
+        this.connect(a, lo)
+        this.connect(lo, mid)
+        this.connect(mid, hi)
+        this.connect(hi, b)
+      }
+      // A driver can drop off the near lip towards midfield, but a
+      // single jump from the ground cannot reach the 30 m flag deck.
+      const lip = this.near(point(74, 30, 0)),
+        land = this.near(point(10, 0, 0))
+      if (lip >= 0 && land >= 0) this.edges[lip].push(land)
+    }
   }
   private deck(y: number) {
     const step = 4.75

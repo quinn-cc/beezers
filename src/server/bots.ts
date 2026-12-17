@@ -33,14 +33,19 @@ interface Seat {
 // instruments and public course geometry, and submit ordinary player input.
 export class Bots {
   private readonly seats = new Map<string, Seat>()
-  private readonly controller: Controller
+  private controller?: Controller
   private readonly policies = new Map<string, Policy>()
   constructor(private readonly s: State) {
-    const { catalog, rules, map } = s
+    // Public rooms never add bots. Avoid building a large navigation
+    // grid for a human-only match.
+    if (s.rules.fill) this.controller = this.createController()
+  }
+  private createController() {
+    const { catalog, rules, map } = this.s
     // A course blueprint can contain secret pickup pools. Never pass those
     // or unrelated course definitions through the navigation interface.
     const course = { ...map, pickups: [] }
-    this.controller = new Controller({
+    return new Controller({
       catalog: { ...catalog, maps: { [map.id]: course } },
       rules,
       map: course,
@@ -82,6 +87,7 @@ export class Bots {
     if (!observed) return neutral()
     const policy =
       this.policies.get(p.id) ?? (difficulty === 'neural' ? neural(this.s.rules.mode) : undefined)
+    this.controller ??= this.createController()
     return this.controller.decide(me, seat.mind, tick, observed, skill, policy)
   }
 }

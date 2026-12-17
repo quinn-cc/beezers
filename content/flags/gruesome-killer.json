@@ -3,7 +3,7 @@
   "code": "GK",
   "name": "Gruesome Killer",
   "family": "shot",
-  "description": "Each knockout, even from your own ricochet, triggers an 18 m blast. Nearby rivals can set off a chain reaction.",
+  "description": "Knockouts trigger chain explosions.",
   "color": "#ff9955",
   "practice": { "distance": 48, "turn": 4, "hold": 13, "neighbors": 2 },
   "shot": {

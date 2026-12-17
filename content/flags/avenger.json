@@ -3,7 +3,7 @@
   "code": "AV",
   "name": "Avenger",
   "family": "guard",
-  "description": "When a damaging shot hits you, the shooter dies instead if they’re carrying a power or a team flag at impact. Unflagged shots still hurt.",
+  "description": "Return hits from flag carriers.",
   "color": "#ffcd73",
   "chassis": { "returnHit": "flagCarrier" },
   "practice": { "turn": 0, "distance": 28, "hold": 0, "carry": "high-speed" }

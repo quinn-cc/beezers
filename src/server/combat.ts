@@ -9,6 +9,7 @@ import {
   turnFlight,
 } from '../shared/launch.js'
 import { launchView } from './driver.js'
+import { rogue } from '../shared/teams.js'
 import { useDoor } from './doors.js'
 import type { ShotMod } from '../shared/content.js'
 import { angleTo, dist, strike, lerpPos } from '../shared/geometry.js'
@@ -18,7 +19,7 @@ import {
   allied,
   DT,
   HZ,
-  individual,
+  hasTeam,
   type Combatant,
   type GameEvent,
   position,
@@ -210,20 +211,22 @@ export class Combat {
   ) {
     const { frame, rules, catalog } = this.s
     const friendly = allied(owner, victim, rules.mode)
+    const teamPoint = rules.mode === 'skirmish' && owner.team !== rogue
+    const knockoutPoint = teamPoint || (owner.team === rogue && rules.mode !== 'crown')
     if (friendly && owner !== victim) owner.teamKills++
     owner.versus[victim.id] = (owner.versus[victim.id] ?? 0) + 1
     if (!friendly) {
       owner.kills++
-      if (rules.mode === 'solo' || rules.mode === 'skirmish') owner.points++
-      if (rules.mode === 'skirmish') frame.scores[owner.team]++
+      if (knockoutPoint) owner.points++
+      if (teamPoint) frame.scores[owner.team]++
       if (catalog.flags[owner.flag]?.sticky) this.flags.clear(owner)
       this.helpers.get(victim.id)?.forEach((when, key) => {
         const assist = this.s.player(key)
         if (assist && key !== owner.id && frame.tick - when <= HZ * 6) assist.assists++
       })
-    } else if (rules.mode === 'solo' || rules.mode === 'skirmish') {
+    } else if (knockoutPoint) {
       owner.points = Math.max(0, owner.points - 1)
-      if (rules.mode === 'skirmish') frame.scores[owner.team] = Math.max(0, frame.scores[owner.team] - 1)
+      if (teamPoint) frame.scores[owner.team] = Math.max(0, frame.scores[owner.team] - 1)
     }
     this.helpers.delete(victim.id)
     victim.losses++
@@ -234,6 +237,10 @@ export class Combat {
     victim.respawn = catalog.physics.respawn
     this.goals.release(victim)
     this.flags.clear(victim, true)
+    this.s.report(
+      victim,
+      owner === victim ? 'caught a ricochet' : (contact ? 'got run over by ' : 'got shot by ') + shooter.name,
+    )
     this.s.emit('blast', victim, victim.id, {
       source: shooter,
       other: owner.id,
@@ -244,7 +251,7 @@ export class Combat {
       end: defeat && source ? position(source) : undefined,
     })
   }
-  eliminate(p: Pilot) {
+  eliminate(p: Pilot, reason: 'moderated' | 'capture' = 'moderated') {
     if (!alive(p)) return
     const at = position(p)
     this.helpers.delete(p.id)
@@ -252,11 +259,12 @@ export class Combat {
     this.goals.release(p)
     this.flags.clear(p, true)
     for (const pilot of this.s.frame.pilots) if (pilot.lock === p.id) pilot.lock = ''
-    p.losses++
+    if (reason !== 'capture') p.losses++
     p.lock = ''
     p.queued = false
     p.respawn = this.s.catalog.physics.respawn
-    this.s.emit('blast', at, p.id, { team: p.team, info: 'moderated' })
+    this.s.report(p, reason === 'capture' ? 'died in the capture' : 'died')
+    this.s.emit('blast', at, p.id, { team: p.team, info: reason })
   }
   private recover(p: Pilot, m: ShotMod) {
     if (!m.recovery) return
@@ -333,6 +341,7 @@ export class Combat {
         )
           break
         if (victim.banner) {
+          if (!this.goals.canCarry(owner)) break
           this.flags.clear(owner)
           this.goals.transfer(victim, owner)
           this.recover(owner, m)
@@ -393,7 +402,11 @@ export class Combat {
       // Apply once per confirmed hostile KO. Secondary impacts cannot
       // recursively cascade, bypass spawn protection or create another hit
       // on the original target.
-      if (m.teamCascade && !individual(this.s.rules.mode) && !allied(owner, victim, this.s.rules.mode)) {
+      if (
+        m.teamCascade &&
+        hasTeam(victim.team, this.s.rules.mode) &&
+        !allied(owner, victim, this.s.rules.mode)
+      ) {
         for (const ally of frame.pilots) {
           if (ally === victim || ally.team !== victim.team || !this.vulnerable(owner, ally)) continue
           this.impact(owner, ally, { damage: ally.hp, defeat: m.defeat }, { trigger: false, source: shooter })

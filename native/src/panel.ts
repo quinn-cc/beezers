@@ -5,7 +5,7 @@ import { type Writable, type Readable } from 'node:stream'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { nativeLan } from './lan.js'
 import { lanPath, publicArena } from '../../src/shared/lan.js'
-import { signIn } from './signin.js'
+import { openGarageSite, signIn } from './signin.js'
 import { portablePanel } from './portable-panel.js'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
@@ -47,8 +47,9 @@ async function localPage(endpoint: Endpoint) {
     if (req.headers.host === host && path.startsWith('/api/mods'))
       return serveMods(req, res, directory ? publicArena : endpoint.url, host, token)
     if (req.headers.host === host && path === lanPath) return nativeLan(req, res, endpoint, host, token)
+    if (path.startsWith('/api/garage-site/')) return openGarageSite(req, res, host, token, gpu.openGarage)
     if (req.headers.host === host && path.startsWith('/api/account/'))
-      return signIn(req, res, endpoint, host, token, gpu.openCheckout)
+      return signIn(req, res, endpoint, host, token)
     if (req.method !== 'GET' || req.headers.host !== host) {
       res.writeHead(403).end()
       return
@@ -88,7 +89,7 @@ async function localPage(endpoint: Endpoint) {
       } catch {
         res.writeHead(404).end()
       }
-    } else if (/^\/art\/mods\/[a-z][a-z0-9-]{0,31}\.webp$/.test(path)) {
+    } else if (path === '/art/apocalypse.webp' || /^\/art\/mods\/[a-z][a-z0-9-]{0,31}\.webp$/.test(path)) {
       try {
         const image = await readFile(resolve(assets, path.slice(1)))
         res.writeHead(200, { 'Content-Type': 'image/webp' }).end(image)

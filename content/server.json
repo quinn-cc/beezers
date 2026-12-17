@@ -3,6 +3,8 @@
   "defaults": {
     "map": "windward",
     "mode": "capture",
+    "rogues": false,
+    "captureWipe": true,
     "teams": [
       "kites",
       "rays",
@@ -22,7 +24,7 @@
   },
   "limits": {
     "rooms": 24,
-    "clients": 120,
+    "clients": 240,
     "observers": 8
   },
   "physics": {

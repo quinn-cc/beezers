@@ -8,6 +8,7 @@ import { aimPoint, silhouettes, visible } from '../../shared/vision.js'
 import { wantsTouch, defaultRadarSize, type Prefs } from '../profile.js'
 import { steeringBox, type Controls } from '../input.js'
 import type { Field } from './arena.js'
+import { drawApocalypseRadar } from './apocalypse-chart.js'
 
 const white = '#fbfff3',
   gold = '#ffe6a0',
@@ -280,6 +281,7 @@ export class Instruments {
       c.restore()
     }
     c.strokeRect(-map.size[0] / 2, -map.size[1] / 2, ...map.size)
+    if (map.surface === 'apocalypse') drawApocalypseRadar(c, me.y, k)
     for (const b of map.blocks) {
       c.save()
       c.translate(...b.at)

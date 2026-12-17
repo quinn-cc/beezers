@@ -1,5 +1,6 @@
 import { escapeDrive } from './evasion.js'
 import { basePosition } from '../shared/layout.js'
+import { rogue } from '../shared/teams.js'
 import { angleTo, clamp, dist, distanceTo, wrap, randomSeed } from '../shared/geometry.js'
 import { at, HZ, neutral, type Commands, type Arena, type Position, type XZ } from '../shared/types.js'
 import { insideCover } from '../shared/motion.js'
@@ -67,7 +68,7 @@ export class Controller {
     const { map, rules } = this.arena
     const { banners } = view
     const own = banners.find((b) => b.team === p.team)
-    const home = basePosition(map, rules.teams.indexOf(p.team))
+    const home = p.team === rogue ? at(map.relay) : basePosition(map, rules.teams.indexOf(p.team))
     const carried = banners.find((b) => b.team === p.banner)
     if (carried && p.banner) {
       if (rules.mode === 'relay' && !carried.charged) {
@@ -106,7 +107,7 @@ export class Controller {
       }
       return home
     }
-    if (rules.mode === 'relay' || rules.mode === 'crown') {
+    if ((rules.mode === 'relay' && p.team !== rogue) || rules.mode === 'crown') {
       const b = banners[0]
       if (b?.taken && rules.mode === 'relay' && allies.some((t) => t.banner === b.team)) {
         const approaching = closest(b, rivals)
@@ -123,7 +124,7 @@ export class Controller {
       }
       if (b) return b
     }
-    if (rules.mode === 'capture') {
+    if (rules.mode === 'capture' && p.team !== rogue) {
       const guard = mind.bias % 3 === 1 && view.teammates > 0
       const urgent = own && (own.taken || own.dropped)
       if (urgent && (guard || dist(p, own) < 89)) {
@@ -222,10 +223,11 @@ export class Controller {
     const cmd = neutral()
     const m = catalog.flags[p.flag]
     const inCover = insideCover(p, this.arena)
-    const home = map.bases[rules.teams.indexOf(p.team)]
+    const hunting = rules.mode === 'skirmish' || (p.team === rogue && rules.mode !== 'crown')
+    const home = p.team === rogue ? undefined : map.bases[rules.teams.indexOf(p.team)]
     let target = this.goal(p, rivals, allies, mind, observed)
     const approaching =
-      !p.banner && observed.banners.some((b) => !b.taken && b.team !== p.team && dist(p, b) < 24)
+      !hunting && !p.banner && observed.banners.some((b) => !b.taken && b.team !== p.team && dist(p, b) < 24)
     if (
       m &&
       !m.sticky &&
@@ -268,10 +270,9 @@ export class Controller {
     let fight = false
     if (foe && aim) {
       const must =
-        rules.mode === 'solo' ||
-        rules.mode === 'skirmish' ||
+        hunting ||
         foe.banner === p.team ||
-        (rules.mode === 'capture' && distanceTo(p, home) < 72) ||
+        (rules.mode === 'capture' && home && distanceTo(p, home) < 72) ||
         (foe.marked && rules.mode === 'crown')
       const arc = Math.abs(wrap(aim.heading - desired))
       fight =
@@ -300,7 +301,6 @@ export class Controller {
     }
 
     let delta = wrap(desired - p.yaw)
-    const hunting = rules.mode === 'solo' || rules.mode === 'skirmish'
     const reverse =
       !fight &&
       (!hunting || !!m?.chassis.ram || !!mind.path.length || remaining < 18) &&
@@ -431,6 +431,24 @@ export class Controller {
       cmd.drive = -0.75
       cmd.turn = mind.bias % 2 ? 1 : -1
     }
+    // The upper factory route includes two gaps. Line up on the ledge
+    // and use the ordinary jump arc to set launch speed. Like any other
+    // pilot the bot cannot change its velocity in the air.
+    const next = mind.path[0]
+    if (map.surface && leap && p.grounded && next && next.y > p.y + 1 && remaining < 37) {
+      const impulse = catalog.physics.jump * (m?.motion.lift ?? 1)
+      const gravity = map.gravity * (m?.motion.gravity ?? 1)
+      const square = impulse * impulse - 2 * gravity * (next.y - p.y)
+      if (square >= 0) {
+        const time = (impulse + Math.sqrt(square)) / gravity
+        const speed =
+          catalog.physics.speed * (m?.motion.speed ?? 1) * (p.banner ? catalog.physics.carrySpeed : 1)
+        const angle = wrap(angleTo(p, next) - p.yaw)
+        cmd.jump = Math.abs(angle) < 0.024 && remaining <= speed * time
+        cmd.drive = cmd.jump ? remaining / (speed * time) : 0
+        cmd.turn = cmd.jump ? 0 : clamp(angle * 5, -1, 1)
+      }
+    }
     if (m?.motion.invert && rules.difficulty !== 'rookie') {
       cmd.drive *= -1
       cmd.turn *= -1
@@ -455,7 +473,7 @@ export class Controller {
       }
       if (cmd.use) mind.nextDoor = tick + skill.delay + skill.cadence
     }
-    if (p.banner && rules.mode === 'relay' && observed.banners[0]?.charged) {
+    if (home && p.banner && rules.mode === 'relay' && observed.banners[0]?.charged) {
       cmd.pass = allies.some(
         (q) =>
           q.seen &&

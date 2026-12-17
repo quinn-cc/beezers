@@ -10,6 +10,7 @@ import {
   noseHeight,
 } from './hull.js'
 import { resistance } from './wetlands.js'
+import { meshCeiling, meshGround, slideMesh } from './mesh-collision.js'
 import { basePosition } from './layout.js'
 import type { Flight, Layout } from './content.js'
 import {
@@ -105,6 +106,7 @@ function slide(body: Motion, map: Layout, hull: Outline, phase: boolean, origin?
       body.vz = 0
     }
     if (phase) return
+    if (map.surface && slideMesh(body, hull, origin)) pushed = true
     let ramp = body.grounded ? hullRamp(map, body, hull) : undefined
     if (ramp && origin && Math.abs(drivingTop(map, origin, hull, ramp.block) - origin.y) > 0.025)
       ramp = undefined
@@ -213,9 +215,14 @@ export function refit(p: Motion, map: Layout, before?: Flight, after?: Flight) {
 // of a ramp. Both renderer and shot creation use this fixed-step pose.
 function alignToGround(p: Motion, map: Layout, hull: Outline) {
   const plane = p.grounded ? hullRamp(map, p, hull, 0.025) : undefined
+  const terrain = map.surface && p.grounded ? meshGround(p, hull) : undefined
   let pitch = 0,
     bank = 0
-  if (plane) {
+  if (terrain) {
+    const { nx, ny, nz } = terrain
+    pitch = Math.atan((nz * hull.x - nx * hull.z) / ny)
+    bank = Math.atan((-(nx * hull.x + nz * hull.z) * Math.cos(pitch)) / ny)
+  } else if (plane) {
     const { block: b, depth: z } = plane
     const reach = Math.max(0.001, plane.span * 0.883333)
     // A tread on a level road beside the ramp carries the chassis until
@@ -383,7 +390,8 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
     driveMod.lift !== 0
   ) {
     if (!p.grounded) p.jumps++
-    const impulse = tune.jump * (driveMod.lift ?? 1)
+    const driver = map.surface && p.grounded ? meshGround(p, hull)?.face.driver : undefined
+    const impulse = tune.jump * (driveMod.lift ?? 1) + (driver?.[1] ?? 0)
     p.vy = !p.grounded && driveMod.air ? Math.max(p.vy, impulse + Math.min(0, p.vy)) : impulse
     p.grounded = false
     e.jump = true
@@ -415,15 +423,46 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
   const acceleration = map.gravity * (driveMod.gravity ?? 1)
   let rise = p.vy * DT - 0.5 * acceleration * DT * DT
   // Bound displacement even for an authored dash or a paper-thin hull.
-  const steps = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * DT) / 0.48))
+  const stride = map.surface ? Math.min(0.48, Math.max(0.04, Math.min(hull.r, hull.length) * 0.75)) : 0.48
+  const steps = Math.max(1, Math.ceil((Math.hypot(p.vx, p.vz) * DT) / stride))
   for (let i = 0; i < steps; i++) {
     const before = i ? position(p) : start
     p.x += (p.vx * DT) / steps
     p.z += (p.vz * DT) / steps
     slide(p, map, hull, phase, phasing ? undefined : before, Math.max(0, rise))
   }
-  p.vy -= acceleration * DT
   const floor = phase && !through ? 0 : hullSupport(map, p, hull, p.passingFloor)
+  // Time a level ledge departure from the last tread contact. Charging a
+  // whole tick of gravity at the edge can put two identical full-speed
+  // approaches on opposite sides of a suspended gate's lower boundary.
+  let airborne = DT
+  if (
+    map.surface &&
+    p.grounded &&
+    !phase &&
+    floor < p.y - 0.38 &&
+    Math.abs(p.y - start.y) < 0.001 &&
+    (p.x !== start.x || p.z !== start.z)
+  ) {
+    let lo = 0,
+      hi = 1
+    for (let i = 0; i < 9; i++) {
+      const t = (lo + hi) / 2
+      const at = { x: start.x + (p.x - start.x) * t, y: p.y, z: start.z + (p.z - start.z) * t }
+      if (hullSupport(map, at, hull) >= p.y - 0.001) lo = t
+      else hi = t
+    }
+    airborne *= 1 - lo
+    rise = p.vy * airborne - 0.5 * acceleration * airborne * airborne
+  }
+  p.vy -= acceleration * airborne
+  if (!phase && rise > 0 && map.surface) {
+    const limit = meshCeiling(p, hull, rise)
+    if (limit < rise - 1e-8) {
+      p.vy = 0
+      rise = limit
+    }
+  }
   if (!phase && rise > 0)
     for (const b of map.blocks) {
       if (

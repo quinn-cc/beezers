@@ -4,6 +4,7 @@ import { wheel } from './wheel.js'
 import { UpgradeDialog } from './upgrade-dialog.js'
 import type { UpgradeState } from './ipc.js'
 import { Lobby } from '../../src/client/ui/lobby.js'
+import { menuDismissed, mountMenuSounds } from '../../src/client/ui/menu-sounds.js'
 import { afterPaint, Loading } from '../../src/client/ui/loading.js'
 import { Hud } from '../../src/client/ui/hud.js'
 import type { Screen, ServerView } from '../../src/client/ui/home.js'
@@ -25,6 +26,11 @@ const root = document.getElementById('ui')!
 mountSelectMenus()
 let app: Extract<ToView, { type: 'hello' }>
 let sound: NativeMixer
+let leaving = false
+mountMenuSounds(root, (cue) => {
+  if (leaving || (showUpgrade() && upgrade?.stage === 'install')) return
+  sound.preview(cue)
+})
 let disconnected = false,
   pending = false,
   error = '',
@@ -82,6 +88,7 @@ function launch(request: JoinRequest, gameCatalog = app.catalog) {
   refresh()
 }
 function leave() {
+  leaving = true
   tell({ type: 'leave' })
 }
 
@@ -325,6 +332,10 @@ window.onNativePacket = (msg) => {
       refresh()
       break
     case 'lobby':
+      // Leaving clears all SDL voices. Play the dismissal once the lobby
+      // is back, so the reset doesn't cut it off before its first sample.
+      if (leaving) sound.preview('drop')
+      leaving = false
       loading = ''
       serverView = undefined
       disconnected = !!session && !!msg.error
@@ -389,14 +400,19 @@ document.addEventListener('keydown', (ev) => {
     return
   }
   if (session) return
+  if (ev.repeat || ev.isComposing) return
   if (showUpgrade()) {
-    if (ev.key === 'Escape') dismissUpgrade()
+    if (ev.key === 'Escape' && upgrade?.stage !== 'install') {
+      dismissUpgrade()
+      menuDismissed()
+    }
     return
   }
   if (ev.key === 'Escape') {
     if (error || pending) cancel()
     else if (screen !== 'home') show('home')
-    else tell({ type: 'quit' })
+    else return tell({ type: 'quit' })
+    menuDismissed()
   } else if (
     ev.key === 'Enter' &&
     screen === 'home' &&

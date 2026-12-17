@@ -3,7 +3,7 @@
   "code": "F",
   "name": "Rapid Fire",
   "family": "shot",
-  "description": "Shorter recharge and faster travel at the cost of range.",
+  "description": "Shoot and reload faster.",
   "color": "#e8b279",
   "shot": {
     "speed": 1.5,

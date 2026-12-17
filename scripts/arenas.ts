@@ -15,7 +15,9 @@ const address = 'http://127.0.0.1:' + (await host.listen(0))
 const browser = await launchBrowser()
 const errors: string[] = []
 try {
-  for (const id of ['ashfall', 'highcross']) {
+  const names = { apocalypse: 'Apocalypse', ashfall: 'Ashfall Abbey', highcross: 'Highcross' }
+  for (const [id, name] of Object.entries(names)) {
+    if (process.env.ARENA && process.env.ARENA !== id) continue
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     page.setDefaultTimeout(16000)
     page.on('pageerror', (error) => errors.push(error.message))
@@ -35,14 +37,14 @@ try {
       await page.screenshot({ path: out + '/' + name + '.png' })
     }
     await click('Choose mode and map')
-    await click(id === 'ashfall' ? 'Ashfall Abbey' : 'Highcross')
+    await click(name)
     await capture(id + '-menu')
     await click('Play now')
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
     await spawnDriver(page)
     const match = [...host.rooms.rooms.values()].at(-1)!.match
     assert.equal(match.map.id, id)
-    assert.equal(match.rules.teams.length, id === 'ashfall' ? 2 : 4)
+    assert.equal(match.rules.teams.length, id === 'highcross' ? 4 : 2)
     assert.equal(match.frame.stage, 'play')
     assert.equal(
       new Set(match.frame.pickups.map((q) => q.flag)).size,
@@ -58,7 +60,21 @@ try {
         .locator('[data-driver-lights="' + (on ? 'on' : 'off') + '"]')
         .first()
         .waitFor({ state: 'attached' })
-    if (id === 'ashfall') {
+    if (id === 'apocalypse') {
+      assert.deepEqual(match.rules.teams, ['kites', 'finches'])
+      await lights(false)
+      await capture('apocalypse-spawn')
+      for (const [scene, x, z, y, yaw] of [
+        ['base', -103.5, 0, 30, 1.57],
+        ['yard', 4, 110, 0, 0.65],
+        ['gate', -237, -232, 0, -0.79],
+        ['approach', 325, 116, 0, -1.06],
+      ] as const) {
+        relocate(me, initialMotion(pos(x, z, y), yaw))
+        await capture('apocalypse-' + scene)
+        await lights(false)
+      }
+    } else if (id === 'ashfall') {
       relocate(me, initialMotion(pos(-14, 150), Math.PI - 0.19))
       await lights(false)
       await capture('ashfall')

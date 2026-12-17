@@ -16,6 +16,7 @@ import { membershipEnded } from '../../shared/community.js'
 import { nativeMenu } from './account.js'
 import { goalLabel, individual, modeInfo, paletteFor } from '../../shared/types.js'
 import { byScore, pilotScore } from '../../shared/pilots.js'
+import { rogue } from '../../shared/teams.js'
 import { standings } from '../../shared/vision.js'
 import { invite } from '../profile.js'
 import type { MatchView as Session } from './contract.js'
@@ -103,7 +104,7 @@ function Menu({ session: s, leave }: MatchProps) {
         </div>
         {!s.practice && !w.quick && !singleTab() && <RoomLink code={w.code} />}
         <div class="stack tight">
-          <button class="primary" onClick={resume}>
+          <button data-ui-sound="drop" class="primary" onClick={resume}>
             <Play fill="currentColor" />
             Resume
           </button>
@@ -121,7 +122,7 @@ function Menu({ session: s, leave }: MatchProps) {
             <Terminal />
             Commands
           </button>
-          <button class="exit-match" onClick={leave}>
+          <button data-ui-sound="drop" class="exit-match" onClick={leave}>
             <LogOut />
             Leave match
           </button>
@@ -213,6 +214,7 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
                     )}
                     {p.id === w.id && <i>You</i>}
                     {p.bot && <i>Bot</i>}
+                    {p.team === rogue && <i class="rogue">Rogue</i>}
                     {p.banner === '*' ? (
                       r.mode === 'crown' ? (
                         <Crown size={16} color="#ffdc7a" />
@@ -267,11 +269,11 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
               : s.ping + ' ms · ' + pilots.length + (pilots.length === 1 ? ' driver' : ' drivers')}
           </span>
           {over ? (
-            <button class="secondary compact" onClick={leave}>
+            <button data-ui-sound="drop" class="secondary compact" onClick={leave}>
               Leave match
             </button>
           ) : (
-            <button class="primary compact" onClick={close}>
+            <button data-ui-sound="drop" class="primary compact" onClick={close}>
               Back to match
             </button>
           )}
@@ -293,7 +295,7 @@ export function MatchPanels(props: MatchProps) {
               View group invitations
             </a>
           )}
-          <button class="primary" onClick={props.leave}>
+          <button data-ui-sound="drop" class="primary" onClick={props.leave}>
             Main menu
           </button>
         </div>

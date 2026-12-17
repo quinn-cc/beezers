@@ -128,7 +128,7 @@ export class MatchView {
     const { counter, pacing, canvas } = s.engine
     const { history } = s.timings ?? {}
     const live: Live = {
-      frame: { ...frame, shots: [], echoes: [], events: [] },
+      frame: { ...frame, shots: [], echoes: [], events: [], reports: undefined },
       selected: viewer.id,
       observers: room.observers,
       followingLeader: room.observer.followingLeader,

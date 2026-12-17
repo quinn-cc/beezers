@@ -3,7 +3,7 @@
   "code": "QT",
   "name": "Quick Turn",
   "family": "drive",
-  "description": "Turn through a full circle in four seconds.",
+  "description": "Turn faster.",
   "color": "#aee8b4",
   "motion": {
     "turn": 2

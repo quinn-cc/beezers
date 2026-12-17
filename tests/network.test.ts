@@ -154,7 +154,7 @@ test('a private game with bot fill still replaces a bot and fills the vacated se
   assert.equal(first.code, second.code)
   assert.equal(second.frame.pilots.length, first.rules.fill)
   assert.equal(second.frame.pilots.filter((p) => !p.bot).length, 2)
-  assert.equal((await fetch(base + '/api/rooms').then((r) => r.json())).length, 2)
+  assert.equal((await fetch(base + '/api/rooms').then((r) => r.json())).length, 4)
   b.socket.close()
   const after = await a.next(
     'frame',
@@ -312,9 +312,18 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   const view = await a.next('frame', ({ frame }) => frame.pilots[0].flag === site.flag)
   anonymous(view.frame)
   assert.ok(view.frame.events.some((e) => e.kind === 'grab' && e.info === site.flag))
+  const report = (verb: string) => [
+    { team: driver.team, text: driver.name + ' ' + verb + ' ' + catalog.flags[site.flag].name + ' flag' },
+  ]
+  assert.deepEqual(view.frame.reports, report('grabbed'))
+  const watched = await observer.next('frame', ({ frame }) => frame.events.some((e) => e.kind === 'grab'))
+  assert.deepEqual(watched.frame.reports, view.frame.reports)
   a.send({ op: 'input', ...neutral(), drop: true, seq: 2 })
   const dropped = await observer.next('frame', ({ frame }) => frame.events.some((e) => e.kind === 'drop'))
   anonymous(dropped.frame)
   assert.ok(dropped.frame.events.every((e) => e.kind !== 'drop' || !e.info))
+  assert.deepEqual(dropped.frame.reports, report('dropped'))
+  const released = await a.next('frame', ({ frame }) => frame.events.some((e) => e.kind === 'drop'))
+  assert.deepEqual(released.frame.reports, dropped.frame.reports)
   assert.equal(g.frame.pickups.at(-1)!.flag, site.flag)
 })

@@ -1,3 +1,4 @@
+import { menuDismissed } from './menu-sounds.js'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-preact'
@@ -10,7 +11,7 @@ export interface PopupProps {
 }
 export function Close({ close }: PopupProps) {
   return (
-    <button class="icon close" onClick={close} aria-label="Close">
+    <button data-ui-sound="drop" class="icon close" onClick={close} aria-label="Close">
       <X />
     </button>
   )
@@ -62,7 +63,10 @@ export function Popup({
     <div
       class="scrim"
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) close()
+        if (e.target === e.currentTarget) {
+          close()
+          menuDismissed()
+        }
       }}
     >
       <div
@@ -147,42 +151,50 @@ export function Carousel({
   model,
   models,
   choose,
+  caption,
+  describe = (m) => 'Choose ' + m.name,
 }: {
   model: Model
   models: Model[]
   choose: (id: string) => void
+  caption?: ComponentChildren
+  describe?: (m: Model) => string
 }) {
   const next = (by: number) =>
     choose(models[(models.findIndex((m) => m.id === model.id) + by + models.length) % models.length].id)
-  if (models.length < 2)
-    return (
-      <div class="carousel">
-        <div class="model-name">
-          <strong>{model.name}</strong>
-        </div>
-      </div>
-    )
+  const multiple = models.length > 1
   return (
-    <div class="carousel">
-      <button class="nav-arrow" onClick={() => next(-1)} aria-label="Previous tank">
-        <ChevronLeft />
-      </button>
+    <div class="carousel" role="group" aria-label="Tank previews">
+      {multiple && (
+        <button class="nav-arrow" onClick={() => next(-1)} aria-label="Previous tank">
+          <ChevronLeft />
+        </button>
+      )}
       <div class="model-name">
-        <strong>{model.name}</strong>
-        <div class="dots">
-          {models.map((m) => (
-            <button
-              key={m.id}
-              aria-label={'Choose ' + m.name}
-              onClick={() => choose(m.id)}
-              class={m.id === model.id ? 'selected' : ''}
-            />
-          ))}
-        </div>
+        {caption ?? <strong>{model.name}</strong>}
+        {multiple && (
+          <div class="dots">
+            {models.map((m) => {
+              const label = describe(m)
+              return (
+                <button
+                  key={m.id}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => choose(m.id)}
+                  aria-pressed={m.id === model.id}
+                  class={m.id === model.id ? 'selected' : ''}
+                />
+              )
+            })}
+          </div>
+        )}
       </div>
-      <button class="nav-arrow" onClick={() => next(1)} aria-label="Next tank">
-        <ChevronRight />
-      </button>
+      {multiple && (
+        <button class="nav-arrow" onClick={() => next(1)} aria-label="Next tank">
+          <ChevronRight />
+        </button>
+      )}
     </div>
   )
 }

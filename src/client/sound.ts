@@ -7,6 +7,7 @@ import type { Prefs } from './profile.js'
 import { type Cue, type Playback } from './cues.js'
 import { Clips } from './clips.js'
 import { flagBuffer, FlagSounds } from './flag-sounds.js'
+import type { MenuCue } from './ui/menu-sounds.js'
 
 type RoutedContext = AudioContext & { sinkId?: string; setSinkId?: (id: string) => Promise<void> }
 
@@ -312,6 +313,17 @@ export class Sound {
   }
   warning(pan: number) {
     this.play('lock', 0.94, pan)
+  }
+  menu(cue: MenuCue) {
+    this.unlock()
+    if (!this.enabled || !this.master || !this.ctx || document.hidden) return
+    if (this.clips.scanning) {
+      const start = performance.now(),
+        generation = this.generation
+      void this.clips.menuLoaded.then(() => {
+        if (generation === this.generation && performance.now() - start < 900) this.play(cue, 0.85)
+      })
+    } else this.play(cue, 0.85)
   }
   preview(key: Cue) {
     this.unlock()

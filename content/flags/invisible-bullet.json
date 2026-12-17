@@ -3,7 +3,7 @@
   "code": "IB",
   "name": "Invisible Bullet",
   "family": "shot",
-  "description": "Your shots stay visible in the field but disappear from ordinary radar.",
+  "description": "Shots disappear from radar.",
   "color": "#a6c4e8",
   "shot": {
     "silent": true

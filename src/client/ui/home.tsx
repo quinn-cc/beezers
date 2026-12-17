@@ -1,7 +1,9 @@
+import { donationUrl } from '../../shared/support.js'
 import { arenaData, practiceSite, phoneApp } from '../transport.js'
 import { gameVersion } from '../version.js'
 import { useAccount, nativeMenu } from './account.js'
 import { lineupRules } from '../../shared/layout.js'
+import { matchSides, rogue } from '../../shared/teams.js'
 import { useEffect, useState } from 'preact/hooks'
 import {
   UserRound,
@@ -13,6 +15,7 @@ import {
   ChevronsRight,
   Flag,
   Keyboard,
+  LockKeyhole,
   PackageOpen,
   Maximize,
   Minimize,
@@ -29,7 +32,7 @@ import type { Catalog, Rules } from '../../shared/content.js'
 import { defaultGoal, modeInfo, PROTOCOL, type JoinRequest } from '../../shared/types.js'
 import { ordered, silenced, toggleAudio, type Prefs, type Update } from '../profile.js'
 import { Carousel, Emblem, TankIcon } from './common.js'
-import { canDrive } from '../../shared/garage.js'
+import { canDrive, tankOffer, tankPrice } from '../../shared/garage.js'
 
 export type Screen =
   | 'mods'
@@ -80,6 +83,10 @@ export function newRules(p: Prefs, c: Catalog): Rules {
     map: p.map,
     ...lineupRules(c, c.maps[p.map]),
   }
+}
+export function quickRequest(p: Prefs, c: Catalog): JoinRequest {
+  const rules = matchSides(newRules(p, c))
+  return { ...joinPrefs(p, c), team: rules.mode === 'solo' ? rogue : p.team, action: 'quick', rules }
 }
 function Connection() {
   const { account } = useAccount()
@@ -151,12 +158,14 @@ function Connection() {
           !document.querySelector('meta[name=game-server]') && (
             <a
               class="quiet support-link"
-              href="/community/#support"
-              aria-label="Support me"
-              title="Support Beezers"
+              href={donationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Donate"
+              title="Support Beezers on Stripe"
             >
               <Heart size={17} />
-              <span>Support me</span>
+              <span>Donate</span>
             </a>
           )}
       </div>
@@ -230,9 +239,20 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
     </div>
   )
 }
-export function Home(props: MenuProps) {
-  const { prefs: p, catalog: c, show, update, launch } = props
+export function Home(
+  props: MenuProps & { shown: string; browse: (model: string) => void; garage: () => void },
+) {
+  const { prefs: p, catalog: c, show, update, launch, shown, browse, garage } = props
   const { account } = useAccount()
+  const owned = account?.player ? account.garage?.owned : undefined
+  const current = c.models[shown]
+  const locked = (id: string) => (canDrive(id, owned) ? undefined : tankOffer(id))
+  const offer = locked(shown)
+  const choose = (model: string) => {
+    if (!canDrive(model, owned)) return browse(model)
+    browse('')
+    if (model !== p.model) update({ model })
+  }
   return (
     <main class="home">
       <TopTools {...props} />
@@ -241,10 +261,7 @@ export function Home(props: MenuProps) {
           <img src="/beezers.svg" alt="Beezers" draggable={false} />
         </h1>
         <div class="buttons">
-          <button
-            class="bar go"
-            onClick={() => launch({ ...joinPrefs(p, c), action: 'quick', rules: newRules(p, c) })}
-          >
+          <button class="bar go" onClick={() => launch(quickRequest(p, c))}>
             <Play class="lead" fill="currentColor" />
             Quick Play
             <ChevronsRight class="tail" />
@@ -254,7 +271,7 @@ export function Home(props: MenuProps) {
             Multiplayer
             <ChevronRight class="tail" />
           </button>
-          <button class="bar" onClick={() => show('garage')}>
+          <button class="bar" onClick={garage}>
             <TankIcon />
             Garage
             <ChevronRight class="tail" />
@@ -290,9 +307,37 @@ export function Home(props: MenuProps) {
       </nav>
       <div class="model-nav">
         <Carousel
-          models={ordered(c.models).filter((m) => canDrive(m.id, account?.garage?.owned))}
-          model={c.models[p.model]}
-          choose={(model) => update({ model })}
+          models={ordered(c.models)}
+          model={current}
+          choose={choose}
+          describe={(model) => {
+            const item = locked(model.id)
+            return item ? 'Preview ' + model.name + ', locked, ' + tankPrice(item) : 'Choose ' + model.name
+          }}
+          caption={
+            <div class="tank-caption" aria-live="polite" aria-atomic="true">
+              {offer ? (
+                <button
+                  aria-label={'View ' + current.name + ' in Garage, locked, ' + tankPrice(offer)}
+                  title={'View ' + current.name + ' in Garage'}
+                  onClick={garage}
+                >
+                  <strong>{current.name}</strong>
+                  <span class="tank-price">
+                    <LockKeyhole aria-hidden="true" />
+                    {tankPrice(offer)}
+                  </span>
+                </button>
+              ) : shown !== p.model ? (
+                <button aria-label={'Equip ' + current.name} onClick={() => choose(shown)}>
+                  <strong>{current.name}</strong>
+                  <span class="tank-price">Equip</span>
+                </button>
+              ) : (
+                <strong>{current.name}</strong>
+              )}
+            </div>
+          }
         />
       </div>
       <div class="corner-left">

@@ -391,7 +391,13 @@ export function AccountForm({
           </>
         ) : (
           <>
-            <button class="link" type="button" disabled={busy} onClick={() => switchTo('login')}>
+            <button
+              data-ui-sound="drop"
+              class="link"
+              type="button"
+              disabled={busy}
+              onClick={() => switchTo('login')}
+            >
               <ArrowLeft />
               Back to sign in
             </button>

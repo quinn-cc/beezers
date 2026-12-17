@@ -40,6 +40,7 @@ layout(set=0,binding=4) uniform sampler2D sky;
 #define skyMist g.mist.rgb
 #define skyReady true
 #define nightSky (g.panorama.w>.5)
+#define duskSky (g.panorama.w<-.5)
 ` + removeBindings(panoramaShader),
 )
 write(

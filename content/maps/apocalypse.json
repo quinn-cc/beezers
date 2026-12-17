@@ -1,0 +1,133 @@
+{
+  "id": "apocalypse",
+  "name": "Apocalypse",
+  "order": 10,
+  "description": "Two factories rise above the mist. Raid the enemy rooftop, then bring their flag back across the divide.",
+  "surface": "apocalypse",
+  "size": [800, 800],
+  "style": {
+    "biome": "alpine",
+    "dusk": true,
+    "panorama": { "texture": "alpine", "horizon": 0.41, "verticalScale": 1.68, "heading": 65 },
+    "sky": "#1d2545",
+    "horizon": "#a87a78",
+    "mist": "#6b748b",
+    "cloud": "#ad8e98",
+    "cloudShade": "#484c6e",
+    "cliff": "#626778",
+    "grass": "#61746e",
+    "tile": "#697686",
+    "lane": "#474a54",
+    "trim": "#607985",
+    "paint": "#f6984f",
+    "sun": "#ffd8bb",
+    "sunAzimuth": -58,
+    "sunElevation": 12,
+    "sunIntensity": 1.85,
+    "atmosphere": 0.17,
+    "wetness": 0.35
+  },
+  "lineup": ["kites", "finches"],
+  "bases": [
+    [-103.5, 0],
+    [103.5, 0]
+  ],
+  "basePlatforms": [
+    { "size": [30, 30], "floor": 30 },
+    { "size": [30, 30], "floor": 30 }
+  ],
+  "relay": [0, 0],
+  "beacons": [
+    [-30, -300],
+    [30, 300]
+  ],
+  "blocks": [],
+  "pickups": [
+    { "at": [30, 300] },
+    { "at": [-30, -300] },
+    { "at": [270, 25], "pool": ["wings", "low-gravity", "high-speed", "dimension-door"] },
+    { "at": [-270, -25], "pool": ["wings", "low-gravity", "high-speed", "dimension-door"] },
+    { "at": [215, -312], "pool": ["wings", "low-gravity", "high-speed", "dimension-door"] },
+    { "at": [-215, 312], "pool": ["wings", "low-gravity", "high-speed", "dimension-door"] },
+    { "at": [100, 90] },
+    { "at": [-100, -90] },
+    { "at": [69, 0], "floor": 30 },
+    { "at": [-69, 0], "floor": 30 },
+    { "at": [138, 0], "floor": 30 },
+    { "at": [-138, 0], "floor": 30 },
+    { "at": [103.5, 34.5], "floor": 30 },
+    { "at": [-103.5, -34.5], "floor": 30 },
+    { "at": [78.12, -34.5], "floor": 30 },
+    { "at": [-78.12, 34.5], "floor": 30 },
+    { "at": [128.87, -34.5], "floor": 30 },
+    { "at": [-128.87, 34.5], "floor": 30 },
+    { "at": [120, -99], "floor": 30 },
+    { "at": [-120, 99], "floor": 30 },
+    { "at": [76.85, -99], "floor": 30 },
+    { "at": [-76.85, 99], "floor": 30 },
+    { "at": [41, -185] },
+    { "at": [-41, 185] },
+    { "at": [310, 150] },
+    { "at": [-310, -150] },
+    { "at": [320, -120] },
+    { "at": [-320, 120] },
+    { "at": [180, -232] },
+    { "at": [-180, 232] },
+    { "at": [185, 194] },
+    { "at": [-185, -194] },
+    { "at": [238, 333] },
+    { "at": [-238, -333] },
+    { "at": [337, -340] },
+    { "at": [-337, 340] },
+    { "at": [358, 267] },
+    { "at": [-358, -267] },
+    { "at": [35, 80] },
+    { "at": [-35, -80] },
+    { "at": [44, -269] },
+    { "at": [-44, 269] },
+    { "at": [15, 178] },
+    { "at": [-15, -178] },
+    { "at": [35, -122] },
+    { "at": [-35, 122] },
+    { "at": [280, -260] },
+    { "at": [-280, 260] },
+    { "at": [287, 84] },
+    { "at": [-287, -84] },
+    { "at": [70, 352] },
+    { "at": [-70, -352] }
+  ],
+  "balancedPickups": true,
+  "respawnSpread": 0,
+  "gates": [
+    [
+      { "at": [-390.5, 200], "floor": 29, "halfDepth": 0.5, "halfWidth": 6.12, "height": 10, "yaw": -90 },
+      {
+        "at": [-103.5, 172.5],
+        "floor": 0,
+        "halfDepth": 0.25,
+        "halfWidth": 20,
+        "height": 20,
+        "yaw": -180,
+        "loop": true,
+        "exit": "front"
+      }
+    ],
+    [
+      { "at": [390.5, -200], "floor": 29, "halfDepth": 0.5, "halfWidth": 6.12, "height": 10, "yaw": -90 },
+      {
+        "at": [103.5, -172.5],
+        "floor": 0,
+        "halfDepth": 0.25,
+        "halfWidth": 20,
+        "height": 20,
+        "yaw": 0,
+        "loop": true,
+        "exit": "front"
+      }
+    ],
+    [
+      { "at": [-287.5, -287.5], "floor": 0, "halfDepth": 0.56, "halfWidth": 8.5, "height": 14, "yaw": -45 },
+      { "at": [287.5, 287.5], "floor": 0, "halfDepth": 0.56, "halfWidth": 8.5, "height": 14, "yaw": 135 }
+    ]
+  ]
+}

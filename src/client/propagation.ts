@@ -1,3 +1,4 @@
+import { meshCast } from '../shared/mesh-collision.js'
 import type { Block, Layout } from '../shared/content.js'
 import type { Position } from '../shared/types.js'
 import { DEG, blockTop, intersectBlock, local, clamp, lerpPos } from '../shared/geometry.js'
@@ -82,6 +83,10 @@ function contact(f: Face, image: Position, to: Position) {
 }
 function obstruction(map: Layout, a: Position, b: Position, limit = 1) {
   let count = 0
+  if (map.surface) {
+    const hit = meshCast(a, b, 0, false)
+    if (hit && hit.t < 0.999999 && ++count >= limit) return count
+  }
   const cx = (a.x + b.x) * 0.5,
     cz = (a.z + b.z) * 0.5,
     hx = Math.abs(a.x - b.x) * 0.5,

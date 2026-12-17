@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { launchBrowser } from './chromium.js'
 import { createHost } from '../src/server/host.js'
 import { Support } from '../src/server/community/support.js'
+import { donationUrl } from '../src/shared/support.js'
 
 // Exercise the browser and real host together, replacing only the external
 // payment provider. No keys, payment requests or network redirects leave this test.
@@ -56,8 +57,14 @@ try {
       await p.goto(base + '/support')
       const checkout = p.locator('button.checkout')
       if (!active) {
-        await p.getByText(/Tips aren’t open/).waitFor()
-        assert.ok(await checkout.isDisabled())
+        await p.getByText(/We suggest \$5/).waitFor()
+        const donate = p.locator('a.checkout')
+        assert.equal(await donate.getAttribute('href'), donationUrl)
+        assert.equal(await donate.getAttribute('target'), '_blank')
+        assert.equal(await donate.getAttribute('rel'), 'noopener noreferrer')
+        assert.equal(await checkout.count(), 0)
+        assert.equal(await p.locator('a[href="' + donationUrl + '"]').count(), 3)
+        assert.deepEqual(errors, [])
         assert.equal(posts.length, 0)
         continue
       }
@@ -93,7 +100,7 @@ try {
     assert.deepEqual(errors, [])
   }
   console.log(
-    'Support page passed with guest checkout disabled and with a local Stripe fixture, retry, cancel and verified receipt.',
+    'Support page passed with the public donation link and a local Stripe fixture, retry, cancel and verified receipt.',
   )
 } finally {
   await browser.close()

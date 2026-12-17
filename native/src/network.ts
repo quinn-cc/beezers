@@ -1,5 +1,6 @@
 import { ObserverCamera } from '../../src/client/observer.js'
 import { activeCatalog } from '../../src/shared/world.js'
+import { preferredSide } from '../../src/shared/teams.js'
 import { lineupRules } from '../../src/shared/layout.js'
 import { WebSocket } from 'ws'
 import { gameHeaders } from './signin.js'
@@ -16,6 +17,7 @@ import {
   type Arena,
   type ClientPacket,
   type GameEvent,
+  type BattleReport,
   type Frame,
   type Observer,
   type Commands,
@@ -74,6 +76,7 @@ export class Room {
   readonly prediction: Prediction
   private lastPing = -Infinity
   readonly events: GameEvent[] = []
+  readonly reports: BattleReport[] = []
   readonly notices: ServerPacket[] = []
   ended = ''
   lastFrame = performance.now()
@@ -111,6 +114,10 @@ export class Room {
   receive(p: ServerPacket) {
     switch (p.op) {
       case 'frame':
+        if (p.frame.reports) {
+          this.reports.push(...p.frame.reports)
+          if (this.reports.length > 300) this.reports.splice(0, this.reports.length - 300)
+        }
         this.events.push(...this.prediction.receive(p.frame, (this.lastFrame = performance.now())))
         if (this.events.length > 144) this.events.splice(0, this.events.length - 144)
         break
@@ -217,7 +224,7 @@ export async function connect(
           else if (p.op === 'teams')
             next.send({
               kind: 'team',
-              team: p.state.rules.teams.includes(req.team) ? req.team : p.state.rules.teams[0],
+              team: preferredSide(p.state.rules, req.team),
             })
           else next.send({ kind: 'ready', value: true })
         } else if (p.op === 'welcome') {

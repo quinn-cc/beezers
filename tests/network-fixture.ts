@@ -20,7 +20,7 @@ export const pilot = {
   team: 'kites',
   model: 'comet',
 } as const
-export async function setup(options?: Parameters<typeof createHost>[0]) {
+export async function setup(options?: Parameters<typeof createHost>[0], { trackFrames = true } = {}) {
   const host = await createHost(options)
   const port = await host.listen(0)
   const base = 'http://127.0.0.1:' + port
@@ -28,7 +28,12 @@ export async function setup(options?: Parameters<typeof createHost>[0]) {
     const socket = new WebSocket('ws://127.0.0.1:' + port + '/arena', { headers: { cookie }, origin })
     const messages: ServerPacket[] = []
     const send = (packet: ClientPacket) => socket.send(JSON.stringify(packet))
-    socket.on('message', (raw, binary) => messages.push(decode(binary ? (raw as Buffer) : raw.toString())))
+    socket.on('message', (raw, binary) => {
+      // Admission tests keep hundreds of sockets open. Drain their snapshots
+      // without decoding and retaining a copy of the simulation for every peer.
+      if (binary && !trackFrames) return
+      messages.push(decode(binary ? (raw as Buffer) : raw.toString()))
+    })
     await once(socket, 'open')
     send(data)
     async function next<T extends ServerPacket['op']>(

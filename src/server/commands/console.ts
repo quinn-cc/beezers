@@ -1,5 +1,5 @@
 import { CommandAPI, CommandError, requireValue, allowed, type Rank } from '../../shared/commands.js'
-import { bannerCode, type CommandIndex, type RoomSettings } from '../../shared/types.js'
+import { bannerCode, hasTeam, type CommandIndex, type RoomSettings } from '../../shared/types.js'
 import type { Client, Room } from '../rooms.js'
 import type { CommandPack, ServerAPI, ServerContext, HostPolicy } from './pack.js'
 import { users, rankFor } from './users.js'
@@ -157,6 +157,8 @@ export class RoomConsole {
   speak(c: Client, text: string, team = false, to?: string, action = false) {
     const { clients, match } = this.room
     const side = match.player(c.id)?.team
+    if (!to && team && side)
+      requireValue(hasTeam(side, match.rules.mode), 'No team chat for independent drivers.')
     if (to)
       requireValue(
         [...clients].some((t) => t.id === to),

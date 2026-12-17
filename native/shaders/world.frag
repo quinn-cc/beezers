@@ -154,6 +154,7 @@ void main(){
     vec3 direct=(diffuse/PI+specular(v,sun,normal,f0,rough))*nl*g.sunlight.rgb*visibility*g.sunDir.w;
     vec3 ambient=mix(vec3(.29,.228,.17),vec3(.54,.64,.765),normal.y*.5+.5);
     if(nightSky)ambient*=vec3(.055,.091,.153);
+    else if(duskSky)ambient*=vec3(.58,.68,.84);
     c=ambient*(diffuse+.09*base.rgb)*occlusion+direct;
     if(g.wind.x>.5){
       vec3 rim=normalize(vec3(-2.,3.,6.));

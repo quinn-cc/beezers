@@ -1,0 +1,114 @@
+.tank-shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(350px, 1fr);
+  align-items: start;
+  gap: clamp(24px, 4vw, 52px);
+}
+.tank-shop .stack {
+  min-width: 0;
+}
+.tank-portrait img,
+.tank-choices img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  aspect-ratio: 16 / 9;
+}
+.tank-choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1vw, 12px);
+}
+.tank-choices a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+  overflow: hidden;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #16282e;
+}
+.tank-choices img {
+  margin-bottom: 4px;
+}
+.tank-choices a[aria-current],
+.tank-choices a:hover {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: #353124;
+}
+.tank-choices a[aria-current] {
+  outline: 1px solid var(--gold);
+}
+.tank-shop .tank-order {
+  gap: 16px;
+}
+.tank-name,
+.tank-pilot,
+.tank-pilot strong,
+.tank-owned,
+.tank-secure,
+.tank-confirm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tank-name,
+.tank-pilot {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tank-name strong {
+  color: var(--gold);
+  font-size: 23px;
+}
+.tank-pilot {
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+}
+.tank-pilot svg,
+.tank-owned {
+  color: var(--mint);
+}
+.tank-order .link {
+  width: fit-content;
+  font-size: 16px;
+}
+.tank-order > small:first-of-type {
+  margin-top: -10px;
+}
+.tank-confirm,
+.tank-secure {
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.tank-order .primary {
+  padding: 12px;
+}
+.tank-order .account-form {
+  min-width: 0;
+}
+@media (max-width: 840px) {
+  .tank-shop {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 560px;
+    margin-inline: auto;
+  }
+  .tank-shop .stack {
+    gap: 14px;
+  }
+  .tank-shop .muted {
+    font-size: 15px;
+  }
+}
+@media (max-width: 420px) {
+  .tank-choices a,
+  .tank-choices small {
+    font-size: 14px;
+  }
+  .tank-shop .tank-order {
+    padding: 18px;
+  }
+}

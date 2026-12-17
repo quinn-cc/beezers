@@ -223,9 +223,11 @@ napi_value open(Call& c) {
   c.session->graphics = std::move(graphics);
   return info(c);
 }
-napi_value openCheckout(Call& c) {
+napi_value openGarage(Call& c) {
   auto url = c.text(c.argv[0]);
-  require(url.starts_with("https://checkout.stripe.com/c/pay/"), "Invalid checkout destination");
+  const std::string site = "https://beezers.io/community/#garage/";
+  require(url == site + "osprey" || url == site + "badger" || url == site + "bubble" || url == site + "monarch",
+          "Invalid garage destination");
   return c.boolean(SDL_OpenURL(url.c_str()) == 0);
 }
 napi_value openCreator(Call& c) {
@@ -500,7 +502,7 @@ napi_value init(napi_env env, napi_value exports) {
   EXPOSE(audioLayer);
   EXPOSE(audioInfo);
   EXPOSE(open);
-  EXPOSE(openCheckout);
+  EXPOSE(openGarage);
   EXPOSE(openCreator);
   EXPOSE(info);
   EXPOSE(geometry);

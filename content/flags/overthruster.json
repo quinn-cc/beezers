@@ -3,7 +3,7 @@
   "code": "OO",
   "name": "Oscillation Overthruster",
   "family": "drive",
-  "description": "Drive forward through walls. Press Use to sink through one floor. Inside cover you cannot jump, fire, reverse or drop the flag.",
+  "description": "Drive through buildings.",
   "color": "#aca0f8",
   "use": { "kind": "descend" },
   "motion": {

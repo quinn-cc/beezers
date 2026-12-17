@@ -91,7 +91,7 @@ export class Scene {
     new T.Color(style.sky).toArray(w, 31 * 4)
     new T.Color(style.mist).toArray(w, 32 * 4)
     this.field.lighting.sky.material.uniforms.skyPlacement.value.toArray(w, 33 * 4)
-    w[135] = Number(!!style.night)
+    w[135] = style.night ? 1 : style.dusk ? -1 : 0
     w.set(map.size, 38 * 4)
     w[38 * 4 + 2] = style.wetness ?? { coast: 0.21, blossom: 0.75, alpine: 0.61, mesa: 0 }[style.biome]
     turfTint(style).toArray(w, 39 * 4)

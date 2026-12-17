@@ -202,7 +202,9 @@ export class Markers {
     map.gates.forEach((pair, i) => {
       const glow = ['#9138fc', '#167bd2', '#ff6470', '#16c79d'][i % 4]
       for (const [j, gate] of pair.entries()) {
-        this.root.add(this.gateways.add(gate, pair[1 - j], glow))
+        this.root.add(this.gateways.add(gate, gate.loop ? gate : pair[1 - j], glow))
+        // Imported arenas supply their own posts and lintels.
+        if (map.surface === 'apocalypse') continue
         const [x, z] = gate.at
         if (gate.halfWidth || gate.height || gate.floor) {
           gatehouse(gate, b, lit, glow)

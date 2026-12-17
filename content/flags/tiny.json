@@ -3,7 +3,7 @@
   "code": "T",
   "name": "Tiny",
   "family": "drive",
-  "description": "Shrink to 40% of your width and length while keeping full height and eye level.",
+  "description": "Shrink your tank.",
   "color": "#aee8b4",
   "motion": {
     "size": 0.4,

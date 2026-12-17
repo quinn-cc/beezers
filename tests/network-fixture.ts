@@ -3,7 +3,13 @@ import { WebSocket } from 'ws'
 import { createHost } from '../src/server/host.js'
 import { decode } from '../src/shared/wire.js'
 import { catalog } from './fixture.js'
-import { PROTOCOL, type ClientPacket, type JoinRequest, type ServerPacket } from '../src/shared/types.js'
+import {
+  neutral,
+  PROTOCOL,
+  type ClientPacket,
+  type JoinRequest,
+  type ServerPacket,
+} from '../src/shared/types.js'
 
 export const pilot = {
   op: 'join',
@@ -37,7 +43,12 @@ export async function setup(options?: Parameters<typeof createHost>[0]) {
       } while (Date.now() < limit)
       throw new Error('No ' + op + ' packet. Last reply ' + JSON.stringify(messages.slice(-1)))
     }
-    return { send, next, socket, messages }
+    async function spawn(id: string, seq = 1) {
+      send({ op: 'input', ...neutral(), identify: true, seq })
+      const packet = await next('frame', ({ frame }) => frame.pilots.some((p) => p.id === id && p.hp > 0))
+      return packet.frame.pilots.find((p) => p.id === id)!
+    }
+    return { send, next, socket, messages, spawn }
   }
   return { host, base, join }
 }

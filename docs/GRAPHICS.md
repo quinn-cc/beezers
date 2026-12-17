@@ -27,14 +27,23 @@ The first command runs a headless WebGL probe and removes its temporary profile.
 
 ### Quality levels
 
+**Settings → Graphics** shows the active device and the selected lighting and anti-aliasing modes. Desktop starts in fullscreen. Switch to a window with **Display mode** or **F1** and the next launch keeps that choice. In the browser, changing the display mode applies to the current tab.
+
+The default **Frame cap** is 60 FPS. **Advanced** opens the [frame pacing](PACING.md), anti-aliasing, raymarching, ray tracing and lighting controls. Advanced choices survive preset changes. Features outside the active preset or device capabilities stay disabled until available again.
+
 | Setting | What changes |
 | --- | --- |
 | Auto | Detects render-target support, precision and likely performance. Watches frame intervals after warmup. Reduces internal resolution, multisampling and optional effects under sustained load, then raises the budget slowly when there is headroom. |
 | Low | Compact vehicles and simpler surfaces, a smaller scene buffer and contact patches. Software drivers can draw straight to the canvas between waves. The display can still show the spherical Shock Wave and tank breakup. Useful on software renderers. |
+| Medium | Dynamic lights and HDR where supported, a smaller WebGL scene buffer and fewer sun shaft samples. Automatic anti-aliasing uses FXAA on accelerated devices. Automatic ray tracing stays off. You can still select MSAA or enable tracing on capable hardware. |
 | High | Detailed nearby vehicles, two sun shadow maps, texture sets and, on compatible devices, HDR lighting, bloom and volumetric fire. Each additional light and post effect has a cost. |
 | Ultra | Larger scene and lighting buffers, more samples through fire and air, a larger distant shadow map and a wider distance band for detailed vehicles. Requesting Ultra cannot enable missing device capabilities. |
 
 The HUD and input stay independent of the 3D render scale. A setting change keeps the current driver and room. On a software renderer, a nonblocking WebGL fence limits the graphics queue to one submitted frame while input, messages and the host clock continue. **Reduce motion** stops wind animation, disables the turbulent view offset, dims the shell and shortens the flight of separated pieces. The authoritative collision and score are unchanged. See [device selection](../src/client/render/gpu/profile.ts), [engine](../src/client/engine.ts) and [render passes](../src/client/render/gpu/pipeline.ts).
+
+### Sound mode
+
+**Graphics → Advanced** and **Audio** both control the same sound mode. **Regular** plays direct positional cues. **Ray-traced** uses the [map geometry](../src/client/propagation.ts) to filter sounds behind obstacles and add delayed reflections from up to two bounces. Both clients calculate those paths independently of the GPU. Menu sounds and global announcements stay direct.
 
 ## Where ray tracing runs
 
@@ -93,6 +102,10 @@ To render the same views on both backends, set `SCENES=moon,mouth,tunnel,turn,be
 
 ## Effects and physical feedback
 
+[Flag portals](../src/client/render/flag-portal.ts) open in three tilted layers. A shared batch of up to 1,536 small crystals glints above and below the rings. Each path follows the flag's flight clock, so a late joiner sees the same part of the effect. Distant portals use fewer crystals. **Reduce motion** stops the rotation and removes the sparkles.
+
+Loose power flags always look white. When a driver picks up a custom flag in a [modded world](MODS.md), its PNG appears on the driver's HUD and on the waving [cloth](../src/client/render/pennant.ts). The artwork keeps its proportions and any transparent pixels show white fabric. Each arena caches one texture per print and releases it on exit. Run `SCENES=flagPortal,flagPrint npm run test:graphics` to capture both effects in WebGL. A native build can capture the same views with `npm run test:vulkan:visuals`.
+
 The [bolt shader](../src/client/render/gpu/bolts.ts) shades a continuous profile inside a projected billboard. It produces a white core, a smooth halo, orange guided flares and a compact Super Bullet with a hot white center. The firing tank’s paint colors the spikes, wake, moving light, wall shimmer and sparks. The spark emitter samples the flight clock, so refresh rate leaves the spacing unchanged. A narrow ring of hot air bends the scene around the shot. The depth test keeps opaque cover in front of this distortion. [Launch position](BZFLAG-RESEARCH.md#where-a-shot-actually-starts) comes from a single server-side sightline shared with the cockpit.
 
 [Rays](../src/client/render/gpu/beams.ts) come from authoritative segments. Each pixel measures the distance from the viewing ray to the closest point on a segment. A soft profile with a depth test keeps both a side view and an end-on view round. Laser has a bright center and the team tint. Thief has a soft white core and cyan glow. A weak cylindrical lens shifts only the world pixels near the visible ray. Scene depth prevents it from bending a foreground wall. Up to four segments can refract the scene at once. The nearest visible bolt heads can use spare slots, with priority given to the largest projected radii. Reduced Motion disables this displacement. In the [blueprints](BLUEPRINTS.md#4-power-flag), changing that profile leaves the hit rule, sound, range, lifetime and target filter independently configurable.
@@ -129,6 +142,8 @@ To regenerate the atlas, run `npm run pyro` with a C++17 compiler. The default i
 ## Reproducing the checks
 
 Run `npm ci`, `npm run build` and `npx playwright install chromium`. The examples use a POSIX shell. GPU selection depends on the driver and browser. Verify the reported renderer. Choose the software path without `GPU=1` where needed.
+
+To refresh the [Mod Bank previews](../public/art/mods/), run `GPU=1 npm run test:graphics -- --mod-previews`. This renders the three [staged scenes](../scripts/graphics/mods.ts) as 1440 × 810 WebP files. The Mirage pickup and Tremors landing use the installed game rules. The Tremors still uses Reduce motion to keep the tank visible through the wave.
 
 ```sh
 GPU=1 LABEL=review WIDTH=1440 QUALITY=ultra SCENES=aperture,portal,doorflight,parked,tracerSidePeak,tracerSight,mushroom52,doorway,pane,rubber,snowtracks,beams,shots,waveSky,waveInside,fire,plume40,smoke,patio,arch9 npm run test:graphics

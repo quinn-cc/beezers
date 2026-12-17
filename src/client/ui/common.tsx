@@ -154,6 +154,14 @@ export function Carousel({
 }) {
   const next = (by: number) =>
     choose(models[(models.findIndex((m) => m.id === model.id) + by + models.length) % models.length].id)
+  if (models.length < 2)
+    return (
+      <div class="carousel">
+        <div class="model-name">
+          <strong>{model.name}</strong>
+        </div>
+      </div>
+    )
   return (
     <div class="carousel">
       <button class="nav-arrow" onClick={() => next(-1)} aria-label="Previous tank">

@@ -1,4 +1,4 @@
-import { practiceSite, phoneApp, publicArena } from '../transport.js'
+import { practiceSite, phoneApp, publicArena, currentServer, publicHost } from '../transport.js'
 import { useState, useEffect } from 'preact/hooks'
 import { ArrowRight, Check, Globe2, Network, Radio, Search, Server, WifiOff } from 'lucide-preact'
 import {
@@ -14,8 +14,6 @@ import { nativeMenu } from './account.js'
 import type { MenuProps } from './home.js'
 import './lan.css'
 
-const meta = () => document.querySelector<HTMLMetaElement>('meta[name="game-server"]')
-const current = () => (phoneApp() ? publicArena : meta()?.content || location.origin)
 const canSearch = () => !phoneApp() && (nativeMenu() || localHost(location.hostname))
 async function lan(action: LanRequest): Promise<LanStatus> {
   const reply = await fetch(lanPath, {
@@ -58,23 +56,46 @@ export function useInviteAddress() {
     }
   }, [])
 }
-// Opt in to the hosted lobby. Launching the installed game or browsing a
-// local game does not contact the public service or send it a session.
-const hosted = publicArena
-export const onPublicHost = () => current() === hosted
-export const onLocalHost = () => localHost(new URL(current()).hostname)
-export function HostedLobby({ switchServer }: { switchServer: MenuProps['switchServer'] }) {
-  if (practiceSite() || onPublicHost() || !canSearch()) return null
+export function HostedGarage({ switchServer, model }: Pick<MenuProps, 'switchServer'> & { model: string }) {
+  if (practiceSite() || publicHost() || !canSearch()) return null
   return (
     <button
       class="secondary compact hosted-lobby"
       onClick={() => {
-        if (switchServer) switchServer(hosted, '')
-        else location.assign(hosted + '/?multiplayer')
+        if (switchServer) switchServer(publicArena, '', { screen: 'garage', model })
+        else location.assign(publicArena + '/?garage=' + encodeURIComponent(model))
       }}
     >
-      <Globe2 /> Play online at beezers.io <ArrowRight />
+      <Globe2 /> Open Beezers.io garage <ArrowRight />
     </button>
+  )
+}
+export function RoomHost({
+  switchServer,
+  screen,
+}: Pick<MenuProps, 'switchServer'> & { screen: 'host' | 'code' }) {
+  if (practiceSite() || phoneApp()) return null
+  const official = publicHost()
+  return (
+    <div class="subhead room-sources">
+      <span class="small">
+        {screen === 'code' ? 'Looking up rooms on ' : 'Hosting on '}
+        <b>{official ? 'Beezers.io' : new URL(currentServer()).host}</b>
+      </span>
+      {!official && (
+        <button
+          class="link"
+          type="button"
+          onClick={() => {
+            if (switchServer) switchServer(publicArena, '', { screen })
+            else location.assign(publicArena + '/?multiplayer=' + screen)
+          }}
+        >
+          <Globe2 />
+          Use Beezers.io
+        </button>
+      )}
+    </div>
   )
 }
 export function Servers({ switchServer }: { switchServer: MenuProps['switchServer'] }) {
@@ -115,16 +136,15 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
       warn(e instanceof Error ? e.message : 'Invalid game address.')
     }
   }
-  const remote = !onLocalHost()
+  const remote = !localHost(new URL(currentServer()).hostname)
   return (
     <div class="stack server-panel">
       <div class="server-current">
         <Server />
         <div>
           <b>Current server</b>
-          <p>{current()}</p>
+          <p>{currentServer()}</p>
         </div>
-        <HostedLobby switchServer={switchServer} />
         {nativeMenu() && remote && (
           <button class="link" onClick={() => open('127.0.0.1:4173')}>
             Local server

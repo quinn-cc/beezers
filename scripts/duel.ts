@@ -1,4 +1,4 @@
-import { addTeams, chooseTeam } from './host-teams.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 import { mkdir } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
@@ -34,7 +34,7 @@ async function until(check: () => boolean, label: string) {
 }
 try {
   await page.goto(url, { waitUntil: 'networkidle' })
-  await press('Multiplayer')
+  await localMultiplayer(page)
   await press('Private server')
   await addTeams(page, 2, true)
   await page.getByLabel('Fill with bots to').selectOption('0')
@@ -48,7 +48,7 @@ try {
   assert.equal(g.rules.flags, 'none')
   await guest.addInitScript(() =>
     localStorage.setItem(
-      'skytreads.profile.v3',
+      'beezers.profile.v3',
       JSON.stringify({
         name: 'Azure',
         team: 'rays',
@@ -74,6 +74,12 @@ try {
   await press('Start match')
   await page.getByRole('button', { name: 'Match menu' }).waitFor()
   await guest.getByRole('button', { name: 'Match menu' }).waitFor()
+  assert.ok(g.humans.every((p) => !p.hp && !p.losses))
+  const spawn = (client: typeof page) => client.getByRole('button', { name: 'Spawn', exact: true })
+  await Promise.all([spawn(page).waitFor(), spawn(guest).waitFor()])
+  await page.keyboard.press('u')
+  await guest.mouse.click(670, 340, { button: 'right' })
+  await Promise.all([spawn(page).waitFor({ state: 'hidden' }), spawn(guest).waitFor({ state: 'hidden' })])
   await until(() => g.humans.length === 2 && g.frame.stage === 'play', 'two drivers')
   const [a, b] = g.humans
   assert.equal(b.team, 'rays')

@@ -16,7 +16,12 @@ body {
 #ui .guide-list {
   contain: layout paint;
 }
-#ui .popup.guide {
+/* Each intermediate transition uploads another interface surface. Show the
+   final focus, hover, and dialog states on the first paint. */
+#ui button {
+  transition: none;
+}
+#ui .popup {
   animation: none;
   box-shadow:
     0 4px 0 #07181b,

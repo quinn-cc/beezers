@@ -1,6 +1,7 @@
 // The phone carries the full game. Quick Play and lessons run on its own
 // worker. Only public room discovery and multiplayer use the hosted arena.
-export const publicArena = 'https://beezers.io'
+import { publicArena } from '../shared/lan.js'
+export { publicArena }
 let phone = false
 export const phoneApp = () => phone
 export const desktopApp = () => !!document.querySelector('meta[name="game-server"]')
@@ -15,6 +16,32 @@ type MatchTransport = {
 let worker: MatchTransport | undefined
 export const practiceSite = () => !!worker && !phone
 export const singleTab = () => practiceSite() && worker?.shared === false
+export const currentServer = () =>
+  phone
+    ? publicArena
+    : document.querySelector<HTMLMetaElement>('meta[name="game-server"]')?.content || location.origin
+export const publicHost = () => currentServer() === publicArena
+
+// Public discovery is read-only and separate from the current LAN host.
+// Opening a list must never move credentials or change the Quick Play server.
+export function directoryData(
+  path: '/api/rooms' | '/api/mods' | `/api/mods/${string}`,
+  options: RequestInit,
+) {
+  if (practiceSite() || publicHost()) return arenaData(path, options)
+  if (desktopApp()) {
+    const headers = new Headers(options.headers)
+    headers.set('X-Beezers-View', location.pathname)
+    headers.set('X-Beezers-Public', '1')
+    return fetch(path, { ...options, headers, credentials: 'omit', redirect: 'error' })
+  }
+  return fetch(publicArena + path, {
+    ...options,
+    credentials: 'omit',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+  })
+}
 export function roomVisibility(listed: boolean) {
   if (!practiceSite()) return listed ? 'Public' : 'Private'
   return singleTab() ? 'This tab' : listed ? 'Shared tabs' : 'Code only'

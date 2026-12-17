@@ -1,6 +1,14 @@
 import type { Page } from 'playwright'
 
-// Use the real host dialog so match tests also exercise team creation.
+// Private match fixtures must not contact the public service or rely on DNS.
+export async function localMultiplayer(page: Page) {
+  await page.route('https://beezers.io/api/rooms', (route) =>
+    route.fulfill({ json: [], headers: { 'Access-Control-Allow-Origin': '*' } }),
+  )
+  await page.getByRole('button', { name: 'Multiplayer', exact: true }).click()
+}
+
+// Use the real host screen so match tests also exercise team creation.
 export async function addTeams(page: Page, count = 2, wait = false) {
   for (let i = 0; i < count; i++) {
     await page.getByRole('button', { name: 'Create team', exact: true }).click()

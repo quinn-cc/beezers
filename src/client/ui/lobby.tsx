@@ -5,20 +5,27 @@ import {
   registeredName,
   groupRequired,
 } from '../../shared/community.js'
+import { publicArena, publicHost } from '../transport.js'
 import { useInviteAddress } from './lan.js'
 import type { WaitingRoom } from '../../shared/types.js'
 import { ReadyRoom } from './ready.js'
 import { AccountProvider, AccountForm, useAccount, nativeMenu } from './account.js'
 import { Popup } from './common.js'
-import { GarageMenu, Home, type MenuProps, type Screen } from './home.js'
+import { Home, type MenuProps, type Screen } from './home.js'
+import { GarageMenu } from './garage.js'
+import { useLayoutEffect, useState } from 'preact/hooks'
+import { canDrive, starterModel } from '../../shared/garage.js'
 import { ControlsHelp, PilotForm, Settings } from './options.js'
 import { Guide } from './guide.js'
 import { Quick } from './quick.js'
 import { Rooms } from './rooms.js'
+import { ModBank } from './mods.js'
 import type { Adapter } from '../render/gpu/profile.js'
 import type { SoundPanel as Sound } from './contract.js'
 
 export type LobbyProps = MenuProps & {
+  displayTank: (model: string) => void
+  openCreator?: () => void
   screen: Screen
   gpu: Adapter
   sound: Sound
@@ -40,8 +47,33 @@ function Content(input: LobbyProps) {
   useInviteAddress()
   const { account } = useAccount()
   const player = account?.player
-  const props = player ? { ...input, prefs: { ...input.prefs, name: player.name } } : input
+  const { models } = input.catalog
+  const model = canDrive(input.prefs.model, player ? account.garage?.owned : undefined)
+    ? input.prefs.model
+    : starterModel(models)
+  const props = { ...input, prefs: { ...input.prefs, model, name: player?.name ?? input.prefs.name } }
   const { screen, prefs, update, show, sound, gpu, pending, error, cancel, reload } = props
+  const [preview, inspect] = useState(() =>
+    input.serverView?.screen === 'garage'
+      ? input.serverView.model
+      : (new URLSearchParams(location.search).get('garage') ?? ''),
+  )
+  const [worldMod, chooseMod] = useState('')
+  function createWorld(mod: string) {
+    if (input.switchServer && !publicHost()) {
+      input.switchServer(publicArena, '', { screen: 'host', mod })
+      return
+    }
+    chooseMod(mod)
+    show('rooms')
+  }
+  const shown = screen === 'garage' && Object.hasOwn(models, preview) ? preview : model
+  // Viewing a locked style never changes the saved selection or join packet.
+  useLayoutEffect(() => {
+    if (screen !== 'garage') inspect('')
+    if (screen !== 'rooms') chooseMod('')
+    input.displayTank(shown)
+  }, [shown, screen, input.prefs])
   const close = () => show('home')
   const reserved = error === registeredName || error === nameClaimed
   const restricted = error === groupRequired || error === membershipEnded
@@ -54,7 +86,24 @@ function Content(input: LobbyProps) {
   if (input.waiting) return <ReadyRoom catalog={props.catalog} waiting={input.waiting} close={cancel} />
   return (
     <>
-      {screen === 'garage' ? <GarageMenu {...props} /> : <Home {...props} />}
+      {screen === 'rooms' ? (
+        <Rooms
+          {...props}
+          serverView={worldMod ? { screen: 'host', mod: worldMod } : props.serverView}
+          close={close}
+        />
+      ) : screen === 'mods' ? (
+        <ModBank
+          catalog={props.catalog}
+          close={close}
+          createWorld={createWorld}
+          openCreator={props.openCreator}
+        />
+      ) : screen === 'garage' ? (
+        <GarageMenu {...props} shown={shown} inspect={inspect} />
+      ) : (
+        <Home {...props} />
+      )}
       {screen === 'controls' && <ControlsHelp close={close} update={update} prefs={prefs} />}
       {screen === 'pilot' && <PilotForm {...props} close={close} />}
       {(screen === 'account' || screen === 'register') && (
@@ -68,7 +117,6 @@ function Content(input: LobbyProps) {
       )}
       {screen === 'settings' && <Settings {...props} gpu={gpu} sound={sound} close={close} />}
       {screen === 'quick' && <Quick {...props} close={close} />}
-      {screen === 'rooms' && <Rooms {...props} close={close} />}
       {screen === 'guide' && <Guide {...props} close={close} />}
       {(pending || error) && (
         <Popup

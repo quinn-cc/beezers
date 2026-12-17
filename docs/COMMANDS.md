@@ -16,7 +16,9 @@ In the cockpit press **/** to enter a command or **O** to browse the current roo
 
 Quote callsigns containing spaces. The parser accepts up to 500 characters per command. Commands are case-insensitive. Arguments in angle brackets are required, square brackets indicate optional input. Available options also depend on the game mode and your role. For example, reading variables is open to players while editing them requires ownership. The browser shows the renderer and graphics timing only to you. See [frame pacing](PACING.md) for the graph and [hosting](HOSTING.md) for owner configuration.
 
-Room owners can set `/set _timeLimit 0` for score-only play. Use `/reset _timeLimit` to restore the room default. A positive limit uses seconds in whole minutes. For example, `/set _timeLimit 300` enables a five-minute clock. In untimed play, `/modcount` and clock pause or resume have no clock to change. Admins can still invoke `/gameover` or start a pre-match countdown.
+Stock worlds run continuously. Room owners can add a five-minute clock with `/set _timeLimit 300` or a five-point goal with `/set _scoreLimit 5`. Set either limit to zero to disable it. A positive time limit uses seconds in whole minutes. In untimed play, `/modcount` and clock pause or resume have no clock to change. Admins can still invoke `/gameover` or start a pre-match countdown.
+
+Use `/set` to inspect available [world settings](MODS.md#world-fields). To slow a tank and give it longer jumps, try `/set _tankSpeed 18` and `/set _gravity -6.5`. The command uses a signed vertical acceleration, while the editor shows the positive magnitude. Owners can also change `_reverseSpeed`, `_tankAcceleration`, `_turnAcceleration`, `_shotRadius` and `_inheritVertical`. Run `/reset _gravity` for one value or `/reset *` to restore the room's original preset.
 
 ## Who can do what
 

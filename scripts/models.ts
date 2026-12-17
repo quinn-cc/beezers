@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { loadCatalog } from '../src/server/catalog.js'
+import { supporterTanks, starterModel } from '../src/shared/garage.js'
 import { ordered } from '../src/client/profile.js'
 import { launchBrowser } from './chromium.js'
 import type { preview } from './studio/view.js'
@@ -36,6 +37,7 @@ try {
   const browser = await launchBrowser()
   try {
     const fleet: Omit<DisplayModel, 'payload'>[] = []
+    const dimensions = new Map<string, number[]>()
     const studio = await browser.newPage()
     const base = vite.resolvedUrls!.local[0]
     await studio.route('**/studio.html', (route) =>
@@ -80,6 +82,7 @@ try {
         return (await import(url)).preview('/preview.glb')
       })
       assert.ok(info.count > 0 && info.triangles > 0 && Number.isFinite(info.radius))
+      dimensions.set(model.id, info.dimensions)
       assert.deepEqual(
         info.clips.map((clip) => clip.name),
         ['Idle', 'Drive'],
@@ -116,10 +119,22 @@ try {
         Math.round(bytes.length / 1024) + ' KiB',
         info.count + ' meshes',
         info.triangles + ' triangles',
+        info.dimensions.map((n) => n.toFixed(3)).join(' × ') + ' m',
         (100 * info.coverage).toFixed(1) + '% preview coverage',
         info.clips.map((c) => c.name + ' ' + c.moving + ' animated nodes').join(' · '),
         issues.numErrors + ' errors',
         issues.numWarnings + ' warnings',
+      )
+    }
+    // Check the actual exported silhouettes as well as the collision tests
+    // for the shared chassis. An independent host may omit supporter models.
+    const baseline = dimensions.get(starterModel(catalog.models))!
+    for (const offer of supporterTanks) {
+      const size = dimensions.get(offer.model)
+      if (!size) continue
+      assert.ok(
+        size.every((n, i) => Math.abs(n / baseline[i] - 1) <= 0.1),
+        offer.name + ' must stay within 10% of the starter tank on each axis.',
       )
     }
     await mkdir('artifacts/checks', { recursive: true })

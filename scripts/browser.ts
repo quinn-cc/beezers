@@ -1,4 +1,5 @@
 import { chooseTeam } from './host-teams.js'
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +38,10 @@ async function open(path = '', width = 1280, height = 720, mobile = false, url =
   page.on('pageerror', (err) => errors.push(err.stack ?? err.message))
   page.on('console', (m) => {
     if (m.type() === 'error' || /WebGL.*(INVALID|ERROR)/.test(m.text())) errors.push(m.text())
+  })
+  await page.route('https://beezers.io/api/rooms', async (route) => {
+    assert.equal(route.request().headers()['cookie'], undefined)
+    await route.fulfill({ json: host.rooms.list(), headers: { 'Access-Control-Allow-Origin': '*' } })
   })
   await page.goto(url + '/' + path, { waitUntil: 'networkidle' })
   if (path.includes('?room=')) await page.getByLabel('Room code').waitFor()
@@ -78,10 +83,12 @@ async function leave(p: Page) {
   await button(p, 'Quick Play').waitFor()
   await p.locator('.instruments').waitFor({ state: 'detached' })
 }
-async function play(p: Page) {
+async function play(p: Page, seat: 'driver' | 'observer' | 'practice' = 'driver') {
   await button(p, 'Match menu').waitFor()
   await p.locator('.countdown').waitFor({ state: 'hidden' })
   await p.locator('.instruments').waitFor()
+  if (seat === 'driver') await spawnDriver(p)
+  else assert.equal(await button(p, 'Spawn').count(), 0)
 }
 function roomOf(code?: string) {
   const room = code ? host.rooms.rooms.get(code) : Array.from(host.rooms.rooms.values())[0]
@@ -186,7 +193,7 @@ async function lobby(p: Page) {
   await press(p, 'Fire primary')
   await p.keyboard.press('t')
   assert.equal(await button(p, 'Fire primary').textContent(), 'T')
-  await press(p, 'Restart primary')
+  await press(p, 'Spawn / restart primary')
   await p.keyboard.press('q')
   assert.equal(await button(p, 'Drop flag primary').textContent(), 'U')
   await press(p, 'Touch')
@@ -196,7 +203,15 @@ async function lobby(p: Page) {
   await press(p, 'Graphics')
   await p.getByLabel('Graphics device').waitFor()
   await snap(p, 'graphics')
+  const cap = p.getByRole('combobox', { name: 'Frame cap' })
+  assert.equal(await cap.inputValue(), '60')
+  await cap.selectOption('90')
+  await press(p, 'Advanced')
+  await p.getByRole('group', { name: 'Frame pacing' }).waitFor()
+  await p.getByRole('group', { name: 'Sound mode' }).getByRole('button', { name: 'Regular' }).click()
   const quality = p.getByRole('group', { name: 'Quality' })
+  await quality.getByRole('button', { name: 'Medium', exact: true }).click()
+  assert.match(await p.getByLabel('Graphics device').innerText(), /Raster lighting/i)
   await quality.getByRole('button', { name: 'Low', exact: true }).click()
   assert.equal(await p.getByRole('switch', { name: 'Bloom' }).count(), 0)
   await quality.getByRole('button', { name: 'Auto', exact: true }).click()
@@ -213,7 +228,12 @@ async function lobby(p: Page) {
     }
   }
   await p.getByRole('switch', { name: 'Reduce motion' }).click()
+  assert.equal(await cap.inputValue(), '90')
+  await cap.selectOption('60')
   await press(p, 'Audio')
+  const soundMode = p.getByRole('group', { name: 'Sound mode' })
+  assert.equal(await soundMode.getByRole('button', { name: 'Regular' }).getAttribute('aria-pressed'), 'true')
+  await soundMode.getByRole('button', { name: 'Ray-traced' }).click()
   await p.getByRole('switch', { name: 'Sound', exact: true }).click()
   await p.getByRole('switch', { name: 'Sound', exact: true }).click()
   await press(p, 'Gameplay')
@@ -222,13 +242,13 @@ async function lobby(p: Page) {
   await p.reload({ waitUntil: 'networkidle' })
   await press(p, 'Controls')
   assert.equal(await button(p, 'Fire primary').textContent(), 'T')
-  assert.equal(await button(p, 'Restart primary').textContent(), 'Q')
+  assert.equal(await button(p, 'Spawn / restart primary').textContent(), 'Q')
   await press(p, 'Defaults')
   await press(p, 'Reset all')
-  assert.equal(await button(p, 'Restart primary').textContent(), 'U')
+  assert.equal(await button(p, 'Spawn / restart primary').textContent(), 'U')
   await press(p, 'Close')
   assert.match(await button(p, 'Edit pilot').innerText(), /Cloud Nine/)
-  assert.equal(await p.locator('.model-name strong').textContent(), 'Osprey')
+  assert.equal(await p.locator('.model-name strong').textContent(), 'Comet')
   await press(p, 'Choose mode and map')
   await press(p, 'Crown Run')
   await press(p, 'Frostfall')
@@ -252,7 +272,7 @@ async function lobby(p: Page) {
   const a = m.humans[0]
   assert.equal(a.name, 'Cloud Nine')
   assert.equal(a.team, 'rays')
-  assert.equal(a.model, 'osprey')
+  assert.equal(a.model, 'comet')
   const z = a.z,
     firstX = a.x
   assert.equal(roomOf().quick, true)
@@ -310,9 +330,16 @@ async function lobby(p: Page) {
 }
 async function multi(p: Page) {
   await press(p, 'Multiplayer')
-  await button(p, 'Play online at beezers.io').waitFor()
+  const directory = p.getByRole('main', { name: 'Multiplayer' })
+  await directory.getByText('Public servers · beezers.io').waitFor()
+  await directory.getByText('Harbor League').first().waitFor()
+  assert.equal(await button(p, 'Play online at beezers.io').count(), 0)
+  const area = await directory.boundingBox()
+  await press(p, 'Join by code')
+  await p.getByLabel('Room code').waitFor()
+  assert.deepEqual(await directory.boundingBox(), area)
   await press(p, 'LAN & hosts')
-  await button(p, 'Play online at beezers.io').waitFor()
+  await directory.getByText('Harbor League').first().waitFor()
   await press(p, 'Private server')
   await p.getByLabel('Map', { exact: true }).selectOption('red-rock')
   await p.getByLabel('Mode', { exact: true }).selectOption('relay')
@@ -350,7 +377,7 @@ async function multi(p: Page) {
   await button(p, 'Join Pacific').waitFor()
   await chooseTeam(p)
   await press(p, 'Start match')
-  await button(p, 'Match menu').waitFor()
+  await play(p)
   const room = roomOf(),
     code = room.code,
     m = room.match
@@ -379,7 +406,7 @@ async function multi(p: Page) {
   await press(viewer, 'Join by code')
   await viewer.getByLabel('Room code').fill(code.toLowerCase())
   await press(viewer, 'Join as observer')
-  await play(viewer)
+  await play(viewer, 'observer')
   assert.equal(room.info().humans, 2)
   assert.equal(room.info().viewers, 1)
   const [left, right] = m.humans
@@ -549,7 +576,7 @@ async function practice(p: Page) {
   await p.getByLabel('Search flags').fill('High Speed')
   assert.equal(await p.locator('.guide-list article').count(), 1)
   await press(p, 'Test drive High Speed')
-  await play(p)
+  await play(p, 'practice')
   const room = roomOf()
   assert.equal(room.practice, 'high-speed')
   const me = room.match.humans[0]
@@ -590,7 +617,7 @@ async function rayPractice() {
     await press(p, 'Flag Guide')
     await p.getByLabel('Search flags').fill('beam')
     await press(p, 'Test drive ' + power.name)
-    await play(p)
+    await play(p, 'practice')
     await p.mouse.move(720, 405)
     const { match: g } = roomOf()
     const me = g.humans[0]
@@ -652,7 +679,7 @@ async function phone() {
         await press(p, 'Add team')
         await checkFit(p)
       }
-      await press(p, 'Close')
+      await press(p, name === 'Multiplayer' ? 'Back' : 'Close')
     }
   }
   await press(p, 'Quick Play')
@@ -830,7 +857,7 @@ async function replacementPack() {
       await snap(p, 'custom-guide-phone')
       await p.setViewportSize({ width: 1280, height: 720 })
       await press(p, 'Test drive Test light')
-      await play(p)
+      await play(p, 'practice')
       const { match } = Array.from(custom.rooms.rooms.values())[0]
       const [me] = match.humans
       assert.equal(me.model, 'probe')
@@ -896,15 +923,14 @@ try {
   await lobby(main)
   await multi(main)
   await practice(main)
-  // Desktop and loopback lobbies may opt in to public play. Keep this
-  // test independent of DNS and external infrastructure.
+  // Discovery is automatic. Joining is the first navigation to the public host.
   await main.goto(base + '/?multiplayer', { waitUntil: 'networkidle' })
-  await panel(main, 'Multiplayer')
-  await main.route('https://beezers.io/**', (route) =>
+  await main.getByRole('main', { name: 'Multiplayer' }).waitFor()
+  await main.route('https://beezers.io/?room=**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<b>Public lobby</b>' }),
   )
-  await press(main, 'Play online at beezers.io')
-  await main.waitForURL('https://beezers.io/?multiplayer')
+  await button(main, 'Join').first().click()
+  await main.waitForURL('https://beezers.io/?room=WINDCT&play=join')
   await main.close()
   await rayPractice()
   await phone()

@@ -8,7 +8,7 @@ export const actions = {
   fire: ['Fire', 'KeyF', 'KeyE'],
   jump: ['Jump', 'Space', 'Tab'],
   drop: ['Drop flag', 'KeyQ'],
-  restart: ['Restart', 'KeyU'],
+  restart: ['Spawn / restart', 'KeyU'],
   use: ['Use flag / lock', 'KeyD'],
   identify: ['Identify', 'KeyR'],
   slow: ['Half speed', 'KeyA'],

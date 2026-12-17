@@ -67,13 +67,15 @@ export function renderPlan(gpu: Adapter, prefs: GraphicsPreferences) {
   const pressure = quality === 'auto' && !gpu.software ? gpu.pressure : 0
   const low = quality === 'low' || (quality === 'auto' && gpu.software) || pressure >= 4
   const hdr = !low && gpu.hdr
+  const medium = quality === 'medium'
   const ultra = quality === 'ultra'
   const high = ultra || quality === 'high' || (pressure < 3 && quality === 'auto' && gpu.discrete)
   const tracing =
     hdr &&
     gpu.tracing &&
-    (prefs.tracing === 'on' || (prefs.tracing === 'auto' && pressure < 2 && (gpu.discrete || ultra)))
-  const multi = prefs.antialias === 'msaa' || (prefs.antialias === 'auto' && pressure < 2)
+    (prefs.tracing === 'on' ||
+      (prefs.tracing === 'auto' && !medium && pressure < 2 && (gpu.discrete || ultra)))
+  const multi = prefs.antialias === 'msaa' || (prefs.antialias === 'auto' && !medium && !low && pressure < 2)
   const samples = multi ? (hdr ? gpu.samples : gpu.colorSamples) : 0
   const fxaa =
     !samples &&

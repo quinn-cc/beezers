@@ -4,6 +4,8 @@ The counter is an average. Two successive frames at 8.3 and 25 ms average about 
 
 ## Check the machine you are playing on
 
+Matches start with a **60 FPS** cap. **Settings → Graphics → Frame cap** offers 30, 60, 90, 120, 144, 165 and 240 FPS or Unlimited. Use **Graphics → Advanced → Frame pacing** for Auto, Native or Half rate. The slower of the cap and the selected pacing sets the target. To test a faster display, raise the cap or use `/localset frameCap 0`. Restore the default with `/localset frameCap 60`. Server simulation keeps its own clock.
+
 1. Refresh [the local game](http://127.0.0.1:4173/). In **Settings → Graphics**, check the device name. Start with **Auto** quality and **Auto** pacing. In **Controls**, choose keyboard steering if you want to isolate IJKL from mouse movement.
 2. Start a match and type `/debug 3`. Drive in a straight line. Try a turn, an abrupt stop, a flag pickup and a drop. Give each action a few seconds. Use `/debug 4` to include draw time and corrections. `/debug` without a level prints a snapshot in the console.
 3. Compare the same stretch with **Native** and **Half rate**. You can change pacing without leaving a match, using `/localset pacing native`, `/localset pacing half` or `/localset pacing auto`. Half rate on a 60 Hz browser requests 30 FPS. It often makes more sense on 120–240 Hz displays.
@@ -25,6 +27,8 @@ A scene can be submitted on time and still be dropped during presentation. For a
 
 ## What changed
 
+Both renderers use a deadline grid for the cap. A 60 FPS stream on a 144 Hz browser alternates between two and three callbacks per draw. The timing graph accepts either interval as on time. A long pause discards missed deadlines. The desktop limiter also works when the display reports no refresh rate.
+
 - [The frame pacer](../src/client/frame-rate.ts) measures browser animation timestamps in the garage and in play. It checks for repeating intervals and their integer multiples, preserves a known clock through short gaps, and relearns after a genuine change. Auto leaves an irregular clock alone. On a stable high-refresh clock with sustained misses it can space submissions by whole display intervals, keeping a nominal target of roughly 59 FPS or higher. At 240 Hz the possible targets are 240, 120, 80 and 60. A long run of on-time draws allows a gradual recovery. Native requests every callback. Half requests every other callback. Browser delivery follows [requestAnimationFrame](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame).
 - [Engine](../src/client/engine.ts) keeps the input, prediction and network paths active on callbacks without a new scene. The renderer also preloads material variants for carried flags, reflected vehicles and disintegrating hulls. The graph's [GPU query](../src/client/render/gpu/timing.ts) has at most one outstanding request. The code checks availability later and discards disjoint results. See [MDN on GPU time queries](https://developer.mozilla.org/en-US/docs/Web/API/EXT_disjoint_timer_query).
 - [The sky loader](../src/client/render/sky.ts) keeps its decode worker alive across maps. Closing it after a single image could block the browser while queued graphics work completed. The game [uploads the image in strips](../src/client/render/gpu/sky-transfer.ts) and reuses the same lighting probe. The old sky or a procedural atmosphere remains visible until the entire image is ready.
@@ -34,7 +38,7 @@ A scene can be submitted on time and still be dropped during presentation. For a
 
 The native client measures CPU preparation and GPU execution separately. Auto pacing excludes time spent waiting for the swapchain or display. With available GPU timestamps, it also excludes the frame fence from CPU work. The actual time between frames still includes every wait. [Monitor tests](../tests/monitor.test.ts) cover fractional refresh, blocking presentation, overload and recovery.
 
-The garage and main menu animate continuously. Dialogs hold the underlying image while the interface changes. WebGL wakes for resized windows, new artwork and preferences. Vulkan keeps the resolved scene across swapchain targets and invalidates it on resize, scene replacement or a change to the preview. On Linux the [GDK offscreen surface callback](https://docs.gtk.org/gdk3/signal.Window.create-surface.html) supplies a Cairo image for the panel so the helper can read its pixels locally. See the [input measurements](VERIFICATION.md#native-input-and-menu-rendering).
+The garage and main menu animate continuously. Dialogs hold the underlying image while the interface changes. WebGL redraws for resized windows, new artwork and visible scene changes. Editing volume, controls or HUD settings reuses the existing backdrop. Vulkan keeps the resolved scene across swapchain targets and polls for menu input between draws. The audio meter streams only while the Audio tab is open. On Linux the [GDK offscreen surface callback](https://docs.gtk.org/gdk3/signal.Window.create-surface.html) supplies a Cairo image for the panel so the helper can read its pixels locally. See the [input measurements](VERIFICATION.md#native-input-and-menu-rendering).
 
 ## Measurements from 14 December 2026
 

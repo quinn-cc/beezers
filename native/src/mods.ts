@@ -1,14 +1,16 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { randomUUID } from 'node:crypto'
-import { readFileSync, statSync } from 'node:fs'
-import { mkdir, writeFile, rename, unlink } from 'node:fs/promises'
+import { readFileSync, lstatSync } from 'node:fs'
+import { lstat, mkdir, writeFile, rename, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   applyMods,
   bankSchema,
   compileMod,
   digestMod,
+  MAX_BANK_MODS,
   MAX_MOD_BYTES,
+  MAX_MOD_INDEX_BYTES,
   modHash,
   modSelection,
 } from '../../src/shared/mods.js'
@@ -26,7 +28,7 @@ function verified(raw: Uint8Array, hash: string) {
 }
 function installed(hash: string) {
   const path = file(hash)
-  const entry = statSync(path, { throwIfNoEntry: false })
+  const entry = lstatSync(path, { throwIfNoEntry: false })
   if (!entry?.isFile() || entry.size > MAX_MOD_BYTES)
     throw Error('A required mod is missing. Reinstall it in the mod bank.')
   return verified(readFileSync(path), hash)
@@ -90,6 +92,28 @@ export async function serveMods(
       return
     }
     if (req.headers['x-beezers-installed'] === '1') {
+      if (!hash) {
+        // Bound the lookup to the advertised releases, even if this profile
+        // holds many older versions. Never read package bodies for a list.
+        const keys = req.headers['x-beezers-keys']
+        const requested = typeof keys === 'string' ? keys.split(',') : []
+        if (
+          !requested.length ||
+          requested.length > MAX_BANK_MODS ||
+          requested.some((key) => !modHash.safeParse(key).success)
+        ) {
+          res.writeHead(400).end()
+          return
+        }
+        const matches = await Promise.all(
+          [...new Set(requested)].map(async (key) => {
+            const entry = await lstat(file(key)).catch(() => undefined)
+            if (entry?.isFile() && entry.size > 0 && entry.size <= MAX_MOD_BYTES) return key
+          }),
+        )
+        res.end(JSON.stringify(matches.filter(Boolean)))
+        return
+      }
       try {
         res.end(installed(hash).payload)
       } catch {
@@ -106,9 +130,11 @@ export async function serveMods(
       res.writeHead(response.status).end()
       return
     }
-    const raw = await limitedData(response, hash ? MAX_MOD_BYTES : 128 * 1024)
+    const raw = await limitedData(response, hash ? MAX_MOD_BYTES : MAX_MOD_INDEX_BYTES)
     if (!hash) {
-      res.end(JSON.stringify(bankSchema.parse(JSON.parse(raw.toString('utf8')))))
+      res.end(
+        JSON.stringify(bankSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw)))),
+      )
       return
     }
     const record = verified(raw, hash)

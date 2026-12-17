@@ -14,6 +14,7 @@ export function supportValue(value: string) {
 }
 export function stripeDestination(value: string) {
   try {
+    if (!value.startsWith('https://checkout.stripe.com/c/pay/') || /[\s\\\p{Cc}]/u.test(value)) return false
     const url = new URL(value)
     return (
       url.origin === 'https://checkout.stripe.com' &&

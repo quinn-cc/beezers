@@ -1,15 +1,72 @@
 # Hosting Beezers and creating mods
 
-Quick Play runs a private bot match with local match commands. Multiplayer opens the configured public lobby. Private server lets a player pick a map, teams, rules and packs. Send friends the six-character code or the invite URL. A code works on the host that issued it. A private match stays out of the public list and ends when its last player leaves.
+Quick Play runs a private bot match with local match commands. Multiplayer opens the Beezers.io public lobby. Use the separate LAN and private room controls for a local host. Private server lets a player pick a map, teams, rules and packs. Send friends the six-character code or the invite URL. A code works on the host that issued it. A private match stays out of the public list and ends when its last player leaves.
 
 Rooms with mods require an installed client to play or observe. Browser players can inspect the required packs, build a draft and export their own work. A room card or invitation that requires a mod links to [desktop downloads](https://beezers.io/downloads/). The browser cannot install a server pack, even if old pack data is cached locally.
 
+## Configure a world
+
+Open **Multiplayer → Private server**, choose a map and add at least two teams. The default time and score limits are both off. A timer can run from 1 to 30 minutes and a goal can run from 1 to 200 scoring units. With both enabled, whichever limit the room reaches first ends the round.
+
+**World settings** applies to the whole room. Set gravity here for low-gravity jumps on any map. **Flag settings** shows the controls for one power at a time. Changing the selected flag keeps edits made to earlier flags. **Reset** restores the current group or flag. Installed packs can add more flags, each identified by its pack name, and a separate group of mod controls.
+
+The same fields are available in `content/lobby.json`. For example, this server runs a stock world with low gravity, a three-hit Shield, three extra Wings jumps and a faster High Speed power.
+
+```json
+{
+  "version": 1,
+  "servers": [{
+    "code": "GLIDE2",
+    "title": "Glider Club",
+    "rules": {
+      "map": "windward",
+      "minutes": 0,
+      "goal": 0,
+      "world": { "gravity": 6.5, "speed": 23 },
+      "flagSettings": {
+        "shield": { "chassis": { "shield": 3 } },
+        "wings": { "motion": { "jumps": 3, "gravity": 0.75 } },
+        "high-speed": { "motion": { "speed": 2 } }
+      }
+    }
+  }]
+}
+```
+
+### World fields
+
+Use the following keys inside `rules.world`. Omitted fields inherit the physics and map settings supplied by the host and enabled packs. Changes apply to drivers and bots in this room. The map file and other rooms keep their original values.
+
+| Controls | Keys and units |
+| --- | --- |
+| Driving | `speed` in m/s, `turn` in rad/s, `reverse` as a fraction of top speed |
+| Momentum | `acceleration` in m/s², `turnAcceleration` in rad/s². Zero gives immediate response on normal ground. |
+| Jump and dash | `gravity` as positive m/s², `jump` in m/s, `dashCooldown` in seconds. Zero disables dash. |
+| Weapons | `shotSpeed` in m/s, `shotRange` and `shotRadius` in meters, `slots` for concurrent reloads, `reload` in seconds, `inheritVertical` to add the pilot’s vertical velocity to ordinary shots |
+| Life and restart | `health` in hits, `protection` and `respawn` in seconds, `manualRestart` for pressing Spawn after a knockout |
+| Objectives | `returnTime` in seconds and `carrySpeed` as a multiplier |
+
+`shotRadius` changes the drawn bolt width and its contact with blade-shaped hulls such as Narrow. Standard tanks keep the same round hit volume.
+
+### Flag fields
+
+Under `rules.flagSettings`, use a flag ID from the active catalog. All flags support `enabled`, `duration` in seconds and `charges` in shots. Zero gives unlimited duration or shots. Droppable flags also expose `release.height` and `release.grabs`. Other fields follow the flag’s [blueprint](BLUEPRINTS.md). The controls and numeric ranges come from the same [flag settings](../src/shared/flag-settings.ts) used for validation.
+
+| Family | Examples |
+| --- | --- |
+| Motion | Wings flaps, lift, gravity and steering. High Speed and Quick Turn multipliers. Burrow depth and underground speed. Agility burst length and speed. Tiny and Thief size. |
+| Defense | Shield hit count, Steamroller damage and repair intervals |
+| Weapons | Guided Missile steering and arming delay. Beam and Rapid Fire speed, range and reload. Ricochets, vertical velocity, Thief recovery, shockwave radius and duration. |
+| Visibility and use | Stealth radar visibility, disguise, Seer reveal and Dimension Door motion |
+
+The host rejects unknown IDs, unrelated abilities, out-of-range values and incompatible settings. A flag mod receives controls for its own supported fields automatically. A custom gameplay mechanic can also [declare settings and handlers](MOD-SCRIPTS.md).
+
 ## Build a pack
 
-1. In the browser, choose **Multiplayer → Mod bank → Create mod**. Edit the sample, inspect the map preview and save a local draft. Export the validated JSON. Saving a draft and exporting a pack both stay on the device.
-2. A host operator reviews the pack and places it in `content/mods/`. Choose a unique ID and a three-part version. In a source checkout run `npm run validate`. In the server ZIP, startup validates the catalog before opening the listener.
+1. In the browser, choose **Mod Bank → Create mod**. Edit the sample, inspect the map preview and save a local draft. Export the validated JSON. Saving a draft and exporting a pack both stay on the device.
+2. Choose a unique ID and a three-part version. You can also build a [ZIP package with scripts, artwork, screenshots and sound](MOD-PACKAGES.md). A self-hosting operator can review a JSON pack, place it in `content/mods/` and run `npm run validate`. For the public catalog, follow the [submission and review guide](MARKETPLACE.md).
 3. Restart the host. In the installed game, go to **Private server** and open **Server mods**, enable the pack and choose a world. Players can inspect the same pack in the mod bank and uninstall it later.
-4. For an operator-run room, reference the pack by ID in `content/lobby.json`. The unmodified game includes the Moonrise variant and two official presets.
+4. For a public room, list pack IDs in `content/lobby.json`. [Moonrise](../content/mods/moonrise.json) changes a world’s palette. [Tremors](../content/mods/tremors.json) emits shockwaves on hard landings. [Mirage](../content/mods/mirage.json) leaves a decoy and grants a speed burst on power flag pickup.
 
 ```json
 {
@@ -18,27 +75,28 @@ Rooms with mods require an installed client to play or observe. Browser players 
   "version": "1.0.0",
   "name": "Orchard",
   "author": "Local host",
-  "description": "Higher jumps and copper trim.",
+  "description": "A copper-trimmed courtyard.",
   "variants": [{
     "from": "windward",
     "id": "orchard-heights",
     "name": "Orchard Heights",
     "description": "Jump over the inner courtyard.",
-    "gravity": 7.2,
     "colors": { "trim": "#b57445" }
   }]
 }
 ```
 
-The [mod schema](schemas/mods.json) covers maps, variants, tanks, team definitions, palettes, flags and physics tuning. The [blueprint guide](BLUEPRINTS.md) describes the building blocks. A new blueprint needs a fresh ID. Variants start from a base map. Flag pickup pools stay on the server. Each pack must work on its own, and the resulting combination must also validate. No scripts, arbitrary URLs, binary payloads or direct public uploads are accepted.
+The [mod schema](schemas/mods.json) covers maps, variants, tanks, team definitions, palettes, flags, physics tuning, package art, sound and [gameplay scripts](MOD-SCRIPTS.md). Each new blueprint needs a fresh ID. Variants start from a base map. Flag pickup pools stay on the server. Each pack must work on its own, and the resulting combination must also validate.
 
-Each server can offer up to 64 packs. A room uses up to six, in order. A pack is limited to 512 KiB. The server publishes a normalized JSON payload and a SHA-256 digest. Clients check the exact size, digest, fields and compatibility. The digest identifies the bytes. Operators still review every pack they offer.
+Each server can offer up to 64 packs. A room uses up to six, in order. Submission files can be up to 2 MiB. The normalized download can be up to 3 MiB. Clients check the exact size, SHA-256 digest, fields and compatibility. Operators review the packs they offer.
 
 ## Run your own host
 
 Extract the server ZIP, use Node.js 22.13 or newer, and run `node Beezers.mjs`. The default listener is loopback on port 4173. Use `--lan` for LAN play. For internet hosting, configure a public HTTPS origin, a reverse proxy with WebSocket support and persistent account storage. See [hosting](HOSTING.md) and [accounts](ACCOUNTS.md) for details. Keep account databases and private keys outside the content tree.
 
-Only the operator defines public slots. The [lobby schema](schemas/lobby.json) controls them. An empty `servers` array allows only private rooms. A slot is discoverable when idle and starts its simulation on demand. Set `rules.minutes` to `0` to play until the score goal, or to a whole number from 1 to 30 for timed rounds. Every published room is human-only. The host ignores legacy bot fill settings in public slots, and the directory rejects listings that report bots. For example, with the Orchard pack installed, use the following file.
+A public [Mod Bank](MARKETPLACE.md) uses verified author accounts and a separate reviewer role. All listed mods are free. The main menu’s **Mod Bank** opens the public catalog. In the installed game, download a mod and choose **Create world** to start with it enabled.
+
+Only the operator defines public slots. The [lobby schema](schemas/lobby.json) controls them. An empty `servers` array allows only private rooms. A slot appears while idle and starts on demand. Published rooms are human-only. The host ignores legacy bot fill settings in public slots and the directory rejects listings that report bots. This example adds the Orchard and Tremors packs, uses low gravity and sets a 16 m shockwave radius for an eight-minute match.
 
 ```json
 {
@@ -47,8 +105,14 @@ Only the operator defines public slots. The [lobby schema](schemas/lobby.json) c
     {
       "code": "TREES2",
       "title": "Orchard Club",
-      "mods": ["orchard"],
-      "rules": { "map": "orchard-heights", "mode": "capture", "minutes": 8 }
+      "mods": ["orchard", "tremors"],
+      "rules": {
+        "map": "orchard-heights",
+        "mode": "capture",
+        "minutes": 8,
+        "world": { "gravity": 7.2 },
+        "modSettings": { "tremors": { "radius": 16 } }
+      }
     }
   ]
 }

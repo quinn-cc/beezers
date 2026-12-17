@@ -1,5 +1,22 @@
 # Verification record
 
+## Beezers 2.5.0 candidate
+
+The candidate uses protocol 15. These checks ran in a local environment with disposable identities. The payment provider was simulated. The phone check loaded the installed web bundle in Chromium. Desktop checks used Linux, Vulkan and an RTX 5080 Laptop GPU.
+
+### From submission to a running mod
+
+The [marketplace test](../scripts/marketplace.ts) exercises the free directory, verified author, site owner and a separate reviewer. It downloads Afterglow, checks that the pending file stays private, displays the submitted script, inspects all three images, plays the sound and approves the release. It browses the published version at four viewport sizes and checks revocation and reviewer removal. The installed client downloads the approved file once. The host applies a turn multiplier of 1.5 and a five-second decoy lifetime. The pilot receives Aurora Prism, sees its artwork in the HUD and jumps to trigger the decoy.
+
+The [deployment test](../scripts/deployment.mjs) runs a disposable HTTPS site, email fixture, SQLite store and game server. It checks the package digest, protects the pending download, requires an independent reviewer and restores the same release after restart. [Room tests](../tests/marketplace.test.ts) also cover revocation during team selection.
+
+### Controls, cosmetics and rendering
+
+* A clean desktop profile opened **Beezers - 2.5.0** fullscreen. F1 switched to a window. Launching again restored the window, and a one-time fullscreen override left the saved preference intact.
+* [Garage tests](../tests/garage.test.ts) compare movement, shot origins and hit boundaries across all five models. The [export test](../scripts/models.ts) also compares the size of each exported supporter model with the free chassis along all three axes. The largest observed difference was under 8%.
+* A 14-second uncapped browser sample with 24 pilots at 1600 × 900 on High measured 238.54 draws per second. The 95th percentile interval was 6.7 ms, with two intervals above 25 ms. The default cap is 60 FPS.
+* The [desktop UI test](../native/ui-latency.ts) recorded a median console response of 30.81 ms and a 95th percentile of 44.06 ms across 20 samples with the default cap. This measures the application, excluding the physical input device and monitor.
+
 ## Beezers 2.4.3
 
 ### Input to first draw

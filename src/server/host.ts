@@ -40,6 +40,7 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
   '.json': 'application/json',
+  '.zip': 'application/zip',
 }
 function json(r: ServerResponse, value: unknown, code = 200) {
   r.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end(
@@ -89,8 +90,10 @@ export async function createHost(
     options.commands,
   )
   const available = createRegistry(commands).describe()
-  const community = options.community ? new Portal(options.community) : undefined
   const lobby = loadLobby(catalog, limits.rooms, options.content)
+  const community = options.community
+    ? new Portal(options.community, { catalog, mods: lobby.mods })
+    : undefined
   const directory = new Directory(catalog, lobby.community)
   const rooms = new Rooms(catalog, limits, commands, community, lobby)
   // A site's allowed effect pool (even a pool of one) is host-only.
@@ -105,7 +108,8 @@ export async function createHost(
   }
   const downloads = releaseFiles(options.releases)
   const root = resolve(options.root ?? 'dist/web')
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false })
+  // Creation packets can include settings for every flag and six approved mods.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024, perMessageDeflate: false })
   const server = createServer()
   const lan = new LanHost(
     server,
@@ -166,6 +170,8 @@ export async function createHost(
         '/forum': 'forum',
         '/groups': 'groups',
         '/admins': 'admins',
+        '/mods': 'mods',
+        '/mod-bank': 'mods',
         '/register': 'register',
       } as Record<string, string>
     )[path.replace(/\/$/, '')]
@@ -178,11 +184,20 @@ export async function createHost(
       path === '/api/rooms' ||
       path.startsWith('/api/rooms/') ||
       path === '/api/mods' ||
+      path.startsWith('/api/mod-notes/') ||
       path.startsWith('/api/mods/')
     ) {
       res.setHeader('Vary', 'Origin')
       const origin = phoneOrigin(req)
       if (origin) res.setHeader('Access-Control-Allow-Origin', origin)
+      // Only public indexes and published notes are readable across origins.
+      // Room codes, pack contents, accounts and sockets remain origin-gated.
+      else if (
+        req.headers.host === 'beezers.io' &&
+        req.method === 'GET' &&
+        (path === '/api/rooms' || path === '/api/mods' || path.startsWith('/api/mod-notes/'))
+      )
+        res.setHeader('Access-Control-Allow-Origin', '*')
     }
     if (path === '/health')
       return json(res, {
@@ -209,6 +224,26 @@ export async function createHost(
         res,
         [...lobby.mods.values()].map((v) => v.info),
       )
+    if (/^\/api\/mod-notes\/[a-f0-9]{64}$/.test(path)) {
+      const pack = lobby.mods.get(path.slice('/api/mod-notes/'.length))?.pack
+      if (!pack?.readme && !pack?.license) return json(res, { message: 'Mod notes not found.' }, 404)
+      return json(res, { readme: pack.readme, license: pack.license })
+    }
+    const artwork = /^\/api\/mod-art\/([a-f0-9]{64})(?:\/([1-3]))?$/.exec(path)
+    if (artwork) {
+      const pack = lobby.mods.get(artwork[1])?.pack
+      const cover = artwork[2] ? pack?.screenshots?.[Number(artwork[2]) - 1] : pack?.cover
+      if (!cover) return json(res, { message: 'Mod artwork not found.' }, 404)
+      const body = Buffer.from(cover, 'base64')
+      return res
+        .writeHead(200, {
+          'Content-Type': 'image/png',
+          'Content-Length': body.length,
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+          'Cache-Control': 'no-store',
+        })
+        .end(body)
+    }
     if (path.startsWith('/api/mods/')) {
       // The desktop menu uses a local proxy. Browsers may inspect the
       // listing, but never receive a pack, even via direct navigation.
@@ -246,7 +281,7 @@ export async function createHost(
     }
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; connect-src 'self' ws: wss: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+      "default-src 'self'; connect-src 'self' https://beezers.io ws: wss: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://beezers.io/api/mod-art/; font-src 'self' data:; media-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
     )
     staticResponse(
       root,

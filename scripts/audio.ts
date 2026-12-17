@@ -1,4 +1,5 @@
-import { addTeams, chooseTeam } from './host-teams.js'
+import { spawnDriver } from './spawn.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'vite'
@@ -13,10 +14,10 @@ declare global {
     acousticDelays: number[]
     wallFilter: BiquadFilterNode
     wallWet: AudioParam
-    skyContext: AudioContext
-    skyPeak: number
-    skyAttempts: number
-    skyPlays: {
+    audioContext: AudioContext
+    audioPeak: number
+    audioAttempts: number
+    playedSamples: {
       index: number
       speed: number
       seconds: number
@@ -43,7 +44,7 @@ async function verify(disabled: boolean) {
   })
   try {
     const url = 'http://127.0.0.1:' + (await host.listen(0))
-    const installed: Cue[] = await fetch(url + '/api/sounds', { headers: { 'X-SkyTreads': 'audio' } }).then(
+    const installed: Cue[] = await fetch(url + '/api/sounds', { headers: { 'X-Beezers': 'audio' } }).then(
       (r) => r.json(),
     )
     if (disabled) assert.deepEqual(installed, [])
@@ -52,13 +53,13 @@ async function verify(disabled: boolean) {
     // Retain only a numeric identity and metadata for each recording. No
     // audio samples are extracted or exported by this test.
     await page.addInitScript(() => {
-      window.skyPlays = []
+      window.playedSamples = []
       window.activeBeds = 0
-      window.skyAttempts = 0
-      window.skyPeak = 0
+      window.audioAttempts = 0
+      window.audioPeak = 0
       const send = window.fetch
       window.fetch = (...a) =>
-        a[0] === '/api/sounds' && ++window.skyAttempts === 1
+        a[0] === '/api/sounds' && ++window.audioAttempts === 1
           ? Promise.reject(new TypeError('Simulated connection reset'))
           : send(...a)
       window.acousticDelays = []
@@ -74,14 +75,14 @@ async function verify(disabled: boolean) {
         if (target instanceof BiquadFilterNode && target.frequency.value === 860 && this instanceof GainNode)
           window.wallWet = this.gain
         if (target === this.context.destination) {
-          window.skyContext = this.context as AudioContext
+          window.audioContext = this.context as AudioContext
           const tap = this.context.createAnalyser()
           tap.fftSize = 1024
           Reflect.apply(connect, this, [tap])
           const data = new Float32Array(tap.fftSize)
           setInterval(() => {
             tap.getFloatTimeDomainData(data)
-            for (const value of data) window.skyPeak = Math.max(window.skyPeak, Math.abs(value))
+            for (const value of data) window.audioPeak = Math.max(window.audioPeak, Math.abs(value))
           }, 15)
         }
         return Reflect.apply(connect, this, [target, ...args])
@@ -103,7 +104,7 @@ async function verify(disabled: boolean) {
             ended: false,
           }
           if (event.loop) window.activeBeds++
-          window.skyPlays.push(event)
+          window.playedSamples.push(event)
           this.addEventListener(
             'ended',
             () => {
@@ -122,10 +123,10 @@ async function verify(disabled: boolean) {
     await click('Audio')
     {
       await page.getByText(new RegExp('^' + keys.length + ' installed WAVs')).waitFor()
-      assert.equal(await page.evaluate(() => window.skyAttempts), 2)
+      assert.equal(await page.evaluate(() => window.audioAttempts), 2)
       await click('Rescan')
       await page.getByText('Sound library refreshed.').waitFor()
-      assert.equal(await page.evaluate(() => window.skyAttempts), 3)
+      assert.equal(await page.evaluate(() => window.audioAttempts), 3)
       await page.screenshot({ path: 'artifacts/checks/local-sounds.png' })
       for (const cue of keys) {
         await page.getByLabel('Sound event').selectOption(cue)
@@ -133,13 +134,13 @@ async function verify(disabled: boolean) {
         await click('Listen')
       }
     }
-    await page.waitForFunction(() => window.skyPeak > 0.001)
-    const initial = await page.evaluate(() => window.skyPlays.splice(0))
+    await page.waitForFunction(() => window.audioPeak > 0.001)
+    const initial = await page.evaluate(() => window.playedSamples.splice(0))
     assert.equal(initial.length, keys.length)
     assert.equal(new Set(initial.map((b) => b.index)).size, keys.length)
     assert.ok(initial.every((b) => b.speed === 1 && b.seconds > 0 && b.seconds <= 6))
     await click('Done')
-    await click('Multiplayer')
+    await localMultiplayer(page)
     await click('Private server')
     await addTeams(page, 4)
     await page.getByLabel('Fill with bots to').selectOption('0')
@@ -151,21 +152,22 @@ async function verify(disabled: boolean) {
     await click('Create private room')
     await chooseTeam(page)
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
+    await spawnDriver(page)
     await page.locator('.countdown').waitFor({ state: 'hidden' })
     await page.waitForTimeout(165)
     await page.evaluate(async () => {
-      window.skyPlays = []
-      await window.skyContext.suspend()
+      window.playedSamples = []
+      await window.audioContext.suspend()
       // Force a real first-frame race. Playback may be submitted while the
       // device is still suspended. It must occur exactly once after waking.
-      const context = window.skyContext
+      const context = window.audioContext
       const resume = context.resume.bind(context)
       context.resume = async () => {
         await new Promise((resolve) => setTimeout(resolve, 80))
         context.resume = resume
         return resume()
       }
-      window.skyPeak = 0
+      window.audioPeak = 0
     })
     await page.keyboard.press('e')
     await page.waitForTimeout(210)
@@ -174,11 +176,11 @@ async function verify(disabled: boolean) {
     const ids = expected.map((k) => initial[keys.indexOf(k)].index)
     if (ids.length)
       await page
-        .waitForFunction((ids) => ids.every((id) => window.skyPlays.some((v) => v.index === id)), ids)
+        .waitForFunction((ids) => ids.every((id) => window.playedSamples.some((v) => v.index === id)), ids)
         .catch(async (error) => {
           const { played, state } = await page.evaluate(() => ({
-            played: window.skyPlays.map((v) => v.index),
-            state: window.skyContext.state,
+            played: window.playedSamples.map((v) => v.index),
+            state: window.audioContext.state,
           }))
           const driver = [...host.rooms.rooms.values()][0]?.match.humans[0]
           console.error(
@@ -196,16 +198,16 @@ async function verify(disabled: boolean) {
           throw error
         })
     await page.waitForTimeout(ids.length ? 180 : 4650)
-    await page.waitForFunction(() => window.skyContext.state === 'running')
+    await page.waitForFunction(() => window.audioContext.state === 'running')
     const fire = initial[keys.indexOf('fire')]?.index
     if (fire !== undefined)
       assert.equal(
-        await page.evaluate((id) => window.skyPlays.filter((v) => v.index === id).length, fire),
+        await page.evaluate((id) => window.playedSamples.filter((v) => v.index === id).length, fire),
         1,
         'The launch and its acknowledgement must play one cue after audio resumes',
       )
-    if (expected.length) assert.ok((await page.evaluate(() => window.skyPeak)) > 0.001)
-    else assert.equal(await page.evaluate(() => window.skyPeak), 0)
+    if (expected.length) assert.ok((await page.evaluate(() => window.audioPeak)) > 0.001)
+    else assert.equal(await page.evaluate(() => window.audioPeak), 0)
     await page
       .locator('.field-fps')
       .filter({ hasText: /^\d+ FPS$/ })
@@ -215,12 +217,12 @@ async function verify(disabled: boolean) {
       const game = Array.from(host.rooms.rooms.values())[0].match
       const pilot = game.humans[0]
       const expectSound = async (cue: Cue, action: () => void | Promise<void>) => {
-        await page.evaluate(() => (window.skyPlays = []))
+        await page.evaluate(() => (window.playedSamples = []))
         const id = initial[keys.indexOf(cue)].index
         await action()
-        await page.waitForFunction((id) => window.skyPlays.some((s) => s.index === id), id)
+        await page.waitForFunction((id) => window.playedSamples.some((s) => s.index === id), id)
         await page.waitForTimeout(120)
-        const played = await page.evaluate(() => window.skyPlays)
+        const played = await page.evaluate(() => window.playedSamples)
         assert.equal(
           played.filter((v) => v.index === id && !v.loop).length,
           1,
@@ -277,9 +279,9 @@ async function verify(disabled: boolean) {
       })
       assert.ok(pilot.zoned)
       await page.waitForFunction(() => window.activeBeds === 1)
-      assert.equal((await page.evaluate(() => window.skyPlays)).filter((v) => v.loop).length, 1)
+      assert.equal((await page.evaluate(() => window.playedSamples)).filter((v) => v.loop).length, 1)
       assert.ok(
-        !(await page.evaluate(() => window.skyPlays)).some(
+        !(await page.evaluate(() => window.playedSamples)).some(
           (p) => p.index === initial[keys.indexOf('warp')].index,
         ),
         'No extra teleport sound on a phase change',
@@ -299,7 +301,7 @@ async function verify(disabled: boolean) {
       const house = game.map.blocks.find((b) => !b.floor && b.kind !== 'ramp' && b.height > 3)!
       await give('overthruster')
       await page.evaluate(() => {
-        window.skyPlays = []
+        window.playedSamples = []
       })
       const inside = { x: house.at[0], y: 0, z: house.at[1] }
       relocate(pilot, initialMotion(inside, 0))
@@ -312,7 +314,7 @@ async function verify(disabled: boolean) {
       // Observe a complete wrap of the pitched loop. Check that neither
       // another attack nor a restart is heard as the server sends updates.
       await page.waitForTimeout(2090)
-      const entry = await page.evaluate(() => window.skyPlays)
+      const entry = await page.evaluate(() => window.playedSamples)
       const loops = entry.filter((v) => v.loop)
       const cuts = entry.filter((v) => v.index === sampleId('ricochet'))
       assert.equal(loops.length, 1)
@@ -364,13 +366,13 @@ async function verify(disabled: boolean) {
         Object.defineProperty(window, 'outsideWet', { value: window.wallWet })
       })
       await page.evaluate(() => {
-        window.skyPlays = []
+        window.playedSamples = []
       })
       approach()
       await page.waitForFunction(
         () => Reflect.get(window, 'outsideWet').value < 0.01 && window.activeBeds === 0,
       )
-      const released = await page.evaluate(() => window.skyPlays)
+      const released = await page.evaluate(() => window.playedSamples)
       const lift = released.filter((v) => v.index === sampleId('ricochet'))
       const warp = released.filter((v) => v.index === sampleId('warp'))
       assert.equal(lift.length, 1)
@@ -383,13 +385,13 @@ async function verify(disabled: boolean) {
       await give('quick-turn')
       await expectSound('blast', () => game.combat.eliminate(pilot))
       assert.ok(!pilot.flag && game.frame.pickups.some((q) => q.flight))
-      const automatic = await page.evaluate(() => window.skyPlays.splice(0))
+      const automatic = await page.evaluate(() => window.playedSamples.splice(0))
       assert.ok(!automatic.some((p) => p.index === sampleId('drop')), 'unwanted secondary sound on defeat')
       await page.keyboard.press('u')
-      await page.waitForFunction((id) => window.skyPlays.some((q) => q.index === id), sampleId('spawn'))
+      await page.waitForFunction((id) => window.playedSamples.some((q) => q.index === id), sampleId('spawn'))
       await page.waitForTimeout(180)
       await give('quick-turn')
-      await page.evaluate(() => window.skyPlays.splice(0))
+      await page.evaluate(() => window.playedSamples.splice(0))
       const foe = game.add(
         'tester',
         'Meter',
@@ -397,7 +399,7 @@ async function verify(disabled: boolean) {
         'comet',
       )
       const absentTeam = game.rules.teams.find((v) => v !== pilot.team && v !== foe.team)!
-      await page.evaluate(() => window.skyPlays.splice(0))
+      await page.evaluate(() => window.playedSamples.splice(0))
       // Exercise each of the old streak thresholds and two unrelated teams'
       // announcements. A local team cue at the end fences delivery.
       for (let n = 1; n <= 10; n++) {
@@ -411,8 +413,8 @@ async function verify(disabled: boolean) {
       game.emit('take', foe, foe.id, { team: absentTeam })
       game.emit('score', foe, foe.id, { team: foe.team, info: absentTeam })
       game.emit('take', foe, foe.id, { team: pilot.team })
-      await page.waitForFunction((id) => window.skyPlays.some((v) => v.index === id), sampleId('alert'))
-      const streak = await page.evaluate(() => window.skyPlays.splice(0))
+      await page.waitForFunction((id) => window.playedSamples.some((v) => v.index === id), sampleId('alert'))
+      const streak = await page.evaluate(() => window.playedSamples.splice(0))
       for (const cue of ['spree1', 'spree2', 'spree3', 'spree4', 'take', 'score', 'lost'] as const)
         assert.ok(!streak.some((v) => v.index === sampleId(cue)), 'unexpected ' + cue + ' announcement')
       await expectSound('lost', () => {
@@ -427,11 +429,11 @@ async function verify(disabled: boolean) {
       game.flags.equip(foe, game.catalog.flags['shock-wave'])
       game.combat.fire(foe)
       await page.waitForFunction(
-        (id) => window.skyPlays.some((q) => q.index === id && q.speed < 0.9),
+        (id) => window.playedSamples.some((q) => q.index === id && q.speed < 0.9),
         sampleId('wave'),
       )
       await page.waitForTimeout(160)
-      const incineration = await page.evaluate(() => window.skyPlays.splice(0))
+      const incineration = await page.evaluate(() => window.playedSamples.splice(0))
       assert.equal(pilot.hp, 0)
       assert.equal(
         incineration.filter((p) => p.index === sampleId('wave') && Math.abs(p.speed - 0.59) < 0.001).length,
@@ -450,7 +452,7 @@ async function verify(disabled: boolean) {
         'dB. Verified live transition on exit.',
       )
     }
-    const inGame = await page.evaluate(() => window.skyPlays)
+    const inGame = await page.evaluate(() => window.playedSamples)
 
     for (const b of inGame) assert.ok(initial.some((clip) => clip.index === b.index && b.speed === 1))
     assert.deepEqual(errors, [])

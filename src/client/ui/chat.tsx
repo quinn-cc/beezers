@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, useRef } from 'preact/hooks'
+import { useLayoutEffect, useMemo, useState, useRef } from 'preact/hooks'
 import { Send, X, Terminal } from 'lucide-preact'
 import { individual } from '../../shared/types.js'
 import { syntax, type CommandInfo } from '../../shared/commands.js'
@@ -21,7 +21,8 @@ function Composer({ s }: { s: Session }) {
   const line = text.trimStart()
   const slash = line.startsWith('/') && !line.startsWith('//')
   const definition = slash ? s.commands.lookup(line) : undefined
-  const entries = slash && !/\s/.test(line) ? suggestions(s.commands.visible(), line) : []
+  const commands = slash && !/\s/.test(line) ? s.commands.visible() : undefined
+  const entries = useMemo(() => (commands ? suggestions(commands, line) : []), [commands, line])
   const selected = entries[index] ?? entries[0]
   const team = !s.to && !individual(s.arena.rules.mode) && s.teamChat
   const people = s.frame.pilots
@@ -37,12 +38,17 @@ function Composer({ s }: { s: Session }) {
   const targetName = target >= 0 ? people[target]?.name : undefined
   const close = () => s.show('race')
   useLayoutEffect(() => {
-    input.current?.focus()
+    input.current?.focus({ preventScroll: true })
   }, [])
   useLayoutEffect(() => {
-    const panel = list.current,
-      button = panel?.querySelector<HTMLElement>('[aria-selected=true]')
-    if (!panel || !button) return
+    const panel = list.current
+    if (!panel) return
+    if (!index) {
+      panel.scrollTop = 0
+      return
+    }
+    const button = panel.children.item(index) as HTMLElement | null
+    if (!button) return
     const delta = button.getBoundingClientRect().top - panel.getBoundingClientRect().top
     if (delta < 0) panel.scrollTop += delta
     else if (delta + button.offsetHeight > panel.clientHeight)
@@ -57,6 +63,25 @@ function Composer({ s }: { s: Session }) {
     setTarget(-1)
     input.current?.focus()
   }
+  // Live frames refresh the surrounding HUD many times a second. Keep
+  // the command list intact until the selection, query or roster changes.
+  const options = useMemo(
+    () =>
+      entries.map((d) => (
+        <button
+          role="option"
+          type="button"
+          key={d.name}
+          aria-selected={selected === d}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => fill(d)}
+        >
+          <b>/{d.name}</b>
+          <span>{d.summary}</span>
+        </button>
+      )),
+    [entries, selected, targetName],
+  )
   const submit = () => {
     if (slash) {
       if (
@@ -85,19 +110,7 @@ function Composer({ s }: { s: Session }) {
           </header>
           {entries.length > 0 ? (
             <div role="listbox" ref={list} aria-label="Commands" class="command-items">
-              {entries.map((d) => (
-                <button
-                  role="option"
-                  type="button"
-                  key={d.name}
-                  aria-selected={selected === d}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => fill(d)}
-                >
-                  <b>/{d.name}</b>
-                  <span>{d.summary}</span>
-                </button>
-              ))}
+              {options}
             </div>
           ) : null}
           <div class="command-description">

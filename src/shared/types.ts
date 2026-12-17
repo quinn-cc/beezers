@@ -6,7 +6,7 @@ import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './con
 export const HZ = 60
 export const DT = 1 / HZ
 export const BROADCAST_EVERY = 3
-export const PROTOCOL = 14
+export const PROTOCOL = 15
 export const OFFLINE_VIEW_TIMEOUT_MS = 240_000
 export const BASE_RADIUS = 8
 export const GATE_RADIUS = 3.05
@@ -35,7 +35,7 @@ export const modeInfo: Record<Mode, { name: string; goal: number; unit: string; 
     name: 'Capture the Flag',
     goal: 5,
     unit: 'captures',
-    description: 'Steal an enemy banner and bring it to your base. Touch your dropped banner to return it.',
+    description: 'Bring an enemy flag to your base to score. Carry your own flag home to return it.',
   },
   relay: {
     name: 'Sky Relay',
@@ -64,11 +64,16 @@ export const modeInfo: Record<Mode, { name: string; goal: number; unit: string; 
   },
 }
 
+export function defaultGoal(defaults: Rules, mode: Mode) {
+  return defaults.goal === 0 || mode === defaults.mode ? defaults.goal : modeInfo[mode].goal
+}
+
 export function individual(mode: Mode) {
   return mode === 'solo' || mode === 'crown'
 }
 
 export function goalLabel({ mode, goal }: Pick<Rules, 'mode' | 'goal'>) {
+  if (!goal) return 'No score limit'
   const unit = modeInfo[mode].unit
   return goal + ' ' + (goal === 1 ? (mode === 'relay' ? 'delivery' : unit.slice(0, -1)) : unit)
 }
@@ -246,7 +251,10 @@ export type EventKind =
   | 'join'
   | 'echo'
   | 'ready'
+export type Combatant = Pick<Pilot, 'name' | 'team' | 'flag' | 'banner'>
 export interface GameEvent extends Position {
+  /** A target at identification, or the shooter's loadout at launch. */
+  source?: Combatant
   defeat?: Defeat
   kind: EventKind
   who: string
@@ -269,6 +277,8 @@ export interface Frame<T extends Pickup = Pickup> {
   round: number
   winner: string
   scores: Record<string, number>
+  /** Captures by scoring team and flag team, reset with each CTF round. */
+  captures?: Record<string, Record<string, number>>
   pilots: Pilot[]
   shots: Shot[]
   pickups: T[]

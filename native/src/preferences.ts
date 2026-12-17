@@ -17,19 +17,48 @@ export const profileDirectory = join(
     join(homedir(), '.config'),
   'Beezers',
 )
+const profilePath = join(profileDirectory, 'profile.json')
+// SDL needs the saved mode before the server supplies a catalog. Keep one
+// snapshot so opening a window and validating preferences agree on startup.
+export function profileSnapshot() {
+  const source = existsSync(profilePath)
+    ? profilePath
+    : join(profileDirectory, '..', 'SkyTreads', 'profile.json')
+  try {
+    return readFileSync(source, 'utf8')
+  } catch {
+    return '{}'
+  }
+}
+export function launchFullscreen(
+  options: {
+    fullscreen?: boolean
+    windowed?: boolean
+    hidden?: boolean
+    offscreen?: boolean
+    info?: boolean
+    width?: string
+    height?: string
+  },
+  snapshot: string,
+) {
+  if (options.fullscreen && options.windowed) throw Error('Choose either --fullscreen or --windowed')
+  if (options.hidden || options.offscreen || options.info || options.windowed) return false
+  if (options.fullscreen) return true
+  if (options.width || options.height) return false
+  try {
+    return JSON.parse(snapshot)?.fullscreen !== false
+  } catch {
+    return true
+  }
+}
 export class Profile {
   readonly directory = profileDirectory
-  readonly path = join(this.directory, 'profile.json')
+  readonly path = profilePath
   private stored: Prefs
   readonly prefs: Prefs
-  constructor(c: Catalog) {
-    // Read the old profile once on migration. Never rewrite or remove the original.
-    const source = existsSync(this.path)
-      ? this.path
-      : join(profileDirectory, '..', 'SkyTreads', 'profile.json')
-    this.stored = readPrefs(c, {
-      getItem: () => (existsSync(source) ? readFileSync(source, 'utf8') : '{}'),
-    })
+  constructor(c: Catalog, snapshot = profileSnapshot()) {
+    this.stored = readPrefs(c, { getItem: () => snapshot })
     this.prefs = structuredClone(this.stored)
   }
   // Command-line overrides and private match invites are session-only.

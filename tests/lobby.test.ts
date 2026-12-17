@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { OFFLINE_VIEW_TIMEOUT_MS } from '../src/shared/types.js'
 import { catalog } from './fixture.js'
 import { setup, pilot } from './network-fixture.js'
+import { awaitingSpawn } from '../src/shared/pilots.js'
 
 const create = { ...pilot, action: 'create', lobby: true, rules: { ...catalog.defaults, fill: 4 } } as const
 
@@ -38,7 +39,7 @@ test('cold offline Quick Play waits for first paint without timing out or queuin
   assert.ok(solo.client.heartbeat >= now)
   solo.room.step()
   assert.equal(solo.room.match.frame.tick, tick + 1)
-  assert.ok(solo.room.match.frame.remaining < remaining)
+  assert.equal(solo.room.match.frame.remaining, 0)
 })
 
 test('a code-only lobby pauses the simulation, reserves driver seats and starts everyone on the same tick', async (t) => {
@@ -88,6 +89,11 @@ test('a code-only lobby pauses the simulation, reserves driver seats and starts 
   assert.equal(start.console?.level, 'owner')
   assert.equal(here.waiting, undefined)
   assert((await next.next('frame')).frame.tick > start.frame.tick)
+  assert.ok(start.frame.pilots.filter((p) => !p.bot).every(awaitingSpawn))
+  assert.ok(start.frame.pilots.filter((p) => p.bot).every((p) => p.hp > 0))
+  await first.spawn(start.id)
+  assert.ok(awaitingSpawn(here.match.player(second.id)!))
+  await next.spawn(second.id)
 })
 
 test('a private lobby migrates leadership without elevating command rights and removes an idle last observer', async (t) => {

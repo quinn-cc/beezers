@@ -2,7 +2,7 @@
   "id": "badger",
   "name": "Badger",
   "number": "42",
-  "summary": "A broad, stepped silhouette with segmented side panels.",
+  "summary": "Riveted armor, striped track guards and a slotted muzzle.",
   "order": 2,
   "emitter": [0, 1.765, -4.184],
   "parts": [
@@ -114,7 +114,7 @@
     {
       "name": "Mudguard",
       "shape": "loft",
-      "paint": "body",
+      "paint": "ink",
       "at": [1.16, 1.125, 0.065],
       "size": [0.745, 0.147, 5.738],
       "sections": [
@@ -186,7 +186,7 @@
     {
       "name": "Skirt 2",
       "shape": "loft",
-      "paint": "body",
+      "paint": "ink",
       "at": [1.549, 0.876, -0.7879],
       "size": [0.129, 0.499, 0.8689],
       "sections": [
@@ -280,7 +280,7 @@
     {
       "name": "Skirt 4",
       "shape": "loft",
-      "paint": "body",
+      "paint": "ink",
       "at": [1.549, 0.876, 1.0079],
       "size": [0.129, 0.499, 0.8689],
       "sections": [
@@ -582,7 +582,7 @@
     {
       "name": "Hull stripe",
       "shape": "box",
-      "paint": "cream",
+      "paint": "#f69e2a",
       "at": [0.742, 1.288, -1.7146],
       "size": [0.177, 0.02, 1.3818],
       "mirror": true
@@ -631,7 +631,7 @@
     {
       "name": "Roof rim",
       "shape": "loft",
-      "paint": "deep",
+      "paint": "ink",
       "at": [0, 2.213, 0.207],
       "size": [1.6755, 0.062, 1.8187],
       "mount": "turret",
@@ -678,7 +678,7 @@
     {
       "name": "Rear cheek plate",
       "shape": "loft",
-      "paint": "body",
+      "paint": "ink",
       "at": [1.048, 1.765, 0.873],
       "size": [0.339, 0.606, 0.857],
       "mount": "turret",
@@ -865,7 +865,7 @@
     {
       "name": "Collar",
       "shape": "drum",
-      "paint": "#384442",
+      "paint": "ink",
       "at": [0, 1.765, -1.4065],
       "size": [0.606, 0.643, 0.606],
       "mount": "turret",
@@ -899,7 +899,7 @@
     {
       "name": "Painted sleeve",
       "shape": "drum",
-      "paint": "body",
+      "paint": "steel",
       "at": [0, 1.765, -2.0925],
       "size": [0.435, 1.016, 0.435],
       "mount": "nose",
@@ -908,7 +908,7 @@
     {
       "name": "Sleeve band A",
       "shape": "drum",
-      "paint": "cream",
+      "paint": "#ffab45",
       "at": [0, 1.765, -2.3805],
       "size": [0.445, 0.096, 0.445],
       "mount": "nose",
@@ -917,7 +917,7 @@
     {
       "name": "Sleeve band B",
       "shape": "drum",
-      "paint": "cream",
+      "paint": "ink",
       "at": [0, 1.765, -2.1885],
       "size": [0.445, 0.096, 0.445],
       "mount": "nose",
@@ -957,6 +957,131 @@
       "size": [0.313, 0.058, 0.313],
       "mount": "nose",
       "rotate": [90, 0, 0]
+    },
+    {
+      "name": "Warning band 1",
+      "shape": "box",
+      "paint": "#ffae32",
+      "at": [1.62, 0.876, -1.0259],
+      "size": [0.027, 0.43, 0.111],
+      "mirror": true,
+      "rotate": [26, 0, 0],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Warning band 2",
+      "shape": "box",
+      "paint": "#ffae32",
+      "at": [1.62, 0.876, -0.7879],
+      "size": [0.027, 0.43, 0.111],
+      "mirror": true,
+      "rotate": [26, 0, 0],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Warning band 3",
+      "shape": "box",
+      "paint": "#ffae32",
+      "at": [1.62, 0.876, -0.5499],
+      "size": [0.027, 0.43, 0.111],
+      "mirror": true,
+      "rotate": [26, 0, 0],
+      "assembly": "skirt"
+    },
+    {
+      "name": "Muzzle guard",
+      "shape": "round",
+      "paint": "deep",
+      "at": [0, 1.765, -3.898],
+      "size": [0.457, 0.406, 0.523],
+      "mount": "nose",
+      "radius": 0.052
+    },
+    {
+      "name": "Brake slot 0",
+      "shape": "round",
+      "paint": "ink",
+      "at": [0.229, 1.765, -4.039],
+      "size": [0.027, 0.23, 0.07],
+      "mount": "nose",
+      "mirror": true,
+      "radius": 0.01
+    },
+    {
+      "name": "Brake slot 1",
+      "shape": "round",
+      "paint": "ink",
+      "at": [0.229, 1.765, -3.8999999999999995],
+      "size": [0.027, 0.23, 0.07],
+      "mount": "nose",
+      "mirror": true,
+      "radius": 0.01
+    },
+    {
+      "name": "Brake slot 2",
+      "shape": "round",
+      "paint": "ink",
+      "at": [0.229, 1.765, -3.7609999999999997],
+      "size": [0.027, 0.23, 0.07],
+      "mount": "nose",
+      "mirror": true,
+      "radius": 0.01
+    },
+    {
+      "name": "Cab rail",
+      "shape": "round",
+      "paint": "steel",
+      "at": [0.913, 2.197, -0.255],
+      "size": [0.093, 0.098, 1.24],
+      "mount": "turret",
+      "assembly": "roof",
+      "mirror": true,
+      "radius": 0.04
+    },
+    {
+      "name": "Rail post 0",
+      "shape": "round",
+      "paint": "steel",
+      "at": [0.913, 2.068, -0.77],
+      "size": [0.091, 0.323, 0.104],
+      "mount": "turret",
+      "assembly": "roof",
+      "mirror": true,
+      "radius": 0.03
+    },
+    {
+      "name": "Rail post 1",
+      "shape": "round",
+      "paint": "steel",
+      "at": [0.913, 2.068, 0.22],
+      "size": [0.091, 0.323, 0.104],
+      "mount": "turret",
+      "assembly": "roof",
+      "mirror": true,
+      "radius": 0.03
+    },
+    {
+      "name": "Glacis shield",
+      "shape": "loft",
+      "paint": "body",
+      "at": [1.154, 1.298, -1.272],
+      "size": [0.6, 0.276, 1.85],
+      "mirror": true,
+      "assembly": "deck",
+      "sections": [
+        [-0.5, 1, 1, 0, 0.08],
+        [0, 0.96, 0.94, 0, 0.07],
+        [0.5, 0.81, 0.77, 0.052, 0.08]
+      ]
+    },
+    {
+      "name": "Glacis shield band",
+      "shape": "box",
+      "paint": "#ffa232",
+      "at": [1.154, 1.438, -1.175],
+      "size": [0.161, 0.014, 1.39],
+      "mirror": true,
+      "assembly": "deck"
     }
   ]
 }

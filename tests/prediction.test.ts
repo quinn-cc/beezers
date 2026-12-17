@@ -9,6 +9,36 @@ import { decode, encode } from '../src/shared/wire.js'
 
 const { catalog } = loadCatalog()
 
+test('the first spawn sends only a request, then starts the pose clock on host placement', () => {
+  const game = new Match(catalog, { ...catalog.defaults, flags: 'none', fill: 0 })
+  const pilot = game.add('p', 'Driver', 'kites', 'comet', false, 'balance', 'wait')
+  const sent: ControlPacket[] = []
+  const predict = new Prediction(
+    game,
+    pilot.id,
+    structuredClone(game.frame),
+    (packet) => sent.push(packet),
+    true,
+    true,
+  )
+  predict.sample(100, 6 * DT, () => ({ ...neutral(), drive: 1, fire: true }))
+  assert.equal(sent.length, 0)
+  predict.sample(120, DT, () => ({ ...neutral(), drive: 1, fire: true, identify: true }))
+  assert.deepEqual(sent, [{ ...neutral(), op: 'input', seq: 1, identify: true }])
+  game.input(pilot.id, sent[0])
+  game.advance()
+  predict.sample(160, 2 * DT, neutral)
+  assert.equal(sent.length, 1)
+  predict.receive(structuredClone(game.frame), 161)
+  predict.sample(180, DT, () => ({ ...neutral(), drive: 1 }))
+  assert.equal(sent[1].pose?.placement, 1)
+  assert.equal(sent[1].seq, 2)
+  game.input(pilot.id, sent[1])
+  for (let n = 0; n < 3; n++) game.advance()
+  assert.equal(pilot.seq, 2)
+  assert.ok(Math.hypot(pilot.vx, pilot.vz) > 0)
+})
+
 for (const latency of [0, 4, 8, 14]) {
   test(
     'local prediction reconciles under ' + Math.round((2000 * latency) / HZ) + ' ms round trip delay',

@@ -9,8 +9,8 @@ import { game, equip, step, catalog, place } from './fixture.js'
 import { cueFor, guidedThreat, worldCue } from '../src/client/cues.js'
 
 test('local installation playback is allowlisted, private and absent over LAN', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sky-sounds-'))
-  const headers = { 'X-SkyTreads': 'audio' }
+  const dir = await mkdtemp(join(tmpdir(), 'beezers-sounds-'))
+  const headers = { 'X-Beezers': 'audio' }
   const host = await createHost({ soundDir: dir })
   const lan = await createHost({ soundDir: dir })
   try {
@@ -23,6 +23,10 @@ test('local installation playback is allowlisted, private and absent over LAN', 
     const url = 'http://127.0.0.1:' + (await host.listen(0)) + '/api/sounds'
     const remote = 'http://127.0.0.1:' + (await lan.listen(0, '0.0.0.0')) + '/api/sounds'
     assert.deepEqual(await fetch(url, { headers }).then((r) => r.json()), ['fire'])
+    const legacy = { 'X-SkyTreads': 'audio' }
+    assert.deepEqual(await fetch(url, { headers: legacy }).then((r) => r.json()), ['fire'])
+    assert.equal((await fetch(remote, { headers: legacy })).status, 404)
+    assert.equal((await fetch(url, { headers: { ...legacy, 'X-Beezers': 'lan' } })).status, 404)
     const head = await fetch(url + '/fire', { method: 'HEAD', headers })
     assert.equal(head.status, 200)
     assert.equal(head.headers.get('content-length'), String(data.length))

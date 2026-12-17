@@ -103,9 +103,13 @@ async function main() {
       if (!ready) throw Error('The local game did not start.')
     }
     console.log('Beezers · ' + url + ' · Settings → Graphics shows the active adapter.')
+    // Reuse an existing Chromium profile in place, including its saved audio.
+    const profile = join(parent, 'beezers-rtx')
+    const legacy = join(parent, 'skytreads-rtx')
+    const data = !existsSync(profile) && existsSync(legacy) ? legacy : profile
     const app = spawn(
       browser,
-      [...args, '--user-data-dir=' + join(parent, 'skytreads-rtx'), '--app=' + url],
+      [...args, '--user-data-dir=' + data, '--app=' + url],
       { env: environment, stdio: 'inherit' },
     )
     const [status] = await once(app, 'exit')

@@ -180,7 +180,10 @@ export function estimateAim(
   const lock = guided && !foe.locked && Math.abs(wrap(toward - me.yaw)) < 0.122
   const tracking = guided && (foe.locked || lock)
   const bottom = foe.seen ? elevationAt(foe, age + t, arena, skill.cadence / HZ) : me.y
-  const at = eye.y + Math.tan(me.pitch) * dist(me, predicted) + (mod.inheritVertical ? me.vy * t : 0)
+  const at =
+    eye.y +
+    Math.tan(me.pitch) * dist(me, predicted) +
+    ((mod.inheritVertical ?? catalog.physics.inheritVertical) ? me.vy * t : 0)
   const vertical = at - (bottom + foe.height * 0.5)
   const size = extents(recognized(foe, arena)?.motion)
   const width =

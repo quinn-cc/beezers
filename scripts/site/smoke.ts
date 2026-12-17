@@ -1,3 +1,4 @@
+import { spawnDriver } from '../spawn.js'
 import { chooseTeam } from '../host-teams.js'
 import { launchBrowser } from '../chromium.js'
 import { mkdir } from 'node:fs/promises'
@@ -51,9 +52,10 @@ try {
   await p.screenshot({ path: dir + '/teams.png' })
   await button('Add team').click()
   await button('Edit Purple Team').waitFor()
-  await button('Close').click()
+  await button('Back').click()
   await button('Quick Play').click()
   await p.locator('.hud').waitFor()
+  await spawnDriver(p)
   await p.waitForTimeout(1200)
   console.log('Joined match.', (await p.locator('.hud').innerText()).slice(0, 135))
   await p.screenshot({ path: dir + '/play.png' })
@@ -85,6 +87,7 @@ try {
     .click()
   await chooseTeam(p)
   await p.locator('.hud').waitFor()
+  await spawnDriver(p)
   const peer = await context.newPage()
   await peer.goto(base + '/', { waitUntil: 'domcontentloaded' })
   peer.setDefaultTimeout(45000)
@@ -139,7 +142,7 @@ try {
   const code = result.rooms[0].code
   await peer.addInitScript(() =>
     localStorage.setItem(
-      'skytreads.profile.v3',
+      'beezers.profile.v3',
       JSON.stringify({ name: 'Visitor', quality: 'low', muted: true }),
     ),
   )
@@ -148,6 +151,7 @@ try {
   await second('Join').last().click()
   await chooseTeam(peer, 'rays')
   await peer.locator('.hud').waitFor()
+  await spawnDriver(peer)
   await peer.locator('.field-roster').getByText('Maverick', { exact: true }).waitFor()
   await p.bringToFront()
   await p.locator('.field-roster').getByText('Visitor', { exact: true }).waitFor()
@@ -185,7 +189,7 @@ try {
   await alone.addInitScript(() => {
     Object.defineProperty(window, 'SharedWorker', { value: undefined })
     localStorage.setItem(
-      'skytreads.profile.v3',
+      'beezers.profile.v3',
       JSON.stringify({ name: 'Single', quality: 'low', muted: true }),
     )
   })
@@ -200,6 +204,7 @@ try {
     .click()
   await chooseTeam(alone)
   await alone.locator('.hud').waitFor()
+  await spawnDriver(alone)
   await alone.keyboard.press('Escape')
   await single('Leave match').waitFor()
   assert.equal(await single('Copy tab link').count(), 0)

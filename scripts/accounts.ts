@@ -1,3 +1,4 @@
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
@@ -99,6 +100,7 @@ try {
   )
   await button(p, 'Quick Play').click()
   await button(p, 'Match menu').waitFor()
+  await spawnDriver(p)
   const users = [...host.rooms.clients].filter((c) => !c.watch)
   assert.equal(users.length, 1)
   assert.equal(users[0].name, name)

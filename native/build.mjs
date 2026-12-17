@@ -44,10 +44,10 @@ if (!process.argv.includes('--relink')) {
     '-l:libSDL2-2.0.so.0',
     '-pthread',
   ])
-  renameSync(tmp + '/graphics.tmp', tmp + '/sky.node')
+  renameSync(tmp + '/graphics.tmp', tmp + '/beezers.node')
 }
 const main = await bundleGame(tmp)
-const blob = tmp + '/sky.blob'
+const blob = tmp + '/beezers.blob'
 writeFileSync(
   tmp + '/sea.json',
   JSON.stringify({ main, output: blob, assets: pack(tmp), disableExperimentalSEAWarning: true }),

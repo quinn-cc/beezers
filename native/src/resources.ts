@@ -13,7 +13,7 @@ function current(path: string, file: Entry) {
     return (
       st.isFile() &&
       st.size === file.size &&
-      (file.path !== 'sky-ui' || !!(st.mode & 0o100)) &&
+      (file.path !== 'beezers-ui' || !!(st.mode & 0o100)) &&
       digest(readFileSync(path)) === file.sha256
     )
   } catch {
@@ -47,7 +47,7 @@ export function unpack() {
     const dir = dirname(out)
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     const temporary = join(dir, '.build-' + randomUUID())
-    writeFileSync(temporary, buffer, { flag: 'wx', mode: file.path === 'sky-ui' ? 0o700 : 0o600 })
+    writeFileSync(temporary, buffer, { flag: 'wx', mode: file.path === 'beezers-ui' ? 0o700 : 0o600 })
     renameSync(temporary, out)
   }
   setEnvironmentData(key, base)

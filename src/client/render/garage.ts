@@ -5,7 +5,8 @@ import { clamp, randomSeed, TAU } from '../../shared/geometry.js'
 import { Batch, daylight, groundShade, release, stone, transform } from './shapes.js'
 import { Sky } from './sky.js'
 import { ScreenPass } from './gpu/pass.js'
-import { device } from './gpu/profile.js'
+import { device, type RenderPlan } from './gpu/profile.js'
+import { edgeResolve } from './gpu/resolve.js'
 import { LightProbe } from './gpu/environment.js'
 import { physicalTile, prepareSurfaces } from './gpu/surfaces.js'
 import { Planting, cypress, pavement, Vines } from './landscape.js'
@@ -182,15 +183,17 @@ export class Garage {
     'Terrace',
     `
     uniform sampler2D picture;
+    ${edgeResolve}
     void main(){
       // Keep the antialiased silhouette premultiplied over the CSS sky.
       vec4 texel=texture2D(picture,texCoord);
+      if (smoothEdges && texel.a > .999) texel.rgb = antiAlias(texel.rgb, texCoord);
       gl_FragColor=vec4(texel.rgb/max(.0001,texel.a),texel.a);
       #include <colorspace_fragment>
       gl_FragColor.rgb *= texel.a;
     }
   `,
-    { picture: { value: null } },
+    { picture: { value: null }, smoothEdges: { value: false } },
   )
   constructor(
     private readonly catalog: Catalog,
@@ -295,23 +298,27 @@ export class Garage {
     this.scene.updateMatrixWorld()
     this.camera.updateMatrixWorld()
   }
-  render(renderer: THREE.WebGLRenderer, t: number, dt: number, reduced: boolean) {
+  render(renderer: THREE.WebGLRenderer, t: number, dt: number, reduced: boolean, plan?: RenderPlan) {
     if (!this.tank) return
     this.advance(t, dt, reduced)
     this.probe?.prepare(renderer)
     if (renderer.shadowMap.enabled) prepareSurfaces(renderer)
     const { width, height } = renderer.domElement
-    const samples = width * height < 3700000 ? device(renderer).colorSamples : 0
-    if (!samples) {
+    const multi = !plan || plan.samples || plan.colorSamples
+    const samples = multi && width * height < 3700000 ? device(renderer).colorSamples : 0
+    const smooth = !!plan && (plan.fxaa || (!!multi && !samples))
+    if (!samples && !smooth) {
       this.releaseFrame()
       renderer.render(this.scene, this.camera)
       return
     }
+    if (this.frame && this.frame.samples !== samples) this.releaseFrame()
     this.frame ??= new THREE.WebGLRenderTarget(width, height, { samples, resolveDepthBuffer: false })
     this.frame.setSize(width, height)
     renderer.setRenderTarget(this.frame)
     renderer.render(this.scene, this.camera)
     this.resolve.material.uniforms.picture.value = this.frame.texture
+    this.resolve.material.uniforms.smoothEdges.value = smooth
     this.resolve.draw(renderer, null)
   }
   releaseFrame() {

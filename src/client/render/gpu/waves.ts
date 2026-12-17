@@ -397,7 +397,9 @@ export const optics = `
       float grazing=pow(1.-clamp(reach/r,0.,1.),2.3);
       float outer=band(h,edge+.003*r*widths[i]);
       float pearl=band(h-.039*r-.008*r*fine,edge+.0015*r)*mask;
-      float halo=band(h,.043*r*widths[i]);
+      // The exponential halo still carries visible light at the ray cutoff.
+      // Taper it to zero before that edge, especially on night maps.
+      float halo=band(h,.043*r*widths[i])*smoothstep(-.13*r,-.035*r,h);
       float glint=pow(film,7.)*mask;
       float shimmer=(.28+.72*broad)*(.73+.37*fine);
       vec3 tint=tints[i].rgb;

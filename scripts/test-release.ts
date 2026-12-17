@@ -1,5 +1,6 @@
 // Exercise a published build independently of the server and native code in this checkout.
 // Install into a temporary directory only. This test never writes to the player's profile.
+import { spawnDriver } from './spawn.js'
 import { chooseTeam } from './host-teams.js'
 import { verifyArchiveAudio } from './sound-assets.js'
 import { execFileSync, spawn } from 'node:child_process'
@@ -183,6 +184,7 @@ try {
   await button('Join').click()
   await chooseTeam(page, 'rays')
   await button('Match menu').waitFor()
+  await spawnDriver(page)
   assert.equal((await info('api/rooms/' + code)).humans, 2)
   const message = page.getByLabel('Chat message')
   await page.keyboard.press('n')

@@ -79,6 +79,43 @@ test('only sustained misses on regular high-refresh browsers enable automatic pa
 })
 import { FrameHistory } from '../src/client/frame-rate.js'
 import { SceneTimer } from '../src/client/render/gpu/timing.js'
+test('the frame cap preserves fractional monitor cadence, half rate and accurate missed-draw counts', () => {
+  for (const hz of [59.94, 60, 75, 90, 120, 144, 165, 239.94, 360]) {
+    for (const cap of [30, 60, 90, 144, 0]) {
+      for (const mode of ['auto', 'native', 'half'] as const) {
+        const pace = new FramePacer()
+        const history = new FrameHistory()
+        let frames = 0
+        for (let i = 0; i < hz * 12; i++) {
+          const now = Math.round((i * 10000) / hz) / 10
+          if (pace.due(now, true, mode, cap) && now >= 2000) {
+            frames++
+            history.drawn(now, pace.budget, 1, undefined, pace.drawSlots)
+          }
+        }
+        const expected = Math.min(cap || Infinity, hz / (mode === 'half' ? 2 : 1))
+        const message = JSON.stringify({ hz, cap, mode, frames, expected })
+        assert.ok(Math.abs(frames - 10 * expected) <= 1.1, message)
+        assert.ok(Math.abs(pace.budget - 1000 / expected) < 0.05, message)
+        assert.equal(history.summary().misses, 0, message)
+        assert.equal(pace.divisor, mode === 'half' ? 2 : 1, message)
+      }
+    }
+  }
+})
+test('switching the cap and returning from stalls never replays missed draws', () => {
+  const pace = new FramePacer()
+  const tick = (time: number, cap = 60) => pace.due(time, true, 'native', cap)
+  assert.equal(tick(0), true)
+  assert.equal(tick(8), false)
+  assert.equal(tick(100), true)
+  assert.equal(tick(108), false)
+  assert.equal(tick(110, 0), true)
+  assert.equal(tick(113, 30), true)
+  assert.equal(tick(132, 30), false)
+  assert.equal(tick(3000, 30), true)
+  assert.equal(tick(3019, 30), false)
+})
 test('diagnostic history preserves a single late frame, counts against the actual draw interval and expires it', () => {
   const history = new FrameHistory()
   const period = 1000 / 240

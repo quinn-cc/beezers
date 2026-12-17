@@ -215,12 +215,22 @@ napi_value open(Call& c) {
   o.validate = c.enabled("validate");
   o.shaders = c.text(c.field("shaders"));
   if (auto gpu = c.field("gpu")) o.gpu = c.text(gpu);
+  o.title = c.text(c.field("title"));
   auto graphics = std::make_unique<Renderer>();
   graphics->open(o);
   if (graphics->window && !o.hidden && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0)
     c.session->attachPad();
   c.session->graphics = std::move(graphics);
   return info(c);
+}
+napi_value openCheckout(Call& c) {
+  auto url = c.text(c.argv[0]);
+  require(url.starts_with("https://checkout.stripe.com/c/pay/"), "Invalid checkout destination");
+  return c.boolean(SDL_OpenURL(url.c_str()) == 0);
+}
+napi_value openCreator(Call& c) {
+  // The panel and remote server cannot supply a navigation target.
+  return c.boolean(SDL_OpenURL("https://beezers.io/community/#mods/submit") == 0);
 }
 napi_value geometry(Call& c) {
   return c.number(c.session->get().geometry(c.floats(0), c.ids(1), c.argc >= 3 && c.flag(c.argv[2])));
@@ -289,7 +299,7 @@ napi_value fullscreen(Call& c) {
     require(!SDL_SetWindowFullscreen(r.window, active ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP), SDL_GetError());
     r.resize();
   }
-  return nullptr;
+  return c.boolean(r.window && (SDL_GetWindowFlags(r.window) & SDL_WINDOW_FULLSCREEN));
 }
 // Timers in the event loop yield in whole milliseconds. Sleep only the
 // final fraction here so a 4.167 ms refresh never rounds down to 4 ms.
@@ -490,6 +500,8 @@ napi_value init(napi_env env, napi_value exports) {
   EXPOSE(audioLayer);
   EXPOSE(audioInfo);
   EXPOSE(open);
+  EXPOSE(openCheckout);
+  EXPOSE(openCreator);
   EXPOSE(info);
   EXPOSE(geometry);
   EXPOSE(retire);

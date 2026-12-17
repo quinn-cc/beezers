@@ -1,4 +1,5 @@
-import { addTeams, chooseTeam } from './host-teams.js'
+import { spawnDriver } from './spawn.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
@@ -78,12 +79,12 @@ const loadingSky = new Promise<void>((resolve) => {
 })
 try {
   await page.addInitScript(
-    (quality) =>
+    ({ quality, uncapped }) =>
       localStorage.setItem(
-        'skytreads.profile.v3',
-        JSON.stringify({ quality, steering: 'keys', muted: true }),
+        'beezers.profile.v3',
+        JSON.stringify({ quality, frameCap: uncapped ? 0 : 60, steering: 'keys', muted: true }),
       ),
-    process.env.QUALITY ?? 'auto',
+    { quality: process.env.QUALITY ?? 'auto', uncapped: process.env.UNCAPPED === '1' },
   )
   await page.goto('http://127.0.0.1:' + port, { waitUntil: 'networkidle' })
   if (lateSky)
@@ -91,7 +92,7 @@ try {
       await loadingSky
       await route.continue().catch(() => {})
     })
-  await click('Multiplayer')
+  await localMultiplayer(page)
   await click('Private server')
   await addTeams(page, 2)
   await page.getByLabel('Fill with bots to').selectOption('0')
@@ -99,6 +100,7 @@ try {
   await click('Create private room')
   await chooseTeam(page)
   await page.getByRole('button', { name: 'Match menu' }).waitFor()
+  await spawnDriver(page)
   await page.locator('.countdown').waitFor({ state: 'hidden' })
   const game = Array.from(host.rooms.rooms.values())[0].match
   const me = game.humans[0]

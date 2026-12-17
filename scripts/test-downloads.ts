@@ -47,7 +47,7 @@ try {
     if (width === 1440) {
       await page.addInitScript(() =>
         localStorage.setItem(
-          'skytreads.profile.v3',
+          'beezers.profile.v3',
           JSON.stringify({ name: 'WWWWWWWWWWWWWWWW', quality: 'low', muted: true }),
         ),
       )

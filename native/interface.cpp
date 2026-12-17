@@ -238,8 +238,8 @@ int main(int argc, char** argv) {
   webkit_settings_set_enable_write_console_messages_to_stdout(options, FALSE);
   webkit_settings_set_enable_developer_extras(options, FALSE);
   auto* hub = webkit_web_view_get_user_content_manager(view);
-  g_signal_connect(hub, "script-message-received::sky", G_CALLBACK(received), nullptr);
-  webkit_user_content_manager_register_script_message_handler(hub, "sky");
+  g_signal_connect(hub, "script-message-received::beezers", G_CALLBACK(received), nullptr);
+  webkit_user_content_manager_register_script_message_handler(hub, "beezers");
   g_signal_connect(view, "web-process-terminated", G_CALLBACK(crashed), nullptr);
   g_signal_connect(view, "context-menu", G_CALLBACK(noMenu), nullptr);
   GdkRGBA clear{};

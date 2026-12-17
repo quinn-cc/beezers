@@ -1,0 +1,200 @@
+/* A fixed navigation column and one scroll region keep every section in
+   the same place, including the empty and loading states. */
+.directory {
+  --rail: clamp(194px, 20vw, 294px);
+  --gutter: clamp(18px, 2.45vw, 46px);
+  --pad-card: var(--gutter);
+  --max: 1510px;
+  pointer-events: auto;
+  outline: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  background: linear-gradient(115deg, #0c2127f2 0%, #0c2227f5 35%, #0b1e23fe 67%);
+  color: #fff8e8;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.directory-heading,
+.directory-layout {
+  width: min(100%, var(--max));
+  margin: 0 auto;
+}
+.directory-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gutter);
+  padding: clamp(13px, 2.8vh, 32px) var(--gutter);
+  border-bottom: 1px solid #a6c9c33b;
+}
+.directory-heading h1 {
+  font: 700 clamp(25px, 2.3vw, 42px)/1.12 var(--heavy);
+  margin: 0;
+  color: var(--lemon);
+}
+.directory-heading button svg,
+.directory-actions svg {
+  width: 1.13em;
+  height: 1.13em;
+}
+.directory-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+}
+.directory-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.directory-layout.has-sidebar {
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+}
+.directory-scroll,
+.directory-sidebar {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #668d89 transparent;
+  padding: var(--gutter);
+}
+.directory-scroll {
+  scrollbar-gutter: stable;
+  background: radial-gradient(ellipse at 88% 10%, #35636130, transparent 73%);
+}
+.directory-content {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.directory-sidebar {
+  border-right: 1px solid var(--edge);
+  padding-inline: max(10px, calc(var(--gutter) * 0.65));
+  background: #08171b55;
+}
+.server-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1vh, 12px);
+}
+.server-tabs button {
+  flex: none;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 0.7em;
+  min-height: 3em;
+  padding: 0.7em 0.85em;
+  color: #d6e6e5;
+  font: 600 clamp(16px, 1.28vw, 21px)/1.2 var(--font);
+  border-radius: 5px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.server-tabs button svg {
+  width: 1.14em;
+  height: 1.14em;
+  color: #9ac6bd;
+}
+.server-tabs button:hover {
+  background: #d3ffe815;
+}
+.server-tabs button.chosen {
+  background: #344844;
+  border-color: #c6ad746b;
+  color: var(--lemon);
+  box-shadow: inset 3px 0 var(--yellow);
+}
+.server-tabs button.chosen svg {
+  color: var(--yellow);
+}
+.directory .room-sources h3 {
+  color: #fbf5e8;
+}
+.directory .server-card {
+  min-width: 0;
+}
+.directory .room-sources .link {
+  margin-left: auto;
+}
+.directory .server-panel + .stack {
+  margin-top: var(--gutter);
+  border-top: 1px solid var(--edge);
+  padding-top: var(--gutter);
+}
+.directory .code-entry {
+  background: #1b3539;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: var(--gutter);
+}
+.directory .code-entry input {
+  max-width: 100%;
+}
+@media (max-width: 960px), (max-height: 530px) {
+  .directory {
+    --gutter: 16px;
+  }
+  .directory-heading {
+    padding-block: 10px;
+  }
+  .directory-layout.has-sidebar {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .server-tabs {
+    flex-direction: row;
+    padding: 7px var(--gutter);
+    gap: 4px;
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+  }
+  .server-tabs button {
+    flex: 1 1 0;
+    font-size: clamp(14px, 2.15vw, 16px);
+    min-height: 2.7em;
+    padding: 0.36em;
+    justify-content: center;
+    text-align: center;
+  }
+  .server-tabs button.chosen {
+    box-shadow: inset 0 -2px var(--yellow);
+  }
+}
+@media (max-width: 560px), (max-height: 435px) {
+  .directory {
+    --gutter: 12px;
+  }
+  .directory-heading {
+    gap: 12px;
+    padding-block: 7px;
+  }
+  .directory-heading h1 {
+    font-size: clamp(19px, 5.4vw, 24px);
+  }
+  .directory-heading button.compact {
+    min-height: 34px;
+    padding: 5px 9px;
+    font-size: 14px;
+  }
+  .directory-heading > button span {
+    display: none;
+  }
+  .directory .room-sources h3 {
+    font-size: 1.15rem;
+  }
+  .directory .room-sources {
+    gap: 4px;
+  }
+  .server-tabs {
+    padding-block: 4px;
+  }
+  .server-tabs button {
+    font-size: 13px;
+    padding: 4px 2px;
+  }
+}

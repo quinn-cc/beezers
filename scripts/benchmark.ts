@@ -64,12 +64,13 @@ async function exercise(
     const [data] = await joined
     const reply = JSON.parse(data.toString())
     assert.equal(reply.op, 'welcome')
+    socket.send(JSON.stringify({ ...neutral(), op: 'input', seq: 1, identify: true }))
     code = reply.code
   }
   await delay(3100)
   active = true
   const start = performance.now()
-  let seq = 0
+  let seq = 1
   const timer = setInterval(() => {
     seq++
     for (const [i, s] of sockets.entries()) {

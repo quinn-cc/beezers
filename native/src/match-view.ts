@@ -77,7 +77,7 @@ export class MatchView {
       this.index = room.commands
       this.sentCommands = false
     }
-    for (const msg of desktop.poll(true, s.panel === 'settings')) {
+    for (const msg of desktop.poll(true)) {
       switch (msg.type) {
         case 'leave':
           this.leave = true
@@ -92,7 +92,7 @@ export class MatchView {
           controls.tap(msg.key)
           break
         case 'touch':
-          controls.touch = { drive: msg.drive, turn: msg.turn, fire: msg.fire }
+          controls.touch = { drive: msg.drive, turn: msg.turn, fire: msg.fire, jump: msg.jump }
           break
         case 'panel':
           this.enter(msg.panel)
@@ -102,7 +102,7 @@ export class MatchView {
           s.change()
           break
         case 'options':
-          s.update(msg.patch)
+          s.update(msg.patch, true)
           break
         case 'command':
           s.commands.run(msg.text)
@@ -141,6 +141,7 @@ export class MatchView {
       peak: counter.peak,
       p95: counter.p95,
       hz: pacing.hz,
+      budget: pacing.budget,
       divisor: pacing.divisor,
       debug: s.commands.debug,
       rays: canvas.dataset.rayBudget ?? 'off',

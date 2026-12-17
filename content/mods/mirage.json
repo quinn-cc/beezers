@@ -1,0 +1,16 @@
+{
+  "api": 1,
+  "id": "mirage",
+  "name": "Mirage",
+  "preview": "mirage",
+  "author": "Beezers",
+  "version": "1.0.0",
+  "description": "Grab a power flag to leave a decoy that absorbs a shot. A burst of speed lets you slip out of sight while opponents chase the copy.",
+  "settings": [
+    { "id": "lifetime", "label": "Decoy lifetime", "unit": "s", "min": 1, "max": 6, "default": 4 },
+    { "id": "boost", "label": "Speed burst", "default": true },
+    { "id": "duration", "label": "Burst duration", "unit": "s", "min": 0.25, "max": 4, "default": 1.5 },
+    { "id": "recharge", "label": "Recharge time", "unit": "s", "min": 1, "max": 30, "default": 5 }
+  ],
+  "script": "function pickup() {\n  decoy(settings.lifetime, settings.recharge)\n  if (settings.boost) {\n    surge(settings.duration, settings.recharge)\n  }\n}"
+}

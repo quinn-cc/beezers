@@ -1,0 +1,21 @@
+{
+  "api": 1,
+  "id": "afterglow",
+  "name": "Afterglow",
+  "version": "1.0.0",
+  "author": "Local creator",
+  "description": "Carry the Aurora Prism and jump to leave a decoy at takeoff. The prism also tightens your turning circle.",
+  "settings": [
+    { "id": "duration", "label": "Decoy lifetime", "unit": "s", "min": 1, "max": 6, "default": 3 },
+    { "id": "cooldown", "label": "Recharge time", "unit": "s", "min": 1, "max": 30, "default": 5 }
+  ],
+  "files": {
+    "flags": ["flags/prism.json"],
+    "script": "scripts/main.js",
+    "sounds": [{ "flag": "aurora-prism", "event": "pickup", "file": "sounds/prism.wav" }],
+    "art": [{ "flag": "aurora-prism", "file": "art/prism.png" }],
+    "cover": "art/cover.png",
+    "screenshots": ["art/gameplay.png"],
+    "readme": "readme.md"
+  }
+}

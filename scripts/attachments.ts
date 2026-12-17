@@ -1,3 +1,4 @@
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { launchBrowser } from './chromium.js'
@@ -59,7 +60,8 @@ try {
   await page.keyboard.press('Escape')
   await button('Quick Play').click()
   await page.locator('.hud').waitFor()
-  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('skytreads.profile.v3') ?? '{}'))
+  await spawnDriver(page)
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('beezers.profile.v3') ?? '{}'))
   assert.equal(state.attachments, false)
   assert.equal(state.previewFlag, first.id)
   const game = Array.from(host.rooms.rooms.values())[0].match

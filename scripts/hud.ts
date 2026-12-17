@@ -1,4 +1,5 @@
-import { addTeams, chooseTeam } from './host-teams.js'
+import { spawnDriver } from './spawn.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'vite'
@@ -42,7 +43,7 @@ try {
     await p.addInitScript(
       (i) =>
         localStorage.setItem(
-          'skytreads.profile.v3',
+          'beezers.profile.v3',
           JSON.stringify({
             name: i === 0 ? 'Maverick' : 'Thunder Mountain',
             muted: true,
@@ -54,7 +55,7 @@ try {
       i,
     )
     await p.goto('http://127.0.0.1:' + port, { waitUntil: 'networkidle' })
-    await click('Multiplayer')
+    await localMultiplayer(p)
     await click('Private server')
     await addTeams(p, 4)
     await p.getByLabel('Player limit', { exact: true }).selectOption('24')
@@ -62,6 +63,7 @@ try {
     await click('Create private room')
     await chooseTeam(p)
     await p.getByRole('button', { name: 'Match menu' }).waitFor()
+    await spawnDriver(p)
     const game = Array.from(host.rooms.rooms.values()).at(-1)!.match
     const me = game.humans[0]
     for (const pilot of game.frame.pilots) pilot.protected = 500

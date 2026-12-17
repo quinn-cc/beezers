@@ -4,7 +4,6 @@ artifacts/
 .env
 *.log
 .DS_Store
-sites/skytreads/dist/
 
 # Local Sites checkout and private settings
 sites/
@@ -41,3 +40,4 @@ mobile/**/*.xcworkspace/
 
 # Only the project sound set is released. Build checks verify each hash.
 !public/sounds/*.wav
+!examples/afterglow/sounds/prism.wav

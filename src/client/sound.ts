@@ -6,12 +6,14 @@ import { clamp } from '../shared/geometry.js'
 import type { Prefs } from './profile.js'
 import { type Cue, type Playback } from './cues.js'
 import { Clips } from './clips.js'
+import { flagBuffer, FlagSounds } from './flag-sounds.js'
 
 type RoutedContext = AudioContext & { sinkId?: string; setSinkId?: (id: string) => Promise<void> }
 
 export class Sound {
   readonly clips = new Clips()
   private ctx?: RoutedContext
+  private flags = new FlagSounds((wav) => flagBuffer(this.ctx!, wav))
   private limiter?: DynamicsCompressorNode
   private world?: BuildingBus
   listen(space: number) {
@@ -91,7 +93,7 @@ export class Sound {
   private out?: GainNode
   private enabled = true
   private voices = new Map<AudioBufferSourceNode, () => void>()
-  private last = new Map<Cue | 'burn', number>()
+  private last = new Map<Cue | 'burn' | AudioBuffer, number>()
   private master = 0.62
   get state() {
     if (!this.enabled || this.master === 0) return 'Muted'
@@ -158,6 +160,7 @@ export class Sound {
     }
     this.voices.clear()
     this.last.clear()
+    this.flags.clear()
     this.ctx = ctx
     this.resuming = undefined
     this.out = ctx.createGain()
@@ -184,18 +187,28 @@ export class Sound {
     // A short mechanical transient from the existing landing clip.
     this.play('land', 0.74, 0, false, -1, on ? 1.95 : 1.55)
   }
-  private play(key: Cue, volume = 1, pan = 0, wait = true, space = -1, rate = 1, rays?: Arrival[]) {
+  private play(
+    key: Cue,
+    volume = 1,
+    pan = 0,
+    wait = true,
+    space = -1,
+    rate = 1,
+    rays?: Arrival[],
+    sample?: string,
+  ) {
     const ctx = this.ctx
     if (!ctx || !this.enabled || !this.master || !this.out || document.hidden || volume < 0.027) return
-    const local = this.clips.get(key)
-    if (!local) {
+    const custom = this.flags.get(sample)
+    const buffer = custom ?? this.clips.get(key)?.buffer
+    if (!buffer) {
       // Never replay a backlog of game events after the first load.
       if (wait && volume >= 0.8 && this.clips.scanning) {
         const start = performance.now(),
           generation = this.generation
         void this.clips.loaded.then(() => {
           if (this.generation === generation && performance.now() - start < 330)
-            this.play(key, volume, pan, false, space, rate, rays)
+            this.play(key, volume, pan, false, space, rate, rays, sample)
         })
       }
       return
@@ -209,7 +222,7 @@ export class Sound {
           start = performance.now()
         void this.resuming.then(() => {
           if (this.ctx === ctx && generation === this.generation && performance.now() - start < 240)
-            this.play(key, volume, pan, false, space, rate, rays)
+            this.play(key, volume, pan, false, space, rate, rays, sample)
         })
       }
       return
@@ -217,7 +230,7 @@ export class Sound {
     const when = ctx.currentTime
     // Suppress barely separated copies of a distant sound, e.g. a beam
     // reflecting several times, while leaving the driver's own cues intact.
-    const stamp = rate === 1 || key === 'land' ? key : 'burn'
+    const stamp = custom ?? (rate === 1 || key === 'land' ? key : 'burn')
     if (volume < 0.7 && when - (this.last.get(stamp) ?? -1) < (rate === 1 ? 0.035 : 0.115)) return
     if (this.voices.size >= 36) {
       if (volume < 0.85) return
@@ -225,7 +238,7 @@ export class Sound {
     }
     this.last.set(stamp, when)
     const source = ctx.createBufferSource()
-    source.buffer = local.buffer
+    source.buffer = buffer
     source.playbackRate.value = rate
     // One playback feeds the direct and reflected paths. Stereo arrivals
     // are separate sample delays and equal-power gains for the two ears.
@@ -313,8 +326,8 @@ export class Sound {
   message(direct = false, team = false) {
     this.play(direct ? 'privatechat' : team ? 'teamchat' : 'chat', 0.8)
   }
-  event({ cue, volume, pan, space, rate, rays }: Playback) {
-    this.play(cue, volume, pan, true, space, rate, rays)
+  event({ cue, volume, pan, space, rate, rays, sample }: Playback) {
+    this.play(cue, volume, pan, true, space, rate, rays, sample)
   }
   silence() {
     this.coverBus.reset()
@@ -322,5 +335,7 @@ export class Sound {
     this.generation++
     for (const finish of this.voices.values()) finish()
     this.voices.clear()
+    this.last.clear()
+    this.flags.clear()
   }
 }

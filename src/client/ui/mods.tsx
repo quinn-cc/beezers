@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import { Check, Download, FileJson, PackageOpen, Pencil, Trash2, X } from 'lucide-preact'
+import { Check, Download, FileJson, PackageOpen, Pencil, RotateCw, Trash2, X } from 'lucide-preact'
 import type { Catalog } from '../../shared/content.js'
 import {
   applyMods,
@@ -10,15 +10,25 @@ import {
   type ModRef,
   type ModRecord,
 } from '../../shared/mods.js'
-import { download, installed, modSize, readBank, uninstall } from '../mod-bank.js'
-import { supportsMods, downloadPage } from '../transport.js'
+import { download, installed, installedHashes, modSize, readBank, uninstall } from '../mod-bank.js'
+import { ModArt, ModGallery, ModNotes, ModSettings } from './mod-art.js'
+import {
+  desktopApp,
+  practiceSite,
+  publicArena,
+  publicHost,
+  supportsMods,
+  downloadPage,
+} from '../transport.js'
+import { DirectoryScreen } from './directory.js'
 import { MapArt } from './quick.js'
 import './mods.css'
 
 const failure = (e: unknown) => (e instanceof Error ? e.message : 'Could not open the mod bank.')
-export function useMods(required?: ModRef[]) {
+export function useMods(required?: ModRef[], directory = false) {
   const [items, set] = useState<ModRef[]>([])
-  const [saved, replace] = useState(new Map<string, ModRecord>())
+  const [revision, refresh] = useState(0)
+  const [saved, replace] = useState(new Set<string>())
   const [busy, pending] = useState(true)
   const [error, warn] = useState('')
   const job = useRef<AbortController | null>(null)
@@ -30,17 +40,12 @@ export function useMods(required?: ModRef[]) {
     pending(true)
     warn('')
     set([])
-    replace(new Map())
+    replace(new Set())
     async function load() {
-      const refs = required ? bankSchema.max(MAX_ROOM_MODS).parse(required) : await readBank(signal)
-      const local = new Map<string, ModRecord>()
-      // Only look in the device cache. A room preview never initiates a pack download.
-      await Promise.all(
-        refs.map(async (ref) => {
-          const record = await installed(ref)
-          if (record) local.set(ref.sha256, record)
-        }),
-      )
+      const refs = required
+        ? bankSchema.max(MAX_ROOM_MODS).parse(required)
+        : await readBank(signal, directory)
+      const local = await installedHashes(refs, signal)
       if (!signal.aborted) {
         set(refs)
         replace(local)
@@ -57,23 +62,39 @@ export function useMods(required?: ModRef[]) {
       controller.abort()
       job.current?.abort()
     }
-  }, [key])
-  async function acquire(refs: ModRef[]) {
+  }, [key, directory, revision])
+  async function acquire(refs: ModRef[], downloadMissing = true) {
     if (busy || !supportsMods()) return
     const ctrl = new AbortController()
     job.current = ctrl
     pending(true)
     warn('')
-    const next = new Map(saved)
+    const next = new Set(saved)
+    const records = new Map<string, ModRecord>()
     try {
-      for (const info of refs)
-        if (!next.has(info.sha256)) {
-          const record = await download(info, ctrl.signal)
-          if (ctrl.signal.aborted) return
-          next.set(info.sha256, record)
-          replace(new Map(next))
+      // Check all local copies first. Never silently download a replacement
+      // when an installed file has disappeared or failed verification.
+      for (const info of refs) {
+        if (!next.has(info.sha256)) continue
+        const record = await installed(info, ctrl.signal)
+        if (ctrl.signal.aborted) return
+        if (!record) {
+          next.delete(info.sha256)
+          replace(new Set(next))
+          throw Error(info.name + ' is missing or damaged. Download it again.')
         }
-      return next
+        records.set(info.sha256, record)
+      }
+      for (const info of refs) {
+        if (records.has(info.sha256)) continue
+        if (!downloadMissing) throw Error(info.name + ' needs to be downloaded.')
+        const record = await download(info, ctrl.signal, directory)
+        if (ctrl.signal.aborted) return
+        next.add(info.sha256)
+        replace(new Set(next))
+        records.set(info.sha256, record)
+      }
+      return records
     } catch (e) {
       if (!ctrl.signal.aborted) warn(failure(e))
     } finally {
@@ -90,7 +111,7 @@ export function useMods(required?: ModRef[]) {
     pending(true)
     try {
       await uninstall(ref)
-      const next = new Map(saved)
+      const next = new Set(saved)
       next.delete(ref.sha256)
       replace(next)
       warn('')
@@ -100,7 +121,7 @@ export function useMods(required?: ModRef[]) {
       pending(false)
     }
   }
-  return { items, saved, busy, error, acquire, remove, cancel }
+  return { items, saved, busy, error, acquire, remove, cancel, reload: () => refresh((n) => n + 1) }
 }
 export function ModLabel({ info, ready }: { info: ModRef; ready?: boolean }) {
   return (
@@ -124,40 +145,50 @@ export function ModLabel({ info, ready }: { info: ModRef; ready?: boolean }) {
 }
 
 export function PrivateMods({
-  catalog,
   picked,
+  initial,
+  started,
   change,
 }: {
-  catalog: Catalog
+  initial?: string
+  started: () => void
   picked: ModRecord[]
   change: (mods: ModRecord[]) => void
 }) {
   const library = useMods()
   const [issue, warn] = useState('')
-  async function toggle(info: ModRef) {
+  const opening = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (!initial || library.busy || opening.current === initial) return
+    // acquire changes busy twice before started clears the host's selection.
+    opening.current = initial
+    const info = library.items.find((item) => item.sha256 === initial)
+    if (!info || !library.saved.has(initial)) {
+      if (!library.error) warn('This release is no longer installed or available. Refresh the Mod Bank.')
+      started()
+    } else if (picked.some((m) => m.info.sha256 === initial)) started()
+    else void toggle(info, false).finally(started)
+  }, [initial, library.busy])
+  async function toggle(info: ModRef, downloadMissing = true) {
+    warn('')
     const selected = picked.find((v) => v.info.sha256 === info.sha256)
     if (!selected && picked.length >= MAX_ROOM_MODS) {
       warn('Choose up to ' + MAX_ROOM_MODS + ' mods.')
       return
     }
-    const item =
-      selected ?? library.saved.get(info.sha256) ?? (await library.acquire([info]))?.get(info.sha256)
+    const item = selected ?? (await library.acquire([info], downloadMissing))?.get(info.sha256)
     if (!item) return
     const next = selected ? picked.filter((r) => r !== selected) : [...picked, item]
     try {
-      applyMods(
-        catalog,
-        next.map((m) => m.pack),
-      )
       change(next)
       warn('')
     } catch (e) {
       warn(failure(e))
     }
   }
-  if (!library.items.length && !library.error) return null
+  if (!library.items.length && !library.error && !issue) return null
   return (
-    <details class="select-mods">
+    <details class="select-mods" open={!!issue || !!library.error}>
       <summary>
         Server mods <span>{picked.length ? picked.map((m) => m.info.name).join(', ') : 'None'}</span>
       </summary>
@@ -185,6 +216,11 @@ export function PrivateMods({
             {issue || library.error}
           </p>
         )}
+        {!library.items.length && library.error && (
+          <button type="button" class="secondary compact" onClick={library.reload}>
+            Retry
+          </button>
+        )}
       </div>
     </details>
   )
@@ -198,14 +234,15 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
       name: 'Skyline',
       author: 'Local creator',
       version: '1.0.0',
-      description: 'A low-gravity variant with gold trim.',
+      description: 'A gold-trimmed ridge where a jump leaves a decoy.',
+      settings: [{ id: 'life', label: 'Decoy lifetime', unit: 's', min: 1, max: 6, default: 3 }],
+      triggers: [{ on: 'jump', effect: 'decoy', duration: 'life', cooldown: 4 }],
       variants: [
         {
           from: catalog.defaults.map,
           id: 'skyline-ridge',
           name: 'Skyline Ridge',
-          description: 'Use long jumps to cross the ridges.',
-          gravity: 7,
+          description: 'Leap across the ridges to leave false trails.',
           colors: { trim: '#ffd66e' },
         },
       ],
@@ -224,7 +261,7 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
   const test = useMemo(() => {
     try {
       if (new TextEncoder().encode(source).length > MAX_MOD_BYTES)
-        throw Error('Blueprints must fit in 512 KB.')
+        throw Error('The installed mod must fit in 3 MiB.')
       const mod = compileMod(JSON.parse(source))
       const c = applyMods(catalog, [mod.pack])
       const map = mod.pack.variants?.[0] ?? mod.pack.maps?.[0]
@@ -261,8 +298,8 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
         </button>
       </div>
       <p class="small">
-        Start with the sample or paste your own JSON. Change the world, gravity or colors to try a variation.
-        Drafts stay on this device.
+        Edit the sample or paste a blueprint. Give each setting a label and default, then use its ID in a
+        trigger. Drafts stay on this device.
       </p>
       <div class="studio-grid">
         <textarea
@@ -282,6 +319,7 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
               </span>
               {test.map && <MapArt map={test.map} catalog={test.catalog!} />}
               <ModLabel info={test.mod.info} />
+              <ModSettings info={test.mod.info} />
               <code>SHA-256 {test.mod.info.sha256}</code>
             </>
           ) : (
@@ -303,7 +341,16 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
       {status && <p role="status">{status}</p>}
       <p class="small">
         To publish on your own server, put the exported file in <code>content/mods/</code>, run{' '}
-        <code>npm run validate</code> and restart the host. Public uploads are closed.
+        <code>npm run validate</code> and restart the host. To share it with everyone,{' '}
+        <a
+          class="link"
+          href={(practiceSite() ? publicArena : '') + '/community/#mods/submit'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          submit it for review
+        </a>
+        .
       </p>
     </section>
   )
@@ -317,82 +364,213 @@ export function DownloadGame() {
   )
 }
 
-export function ModBank({ catalog }: { catalog: Catalog }) {
-  const { items, saved, busy, error, acquire, remove } = useMods()
-  const [writing, show] = useState(false)
+export function ModBank({
+  catalog,
+  close,
+  createWorld,
+  openCreator,
+}: {
+  catalog: Catalog
+  close: () => void
+  createWorld: (hash: string) => void
+  openCreator?: () => void
+}) {
+  const { items, saved, busy, error, acquire, remove, reload } = useMods(undefined, true)
+  const [writing, show] = useState(
+    () => !supportsMods() && new URLSearchParams(location.search).get('mods') === 'editor',
+  )
+  const [selected, choose] = useState(() => new URLSearchParams(location.search).get('mods') ?? '')
+  const origin = desktopApp() || practiceSite() ? '' : publicArena
+  const [search, filter] = useState('')
   const web = !supportsMods()
-  if (writing) return <Studio catalog={catalog} close={() => show(false)} />
+  const query = search.trim().toLowerCase()
+  const matches = query
+    ? items.filter((m) => (m.name + ' ' + m.author + ' ' + m.description).toLowerCase().includes(query))
+    : items
+  const info = matches.find((m) => m.sha256 === selected || m.id === selected) ?? matches[0]
+  const ready = info && saved.has(info.sha256)
+  const shelf = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = shelf.current
+    if (!list) return
+    const reveal = () =>
+      list.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    reveal()
+    const size = new ResizeObserver(reveal)
+    size.observe(list)
+    return () => size.disconnect()
+  }, [info?.sha256, writing])
   return (
-    <div class="stack mod-bank">
-      <div class="subhead">
-        <h3>Mod bank</h3>
-        {web && (
-          <button class="secondary compact" onClick={() => show(true)}>
-            <Pencil />
-            Create mod
-          </button>
-        )}
-      </div>
-      {web ? (
-        <div class="mod-app-note">
-          <p>Browse mods here. Download Beezers to install them and play in modded worlds.</p>
-          <DownloadGame />
-        </div>
+    <DirectoryScreen
+      title="Mod Bank"
+      extra="mod-bank"
+      section={writing ? 'editor' : info?.sha256}
+      close={close}
+      actions={
+        !writing && (
+          <>
+            <button class="link" disabled={busy} aria-label="Refresh" title="Refresh" onClick={reload}>
+              <RotateCw />
+            </button>
+            {web && (
+              <button class="secondary compact" onClick={() => show(true)}>
+                <Pencil />
+                Create mod
+              </button>
+            )}
+            {openCreator && (
+              <button class="secondary compact" onClick={openCreator}>
+                <Pencil />
+                Submit a mod
+              </button>
+            )}
+          </>
+        )
+      }
+      sidebar={
+        !writing &&
+        items.length > 0 && (
+          <nav class="directory-sidebar library" aria-label="Published mods">
+            <div class="bank-source">
+              Beezers.io{' '}
+              <span>
+                {items.length} {items.length === 1 ? 'mod' : 'mods'}
+              </span>
+            </div>
+            {items.length > 5 && (
+              <input
+                type="search"
+                aria-label="Search mods"
+                placeholder="Search mods or authors"
+                value={search}
+                onInput={(e) => filter(e.currentTarget.value)}
+              />
+            )}
+            <div class="mod-shelf" ref={shelf}>
+              {matches.map((entry) => (
+                <button
+                  class="mod-entry"
+                  aria-label={entry.name}
+                  aria-pressed={entry === info}
+                  key={entry.sha256}
+                  onClick={() => choose(entry.sha256)}
+                >
+                  <ModArt origin={origin} info={entry} />
+                  <span>
+                    <b>{entry.name}</b>
+                    <small>{entry.author}</small>
+                    <small>
+                      v{entry.version}
+                      {saved.has(entry.sha256) ? ' · Installed' : ''}
+                    </small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </nav>
+        )
+      }
+    >
+      {writing ? (
+        <Studio catalog={catalog} close={() => show(false)} />
       ) : (
-        <p class="small">
-          These packs come from this server. You choose what to install. Mods only apply in rooms that require
-          them.
-        </p>
-      )}
-      {error ? (
-        <p class="error-text" role="alert">
-          {error}
-        </p>
-      ) : !items.length && busy ? (
-        <div class="loader" />
-      ) : !items.length ? (
-        <div class="empty-state">
-          <PackageOpen />
-          No mods published yet.
-        </div>
-      ) : null}
-      {items.map((info) => {
-        const ready = saved.has(info.sha256)
-        return (
-          <section key={info.sha256} class="mod-entry">
-            <PackageOpen class="mod-icon" />
-            <div>
-              <ModLabel info={info} ready={ready} />
-              <details>
+        <div class="stack">
+          {error && (
+            <p class="error-text" role="alert">
+              {error}
+            </p>
+          )}
+          {!items.length && busy ? (
+            <div class="loader" />
+          ) : !info ? (
+            <div class="empty-state">
+              <PackageOpen />
+              <h3>{query ? 'No matching mods' : error ? 'Mod Bank unavailable' : 'No mods published yet'}</h3>
+              {query && (
+                <button class="secondary compact" onClick={() => filter('')}>
+                  Clear search
+                </button>
+              )}
+            </div>
+          ) : (
+            <article class="mod-detail stack" aria-label={info.name + ' details'} key={info.sha256}>
+              <ModGallery hero origin={origin} info={info} />
+              <div class="mod-byline">
+                <div>
+                  <h2>{info.name}</h2>
+                  <p>
+                    Free · By <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
+                  </p>
+                </div>
+                {!web && (
+                  <div class="mod-actions">
+                    {ready && (
+                      <button
+                        class="primary compact"
+                        disabled={busy}
+                        onClick={() => createWorld(info.sha256)}
+                      >
+                        {publicHost() ? 'Create world' : 'Create world on Beezers.io'}
+                      </button>
+                    )}
+                    <button
+                      class={(ready ? 'secondary' : 'primary') + ' compact'}
+                      disabled={busy}
+                      onClick={() => void (ready ? remove(info) : acquire([info]))}
+                    >
+                      {ready ? (
+                        <>
+                          <Trash2 />
+                          Uninstall
+                        </>
+                      ) : (
+                        <>
+                          <Download />
+                          Download
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <p class="mod-description">{info.description}</p>
+              <ModSettings info={info} />
+              {info.notes && <ModNotes origin={origin} info={info} />}
+              {web ? (
+                <div class="mod-app-note">
+                  <p>Browse mods here. Download Beezers to install them and play in modded worlds.</p>
+                  <DownloadGame />
+                </div>
+              ) : (
+                <p class="small">
+                  {ready
+                    ? 'Installed. Create a private world to customize this mod and invite friends.'
+                    : 'Downloading adds the mod to this device. Only worlds that enable it will use it.'}
+                </p>
+              )}
+              <details class="mod-file">
                 <summary>File details</summary>
                 <code>
                   API {info.api} · SHA-256 {info.sha256}
                 </code>
               </details>
-            </div>
-            {!web && (
-              <button
-                class="secondary compact"
-                disabled={busy}
-                onClick={() => void (ready ? remove(info) : acquire([info]))}
-              >
-                {ready ? (
-                  <>
-                    <Trash2 />
-                    Uninstall
-                  </>
-                ) : (
-                  <>
-                    <Download />
-                    Download
-                  </>
-                )}
-              </button>
-            )}
-          </section>
-        )
-      })}
-      {!web && <p class="small">Open the mod bank in your browser to create and export a pack.</p>}
-    </div>
+            </article>
+          )}
+          {web ? (
+            <a
+              class="link creator-link"
+              href={publicArena + '/community/#mods/submit'}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Pencil />
+              Submit a mod for review
+            </a>
+          ) : (
+            !openCreator && <p class="small">Submit a mod for review at beezers.io/mods.</p>
+          )}
+        </div>
+      )}
+    </DirectoryScreen>
   )
 }

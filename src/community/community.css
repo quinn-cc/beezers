@@ -900,7 +900,7 @@ footer.wrap {
     gap: 14px;
   }
   footer span {
-    display: none;
+    flex-basis: 100%;
   }
 }
 @media (max-width: 490px) {

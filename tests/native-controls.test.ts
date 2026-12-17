@@ -6,6 +6,53 @@ import { Controls } from '../native/src/controls.js'
 import { neutral as idle } from '../src/shared/types.js'
 const neutral = () => ({ ...idle(), held: false, use: false, identify: false })
 
+test('a parked cursor cannot steer on spawn, and spawn follows the restart binding', () => {
+  const prefs = defaultPrefs(catalog)
+  prefs.bindings.restart = ['KeyW', '']
+  const c = new Controls(prefs)
+  const move = (x: number) => c.event({ type: 'move', x, y: 360, button: 0, age: 0 }, 1280, 720)
+  const read = (dead = false) => c.sample(Infinity, dead, 1280, 720)
+  move(120)
+  move(1250)
+  assert.equal(read(true).turn, 0)
+  move(800)
+  move(1160)
+  for (const code of [21, 24, 26]) {
+    c.event({ type: 'down', code, repeat: false, age: 0, mod: 0 }, 1280, 720)
+    assert.equal(read(true).identify, code === 26)
+    c.event({ type: 'up', code, repeat: false, age: 0, mod: 0 }, 1280, 720)
+  }
+  assert.deepEqual(read(), neutral())
+  move(1160)
+  move(1159)
+  assert.deepEqual(read(), neutral())
+  move(1120)
+  assert.equal(read().turn, 1)
+})
+
+test('jump repeats on landing while steering, leaving midair jumps for a new press', () => {
+  const c = new Controls(defaultPrefs(catalog))
+  const key = (type: 'down' | 'up', code: number) =>
+    c.event({ type, code, repeat: false, age: 0, mod: 0 }, 1280, 720)
+  const read = (grounded: boolean) => c.sample(Infinity, false, 1280, 720, grounded)
+  key('down', 12) // I
+  key('down', 44) // Space
+  assert.ok(read(true).jump)
+  assert.ok(!read(false).jump)
+  assert.ok(read(false).drive > 0)
+  assert.ok(read(true).jump)
+  assert.ok(!read(false).jump)
+  key('up', 44)
+  key('down', 44)
+  assert.ok(read(false).jump)
+  key('up', 44)
+  assert.ok(!read(true).jump)
+  key('down', 43) // Tab is the second binding.
+  assert.ok(read(true).jump)
+  c.reset()
+  assert.deepEqual(read(true), neutral())
+})
+
 test('native pointer lock accumulates relative motion and releases when a menu opens', () => {
   const prefs = defaultPrefs(catalog)
   prefs.steering = 'lock'

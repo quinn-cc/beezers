@@ -34,7 +34,7 @@ test('mod digests cover the full canonical UTF-8 payload and metadata must agree
     Buffer.byteLength(compileMod({ ...source, author: '黃蜂' }).payload),
   )
 })
-test('the extension API is data only, bounded and unable to overwrite a shipped blueprint', () => {
+test('extensions reject arbitrary code and cannot overwrite a shipped blueprint', () => {
   for (const patch of [
     { script: 'ignored' },
     { url: 'external' },
@@ -52,7 +52,7 @@ test('the extension API is data only, bounded and unable to overwrite a shipped 
     ]),
   )
   const result = applyMods(catalog, [moon.pack])
-  assert.equal(result.maps['moonrise-pass'].gravity, 6.5)
+  assert.equal(result.maps['moonrise-pass'].gravity, catalog.maps.midnight.gravity)
   assert.ok(!catalog.maps['moonrise-pass'])
   assert.notEqual(result.maps.midnight.style.trim, result.maps['moonrise-pass'].style.trim)
   assert.ok(
@@ -76,7 +76,13 @@ test('only configured public rooms show up, and the required digests apply equal
   assert.deepEqual(slot.mods, [moon.info])
   assert.equal(host.rooms.rooms.size, 0)
   const bank = (await (await fetch(base + '/api/mods')).json()) as ModRef[]
-  assert.deepEqual(bank, [moon.info])
+  assert.deepEqual(bank.map((m) => m.id).sort(), ['mirage', 'moonrise', 'tremors'])
+  assert.deepEqual(
+    bank.find((m) => m.id === 'moonrise'),
+    moon.info,
+  )
+  assert.equal(slot.rules.world?.gravity, 6.5)
+  assert.equal(slot.world.gravity, 6.5)
   const path = base + '/api/mods/' + hash
   const headers = { 'X-Beezers-Client': 'desktop' }
   const webHeaders: Record<string, string>[] = [
@@ -131,7 +137,7 @@ test('only configured public rooms show up, and the required digests apply equal
   const unknown = await join({ ...pilot, action: 'create', rules: catalog.defaults, mods: ['a'.repeat(64)] })
   assert.match((await unknown.next('error')).message, /mod is unavailable/)
 })
-test('only installed phone origins can read game metadata across origins on the public host', async (t) => {
+test('the public indexes are readable across origins while packs and room codes stay gated', async (t) => {
   const { base, host } = await setup()
   t.after(() => host.close())
   function cors(path: string, origin: string, domain = 'beezers.io') {
@@ -155,7 +161,8 @@ test('only installed phone origins can read game metadata across origins on the 
     for (const path of ['/api/rooms', '/api/rooms/WINDCT', '/api/mods', '/api/mods/' + hash]) {
       assert.equal(await cors(path, origin), origin)
       assert.equal(await cors(path, origin, 'localhost'), undefined)
-      assert.equal(await cors(path, origin + '.example'), undefined)
+      const isIndex = path === '/api/rooms' || path === '/api/mods'
+      assert.equal(await cors(path, origin + '.example'), isIndex ? '*' : undefined)
     }
     assert.equal(await cors('/api/account/session', origin), undefined)
   }

@@ -18,7 +18,7 @@ const partner = {
   publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'),
   title: 'Independent',
   code: 'WINDCT',
-  rules: { map: 'windward-xl', minutes: 0, capacity: 4, maxPerTeam: 1 },
+  rules: { map: 'windward-xl', minutes: 0, capacity: 40, maxPerTeam: 10 },
 }
 function draft() {
   const folder = mkdtempSync(join(tmpdir(), 'bee-listing-'))

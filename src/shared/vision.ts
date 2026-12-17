@@ -170,8 +170,9 @@ export function sightSelection(p: Pilot, frame: Frame, arena: Arena, guide: bool
     locked = false
   for (const q of silhouettes(frame, p, arena)) {
     if (q.id === p.id || !alive(q)) continue
-    const stealth = arena.catalog.flags[q.flag]?.sight.noBlip
-    if (stealth && !reveal) continue
+    const sight = arena.catalog.flags[q.flag]?.sight
+    const hidden = sight?.noBlip || sight?.cloak === 'always' || cloaked(q, arena)
+    if (hidden && !reveal) continue
     const dx = q.x - p.x,
       dz = q.z - p.z
     const forward = sin * dx - cos * dz
@@ -180,7 +181,7 @@ export function sightSelection(p: Pilot, frame: Frame, arena: Arena, guide: bool
     const side = dx * cos + dz * sin
     const lateral = side * side
     if (lateral >= 0.3 * 0.3 * d2) continue
-    const eligible = guide && !stealth && lateral < 0.15 * 0.15 * d2
+    const eligible = guide && !hidden && lateral < 0.15 * 0.15 * d2
     if (locked && !eligible) continue
     best = d2
     locked = eligible
@@ -228,4 +229,16 @@ export function standings(frame: Frame, arena: Arena) {
           score: frame.scores[team] ?? 0,
         }))
         .sort((a, b) => b.score - a.score)
+}
+
+/** For each rival, show your team's captures first and theirs second.
+ * The own-team row and spectator rows show totals for and against. */
+export function captureRecord(frame: Frame, team: string, viewer?: string) {
+  const { captures, scores } = frame
+  if (captures && viewer && viewer !== team) {
+    return [captures[viewer]?.[team] ?? 0, captures[team]?.[viewer] ?? 0] as const
+  }
+  let against = 0
+  for (const rival in captures) against += captures[rival][team] ?? 0
+  return [scores[team] ?? 0, against] as const
 }

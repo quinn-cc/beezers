@@ -16,7 +16,9 @@ export class Flags {
   readonly sets: Flag[][]
   constructor(private readonly s: State) {
     this.enabled = Object.values(s.catalog.flags).filter(
-      (f) => s.rules.flags === 'all' || (s.rules.flags === 'boosts' && !f.sticky),
+      (f) =>
+        s.rules.flagSettings?.[f.id]?.enabled !== false &&
+        (s.rules.flags === 'all' || (s.rules.flags === 'boosts' && !f.sticky)),
     )
     this.sets = s.map.pickups.map((site) =>
       site.pool ? this.enabled.filter((f) => site.pool!.includes(f.id)) : this.enabled,
@@ -144,7 +146,8 @@ export class Flags {
     const previous = this.s.catalog.flags[p.flag]
     this.carries.set(p, f.release?.grabs ?? 4)
     p.flag = f.id
-    if (f.sight.noBlip) for (const other of this.s.frame.pilots) if (other.lock === p.id) other.lock = ''
+    if (f.sight.noBlip || f.sight.cloak === 'always')
+      for (const other of this.s.frame.pilots) if (other.lock === p.id) other.lock = ''
     p.duration = f.duration
     p.charges = f.charges ?? 0
     p.shield = f.chassis.shield ?? 0

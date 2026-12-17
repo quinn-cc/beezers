@@ -13,6 +13,9 @@ const rules = { ...catalog.defaults, capacity: 2, teams: ['kites', 'rays'], fill
 test('a live team roster precedes spawning, respects an exact side and never exposes gameplay to a pending driver', async (t) => {
   const { host, join } = await setup()
   t.after(() => host.close())
+  // Keep this exact-seat race a two-socket test, independent of public team sizes.
+  const slot = host.rooms.lobby.servers.get(choose.code)!
+  slot.rules = { ...slot.rules, capacity: slot.rules.teams.length, maxPerTeam: 1 }
   const a = await join(choose)
   const opening = (await a.next('teams')).state
   const room = host.rooms.rooms.get(choose.code)!

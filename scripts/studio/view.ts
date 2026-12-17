@@ -107,6 +107,7 @@ export async function preview(url: string) {
     png,
     count,
     radius,
+    dimensions: new THREE.Box3().setFromObject(root, true).getSize(new THREE.Vector3()).toArray(),
     children: root.children.map((c) => c.name),
     triangles: renderer.info.render.triangles,
   }

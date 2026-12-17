@@ -114,15 +114,18 @@ try {
   const second = await join({ ...base, action: 'join', name: prefix + 'B', code: first.code })
   assert.equal(first.code, second.code)
   if (process.argv.includes('--neural')) assert.equal(first.rules.difficulty, 'neural')
-  const start = await until(second.ws, (f) => f.stage === 'play' && f.pilots.some((p) => p.id === first.id))
   const track = (f: Frame) => f.pilots.find((p) => p.id === first.id)
-  first.ws.send(JSON.stringify({ ...neutral(), op: 'input', seq: 1, turn: 1 }))
-  const later = await until(second.ws, (f) => track(f)?.seq === 1 && track(f)?.yaw !== track(start)?.yaw)
+  assert.equal(track(first.frame)?.hp, 0)
+  for (const client of [first, second])
+    client.ws.send(JSON.stringify({ ...neutral(), op: 'input', seq: 1, identify: true }))
+  const start = await until(second.ws, (f) => f.stage === 'play' && !!track(f)?.hp)
+  first.ws.send(JSON.stringify({ ...neutral(), op: 'input', seq: 2, turn: 1 }))
+  const later = await until(second.ws, (f) => track(f)?.seq === 2 && track(f)?.yaw !== track(start)?.yaw)
   assert.ok(later.tick > start.tick)
   assert.ok(later.pilots.some((p) => p.bot))
   if (full) {
     assert.equal(later.pilots.filter((p) => p.bot).length, 22)
-    first.ws.send(JSON.stringify({ ...neutral(), op: 'input', seq: 2 }))
+    first.ws.send(JSON.stringify({ ...neutral(), op: 'input', seq: 3 }))
     const begin = performance.now()
     let snapshots = 0
     let tick = later.tick

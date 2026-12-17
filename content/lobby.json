@@ -4,13 +4,23 @@
     {
       "code": "WINDCT",
       "title": "Harbor League",
-      "rules": { "map": "windward-xl", "mode": "capture", "capacity": 4, "maxPerTeam": 1, "minutes": 0, "fill": 0 }
+      "rules": { "map": "windward-xl", "mode": "capture", "capacity": 40, "maxPerTeam": 10, "minutes": 0, "goal": 0, "fill": 0 }
     },
     {
       "code": "LUNAR2",
       "title": "Night Shift",
       "mods": ["moonrise"],
-      "rules": { "map": "moonrise-pass", "mode": "skirmish", "teams": ["kites", "finches"], "capacity": 2, "maxPerTeam": 1, "minutes": 0, "goal": 25, "fill": 0 }
+      "rules": {
+        "map": "moonrise-pass",
+        "mode": "skirmish",
+        "teams": ["kites", "finches"],
+        "capacity": 40,
+        "maxPerTeam": 20,
+        "minutes": 0,
+        "goal": 0,
+        "fill": 0,
+        "world": { "gravity": 6.5 }
+      }
     }
   ]
 }

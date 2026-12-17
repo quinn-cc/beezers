@@ -75,7 +75,7 @@ export class ConsolePort implements CommandSurface {
     this.engine = {
       prefs: scene.prefs,
       counter: new FrameRate(),
-      pacing: { hz: info.hz ?? 0, divisor: 1 },
+      pacing: { hz: info.hz ?? 0, divisor: 1, budget: 0 },
       gpu: { name: info.device },
       canvas: {
         width: info.width,
@@ -91,12 +91,14 @@ export class ConsolePort implements CommandSurface {
     this.known = room.commands
     this.commands = new ClientCommands(this, this.known)
   }
-  update = (patch: Partial<Prefs>) => {
+  update = (patch: Partial<Prefs>, fromView = false) => {
     this.profile.patch(patch, () =>
       this.log('Could not save settings. Changes apply for this session.', '#ffd086', 'server'),
     )
     if (this.timings && (!this.engine.prefs.showFps || !this.engine.prefs.showFrameTime)) this.diagnostics(0)
-    this.options()
+    // The settings view already applied its own edits. Echoing an older
+    // profile while a slider is moving can rewind both its value and label.
+    if (!fromView) this.options()
     this.change()
   }
   diagnostics(level: number) {
@@ -114,13 +116,7 @@ export class ConsolePort implements CommandSurface {
     canvas.dataset.plumes = String(this.scene.volumeCount)
     canvas.dataset.fireMarch = this.scene.marchSteps ? this.scene.marchSteps + ' steps' : 'ready'
     counter.drawn(time)
-    this.timings?.history.drawn(
-      time,
-      pacing.hz ? 1000 / pacing.hz : 0,
-      submit,
-      result.total || undefined,
-      pacing.divisor,
-    )
+    this.timings?.history.drawn(time, pacing.budget, submit, result.total || undefined, pacing.divisor)
   }
   send(packet: ClientPacket) {
     this.room.send(packet)

@@ -1,3 +1,4 @@
+import { starterModel } from '../shared/garage.js'
 import { phoneApp, publicArena } from './transport.js'
 import type { Pacing } from './frame-rate.js'
 import { defaultBindings, parseBindings, type Bindings } from './bindings.js'
@@ -6,6 +7,9 @@ import { botLevels, modeInfo, type HeadlightMode } from '../shared/types.js'
 
 export const defaultRadarSize = 8
 export const maxRadarSize = 30
+export const defaultFrameCap = 60
+export const frameCaps = [30, 60, 90, 120, 144, 165, 240, 0]
+export const qualities = ['auto', 'low', 'medium', 'high', 'ultra'] as const
 export const keysRevision = 4
 export type Prefs = {
   name: string
@@ -16,7 +20,9 @@ export type Prefs = {
   mode: Mode
   difficulty: keyof typeof botLevels
   map: string
-  quality: 'auto' | 'high' | 'low' | 'ultra'
+  quality: (typeof qualities)[number]
+  fullscreen: boolean
+  frameCap: number
   tracing: 'auto' | 'on' | 'off'
   antialias: 'auto' | 'msaa' | 'fxaa' | 'off'
   clarity: number
@@ -60,19 +66,22 @@ export type Prefs = {
 export type Update = (p: Partial<Prefs>) => void
 export const ordered = <T extends { order: number }>(defs: Record<string, T>) =>
   Object.values(defs).sort((a, b) => a.order - b.order)
-const key = 'skytreads.profile.v3'
+const key = 'beezers.profile.v3'
+const serialize = (p: Prefs) => JSON.stringify({ ...p, keysRevision })
 export function defaultPrefs(catalog: Catalog): Prefs {
   const { defaults } = catalog
   const p: Prefs = {
     name: 'Maverick',
     team: defaults.teams[0],
-    model: ordered(catalog.models)[0].id,
+    model: starterModel(catalog.models),
     previewFlag: '',
     attachments: true,
     map: defaults.map,
     mode: defaults.mode,
     difficulty: defaults.difficulty,
     quality: 'auto',
+    fullscreen: true,
+    frameCap: defaultFrameCap,
     tracing: 'auto',
     antialias: 'auto',
     clarity: 0.28,
@@ -115,13 +124,18 @@ export function defaultPrefs(catalog: Catalog): Prefs {
   }
   return p
 }
-export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>): Prefs {
+export function readPrefs(
+  catalog: Catalog,
+  storage?: Pick<Storage, 'getItem'> & Partial<Pick<Storage, 'setItem'>>,
+): Prefs {
   const p = defaultPrefs(catalog)
   const { defaults } = catalog
   try {
     const input = storage ?? localStorage
-    const existing = input.getItem(key)
+    const current = input.getItem(key)
+    const existing = current ?? input.getItem('skytreads.profile.v3')
     const prior = existing ? null : input.getItem('skytreads.profile.v2')
+    const earliest = existing || prior ? null : input.getItem('skytreads.profile.v1')
     const saved = JSON.parse(existing ?? prior ?? '{}') as Partial<Prefs> & { keysRevision?: number }
     const missingUse = saved.bindings && !Object.hasOwn(saved.bindings, 'use')
     if (prior) {
@@ -133,8 +147,8 @@ export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>):
         b.worldFlags[0] = 'Shift+KeyV'
       saved.bindings = b
     }
-    if (!existing && !prior) {
-      const earlier = JSON.parse(input.getItem('skytreads.profile.v1') ?? '{}')
+    if (earliest) {
+      const earlier = JSON.parse(earliest)
       for (const k of [
         'name',
         'team',
@@ -153,14 +167,15 @@ export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>):
     for (const k of Object.keys(p) as (keyof Prefs)[])
       if (typeof saved[k] === typeof p[k]) Object.assign(p, { [k]: saved[k] })
     if (!Object.hasOwn(catalog.teams, p.team)) p.team = defaults.teams[0]
-    if (!Object.hasOwn(catalog.models, p.model)) p.model = ordered(catalog.models)[0].id
+    if (!Object.hasOwn(catalog.models, p.model)) p.model = starterModel(catalog.models)
     if (!Object.hasOwn(catalog.flags, p.previewFlag) || !catalog.flags[p.previewFlag]?.appearance)
       p.previewFlag = ''
     if (!Object.hasOwn(catalog.maps, p.map)) p.map = defaults.map
     if (!Object.hasOwn(modeInfo, p.mode)) p.mode = defaults.mode
     if (!Object.hasOwn(botLevels, p.difficulty)) p.difficulty = defaults.difficulty
     if (!['auto', 'native', 'half'].includes(p.pacing)) p.pacing = 'auto'
-    if (!['auto', 'high', 'low', 'ultra'].includes(p.quality)) p.quality = 'auto'
+    if (!qualities.includes(p.quality)) p.quality = 'auto'
+    if (!frameCaps.includes(p.frameCap)) p.frameCap = defaultFrameCap
     if (!['auto', 'msaa', 'fxaa', 'off'].includes(p.antialias)) p.antialias = 'auto'
     if (!Number.isFinite(p.motionBlur) || p.motionBlur < 0 || p.motionBlur > 1) p.motionBlur = 0.1
     if (!(p.clarity >= 0 && p.clarity <= 1)) p.clarity = 0.28
@@ -242,6 +257,9 @@ export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>):
     if (p.sensitivity < 0.25 || p.sensitivity > 2) p.sensitivity = 1
     if (p.volume < 0 || p.volume > 1) p.volume = 0.62
     if (!p.name.trim() || p.name.length > 16 || /[\p{Cc}\p{Cf}]/u.test(p.name)) p.name = 'Maverick'
+    // Copy validated preferences once. Leave the original available to older
+    // installations and to browsers where writing preferences is blocked.
+    if (current === null && (existing || prior || earliest)) input.setItem?.(key, serialize(p))
   } catch {
     /* Local preferences are optional. */
   }
@@ -249,7 +267,7 @@ export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>):
 }
 export function save(p: Prefs) {
   try {
-    localStorage.setItem(key, JSON.stringify({ ...p, keysRevision }))
+    localStorage.setItem(key, serialize(p))
   } catch {
     /* Private browsing may disable storage. */
   }

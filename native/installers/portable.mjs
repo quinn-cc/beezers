@@ -43,7 +43,7 @@ const tools = 'native/installers'
 const cpp = readdirSync('native/gpu')
   .filter((f) => f.endsWith('.cpp'))
   .map((f) => resolve('native/gpu', f))
-const moduleFile = join(tmp, 'sky.node')
+const moduleFile = join(tmp, 'beezers.node')
 const bin = win ? join(dir, 'Beezers.exe') : join(contents, 'MacOS', 'Beezers')
 const runtime = win ? join(root, 'node.exe') : join(contents, 'MacOS', 'bee-engine')
 const icon = join(tmp, 'icons')
@@ -211,7 +211,7 @@ if (win) {
       run('install_name_tool', ['-change', dep, prefix + local, file])
     }
   }
-  relocate(join(root, 'sky.node'), '@loader_path/../../Frameworks/')
+  relocate(join(root, 'beezers.node'), '@loader_path/../../Frameworks/')
   // Homebrew ships sdl2-compat. Its initializer opens SDL3 with dlopen,
   // so this dependency does not appear in the output of otool -L.
   library(join(brew('sdl3'), 'lib/libSDL3.dylib'))

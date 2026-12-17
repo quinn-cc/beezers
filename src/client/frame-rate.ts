@@ -69,6 +69,8 @@ function cadence(gaps: number[], prior: number) {
 }
 export class FramePacer {
   private period = 0
+  private capInterval = 0
+  private nextDraw?: number
   private previous?: number
   private lastDraw?: number
   private gaps: number[] = []
@@ -83,7 +85,10 @@ export class FramePacer {
   private automatic = 1
   divisor = 1
   get budget() {
-    return this.period * this.divisor
+    return Math.max(this.capInterval, this.period * this.divisor)
+  }
+  get drawSlots() {
+    return this.period ? this.budget / this.period : this.divisor
   }
   get hz() {
     return this.period ? Math.round(1000 / this.period) : 0
@@ -94,6 +99,8 @@ export class FramePacer {
     this.automatic = this.divisor = 1
     this.warm = 1300
     this.lastDraw = undefined
+    this.nextDraw = undefined
+    this.capInterval = 0
     this.gaps.length = 0
     if (full) {
       this.slower = this.uncertain = this.period = 0
@@ -151,7 +158,7 @@ export class FramePacer {
   }
   // Returns whether to draw. Capture input, send packets, and advance the
   // local predictor on every callback, even those without a new render.
-  due(now: number, active: boolean, mode: Pacing) {
+  due(now: number, active: boolean, mode: Pacing, frameCap = 0) {
     const dt = this.previous === undefined ? 0 : now - this.previous
     if (dt < 0 || dt > 600) this.reset(true)
     this.previous = now
@@ -162,8 +169,12 @@ export class FramePacer {
       if (this.gaps.length >= 26 && (this.window >= 680 || (!this.period && this.gaps.length >= 52)))
         this.measure(active, mode)
     }
-    if (!active) return true
-    this.divisor = mode === 'half' ? 2 : mode === 'native' || !this.period ? 1 : this.automatic
+    this.divisor = !active ? 1 : mode === 'half' ? 2 : mode === 'native' || !this.period ? 1 : this.automatic
+    const interval = frameCap > 0 ? 1000 / frameCap : 0
+    if (interval !== this.capInterval) {
+      this.nextDraw = undefined
+      this.capInterval = interval
+    }
     const elapsed = this.lastDraw === undefined ? Infinity : now - this.lastDraw
     // Leave a half-period tolerance for fractional refresh and rounding.
     if (
@@ -173,9 +184,17 @@ export class FramePacer {
         : elapsed !== Infinity && elapsed < dt * 1.45)
     )
       return false
-    if (this.period && elapsed !== Infinity && elapsed > 0) {
+    // Keep the fractional remainder. At 144 Hz a 60 FPS limit must alternate
+    // two and three callbacks per frame. Never replay draws missed in a stall.
+    if (interval > this.period * this.divisor + 0.1) {
+      const target = this.nextDraw ?? now
+      const remaining = now + 0.25 - target
+      if (remaining < 0) return false
+      this.nextDraw = target + (Math.floor(remaining / interval) + 1) * interval
+    } else this.nextDraw = undefined
+    if (active && this.period && elapsed !== Infinity && elapsed > 0) {
       this.rendered++
-      if (elapsed > (this.divisor + 0.48) * this.period) this.late++
+      if (elapsed > (Math.ceil(this.drawSlots - 0.03) + 0.48) * this.period) this.late++
     }
     this.lastDraw = now
     return true
@@ -218,7 +237,8 @@ export class FrameHistory {
       if (budget > 0) {
         // With a divisor of three, four vsyncs are one late, even
         // though the interval is less than 1.5 times the draw budget.
-        const extra = (dt / budget - 1) * divisor
+        // A fractional FPS limit can consume either neighboring slot count.
+        const extra = (dt / budget) * divisor - Math.ceil(divisor - 0.03)
         last.ratio = Math.max(last.ratio, 1 + extra)
         if (extra > 0.48) last.misses++
         last.frames++

@@ -102,7 +102,7 @@ export class CommandPack {
     if (!sessionKey(req))
       res.setHeader(
         'Set-Cookie',
-        'sky-session=' + randomBytes(24).toString('hex') + '; Path=/; SameSite=Strict; HttpOnly',
+        'beezers-room=' + randomBytes(24).toString('hex') + '; Path=/; SameSite=Strict; HttpOnly',
       )
   }
   peer(req: IncomingMessage, guest = false) {
@@ -122,5 +122,10 @@ export class CommandPack {
   }
 }
 function sessionKey(req: IncomingMessage) {
-  return /(?:^|;\s*)sky-session=([a-f0-9]{48})(?=;|$)/.exec(req.headers.cookie ?? '')?.[1]
+  const cookies = req.headers.cookie ?? ''
+  // Let existing session cookies expire normally without changing room identity.
+  return (
+    /(?:^|;\s*)beezers-room=([a-f0-9]{48})(?=;|$)/.exec(cookies)?.[1] ??
+    /(?:^|;\s*)sky-session=([a-f0-9]{48})(?=;|$)/.exec(cookies)?.[1]
+  )
 }

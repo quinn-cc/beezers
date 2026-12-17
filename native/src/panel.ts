@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { type Writable, type Readable } from 'node:stream'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { nativeLan } from './lan.js'
-import { lanPath } from '../../src/shared/lan.js'
+import { lanPath, publicArena } from '../../src/shared/lan.js'
 import { signIn } from './signin.js'
 import { portablePanel } from './portable-panel.js'
 import { randomUUID } from 'node:crypto'
@@ -15,7 +15,7 @@ import { resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { assets, home } from './platform.js'
 import { codeOf, type InputEvent } from './controls.js'
-import { emptySurface, type Surface, type GraphicsInfo } from './gpu.js'
+import { gpu, emptySurface, type Surface, type GraphicsInfo } from './gpu.js'
 import type { FromView, ToView, Bounds } from './ipc.js'
 import { serveMods, limitedData } from './mods.js'
 import type { Endpoint } from './network.js'
@@ -40,11 +40,15 @@ async function localPage(endpoint: Endpoint) {
   let host = ''
   const server = createServer(async (req, res) => {
     const path = req.url ?? ''
+    const directory =
+      req.headers['x-beezers-public'] === '1' &&
+      req.headers['x-beezers-view'] === token &&
+      req.method === 'GET'
     if (req.headers.host === host && path.startsWith('/api/mods'))
-      return serveMods(req, res, endpoint.url, host, token)
+      return serveMods(req, res, directory ? publicArena : endpoint.url, host, token)
     if (req.headers.host === host && path === lanPath) return nativeLan(req, res, endpoint, host, token)
     if (req.headers.host === host && path.startsWith('/api/account/'))
-      return signIn(req, res, endpoint, host, token)
+      return signIn(req, res, endpoint, host, token, gpu.openCheckout)
     if (req.method !== 'GET' || req.headers.host !== host) {
       res.writeHead(403).end()
       return
@@ -56,9 +60,45 @@ async function localPage(endpoint: Endpoint) {
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     if (file) {
       res.writeHead(200, { 'Content-Type': file[0] + ';charset=utf-8' }).end(file[1])
+    } else if (/^\/api\/mod-notes\/[a-f0-9]{64}$/.test(path) && directory) {
+      try {
+        const result = await fetch(publicArena + path, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(6000),
+        })
+        if (!result.ok || !result.headers.get('content-type')?.startsWith('application/json'))
+          throw Error('No notes')
+        const notes = await limitedData(result, 192 * 1024 + 256)
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(notes)
+      } catch {
+        res.writeHead(404).end()
+      }
+    } else if (
+      /^\/api\/mod-art\/[a-f0-9]{64}(?:\/[1-3])?$/.test(path) &&
+      req.headers['sec-fetch-site'] === 'same-origin'
+    ) {
+      try {
+        const result = await fetch(publicArena + path, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(6000),
+        })
+        if (!result.ok || result.headers.get('content-type') !== 'image/png') throw Error('No cover')
+        const image = await limitedData(result, 3 * 1024 * 1024)
+        res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(image)
+      } catch {
+        res.writeHead(404).end()
+      }
+    } else if (/^\/art\/mods\/[a-z][a-z0-9-]{0,31}\.webp$/.test(path)) {
+      try {
+        const image = await readFile(resolve(assets, path.slice(1)))
+        res.writeHead(200, { 'Content-Type': 'image/webp' }).end(image)
+      } catch {
+        res.writeHead(404).end()
+      }
     } else if (/^\/(health|api\/rooms(\/[A-Za-z0-9]{1,12})?)$/.test(path)) {
       try {
-        const response = await fetch(endpoint.url + path, {
+        const base = directory && path === '/api/rooms' ? publicArena : endpoint.url
+        const response = await fetch(base + path, {
           redirect: 'error',
           signal: AbortSignal.timeout(4200),
         })
@@ -157,7 +197,7 @@ export class PanelHost {
       this.fd = openSync(file, 'wx+', 0o600)
       unlinkSync(file)
       ftruncateSync(this.fd, 8192 * 8192 * 4)
-      child = spawn(resolve(home, 'sky-ui'), [url, String(this.w), String(this.h)], {
+      child = spawn(resolve(home, 'beezers-ui'), [url, String(this.w), String(this.h)], {
         env: {
           ...process.env,
           GDK_SCALE: '1',

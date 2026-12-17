@@ -1,0 +1,17 @@
+{
+  "api": 1,
+  "id": "tremors",
+  "name": "Tremors",
+  "preview": "tremors",
+  "author": "Beezers",
+  "version": "1.0.0",
+  "description": "Turn every hard landing into a shockwave. Drop from a rooftop to knock out nearby opponents, then escape before they land.",
+  "settings": [
+    { "id": "radius", "label": "Shockwave radius", "unit": "m", "min": 3, "max": 24, "default": 12 },
+    { "id": "impact", "label": "Minimum impact speed", "unit": "m/s", "min": 5, "max": 35, "default": 14 },
+    { "id": "recharge", "label": "Recharge time", "unit": "s", "min": 1, "max": 20, "default": 3 }
+  ],
+  "triggers": [
+    { "on": "land", "effect": "pulse", "minImpact": "impact", "radius": "radius", "cooldown": "recharge" }
+  ]
+}

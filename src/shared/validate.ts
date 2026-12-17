@@ -1,4 +1,7 @@
 import { roomCatalog } from './teams.js'
+import { resolveTriggers } from './mod-effects.js'
+import { roomFlags } from './flag-settings.js'
+import { starterModel } from './garage.js'
 import { rulesSchema, type Catalog, type Layout } from './content.js'
 import { basePosition, gateSide, halfGate } from './layout.js'
 import { clear, distanceTo, inside, support, signPose, world } from './geometry.js'
@@ -6,6 +9,8 @@ import { at, BASE_RADIUS, CONTACT_RADIUS, HEIGHT, type Position } from './types.
 
 export function validateRules(c: Catalog, input: unknown) {
   const rules = rulesSchema.parse(input)
+  if (rules.modSettings) resolveTriggers(c.extensions, rules.modSettings)
+  if (rules.flagSettings) roomFlags(c.flags, rules.flagSettings)
   if (!Object.hasOwn(c.maps, rules.map)) throw new Error('Choose an existing map.')
   if (rules.teams.length > c.maps[rules.map].bases.length || new Set(rules.teams).size !== rules.teams.length)
     throw new Error('Each team needs a separate base.')
@@ -89,6 +94,7 @@ export function checkLayout(map: Layout, flags: Catalog['flags']) {
   if (errors.length) throw new Error(map.id + '\n' + errors.join('\n'))
 }
 export function validateDefinitions(catalog: Catalog) {
+  starterModel(catalog.models)
   for (const t of Object.values(catalog.teams))
     if (!Object.hasOwn(catalog.palettes, t.palette))
       throw new Error(t.id + ' has unknown palette ' + t.palette)

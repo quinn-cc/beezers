@@ -874,8 +874,34 @@
           "minimum": 0.15,
           "maximum": 1.25
         },
+        "burrowSpeed": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema46"
+            }
+          ]
+        },
+        "burrowTurn": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema46"
+            }
+          ]
+        },
         "agility": {
           "type": "boolean"
+        },
+        "agilityDuration": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 5
+        },
+        "agilitySpeed": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema46"
+            }
+          ]
         },
         "size": {
           "type": "number",

@@ -53,6 +53,21 @@ On the ground the client derives horizontal motion from input and yaw, with opti
 
 A shot has a lifetime and a behavior strategy. Common paths are split into segments for impacts, reflections and gates. Guidance and expanding waves use specialized updates. Hits depend on spatial and temporal overlap, height, immunity and allegiance. This is why changing only a projectile’s texture or speed would miss interactions between effects. [Strategy dispatch](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/ShotPath.cxx) · [Segment paths](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/SegmentedShotStrategy.cxx) · [Wave behavior](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/ShockWaveStrategy.cxx)
 
+### Which settings belong to the host
+
+The [BZFlag 2.4.32 server variable table](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/common/global.cxx#L14-L182) mixes gameplay, rendering, map geometry, network limits and server safeguards. Beezers separates settings a host can change in a room from definitions that belong to the map, the client or server operations. The [world editor and schema](MODS.md#configure-a-world) expose the following equivalents.
+
+| Upstream reference | Beezers world control |
+| --- | --- |
+| `_tankSpeed`, `_tankAngVel`, `_momentumLinAcc`, `_momentumAngAcc` | Driving speed, turn rate and both acceleration controls |
+| `_gravity`, `_jumpVelocity` | Downward gravity magnitude and jump speed. The editor uses a positive magnitude for gravity. |
+| `_reloadTime`, `_shotRange`, `_shotSpeed`, `_shotRadius`, `_shotsKeepVerticalVelocity` | Weapon reload, range, speed, radius and vertical inheritance |
+| `_velocityAd`, `_angularAd`, `_tinyFactor`, `_burrowDepth` | Per-flag High Speed, Quick Turn, Tiny and Burrow properties |
+| `_wingsJumpCount`, `_wingsJumpVelocity`, `_wingsGravity` | Wings extra jumps, lift and gravity |
+| `_gmActivationTime`, `_gmTurnAngle`, `_shockOutRadius` and weapon-specific rate and velocity adjustments | Guided Missile arming and steering, shockwave range, and individual weapon settings |
+
+The upstream `_shieldFlight` controls dropped-flag behavior. Beezers separately exposes the number of hits Shield absorbs. Hosts can change flag availability, charges, lifetime and supported ability fields, including those on flags supplied by a pack. New mechanics can [declare their own settings](MOD-SCRIPTS.md). Each value belongs to one world and the server validates it against the enabled definitions. Tank art cannot change the collision rules. There is no raw server-variable console in the world editor.
+
 ### Where a shot actually starts
 
 I traced a press of Fire in the 2.4.32 client. The [local player](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/LocalPlayer.cxx#L1207-L1270) checks readiness and looks for a free slot. [FiringInfo](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/ShotPath.cxx#L29-L49) asks [Player::getMuzzle](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/Player.cxx#L224-L246) for the initial position. The local client constructs a shot path, then sends its player update and shot announcement to the host.

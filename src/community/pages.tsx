@@ -1,4 +1,5 @@
 import { ArrowUpRight, Download, Flag, MessageSquare, Shield, Users } from 'lucide-preact'
+import { gameVersion } from '../client/version.js'
 
 export function About() {
   return (
@@ -6,8 +7,9 @@ export function About() {
       <div class="lead-copy">
         <h2>About Beezers</h2>
         <p>
-          Beezers is a free multiplayer tank game. Pick a color, take the driver’s seat and turn a shot around
-          a corner. A well-timed jump can save you. A lucky white flag can change the whole match.
+          Beezers is a free, open-source multiplayer tank game. Pick a color, take the driver’s seat and turn
+          a shot around a corner. A well-timed jump can save you. A lucky white flag can change the whole
+          match.
         </p>
         <div class="row">
           <a href="/" class="primary">
@@ -24,9 +26,9 @@ export function About() {
           <Flag /> Your first match
         </h3>
         <p>
-          Start with Quick Play for a solo match against bots. Drive with I, J, K and L. Press Space to jump,
-          F or E to fire, Q to drop a flag and D to use a special ability. R identifies a target. You can
-          rebind these in Controls.
+          Start with Quick Play for a solo match against bots. Press U, right-click or tap Spawn when you’re
+          ready. Drive with I, J, K and L. Hold Space to jump each time you land. Press F or E to fire, Q to
+          drop a flag and D to use a special ability. R identifies a target. You can rebind these in Controls.
         </p>
         <p>
           Try the Flag Guide to see each power in action. Some powers change your tank’s shape. Others change
@@ -79,23 +81,50 @@ export function Updates() {
   return (
     <article class="read-page">
       <div class="lead-copy">
-        <p class="section-label">Beezers 2.4.3</p>
-        <h2>Fire on the first frame</h2>
+        <p class="section-label">Beezers {gameVersion}</p>
+        <h2>Build a world with your own rules</h2>
         <p>
-          Pull the trigger and see your shot immediately. The server handles its flight and hits. Your cockpit
-          follows your controls, so a late network update won’t pull you back after a stop.
+          Change gravity, driving speed and weapon settings in a private world. Give Shield another hit, add a
+          Wings jump or tune High Speed. Set a time or score limit, or keep playing for as long as you like.
         </p>
       </div>
       <section>
         <h3>Pick your team</h3>
         <p>
-          Harbor League has four teams of one on Windward Isle XL. Night Shift is a red versus green duel on
-          Moonrise Pass. See who’s playing and pick an open side. Both rooms are human-only, with no time
-          limit or opening countdown.
+          Harbor League has four teams of ten on Windward Isle XL. Night Shift has two teams of twenty on
+          Moonrise Pass. Both rooms run continuously and reserve all 40 seats for drivers. Observers can watch
+          separately. Choose a side and press Spawn when you’re ready.
         </p>
         <a class="primary" href="/?multiplayer=1">
           Browse arenas <ArrowUpRight />
         </a>
+      </section>
+      <section>
+        <h3>Free mods for everyone</h3>
+        <p>
+          Try Tremors to send out a pulse when you land, or Mirage to leave a decoy when you pick up a flag.
+          Open the <a href="#mods">Mod Bank</a> to preview the artwork and see the author’s settings. Install
+          mods in the downloaded game. Creators can <a href="#mods/submit">submit a package</a> for review.
+        </p>
+      </section>
+      <section>
+        <h3>A new garage</h3>
+        <p>
+          Everyone starts with Comet. You can support Beezers by buying an optional tank for your pilot.
+          Osprey, Badger, Bumble and Monarch have the same hitbox and driving stats as Comet.
+        </p>
+      </section>
+      <section>
+        <h3>In the cockpit</h3>
+        <p>
+          Steer with the keyboard until you move the mouse. Hold Space for consecutive jumps. Radar shows flag
+          carriers and relative height. Carry your own banner home or protect it on the move. Only a Seer can
+          identify a pilot using Stealth or Cloaking.
+        </p>
+        <p>
+          Desktop starts in fullscreen at a 60 FPS limit. Select windowed mode or change the frame cap in
+          Graphics. Choose a preset or fine-tune individual effects in Advanced.
+        </p>
       </section>
       <section>
         <h3>Highcross and Ashfall Abbey</h3>
@@ -133,8 +162,8 @@ export function Updates() {
       <section>
         <h3>Desktop updates</h3>
         <p>
-          Starting with this version, Beezers checks for updates when you open the desktop game. Select Update
-          now to get the latest installer or Later to keep playing. If you have an older version,{' '}
+          Beezers checks for updates when you open the desktop game. Select Update now to get the latest
+          installer or Later to keep playing. If you have an older version,{' '}
           <a href="/downloads/">download this release</a> once.
         </p>
       </section>
@@ -229,11 +258,30 @@ export function Privacy() {
         </p>
       </section>
       <section>
-        <h3>Optional tips</h3>
+        <h3>Mod submissions</h3>
         <p>
-          When tips are enabled, you can choose to leave Beezers for Stripe Checkout. Stripe processes payment
-          details and can make transaction information available to the project owner. Payment details are
-          never needed to play. Read <a href="https://stripe.com/privacy">Stripe’s privacy policy</a>.
+          The host keeps the reviewed files, your pilot name, submission history, decisions and reviewer
+          notes. Only you and authorized reviewers can inspect a pending package. Remove personal details and
+          secrets before uploading. Approval makes the package public, including its artwork, sounds, scripts
+          and documentation. Taking a release down cannot remove copies that other players have already
+          installed.
+        </p>
+        <p>
+          The host may keep a withdrawn, rejected, replaced or revoked package for up to 30 days before
+          cleanup. Its review history remains on file.
+        </p>
+      </section>
+      <section>
+        <h3>Optional tips and supporter tanks</h3>
+        <p>
+          You can choose to leave Beezers for Stripe Checkout. Stripe processes payment details and can make
+          transaction information available to the project owner. Payment details are never needed to play.
+          Read <a href="https://stripe.com/privacy">Stripe’s privacy policy</a>.
+        </p>
+        <p>
+          Guest tips are separate from cosmetic purchases. To restore a purchased tank when you sign in, the
+          host stores your pilot account ID, the model, price, order and payment references, purchase status
+          and date. Beezers does not store card details.
         </p>
       </section>
       <section>

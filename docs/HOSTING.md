@@ -4,7 +4,7 @@ One process serves the page, its local assets, the room directory and the live s
 
 ## Public service
 
-Open [beezers.io](https://beezers.io/?multiplayer) or choose **Multiplayer → Play online at beezers.io** in the installed game. Entering `https://beezers.io` under **Servers** works in older clients. A local installation stays local until you connect. See [the single-host instructions](../deploy/lightsail/README.md) to operate this deployment.
+Open [beezers.io](https://beezers.io/?multiplayer) or choose **Multiplayer** in the installed game. The public list comes from Beezers.io. Selecting a public room connects you to its host. Use **LAN & hosts** for local games. See [the single-host instructions](../deploy/lightsail/README.md) to operate this deployment.
 
 ## Local and LAN play
 
@@ -37,6 +37,7 @@ From a source checkout, run `npm ci` and `npm run build` first. Then use `npm st
 | `BEEZERS_OWNER_EMAIL` | Unset | Reserved mailbox. [Owner verification and admin grants](ACCOUNTS.md#site-access) require a verified account. |
 | `BEEZERS_SES_URL`, `BEEZERS_SES_PRIVATE_KEY` | Unset | Optional signed [transactional relay](../deploy/mail-relay/README.md) instead of SMTP. |
 | `BEEZERS_SUPPORT_MODE`, `BEEZERS_STRIPE_KEY` | Off | [Optional website tips](ACCOUNTS.md#optional-support-payments). Keep keys in the private host environment. |
+| `BEEZERS_STRIPE_WEBHOOK_SECRET` | Off | Enables [supporter tank checkout](ACCOUNTS.md#supporter-tanks) alongside the Stripe key and public HTTPS address. Keep it on the host. |
 | [server.json](../content/server.json) | Bundled rules | Public game defaults, physics, room and connection limits. |
 
 An example for a POSIX shell uses a second port and a separate pack.
@@ -60,14 +61,14 @@ Keep `BEEZERS_SOUND_DIR=off` on public hosts. Browser overrides under **Settings
 The [bot levels](BOTS.md) are `rookie`, `pilot`, `ace` and `neural`. To change the host default, edit `defaults.difficulty` in `content/server.json`. Pilots can select a level for Quick Play and for a new room with bot fill. Joining a room keeps its settings.
 
 - **Quick Play** opens an isolated match with bots. The driver has owner permissions for all room commands there. No other driver or observer can join.
-- **Multiplayer → Public lobby** shows the operator's predefined rooms even when empty. The first join starts the simulation. Public matches have no bots, even while the first driver waits for others to join. Harbor League and Night Shift have no round time limit. The score goals still end rounds. After connecting, drivers see a live team roster and can pick any allowed side. Click the preview to inspect its map, gravity, rules and required packs. Harbor League has four teams with one driver per color on Windward Isle XL. Night Shift pits red against green, one driver per side. Installed clients ask before fetching a missing pack. The browser offers a link to download the game. See [server publication and mods](MODS.md).
-- **Multiplayer → Private server** lets the host pick packs and a map and add teams with **Create team**. Each color can appear once. Names are optional. Castle Scarwall and Ashfall Abbey support two teams. The other stock maps allow two to four. **Create private room** validates the choices on the host. Share the invitation link or six-character code. Group restrictions still apply.
-- **Wait in lobby** is on by default for created rooms. The server holds the simulation clock and bot fill while drivers join and chat. The host can start once all other drivers are ready. Observers have separate slots and no ready requirement. If the host leaves the next driver can start without inheriting admin commands. An idle lobby closes after 15 minutes or when the last driver leaves. Disable this switch to spawn after choosing a side. Neither path adds an opening countdown.
+- **Multiplayer → Public lobby** lists the official worlds even when empty. Harbor League has four teams of ten on Windward Isle XL. Night Shift seats twenty drivers per side in Moonrise Pass. Both run without bots, score caps or round timers. Select a preview for gravity, rules and required packs. Installed clients ask before fetching a missing pack. See [server publication and mods](MODS.md).
+- **Multiplayer → Private server** lets the host pick packs and a map and add teams with **Create team**. Each color can appear once. Names are optional. Castle Scarwall and Ashfall Abbey support two teams. The other stock maps allow two to four. Use [world and flag settings](MODS.md#configure-a-world) to tune movement, shots, flag effects and any enabled mods. **Create private room** validates the choices on the host. Share the invitation link or six-character code. Group restrictions still apply.
+- **Wait in lobby** is on by default for created rooms. The server holds the simulation clock and bot fill while drivers join and chat. The host can start once all other drivers are ready. Observers have separate slots and no ready requirement. If the host leaves the next driver can start without inheriting admin commands. An idle lobby closes after 15 minutes or when the last driver leaves. Disable this switch to go directly from team selection to the spawn prompt. Neither path adds an opening countdown.
 - **Flag Guide → Test drive** starts an isolated practice room with rookie bots and a refill action for the selected power. Other visitors cannot join practice rooms.
-- **Join as observer** uses a separate seat allowance. Observers can read room chat and select a driver on either scoreboard. They start in the highest-scoring cockpit and can opt back into automatic switching with **Follow leader**. They do not drive or send ordinary match chat. Admin communication is separate. Team messages go to drivers of that color. A direct message is delivered to the sender and chosen driver.
+- **Join as observer** does not use a driver seat. Public worlds have no per-room observer limit. Observers can read room chat and select a driver on either scoreboard. They start in the highest-scoring cockpit and can opt back into automatic switching with **Follow leader**. They do not drive or send ordinary match chat. Admin communication is separate. Team messages go to drivers of that color. A direct message is delivered to the sender and chosen driver.
 - A match restarts after results. The process removes its room when the last participant leaves. A connection loss removes a driver, including their running score. A return creates a new seat. Accounts, groups and forums persist separately from scores and matches.
 
-The default host allows 24 rooms and 120 WebSocket connections in aggregate, including pending joins and observers. A room allows up to eight observers by default. The stock public rule set limits drivers to 12. A custom room can request up to 24 drivers. These are configured ceilings. Measure actual capacity on the machine and connection you plan to use.
+The stock host allows 24 rooms and 120 WebSocket connections in aggregate, including pending joins and observers. Private rooms default to 12 drivers and eight observers. A room can request up to 40 drivers. Private hosts can fill up to 24 seats with bots. Measure actual capacity on the machine and connection you plan to use.
 
 ## Host access and room roles
 
@@ -109,7 +110,7 @@ The container listens on its internal interfaces. The example publishes only to 
 
 For HTTPS hosting, terminate TLS at a proxy and route the entire origin to the production process. Preserve the public Host header including any nonstandard port. Forward WebSocket upgrades and keep the original browser Origin header. The client picks `ws` or `wss` from the page URL. Leave idle timeouts above the 30-second heartbeat timeout. Serve the game at the root path. For multiple hosts use separate origins or arrange consistent routing to one process for both the directory and all connections to a match. There is no shared room directory across processes.
 
-The host checks browser Origin against Host when Origin is present. It limits inbound packets to 4,096 bytes, requires an initial join within eight seconds and applies a per-connection message allowance of 90 per second with a burst of 120. A driver may send a chat message every 650 ms. The server pings every 2.5 seconds and removes a peer after 30 seconds without a heartbeat. It skips snapshots while an outbound queue has at least 125,000 bytes pending and terminates a connection over 2,000,000 bytes.
+The host checks browser Origin against Host when Origin is present. It accepts an initial room definition up to 32 KiB to fit world, flag and mod settings. After joining, the inbound packet limit is 4,096 bytes. The host requires an initial join within eight seconds and allows 90 messages per second with a burst of 120. A driver may send a chat message every 650 ms. The server pings every 2.5 seconds and removes a peer after 30 seconds without a heartbeat. It skips snapshots while an outbound queue has at least 125,000 bytes pending and terminates a connection over 2,000,000 bytes.
 
 **Trust boundary** · Drivers submit controls. The host simulates movement, hits and scoring. Snapshots include concealed positions, with the normal client applying the visibility rules. Verified accounts and group membership persist. Room moderation actions and operator credentials have their own scope. Anyone able to reach the host can attempt to create rooms, and invite codes can be shared. Use a trusted network or an access-controlled gateway for private games. Sharing a portable archive or copying a loopback link does not publish a server on the internet.
 
@@ -123,6 +124,8 @@ The host checks browser Origin against Host when Origin is present. It limits in
 | 24 | 0 | 60 | 20 | 3.66 | 75.40 | 14.82 Mbit/s | 0.88 ms |
 
 These numbers count application payloads. They exclude HTTP assets, WebSocket framing, TCP and TLS overhead. More shots, observers or rooms raise bandwidth. Ping is a local round trip. Only a test with remote players can establish internet latency and quality on a particular connection.
+
+Run `node --import tsx scripts/profile-worlds.ts` to compare 40 simulated drivers under stock rules, Mirage and Tremors, rapid fire and a heavy scripted workload. Each case measures 20 seconds after a four-second warmup. Tick times include input, simulation and periodic snapshot compression. The payload fields estimate transfer volume for all drivers. This test runs in memory and opens no sockets. Compare snapshot hashes on the same Node version to check that an optimization preserves the gameplay results.
 
 ## Troubleshooting
 

@@ -33,12 +33,13 @@ const display = spawn(
 try {
   const n = (await once(display.stdout, 'data'))[0].toString().trim()
   if (!/^\d+$/.test(n)) throw Error('Invalid test display')
-  const env = { ...base, DISPLAY: ':' + n, SKY_TEST_DISPLAY: n }
+  const env = { ...base, DISPLAY: ':' + n, BEEZERS_TEST_DISPLAY: n }
   for (const mode of ['console', 'guide']) {
     if (process.env.MODE && process.env.MODE !== mode) continue
     const proc = spawn(
       binary,
       [
+        '--no-update-check',
         '--server',
         url,
         '--width',

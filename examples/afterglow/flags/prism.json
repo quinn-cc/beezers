@@ -1,0 +1,9 @@
+{
+  "id": "aurora-prism",
+  "code": "AP",
+  "name": "Aurora Prism",
+  "family": "drive",
+  "description": "Turn faster and leave a decoy when you jump with this flag.",
+  "color": "#72fff4",
+  "motion": { "turn": 1.25 }
+}

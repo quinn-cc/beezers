@@ -1,0 +1,53 @@
+.mod-gallery {
+  position: relative;
+  min-width: 0;
+}
+.mod-gallery-controls {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  right: 9px;
+  bottom: 9px;
+  background: #091a22de;
+  color: #fff;
+  border: 1px solid #fff4;
+  border-radius: 9px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.mod-gallery-controls button {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  min-width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.mod-gallery-controls button:hover,
+.mod-gallery-controls button:focus-visible {
+  color: #ffce80;
+  background: #33667699;
+}
+.mod-gallery-controls svg {
+  width: 22px;
+  height: 22px;
+}
+.mod-hero.mod-gallery[data-screenshot='true'] img {
+  background: #091a22;
+  object-fit: contain;
+}
+.mod-notes pre {
+  font-size: 0.94em;
+  line-height: 1.5;
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 38vh;
+  overflow: auto;
+  user-select: text;
+  margin-block: 12px;
+}

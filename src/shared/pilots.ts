@@ -1,6 +1,12 @@
 import { initialMotion } from './motion.js'
 import type { Pilot, Position } from './types.js'
 
+// Host placements start at one. Zero reserves a team seat without a life,
+// a knockout or an active spawn-protection timer.
+export function awaitingSpawn(p: Pilot) {
+  return p.placement === 0 && !p.hp
+}
+
 export function newPilot(
   position: Position,
   id: string,

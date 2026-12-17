@@ -11,13 +11,15 @@ import { defaultPrefs } from '../src/client/profile.js'
 import { lineupFor } from '../src/shared/layout.js'
 import { initialMotion } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
+import { flagPortalView } from '../scripts/graphics/flag-portal.js'
+import { flagPrintView, printedCatalog, printedFlag } from '../scripts/graphics/flag-print.js'
 
 const env = process.env
 const width = Number(env.WIDTH ?? 1280),
   height = Number(env.HEIGHT ?? 720)
 const out = resolve(env.VISUAL_OUT ?? 'artifacts/checks/vulkan/visuals')
 await mkdir(out, { recursive: true })
-const cat = loadCatalog().catalog
+const cat = printedCatalog(loadCatalog().catalog)
 const id = 'windward'
 const g = new Match(cat, { ...cat.defaults, map: id, teams: lineupFor(cat, cat.maps[id]), fill: 0 }, 253)
 const pilot = g.add('a', 'Pilot', 'kites', 'comet')
@@ -85,6 +87,28 @@ try {
   const settle = async () => {
     for (let i = 0; i < 3; i++) await draw(0.016)
   }
+  const entryTick = g.frame.tick
+  flagPortalView(g.frame, g.map)
+  await settle()
+  await draw(0, 'flag-portal')
+  const stars = scene.field.scene.getObjectByName('Flag portal glints') as import('three').InstancedMesh
+  assert.ok(stars.count > 0)
+  prefs.reduced = true
+  await draw(0, 'flag-portal-reduced')
+  assert.equal(stars.count, 0)
+  prefs.reduced = false
+  g.frame.tick = entryTick
+  flagPrintView(g.frame, g.map)
+  await settle()
+  await draw(0, 'flag-print')
+  const print = scene.field.flagPrints.get(printedFlag)
+  assert.ok(print)
+  const cloth = () => scene.field.tanks.get(target.id)?.pennants[0]?.mesh.material.map
+  assert.equal(cloth(), print)
+  target.flag = 'high-speed'
+  await draw(0)
+  assert.ok(cloth() && cloth() !== print, 'A stock flag retained the custom image')
+  target.flag = ''
   Object.assign(pilot, initialMotion(pos(170, 137, 2.9), 0.048), { pitch: -0.04 })
   Object.assign(target, initialMotion(pos(171, 131), Math.PI / 2 + 0.15))
   Object.assign(pal, initialMotion(pos(162, 136), -1.03))

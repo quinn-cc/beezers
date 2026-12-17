@@ -96,7 +96,13 @@ export function AccountProvider({ children }: { children: ComponentChildren }) {
         setPlayer: (player) => {
           generation.current++
           setPending(undefined)
-          set((v) => ({ ...(v ?? offline), player }))
+          set((v) => ({
+            ...(v ?? offline),
+            player,
+            modReviewer: undefined,
+            garage: v?.garage && { ...v.garage, owned: [] },
+          }))
+          if (player) refresh()
         },
       }}
     >

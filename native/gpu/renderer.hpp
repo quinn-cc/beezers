@@ -27,7 +27,7 @@ inline void require(bool ok, const char* what) {
 }
 
 struct Options {
-  std::string shaders, gpu;
+  std::string shaders, gpu, title;
   uint32_t width = 1440, height = 900, samples = 4, shadow = 3072;
   bool offscreen = false, hidden = false, vsync = true, fullscreen = false, validate = false,
        disableQueries = false, fitWindow = false;

@@ -87,12 +87,14 @@ export class Controls {
   readonly pointer = { x: 0, y: 0, active: false }
   private keyboard = new KeyDrive()
   private held = new Set<string>()
+  private jumping = new Set<string>()
+  private dead = false
   private released = new Map<string, Action>()
   private taps = new Set<Action>()
   private context = false
   private last?: { x: number; y: number }
   private moved = 0
-  touch = { drive: 0, turn: 0, fire: false }
+  touch = { drive: 0, turn: 0, fire: false, jump: false }
   locked = false
   private padButtons = 0
   private pad = { drive: 0, turn: 0, fire: false }
@@ -136,9 +138,10 @@ export class Controls {
       this.taps.add(key)
   }
   reset() {
-    this.touch = { drive: 0, turn: 0, fire: false }
+    this.touch = { drive: 0, turn: 0, fire: false, jump: false }
     this.keyboard.reset()
     this.held.clear()
+    this.jumping.clear()
     this.taps.clear()
     this.released.clear()
     if (this.locked) this.relative(false)
@@ -151,23 +154,20 @@ export class Controls {
     if (a === 'forward' || a === 'left' || a === 'right' || a === 'reverse') {
       this.center()
       this.keyboard.press(code, a, at)
+    } else if (a === 'jump') {
+      this.jumping.add(code)
+      this.taps.add(a)
     } else if (a === 'fire') {
       this.held.add(code)
       this.taps.add(a)
-    } else if (
-      a === 'pass' ||
-      a === 'jump' ||
-      a === 'drop' ||
-      a === 'restart' ||
-      a === 'use' ||
-      a === 'identify'
-    )
+    } else if (a === 'pass' || a === 'drop' || a === 'restart' || a === 'use' || a === 'identify')
       this.taps.add(a)
     else return a
   }
   event(e: InputEvent, width: number, height: number) {
     if (e.type === 'blur') this.reset()
     if (e.type === 'move') {
+      if (this.dead) return
       const last = this.last
       this.last = { x: e.x, y: e.y }
       if (this.p.steering === 'keys' || this.keyboard.active || (!last && !this.locked)) return
@@ -210,6 +210,7 @@ export class Controls {
       this.released.delete(code)
       const triggered = action ? this.action(action, code, at) : undefined
       this.held.delete(code)
+      this.jumping.delete(code)
       this.keyboard.release(code, at)
       return triggered
     }
@@ -225,7 +226,12 @@ export class Controls {
   get firePending() {
     return this.taps.has('fire')
   }
-  sample(until: number, dead: boolean, w: number, h: number): Commands {
+  sample(until: number, dead: boolean, w: number, h: number, grounded = false): Commands {
+    if (dead) {
+      this.last = undefined
+      this.center()
+    }
+    this.dead = dead
     const box = steeringBox(w, h, this.p.sensitivity)
     const mouse = this.pointer.active
       ? pointerAxes(this.pointer.x, this.pointer.y, box.radius, box.dead)
@@ -237,7 +243,9 @@ export class Controls {
       ...neutral(),
       drive,
       turn,
-      jump: this.taps.has('jump'),
+      jump:
+        this.taps.has('jump') ||
+        (grounded && (this.jumping.size > 0 || !!(this.padButtons & 1) || this.touch.jump)),
       drop: this.taps.has('drop'),
       fire: this.taps.has('fire'),
       held: this.held.size > 0 || this.touch.fire || this.pad.fire,

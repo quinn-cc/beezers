@@ -1,6 +1,7 @@
 // Reproduce the application timing comparison in docs/VERIFICATION.md.
 // Each client gets its own local match. No player accounts or scripts run
 // against a public server, and no counters are added to either game build.
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -136,7 +137,7 @@ async function web(url: string) {
     await p.addInitScript(
       (arena) =>
         localStorage.setItem(
-          'skytreads.profile.v3',
+          'beezers.profile.v3',
           JSON.stringify({
             quality: 'auto',
             name: 'Studio',
@@ -144,6 +145,7 @@ async function web(url: string) {
             muted: true,
             steering: 'keys',
             pacing: 'native',
+            frameCap: 0,
           }),
         ),
       map,
@@ -151,6 +153,7 @@ async function web(url: string) {
     await p.goto(url)
     await p.getByRole('button', { name: 'Quick Play', exact: true }).click()
     await p.getByRole('button', { name: 'Match menu' }).waitFor()
+    await spawnDriver(p)
     await p.waitForTimeout(3750)
     const result = await p.evaluate(async () => {
       const canvas = document.querySelector<HTMLCanvasElement>('#world')!

@@ -1,8 +1,28 @@
 import { defineConfig } from 'vite'
 import { existsSync, readFileSync } from 'node:fs'
+import { exampleZip, referenceZip } from './scripts/mod-files.js'
+
+const modDownloads = {
+  'examples/afterglow.beezers.zip': exampleZip,
+  'examples/beezers-mod-reference.zip': referenceZip,
+}
 
 export default defineConfig({
   plugins: [
+    {
+      name: 'mod-downloads',
+      configureServer(server) {
+        for (const [fileName, make] of Object.entries(modDownloads))
+          server.middlewares.use('/' + fileName, (_req, res) => {
+            res.setHeader('Content-Type', 'application/zip')
+            res.end(make())
+          })
+      },
+      generateBundle() {
+        for (const [fileName, make] of Object.entries(modDownloads))
+          this.emitFile({ type: 'asset', fileName, source: make() })
+      },
+    },
     {
       name: 'optional-model-gallery',
       apply: 'build',

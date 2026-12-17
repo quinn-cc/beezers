@@ -70,7 +70,8 @@ export class Accounts {
   private readonly claim?: OwnerClaim
   // Ownership is bound to one immutable account ID, never to the first signup.
   get owner() {
-    return this.fixedOwner ?? this.db.one<{ user: string }>('SELECT user FROM site_owner WHERE slot=1')?.user
+    // Compose supplies an empty string when no ID override was configured.
+    return this.fixedOwner || this.db.one<{ user: string }>('SELECT user FROM site_owner WHERE slot=1')?.user
   }
   isAdmin(user: string) {
     return user === this.owner || !!this.db.one('SELECT 1 FROM site_admins WHERE user=?', user)

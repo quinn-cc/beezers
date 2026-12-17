@@ -15,11 +15,12 @@ import {
 } from '../shared/mods.js'
 import { lineupRules } from '../shared/layout.js'
 import { validateRules } from '../shared/validate.js'
-import { modeInfo } from '../shared/types.js'
+import { defaultGoal } from '../shared/types.js'
 import { codePattern } from './protocol.js'
+import { bankLimit } from './mod-budget.js'
 
-// Only the operator's content directory can supply a public slot or a mod.
-// Player requests can refer to these definitions but cannot replace them.
+// The operator supplies public slots and built-in packs. Reviewed additions
+// are mounted separately and cannot replace these definitions.
 export type PublicServer = { code: string; title: string; rules: Rules; mods: ModRef[]; catalog: Catalog }
 export type Partner = { origin: string; key: KeyObject; slot: PublicServer }
 export type Lobby = { servers: Map<string, PublicServer>; mods: Map<string, ModRecord> }
@@ -69,6 +70,8 @@ export function loadLobby(
         if (byId.has(mod.info.id)) throw Error('Duplicate mod ID ' + mod.info.id)
         applyMods(base, [mod.pack])
         mods.set(mod.info.sha256, mod)
+        const over = bankLimit(mods)
+        if (over) throw Error(over)
         byId.set(mod.info.id, mod)
       } catch (e) {
         throw Error(file + '\n' + (e instanceof Error ? e.message : 'Invalid mod'))
@@ -104,7 +107,7 @@ export function loadLobby(
     const rules = validateRules(catalog, {
       ...defaults,
       ...lineup,
-      goal: mode === defaults.mode ? defaults.goal : modeInfo[mode].goal,
+      goal: defaultGoal(defaults, mode),
       ...patch,
       // Listed matches have human drivers only. Ignore legacy lobby fill
       // values and the solo default, including for approved partner slots.

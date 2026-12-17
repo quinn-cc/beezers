@@ -252,9 +252,6 @@ button.link svg {
 .empty-state h3 {
   font-size: 26px;
 }
-.room-popup {
-  max-width: 785px;
-}
 .room-card {
   border: 1px solid #59726e;
   background: #294446;
@@ -363,8 +360,7 @@ button.link svg {
   color: #efd397;
 }
 @media (max-height: 735px) and (min-width: 710px) {
-  .quick .pop-body,
-  .room-popup .pop-body {
+  .quick .pop-body {
     padding: 20px 25px 25px;
   }
   .quick .stack {
@@ -732,5 +728,138 @@ button.link svg {
   .quick .actions {
     gap: 8px;
     padding: 10px 13px;
+  }
+}
+
+.garage-heading,
+.tank-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.garage-heading span {
+  color: var(--yellow);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.garage-list .tank-terms,
+.tank-info p {
+  min-height: 0;
+  font-size: clamp(13px, 1.62vh, 16px);
+  margin-top: 0.6em;
+}
+.garage-list .tank-terms {
+  margin-bottom: 0.85em;
+}
+.garage-list .vehicle-grid {
+  gap: clamp(4px, 0.62vh, 8px);
+}
+.vehicle-grid button small {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffdfa2;
+  font: 700 0.87em/1 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.vehicle-grid .chosen small {
+  color: var(--ink);
+}
+.vehicle-grid button small svg {
+  width: 0.96em;
+  height: 0.96em;
+}
+.tank-action {
+  display: grid;
+  margin-top: 7px;
+  gap: 6px;
+  font-size: clamp(13px, 1.64vh, 16px);
+  color: var(--yellow);
+}
+.tank-action > .secondary,
+.tank-buttons .secondary,
+.equip-tank {
+  flex: auto;
+  font-size: 15px;
+  min-height: 37px;
+  gap: 6px;
+  padding: 6px;
+  color: var(--lemon);
+  background: #463e2a;
+  border-color: #e8c78677;
+}
+.tank-action > .secondary svg,
+.tank-buttons .secondary svg {
+  width: 16px;
+  height: 16px;
+}
+.equip-tank {
+  margin-top: 8px;
+  width: 100%;
+}
+.garage-list .tank-info + h3 {
+  margin: clamp(9px, 1.6vh, 17px) 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+}
+@media (orientation: landscape) and (max-height: 850px) {
+  .garage-list {
+    padding: clamp(12px, 2vh, 20px);
+    max-height: 95%;
+  }
+  .garage-list .vehicle-grid button {
+    height: clamp(33px, 5.18vh, 44px);
+    font-size: clamp(15px, 2.32vh, 19px);
+  }
+  .garage-list .team-pick svg {
+    height: 30px;
+    width: 30px;
+  }
+  .garage-list .team-pick button {
+    padding: 4px;
+  }
+  .garage-list .primary {
+    margin-top: 1.45vh;
+    min-height: 38px;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .garage-list .vehicle-grid button:first-child:nth-last-child(odd) {
+    grid-column: span 2;
+  }
+  .garage-list .vehicle-grid button {
+    gap: 3px;
+    font-size: clamp(13px, 3.5vw, 16px);
+  }
+  .garage-list .vehicle-grid button span {
+    display: none;
+  }
+  .garage-list .tank-terms {
+    margin: 5px 0 7px;
+  }
+  .garage-list .tank-info p {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-width: 830px) {
+  .garage-list .vehicle-grid button {
+    gap: 6px;
+    padding: 0 7px;
+  }
+  .garage-list .vehicle-grid button span {
+    display: none;
+  }
+  .garage-heading span {
+    font-size: 11px;
+  }
+  .garage-heading h2 {
+    font-size: 21px;
+  }
+  .garage-menu .corner-right {
+    top: 12px;
+    bottom: auto;
   }
 }

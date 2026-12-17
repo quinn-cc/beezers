@@ -12,6 +12,7 @@ export function Touch({ session: s }: { session: Session }) {
   useEffect(
     () => () => {
       controls.touch.drive = controls.touch.turn = 0
+      controls.touch.jump = false
       controls.holdFire(false)
     },
     [controls],
@@ -65,7 +66,17 @@ export function Touch({ session: s }: { session: Session }) {
           <Crosshair />
         </button>
         {(s.arena.rules.jump || !!flag?.motion.lift) && flag?.motion.lift !== 0 && (
-          <button class="jump" aria-label="Jump" onPointerDown={() => controls.tap('jump')}>
+          <button
+            class="jump"
+            aria-label="Jump"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              controls.touch.jump = true
+              controls.tap('jump')
+            }}
+            onLostPointerCapture={() => (controls.touch.jump = false)}
+            onPointerCancel={() => (controls.touch.jump = false)}
+          >
             <MoveUp />
           </button>
         )}

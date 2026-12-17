@@ -37,6 +37,8 @@ Object.assign(env, {
   BEEZERS_BIND: '127.0.0.1',
   BEEZERS_SMTP_HOST: 'mailbox',
   BEEZERS_MAIL_FROM: 'server@beezers.test',
+  BEEZERS_OWNER_NAME: 'Merlin',
+  BEEZERS_OWNER_EMAIL: 'merlin@example.test',
 })
 const files = [
   'compose',
@@ -74,14 +76,18 @@ const send = (route, data, extras = {}, native = false) =>
         },
       },
       (res) => {
-        let result = ''
-        res.setEncoding('utf8').on('data', (chunk) => (result += chunk))
+        const chunks = []
+        res.on('data', (chunk) => chunks.push(chunk))
+        res.on('error', reject)
         res.on('end', () => {
           try {
+            const type = res.headers['content-type']?.split(';')[0]
+            const body = Buffer.concat(chunks)
+            const result = type === 'application/zip' ? body : body.toString('utf8')
             resolve({
               status: res.statusCode,
               headers: res.headers,
-              body: res.headers['content-type']?.includes('application/json') ? JSON.parse(result) : result,
+              body: type === 'application/json' ? JSON.parse(result) : result,
             })
           } catch (e) {
             reject(e)
@@ -91,8 +97,44 @@ const send = (route, data, extras = {}, native = false) =>
     )
     req.on('error', reject)
     req.on('timeout', () => req.destroy(Error('Timeout requesting ' + route)))
-    req.end(data ? JSON.stringify(data) : undefined)
+    req.end(data instanceof Uint8Array ? data : data ? JSON.stringify(data) : undefined)
   })
+async function reviewExample(web) {
+  const example = await send('/examples/afterglow.beezers.zip')
+  assert.equal(example.status, 200)
+  assert.ok(Buffer.isBuffer(example.body), 'Serve the complete Afterglow package as application/zip')
+  assert.ok(example.body.length > 0 && example.body.length <= 2 * 1024 * 1024)
+  const url = '/api/community/mods'
+  const result = await send(url + '/submit', example.body, { ...web, 'Content-Type': 'application/zip' })
+  assert.equal(result.status, 201, result.body.error)
+  const hash = result.body.sha256
+  const download = () => send('/api/mods/' + hash, undefined, { 'X-Beezers-Client': 'desktop' }, true)
+  assert.equal((await download()).status, 404)
+  const owner = await send('/api/account/register', {
+    name: env.BEEZERS_OWNER_NAME,
+    email: env.BEEZERS_OWNER_EMAIL,
+    password: bytes(),
+  })
+  assert.equal(owner.status, 200, owner.body.error)
+  const auth = await send('/api/account/verify', {
+    challenge: owner.body.challenge,
+    code: docker(['exec', '-T', 'mailbox', 'cat', '/tmp/pin']).trim(),
+  })
+  assert.equal(auth.status, 200, auth.body.error)
+  assert.equal(auth.body.player.role, 'owner')
+  const reviewer = { Cookie: auth.headers['set-cookie'][0].split(';')[0] }
+  const detail = await send(url + '?submission=' + result.body.id, undefined, reviewer)
+  assert.equal(detail.status, 200, detail.body.error)
+  assert.equal(detail.body.author, 'Rivet')
+  assert.equal(createHash('sha256').update(detail.body.payload).digest('hex'), hash)
+  const decision = { op: 'approve', ...result.body }
+  assert.equal((await send(url, decision, web)).status, 403)
+  const publish = await send(url, decision, reviewer)
+  assert.equal(publish.status, 200, publish.body.error)
+  assert.equal((await download()).body.id, 'afterglow')
+  console.log('Verified package upload, quarantine, independent review and download over HTTPS.')
+  return hash
+}
 const waitForSite = async () => {
   for (let i = 0; i < 50; i++) {
     const health = await send('/health').catch(() => null)
@@ -184,7 +226,7 @@ try {
         let text=''
         stream.on('data',d=>text+=d)
         stream.on('end',()=>{
-          const names=['rivet','raven','cedar','river']
+          const names=['rivet','raven','cedar','river','merlin']
           if(!session.secure||!names.some(n=>session.envelope.rcptTo[0]?.address===n+'@example.test'))return done(new Error('Unexpected delivery'))
           const pin=text.match(/^Use (\\d{8}) to /m)?.[1]
           if(!pin)return done(new Error('Code missing'))
@@ -263,11 +305,13 @@ try {
     200,
   )
   console.log('Verified private STARTTLS delivery, registration, room group and forum.')
+  const hash = await reviewExample(web)
   docker(['restart', 'game'], true)
   await waitForSite()
   assert.equal((await send('/api/account/session', undefined, web)).body.player.name, 'Rivet')
   assert.equal((await send('/api/community/groups', undefined, web)).body[0].name, 'Night crew')
   assert.equal((await send('/api/community/forum')).body.topics[0].title, 'Windward')
+  assert.equal((await send('/api/mods')).body.find((info) => info.id === 'afterglow')?.sha256, hash)
   const identity = await send('/api/account/login', { login: pilot.name, password }, {}, true)
   assert.equal(identity.status, 200, identity.body.error)
   const native = { 'X-Beezers-Native': '1', Authorization: 'Bearer ' + identity.body.token }
@@ -278,7 +322,7 @@ try {
     version: health.protocol,
     revision: c.revision,
     team: c.defaults.teams[0],
-    model: Object.keys(c.models)[0],
+    model: 'comet',
   }
   const first = await joinGame(native, {
     ...base,

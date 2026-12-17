@@ -80,10 +80,22 @@ For an existing account, omit the reservation pair and first verify the name and
 
 ## Optional support payments
 
-The website links to `/support`. `BEEZERS_SUPPORT_MODE=off` is the default. This shows the options and disables checkout. Participation never changes a player's role, unlocks content or affects a match.
+The website links to `/support`. `BEEZERS_SUPPORT_MODE=off` is the default. This shows the options and disables checkout. Guest tips never change roles, unlock content or affect a match. Supporter tank checkout uses a separate order and requires a verified pilot.
 
 1. Enable card payments on a Stripe account for this project. Follow [Stripe's requirements for tips](https://support.stripe.com/questions/requirements-for-accepting-tips-or-donations). Configure a receipt email in Stripe if desired. [Google Pay](https://docs.stripe.com/google-pay) appears automatically on eligible devices when available for that account.
 2. Use `BEEZERS_SUPPORT_MODE=test` with a matching test key in `BEEZERS_STRIPE_KEY`. Prefer a restricted server key with read and write access to Checkout Sessions. Use the canonical HTTPS `BEEZERS_PUBLIC_ORIGIN`. Do not include keys in web builds, installers or repositories.
 3. Test payment and cancellation on the site before changing to `BEEZERS_SUPPORT_MODE=live` and the corresponding live key. Restart the host when changing these settings. Test sessions cannot confirm a live payment.
 
-Guests can choose $5, $10, $25 or an amount from $1 to $500 in US dollars. The host validates integer cents, keeps an idempotency key for retries and creates a one-time [hosted checkout](https://docs.stripe.com/payments/checkout/custom-success-page). It verifies the returned session with Stripe before displaying a thank you. Stripe keeps the payment records. The site stores no payment details. No game action depends on the guest returning from checkout. Use the Stripe dashboard for reconciliation. `npm run test:support` tests the browser flow with a local provider fixture.
+Guests can choose $5, $10, $25 or an amount from $1 to $500 in US dollars. The host validates integer cents, keeps an idempotency key for retries and creates a one-time [hosted checkout](https://docs.stripe.com/payments/checkout/custom-success-page). It verifies the returned session with Stripe before displaying a thank you. Stripe keeps the payment records. The site stores no card details. No game action depends on the guest returning from checkout. Use the Stripe dashboard for reconciliation. `npm run test:support` tests the browser flow with a local provider fixture.
+
+## Supporter tanks
+
+Comet is available to everyone. The four optional tank appearances cost $5 for Osprey, $10 for Badger, $20 for Bumble and $100 for Monarch. Each is a one-time purchase in USD, tied to the verified pilot on the host that sold it. All five share the same hitbox and movement, damage and reload rules. Self-hosted games have independent pilot databases. All Mod Bank downloads are free.
+
+1. Configure the Stripe Checkout settings above in test mode. Set the HTTPS [webhook endpoint](https://docs.stripe.com/webhooks) to `/api/community/stripe` on the public origin. Subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and `charge.refunded`.
+2. Set `BEEZERS_STRIPE_WEBHOOK_SECRET` to this endpoint’s signing secret on the host. Preserve the raw POST body and the `Stripe-Signature` header at the reverse proxy. A missing secret leaves previews available and tank checkout disabled. Using the same origin, create and verify a test pilot and check payment, cancellation, duplicate notifications and a full refund.
+3. Use separate live credentials and a matching live endpoint secret for an actual release. A test order never grants an appearance in live mode. Keep the SQLite store with its order and refund records in backups. No payment keys are included in clients.
+
+The host chooses the price and binds the order to the initiating pilot before opening Stripe. A verified event or a [server lookup of the Checkout Session](https://docs.stripe.com/api/checkout/sessions/retrieve) can [fulfill the same order](https://docs.stripe.com/checkout/fulfillment). A receipt can appear in a signed-out browser after desktop checkout. It cannot change the order’s owner. Full refunds revoke access. The server checks the selected model at admission, including after team choice, and periodically during play. Guests and pilots without a valid order use Comet when a locked model is requested.
+
+`npm run test:marketplace` exercises the browser flow with a local payment provider fixture. The [garage tests](../tests/garage.test.ts) cover signatures, retries, race conditions, refunds, session expiry and server enforcement. The [Mod Bank guide](MARKETPLACE.md) explains separate author and reviewer permissions.

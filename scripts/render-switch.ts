@@ -1,3 +1,4 @@
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'vite'
@@ -84,12 +85,14 @@ async function test(engine: string, browser: Browser) {
   await snap('garage')
   await click('Settings')
   await click('Graphics')
+  await click('Advanced')
   const gpu = await page.getByLabel('Graphics device').innerText()
   const capable = (await page.getByRole('group', { name: 'Ray tracing' }).count()) > 0
   console.log(engine, gpu.replaceAll('\n', ' · '), capable ? 'can trace' : 'raster')
   await click('Done')
   await click('Quick Play')
   await page.getByRole('button', { name: 'Match menu' }).waitFor()
+  await spawnDriver(page)
   await page.locator('.countdown').waitFor({ state: 'hidden' })
   const match = Array.from(host.rooms.rooms.values()).find((g) => g.match.humans.length)!.match
   const pilot = match.humans[0]
@@ -97,6 +100,7 @@ async function test(engine: string, browser: Browser) {
   await click('Match menu')
   await click('Settings')
   await click('Graphics')
+  await click('Advanced')
   await choose('Quality', 'Low')
   await rays(false)
   await fireMode('volume')
@@ -107,6 +111,8 @@ async function test(engine: string, browser: Browser) {
   await effect.click()
   await fireMode('volume')
   await waitFrames()
+  await choose('Quality', 'Medium')
+  await rays(false)
   await choose('Quality', 'High')
   await waitFrames()
   await choose('Quality', 'Ultra')
@@ -178,6 +184,7 @@ async function test(engine: string, browser: Browser) {
     await page.reload({ waitUntil: 'networkidle' })
     await click('Quick Play')
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
+    await spawnDriver(page)
     await page.locator('.countdown').waitFor({ state: 'hidden' })
     await fireMode('volume')
     await rays(capable)

@@ -19,6 +19,7 @@ mobile/**/*.pem
 mobile/**/*.key
 mobile/**/.env*
 !content/
+!examples/afterglow/
 !public/
 !scripts/
 !src/

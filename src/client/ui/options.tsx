@@ -9,6 +9,8 @@ import { cueNames, type Cue } from '../cues.js'
 import type { SoundPanel as Sound } from './contract.js'
 import {
   Camera,
+  ChevronDown,
+  ChevronUp,
   Gamepad2,
   Keyboard,
   Monitor,
@@ -25,6 +27,7 @@ import {
   toggleAudio,
   defaultRadarSize,
   maxRadarSize,
+  frameCaps,
   type Prefs,
   type Update,
 } from '../profile.js'
@@ -430,6 +433,51 @@ function AudioLibrary({ sound, muted }: { sound: Sound; muted: boolean }) {
     </section>
   )
 }
+function SoundMode({ prefs, update }: { prefs: Prefs; update: Update }) {
+  return (
+    <Row
+      title="Sound mode"
+      description="Ray-traced sound follows walls and adds delayed echoes. Regular uses direct stereo sound."
+    >
+      <Picker
+        label="Sound mode"
+        options={[
+          ['regular', 'Regular'],
+          ['traced', 'Ray-traced'],
+        ]}
+        value={prefs.reflections ? 'traced' : 'regular'}
+        change={(mode) => update({ reflections: mode === 'traced' })}
+      />
+    </Row>
+  )
+}
+function DisplayMode({ desktop }: { desktop: boolean }) {
+  const [full, setFull] = useState(!!document.fullscreenElement)
+  useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', sync)
+    sync()
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+  return (
+    <Row title="Display mode" description={desktop ? 'Saved for the next launch.' : 'Applies to this tab.'}>
+      <Picker
+        label="Display mode"
+        options={[
+          ['fullscreen', 'Fullscreen'],
+          ['windowed', 'Windowed'],
+        ]}
+        value={full ? 'fullscreen' : 'windowed'}
+        change={(mode) => {
+          if ((mode === 'fullscreen') === !!document.fullscreenElement) return
+          void (
+            mode === 'fullscreen' ? document.documentElement.requestFullscreen() : document.exitFullscreen()
+          ).catch(() => {})
+        }}
+      />
+    </Row>
+  )
+}
 export function Settings({
   prefs: p,
   update,
@@ -464,8 +512,11 @@ export function Settings({
             ? plan.volumes
               ? 'High detail with sharp shadows and volumetric fire.'
               : 'High detail with sharp shadows.'
-            : 'Balanced for this device.'
+            : p.quality === 'medium'
+              ? 'Dynamic lighting with a smaller effects budget.'
+              : 'Balanced for this device.'
   const [keysOpen, openKeys] = useState(false)
+  const [advanced, setAdvanced] = useState(false)
   const [tab, setTab] = useState<'play' | 'video' | 'hud' | 'audio'>('play')
   if (keysOpen) return <ControlsHelp prefs={p} update={update} close={() => openKeys(false)} />
   return (
@@ -611,6 +662,7 @@ export function Settings({
                 options={[
                   ['auto', 'Auto'],
                   ['low', 'Low'],
+                  ['medium', 'Medium'],
                   ['high', 'High'],
                   ['ultra', 'Ultra'],
                 ]}
@@ -618,154 +670,174 @@ export function Settings({
                 change={(quality) => update({ quality })}
               />
             </Row>
-            <Row
-              title="Frame pacing"
-              description="Auto spaces draws evenly when high refresh rates are hard to sustain. Input and physics stay at full speed."
-            >
-              <Picker
-                label="Frame pacing"
-                options={[
-                  ['auto', 'Auto'],
-                  ['native', 'Native'],
-                  ['half', 'Half rate'],
-                ]}
-                value={p.pacing}
-                change={(pacing) => update({ pacing })}
-              />
-            </Row>
-            <Row
-              title="Anti-aliasing"
-              description={
-                gpu.samples || gpu.colorSamples
-                  ? 'MSAA smooths geometry. FXAA uses a faster edge filter.'
-                  : 'FXAA is available on this graphics device.'
-              }
-            >
-              <Picker
-                label="Anti-aliasing"
-                options={[
-                  ['auto', 'Auto'],
-                  ...(gpu.samples || gpu.colorSamples ? [['msaa', 'MSAA'] as ['msaa', string]] : []),
-                  ['fxaa', 'FXAA'],
-                  ['off', 'Off'],
-                ]}
-                value={p.antialias}
-                change={(antialias) => update({ antialias })}
-              />
-            </Row>
-            <Row
-              title="Raymarched explosions"
-              description="Render fire and smoke in 3D. Turn off for lighter particle effects."
-            >
-              <Switch
-                label="Raymarched explosions"
-                on={p.raymarchedFire}
-                toggle={(raymarchedFire) => update({ raymarchedFire })}
-              />
-            </Row>
-            {gpu.tracing && !plan.low && (
-              <Row
-                title="Ray tracing"
-                description="Trace reflections and indirect light against 3D geometry in a match."
+            {document.fullscreenEnabled && <DisplayMode desktop={!!sound.local} />}
+            <Row title="Frame cap" description="Limit rendered frames per second.">
+              <select
+                aria-label="Frame cap"
+                class="frame-cap"
+                value={p.frameCap}
+                onChange={(ev) => update({ frameCap: Number(ev.currentTarget.value) })}
               >
-                <Picker
-                  label="Ray tracing"
-                  options={[
-                    ['auto', 'Auto'],
-                    ['off', 'Off'],
-                    ['on', 'On'],
-                  ]}
-                  value={p.tracing}
-                  change={(tracing) => update({ tracing })}
-                />
-              </Row>
-            )}
-            {!gpu.tracing && (
-              <p class="render-note">
-                {gpu.software
-                  ? 'Hardware acceleration is unavailable. Auto uses Low on this device.'
-                  : sound.local
-                    ? 'Ray queries are unavailable on this graphics device.'
-                    : 'This browser lacks the graphics features needed for ray tracing.'}
-              </p>
-            )}
-            {plan.hdr && (
-              <>
-                <Row title="Sun shafts" description="Light streams through gaps in the scenery.">
-                  <Switch label="Sun shafts" on={p.shafts} toggle={(shafts) => update({ shafts })} />
-                </Row>
-                <Row title="Ambient occlusion">
-                  <Switch
-                    label="Ambient occlusion"
-                    on={p.ambient}
-                    toggle={(ambient) => update({ ambient })}
-                  />
-                </Row>
-                <Row title="Bloom">
-                  <Switch label="Bloom" on={p.bloom} toggle={(bloom) => update({ bloom })} />
-                </Row>
-                <Row title="Sharpness" description="Restore fine surface detail after lighting.">
-                  <Slider
-                    label="Sharpness"
-                    min={0}
-                    max={1}
-                    value={p.clarity}
-                    change={(clarity) => update({ clarity })}
-                  />
-                </Row>
-                <Row
-                  title="Motion blur"
-                  description={
-                    p.reduced
-                      ? 'Disabled by Reduce motion.'
-                      : 'Soften camera motion while driving. Set to zero to turn off.'
-                  }
-                >
-                  <Slider
-                    label="Motion blur"
-                    min={0}
-                    max={1}
-                    value={p.motionBlur}
-                    change={(motionBlur) => update({ motionBlur })}
-                  />
-                </Row>
-                <Row title="Exposure">
-                  <Slider
-                    min={0.7}
-                    max={1.35}
-                    label="Exposure"
-                    value={p.exposure}
-                    change={(exposure) => update({ exposure })}
-                  />
-                </Row>
-              </>
-            )}
-            {!plan.low && (
-              <Row title="Dynamic lights" description="Sconces, shots and blasts illuminate nearby surfaces.">
-                <Switch label="Dynamic lights" on={p.lights} toggle={(lights) => update({ lights })} />
-              </Row>
-            )}
+                {frameCaps.map((cap) => (
+                  <option key={cap} value={cap}>
+                    {cap ? cap + ' FPS' : 'Unlimited'}
+                  </option>
+                ))}
+              </select>
+            </Row>
             <Row
               title="Reduce motion"
               description="Disable motion blur and reduce particles, flashes and garage movement."
             >
               <Switch label="Reduce motion" on={p.reduced} toggle={(reduced) => update({ reduced })} />
             </Row>
-            {document.fullscreenEnabled && (
-              <Row title="Fullscreen">
-                <button
-                  class="secondary compact"
-                  onClick={() =>
-                    void (
-                      document.fullscreenElement
-                        ? document.exitFullscreen()
-                        : document.documentElement.requestFullscreen()
-                    ).catch(() => {})
+            <button
+              class="secondary compact graphics-advanced"
+              aria-expanded={advanced}
+              onClick={() => setAdvanced(!advanced)}
+            >
+              Advanced
+              {advanced ? <ChevronUp /> : <ChevronDown />}
+            </button>
+            {advanced && (
+              <>
+                <Row
+                  title="Frame pacing"
+                  description="Auto evens out frame times at high refresh rates. Half rate uses every second refresh. The frame cap still applies."
+                >
+                  <Picker
+                    label="Frame pacing"
+                    options={[
+                      ['auto', 'Auto'],
+                      ['native', 'Native'],
+                      ['half', 'Half rate'],
+                    ]}
+                    value={p.pacing}
+                    change={(pacing) => update({ pacing })}
+                  />
+                </Row>
+                <Row
+                  title="Anti-aliasing"
+                  description={
+                    gpu.samples || gpu.colorSamples
+                      ? 'MSAA smooths geometry. FXAA uses a faster edge filter.'
+                      : 'FXAA is available on this graphics device.'
                   }
                 >
-                  Toggle
-                </button>
-              </Row>
+                  <Picker
+                    label="Anti-aliasing"
+                    options={[
+                      ['auto', 'Auto'],
+                      ...(gpu.samples || gpu.colorSamples ? [['msaa', 'MSAA'] as ['msaa', string]] : []),
+                      ['fxaa', 'FXAA'],
+                      ['off', 'Off'],
+                    ]}
+                    value={p.antialias}
+                    change={(antialias) => update({ antialias })}
+                  />
+                </Row>
+                <Row
+                  title="Raymarched explosions"
+                  description="Render fire and smoke in 3D. Turn off for lighter particle effects."
+                >
+                  <Switch
+                    label="Raymarched explosions"
+                    on={p.raymarchedFire}
+                    toggle={(raymarchedFire) => update({ raymarchedFire })}
+                  />
+                </Row>
+                {gpu.tracing && !plan.low && (
+                  <Row
+                    title="Ray tracing"
+                    description="Trace reflections and indirect light against 3D geometry in a match."
+                  >
+                    <Picker
+                      label="Ray tracing"
+                      options={[
+                        ['auto', 'Auto'],
+                        ['off', 'Off'],
+                        ['on', 'On'],
+                      ]}
+                      value={p.tracing}
+                      change={(tracing) => update({ tracing })}
+                    />
+                  </Row>
+                )}
+                {!gpu.tracing && (
+                  <p class="render-note">
+                    {gpu.software
+                      ? 'Ray tracing needs hardware acceleration. Auto uses Low on this device.'
+                      : sound.local
+                        ? 'Ray tracing is unavailable on this graphics device.'
+                        : 'This browser lacks the graphics features needed for ray tracing.'}
+                  </p>
+                )}
+                {gpu.tracing && plan.low && (
+                  <p class="render-note">
+                    Ray tracing is unavailable on Low. Select Medium or higher to use it.
+                  </p>
+                )}
+                <SoundMode prefs={p} update={update} />
+                {plan.hdr && (
+                  <>
+                    <Row title="Sun shafts" description="Light streams through gaps in the scenery.">
+                      <Switch label="Sun shafts" on={p.shafts} toggle={(shafts) => update({ shafts })} />
+                    </Row>
+                    <Row title="Ambient occlusion">
+                      <Switch
+                        label="Ambient occlusion"
+                        on={p.ambient}
+                        toggle={(ambient) => update({ ambient })}
+                      />
+                    </Row>
+                    <Row title="Bloom">
+                      <Switch label="Bloom" on={p.bloom} toggle={(bloom) => update({ bloom })} />
+                    </Row>
+                    <Row title="Sharpness" description="Restore fine surface detail after lighting.">
+                      <Slider
+                        label="Sharpness"
+                        min={0}
+                        max={1}
+                        value={p.clarity}
+                        change={(clarity) => update({ clarity })}
+                      />
+                    </Row>
+                    <Row
+                      title="Motion blur"
+                      description={
+                        p.reduced
+                          ? 'Disabled by Reduce motion.'
+                          : 'Soften camera motion while driving. Set to zero to turn off.'
+                      }
+                    >
+                      <Slider
+                        label="Motion blur"
+                        min={0}
+                        max={1}
+                        value={p.motionBlur}
+                        change={(motionBlur) => update({ motionBlur })}
+                      />
+                    </Row>
+                    <Row title="Exposure">
+                      <Slider
+                        min={0.7}
+                        max={1.35}
+                        label="Exposure"
+                        value={p.exposure}
+                        change={(exposure) => update({ exposure })}
+                      />
+                    </Row>
+                  </>
+                )}
+                {!plan.low && (
+                  <Row
+                    title="Dynamic lights"
+                    description="Sconces, shots and blasts illuminate nearby surfaces."
+                  >
+                    <Switch label="Dynamic lights" on={p.lights} toggle={(lights) => update({ lights })} />
+                  </Row>
+                )}
+              </>
             )}
           </div>
         )}
@@ -865,13 +937,7 @@ export function Settings({
                 change={(volume) => update({ volume, muted: false })}
               />
             </Row>
-            <Row title="Sound reflections">
-              <Switch
-                label="Sound reflections"
-                on={p.reflections}
-                toggle={(reflections) => update({ reflections })}
-              />
-            </Row>
+            <SoundMode prefs={p} update={update} />
             <SoundOutput sound={sound} />
             <AudioLibrary sound={sound} muted={silenced(p)} />
           </div>
@@ -888,7 +954,7 @@ const gamepad = [
   ['Drive and steer', 'Left stick'],
   ['Fire', 'RT'],
   ['Jump', 'A'],
-  ['Identify / restart', 'B'],
+  ['Spawn / identify / restart', 'B'],
   ['Drop flag', 'X'],
   ['Pass objective', 'Y'],
   ['Scoreboard', 'View'],
@@ -920,7 +986,7 @@ export function ControlsHelp({ close, prefs, update }: OptionsProps) {
         </div>
         <p>
           {tab === 'keyboard'
-            ? 'Move the pointer away from the center to drive. Left click fires, middle click drops a flag and right click identifies or restarts. A movement key takes over from the mouse.'
+            ? 'Move the pointer to start steering. Center it to stop, or use a movement key to switch back to the keyboard. Left click fires, middle click drops a flag and right click identifies a driver.'
             : tab === 'gamepad'
               ? 'Connect a standard controller, then press a button in the arena. Use the mouse or touch to navigate menus.'
               : 'Steer with the left stick. Tap the large circle to fire. The arrow jumps, the scan button identifies a driver and the X drops your flag.'}
@@ -946,12 +1012,12 @@ export function ControlsHelp({ close, prefs, update }: OptionsProps) {
         <p>
           White bars beside the sight are ready shots. Green fills each red bar as it reloads. Tap once per
           shot or hold for repeat fire when available. A shield counts hits left and a lightning bolt counts
-          remaining uses. Use {keyName(prefs.bindings, 'restart')} or right click to restart after a knockout.
+          remaining uses. Press {keyName(prefs.bindings, 'restart')} or right click to spawn when you join and
+          to restart after a knockout.
         </p>
         <div class="tip">
           <Camera />
-          Your heading and speed at launch determine your jump. Ramps get you onto the roofs without leaving
-          the ground.
+          Hold jump to jump again when you land. With Wings, press jump again in midair to extend your flight.
         </div>
       </div>
     </Popup>

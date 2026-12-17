@@ -20,7 +20,8 @@ function isLocal(a?: string) {
 }
 function allowed(req: IncomingMessage, bind: string) {
   const h = req.headers
-  if (!isLocal(bind) || !isLocal(req.socket.remoteAddress) || h['x-skytreads'] !== 'audio') return false
+  const request = h['x-beezers'] ?? h['x-skytreads']
+  if (!isLocal(bind) || !isLocal(req.socket.remoteAddress) || request !== 'audio') return false
   if (!/^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(h.host ?? '')) return false
   if (h.origin && h.origin !== 'http://' + h.host && h.origin !== 'https://' + h.host) return false
   if (h['sec-fetch-site'] && h['sec-fetch-site'] !== 'same-origin') return false

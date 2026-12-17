@@ -78,7 +78,8 @@ test('invalid or ambiguous rules and map references fail before launch', () => {
     { teams: ['owls', 'rays'] },
     { fill: 13 },
     { capacity: 2, fill: 2 },
-    { goal: 0 },
+    { goal: -1 },
+    { capacity: 41 },
     { extra: 1 },
   ]) {
     assert.throws(() => validateRules(catalog, { ...defaults, ...patch }))

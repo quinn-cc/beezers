@@ -6,7 +6,7 @@ from statistics import median
 import sys
 from time import monotonic, sleep
 
-screen = os.environ["SKY_TEST_DISPLAY"]
+screen = os.environ.get("BEEZERS_TEST_DISPLAY") or os.environ["SKY_TEST_DISPLAY"]
 if not screen.isdecimal() or os.environ["DISPLAY"] != ":" + screen:
     raise RuntimeError("Expected a private test display")
 x11 = c.CDLL("libX11.so.6")
@@ -70,7 +70,7 @@ def report(label, items):
 
 
 if mode == "guide":
-    xtest.XTestFakeMotionEvent(conn, 0, 204, 509, 0)
+    xtest.XTestFakeMotionEvent(conn, 0, 204, 535, 0)
     x11.XSync(conn, False)
     sleep(.18)
     report("openGuide", [response((560, 379, 170, 44), 1, 13)])

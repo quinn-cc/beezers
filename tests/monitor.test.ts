@@ -1,6 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DisplayPacer, submissionMs } from '../native/src/cadence.js'
+test('Vulkan caps unreported and fast displays while respecting a slower or half-speed display', () => {
+  const p = new DisplayPacer()
+  for (const hz of [0, 30, 59.94, 60, 120, 144, 165, 239.94]) {
+    for (const mode of ['native', 'half', 'auto'] as const) {
+      let time = 0
+      const fps = Math.min(60, hz ? hz / (mode === 'half' ? 2 : 1) : Infinity)
+      for (let i = 0; i < 600; i++) time = p.deadline(time, 13, hz, mode, 60)
+      assert.ok(Math.abs(time - 600000 / fps) < 1e-6, JSON.stringify({ hz, mode, time, fps }))
+      assert.equal(p.divisor, mode === 'half' ? 2 : 1)
+    }
+  }
+  assert.ok(Math.abs(p.deadline(0, 0, 120, 'native', 30) - 1000 / 30) < 1e-6)
+  assert.ok(Math.abs(p.deadline(10, 0, 120, 'native', 0) - 10 - 1000 / 120) < 1e-6)
+})
 test('Vulkan cadence holds fractional periods without compounding timer jitter across a minute', () => {
   const pacer = new DisplayPacer()
   for (const hz of [59.94, 60, 120, 144, 165, 239.94, 240]) {

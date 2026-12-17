@@ -1,4 +1,5 @@
 import { arenaData, practiceSite, phoneApp } from '../transport.js'
+import { gameVersion } from '../version.js'
 import { useAccount, nativeMenu } from './account.js'
 import { lineupRules } from '../../shared/layout.js'
 import { useEffect, useState } from 'preact/hooks'
@@ -12,6 +13,7 @@ import {
   ChevronsRight,
   Flag,
   Keyboard,
+  PackageOpen,
   Maximize,
   Minimize,
   Pencil,
@@ -24,21 +26,38 @@ import {
   VolumeX,
 } from 'lucide-preact'
 import type { Catalog, Rules } from '../../shared/content.js'
-import { modeInfo, PROTOCOL, type JoinRequest } from '../../shared/types.js'
+import { defaultGoal, modeInfo, PROTOCOL, type JoinRequest } from '../../shared/types.js'
 import { ordered, silenced, toggleAudio, type Prefs, type Update } from '../profile.js'
-import { Carousel, Emblem, TankIcon, TeamPick } from './common.js'
+import { Carousel, Emblem, TankIcon } from './common.js'
+import { canDrive } from '../../shared/garage.js'
 
 export type Screen =
-  'account' | 'register' | 'home' | 'garage' | 'controls' | 'settings' | 'pilot' | 'rooms' | 'guide' | 'quick'
+  | 'mods'
+  | 'account'
+  | 'register'
+  | 'home'
+  | 'garage'
+  | 'controls'
+  | 'settings'
+  | 'pilot'
+  | 'rooms'
+  | 'guide'
+  | 'quick'
 export type Launch = (request: JoinRequest, gameCatalog?: Catalog) => void
+export type ServerView =
+  | { screen: 'code'; action?: 'join' | 'watch' }
+  | { screen: 'host'; mod?: string }
+  | { screen: 'garage'; model: string }
+
 export interface MenuProps {
   prefs: Prefs
   catalog: Catalog
   update: Update
   show: (s: Screen) => void
   launch: Launch
-  switchServer?: (url: string, code: string) => void
+  switchServer?: (url: string, code: string, view?: ServerView) => void
   inviteCode?: string
+  serverView?: ServerView
 }
 export function joinPrefs(p: Prefs, c: Catalog) {
   return {
@@ -52,7 +71,7 @@ export function joinPrefs(p: Prefs, c: Catalog) {
 }
 export function newRules(p: Prefs, c: Catalog): Rules {
   const mode = p.mode
-  const goal = mode === c.defaults.mode ? c.defaults.goal : modeInfo[mode].goal
+  const goal = defaultGoal(c.defaults, mode)
   return {
     ...c.defaults,
     difficulty: p.difficulty,
@@ -213,6 +232,7 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
 }
 export function Home(props: MenuProps) {
   const { prefs: p, catalog: c, show, update, launch } = props
+  const { account } = useAccount()
   return (
     <main class="home">
       <TopTools {...props} />
@@ -237,6 +257,11 @@ export function Home(props: MenuProps) {
           <button class="bar" onClick={() => show('garage')}>
             <TankIcon />
             Garage
+            <ChevronRight class="tail" />
+          </button>
+          <button class="bar" onClick={() => show('mods')}>
+            <PackageOpen class="lead" />
+            Mod Bank
             <ChevronRight class="tail" />
           </button>
           <button class="bar" onClick={() => show('guide')}>
@@ -265,7 +290,7 @@ export function Home(props: MenuProps) {
       </nav>
       <div class="model-nav">
         <Carousel
-          models={ordered(c.models)}
+          models={ordered(c.models).filter((m) => canDrive(m.id, account?.garage?.owned))}
           model={c.models[p.model]}
           choose={(model) => update({ model })}
         />
@@ -274,76 +299,10 @@ export function Home(props: MenuProps) {
         <Connection />
       </div>
       <div class="corner-right">
+        <span class="game-version">v{gameVersion}</span>
         <button class="quiet" aria-label="Controls" title="Controls" onClick={() => show('controls')}>
           <Keyboard size={21} /> <span>Controls</span>
         </button>
-      </div>
-    </main>
-  )
-}
-
-export function GarageMenu({ show, catalog: c, prefs: p, update }: MenuProps) {
-  const models = ordered(c.models)
-  const current = c.models[p.model]
-  const styles = Object.values(c.flags)
-    .filter((f) => f.appearance)
-    .sort((a, b) => a.name.localeCompare(b.name))
-  return (
-    <main class="garage-menu">
-      <div class="garage-list">
-        <h2>Garage</h2>
-        <h3>Tank model</h3>
-        <div class="vehicle-grid">
-          {models.map((m) => (
-            <button
-              key={m.id}
-              onClick={() => update({ model: m.id })}
-              aria-pressed={m.id === p.model}
-              class={m.id === p.model ? 'chosen' : ''}
-            >
-              <span>{m.number}</span>
-              {m.name}
-              <TankIcon />
-            </button>
-          ))}
-        </div>
-        <p>{current.summary} All models handle the same.</p>
-        <h3>Preferred team</h3>
-        <TeamPick
-          team={p.team}
-          catalog={c}
-          ids={ordered(c.teams).map((t) => t.id)}
-          change={(team) => update({ team })}
-        />
-        <p>
-          <b>{c.teams[p.team].name}</b> · Used in Quick Play. Pick your side when you join a multiplayer game.
-        </p>
-        {styles.length > 0 && (
-          <label class="flag-fit">
-            <span>Flag preview</span>
-            <select
-              aria-label="Flag preview"
-              value={p.previewFlag}
-              onChange={(e) => update({ previewFlag: e.currentTarget.value })}
-            >
-              <option value="">Standard</option>
-              {styles.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name} · {f.code}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button class="primary" onClick={() => show('home')}>
-          Done
-        </button>
-      </div>
-      <div class="model-nav">
-        <Carousel models={models} model={current} choose={(model) => update({ model })} />
-      </div>
-      <div class="corner-right">
-        <span class="quiet">Drag to rotate</span>
       </div>
     </main>
   )

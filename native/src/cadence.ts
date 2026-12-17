@@ -22,16 +22,18 @@ export function submissionMs(elapsed: number, frame: SubmissionTimes) {
 // dropping missed deadlines instead of replaying old frames.
 export class DisplayPacer {
   private mode?: Pacing
+  private frameCap = 0
   private next = 0
   private samples: number[] = []
   private votes = 0
   hz = 0
   divisor = 1
   get budget() {
-    return this.hz ? (1000 * this.divisor) / this.hz : 0
+    return Math.max(this.hz ? (1000 * this.divisor) / this.hz : 0, this.frameCap ? 1000 / this.frameCap : 0)
   }
   reset() {
     this.mode = undefined
+    this.frameCap = 0
     this.hz = 0
     this.next = this.votes = 0
     this.samples.length = 0
@@ -45,24 +47,34 @@ export class DisplayPacer {
     const typical = this.samples[Math.floor(0.8 * this.samples.length)]
     this.samples.length = 0
     const periods = typical * 0.001 * this.hz
+    const capped = this.frameCap ? this.hz / this.frameCap : 0
     const limit = Math.min(4, Math.floor(this.hz / 45))
     // Require repeated overruns to step down and ample headroom to step up.
-    if (periods > this.divisor * 1.04 && this.divisor < limit) this.votes = Math.max(0, this.votes) + 1
-    else if (this.divisor > 1 && periods < (this.divisor - 1) * 0.82) this.votes = Math.min(0, this.votes) - 1
+    if (periods > Math.max(capped, this.divisor) * 1.04 && this.divisor < limit)
+      this.votes = Math.max(0, this.votes) + 1
+    else if (this.divisor > 1 && periods < Math.max(capped, this.divisor - 1) * 0.82)
+      this.votes = Math.min(0, this.votes) - 1
     else this.votes = 0
     if (this.votes >= 2 || this.votes <= -3) {
       this.divisor += Math.sign(this.votes)
       this.votes = 0
     }
   }
-  deadline(start: number, work: number, hz: number, mode: Pacing) {
-    if (!Number.isFinite(hz) || hz < 24 || hz > 1000) {
+  deadline(start: number, work: number, hz: number, mode: Pacing, frameCap = 0) {
+    if (!Number.isFinite(hz) || hz < 24 || hz > 1000) hz = 0
+    if (!hz && !frameCap) {
       this.reset()
       return start
     }
-    if (this.mode !== mode || this.hz !== hz || Math.abs(start - this.next) > 200) {
+    if (
+      this.mode !== mode ||
+      this.hz !== hz ||
+      this.frameCap !== frameCap ||
+      Math.abs(start - this.next) > 200
+    ) {
       this.reset()
       this.hz = hz
+      this.frameCap = frameCap
       this.mode = mode
       this.divisor = mode === 'half' ? 2 : 1
       this.next = start

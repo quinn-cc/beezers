@@ -13,10 +13,15 @@ function banner(team: string, home: Point, floor = 0): Banner {
 
 export class Objectives {
   private released = new WeakMap<Banner, Pilot>()
+  private onPedestal = new WeakSet<Pilot>()
+  private away = new WeakSet<Banner>()
+  private stolen = new WeakSet<Banner>()
   private crownTicks = 0
   constructor(private readonly s: State) {}
   reset() {
     const { rules, map, frame } = this.s
+    if (rules.mode === 'capture') frame.captures = {}
+    else delete frame.captures
     frame.banners =
       rules.mode === 'capture'
         ? rules.teams.map((t, i) => banner(t, map.bases[i], map.basePlatforms?.[i].floor))
@@ -27,7 +32,23 @@ export class Objectives {
   }
   assign(b: Banner, p: Pilot) {
     this.home(b)
+    this.carry(b, p)
+  }
+  spawned(p: Pilot) {
+    // A base spawn can put the hull directly over its own flag. Leave
+    // the player's slot free until they deliberately cross it again.
+    const own = this.s.frame.banners.find((b) => b.team === p.team)
+    if (own && !own.owner && !own.reset && canGrab(p, own, this.s)) this.onPedestal.add(p)
+    else this.onPedestal.delete(p)
+  }
+  private carry(b: Banner, p: Pilot) {
+    this.released.delete(b)
+    if (b.team !== '*') {
+      if (b.team !== p.team) this.stolen.add(b)
+      else if (this.stolen.delete(b)) p.assists++
+    }
     b.owner = p.id
+    b.reset = b.vx = b.vy = b.vz = 0
     p.banner = b.team
     p.protected = 0
     this.crownTicks = 0
@@ -37,6 +58,8 @@ export class Objectives {
     const prior = this.s.player(b.owner)
     if (prior) prior.banner = ''
     this.released.delete(b)
+    this.away.delete(b)
+    this.stolen.delete(b)
     delete b.flight
     Object.assign(
       b,
@@ -48,17 +71,7 @@ export class Objectives {
     if (!b || to.banner || to.flag) return false
     from.banner = ''
     from.handoff = 0.85
-    if (b.team === to.team) {
-      this.home(b)
-      to.assists++
-      this.s.emit('return', to, to.id, { team: b.team })
-    } else {
-      b.owner = to.id
-      to.banner = b.team
-      to.protected = 0
-      this.crownTicks = 0
-      this.s.emit('take', to, to.id, { team: b.team })
-    }
+    this.carry(b, to)
     return true
   }
   release(p: Pilot, pass = false) {
@@ -135,6 +148,10 @@ export class Objectives {
           this.released.delete(b)
         if (b.flight) continue
         for (const p of frame.pilots) {
+          if (p.team === b.team && this.onPedestal.has(p)) {
+            if (!b.reset && !p.flag && !p.banner && canGrab(p, b, this.s)) continue
+            this.onPedestal.delete(p)
+          }
           if (
             !alive(p) ||
             p.handoff > 0 ||
@@ -142,21 +159,8 @@ export class Objectives {
             (neutral ? dist(p, b) > 2.66 || p.y > b.y + 1.1 || p.y + 2.7 < b.y : !canGrab(p, b, this.s))
           )
             continue
-          if (p.team === b.team) {
-            if (!b.reset) continue
-            this.home(b)
-            p.assists++
-            this.s.emit('return', p, p.id, { team: b.team })
-            break
-          }
-          if (p.banner || p.flag) continue
-          this.released.delete(b)
-          p.banner = b.team
-          b.owner = p.id
-          b.reset = 0
-          p.protected = 0
-          b.vx = b.vy = b.vz = 0
-          this.s.emit('take', p, p.id, { team: b.team })
+          if (p.banner || p.flag || (p.bot && p.team === b.team && !b.reset)) continue
+          this.carry(b, p)
           break
         }
       }
@@ -183,7 +187,25 @@ export class Objectives {
         }
         continue
       }
-      if (!p.grounded || !onBase(map, rules.teams.indexOf(p.team), p)) continue
+      if (!p.grounded) continue
+      if (b.team !== '*' && !onBase(map, rules.teams.indexOf(b.team), p)) this.away.add(b)
+      if (!onBase(map, rules.teams.indexOf(p.team), p)) continue
+      if (b.team === p.team) {
+        // Picking up our flag on its pedestal is legal. Only a trip back
+        // from outside the base returns it, and never earns a capture.
+        if (!this.away.has(b)) continue
+        this.home(b)
+        this.released.set(b, p)
+        this.s.emit('return', p, p.id, { team: b.team })
+        continue
+      }
+      if (frame.captures) {
+        const row = (frame.captures[p.team] ??= {})
+        row[b.team] = (row[b.team] ?? 0) + 1
+        // Don't silently pick up the home flag a tick after a delivery.
+        const own = frame.banners.find((item) => item.team === p.team)
+        if (own && !own.owner && !own.reset && canGrab(p, own, this.s)) this.released.set(own, p)
+      }
       this.home(b)
       frame.scores[p.team]++
       p.points++

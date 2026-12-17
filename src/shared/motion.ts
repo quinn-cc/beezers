@@ -322,32 +322,40 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
     // The wheel brakes still act in a single tick. Only the drive ratio
     // changes across a bank, never the collision floor or cockpit height.
     const drag = p.grounded && p.y < 0.001 && !p.zoned ? resistance(map, p.x, p.z) : 0
-    const desired = tune.turn * turn * (driveMod.turn ?? 1) * (dug ? 0.55 : 1) * (1 - 0.45 * drag)
+    const desired =
+      tune.turn * turn * (driveMod.turn ?? 1) * (dug ? (driveMod.burrowTurn ?? 0.55) : 1) * (1 - 0.45 * drag)
     p.spin =
-      driveMod.traction !== undefined
-        ? approach(p.spin, desired, DT * 2 * traction * grip)
+      driveMod.traction !== undefined || tune.turnAcceleration
+        ? approach(p.spin, desired, DT * (tune.turnAcceleration || 2) * traction * grip)
         : p.spin + (desired - p.spin) * grip
     if (driveMod.agility && !p.surge && p.grounded) {
       const along = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw)
-      const request = Math.max(-0.5, drive)
-      if (Math.abs(request) > 0.12 && (Math.abs(along) < 0.12 || along * request < -2)) p.surge = 0.53
+      const request = Math.max(-tune.reverse, drive)
+      if (Math.abs(request) > 0.12 && (Math.abs(along) < 0.12 || along * request < -2))
+        p.surge = driveMod.agilityDuration ?? 0.53
     }
     const top =
       tune.speed *
       (1 - drag) *
       (driveMod.speed ?? 1) *
-      (dug ? 0.52 : 1) *
+      (dug ? (driveMod.burrowSpeed ?? 0.52) : 1) *
       ((observed?.slow ?? !!p.slow) ? 0.52 : 1) *
-      (p.surge ? 1.38 : 1) *
+      (p.surge ? (driveMod.agilitySpeed ?? 1.38) : 1) *
       ((observed?.banner ?? p.banner) ? tune.carrySpeed : 1)
-    const speed = p.boost ? Math.min(64, top * 2.25 * (m.dashPower ?? 1)) : top * Math.max(-0.5, drive)
+    const speed = p.boost
+      ? Math.min(64, top * 2.25 * (m.dashPower ?? 1))
+      : top * Math.max(-tune.reverse, drive)
     // Evaluate heading halfway through the tick for equal left and right arcs.
     const bearing = p.yaw + p.spin * DT * 0.5
     const dx = Math.sin(bearing) * speed - p.vx
     const dz = -Math.cos(bearing) * speed - p.vz
     const factor =
-      driveMod.accel !== undefined || driveMod.traction !== undefined
-        ? Math.min(grip, (65 * DT * (driveMod.accel ?? 1) * grip * traction) / (Math.hypot(dx, dz) || 1))
+      driveMod.accel !== undefined || driveMod.traction !== undefined || tune.acceleration
+        ? Math.min(
+            grip,
+            ((tune.acceleration || 65) * DT * (driveMod.accel ?? 1) * grip * traction) /
+              (Math.hypot(dx, dz) || 1),
+          )
         : grip
     p.vx += dx * factor
     p.vz += dz * factor

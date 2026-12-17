@@ -1,7 +1,7 @@
 import { pennantWave, clothSlope, clothPoint, FabricResponse } from './gpu/flag-cloth.js'
 import { swatch, roughness } from './gpu/finishes.js'
 import * as THREE from 'three'
-import type { Team } from '../../shared/content.js'
+import type { Catalog, Team } from '../../shared/content.js'
 import { texture } from './shapes.js'
 
 export const crests: Record<Team['symbol'], string> = {
@@ -78,10 +78,15 @@ export function plateArt(body: string, number?: string) {
 }
 
 let whiteCloth: THREE.Texture | undefined
-function silk(color: string) {
+function silk(color: string, image?: HTMLImageElement) {
   const plain = color === '#ffffff'
-  if (plain && whiteCloth) return whiteCloth
-  const cloth = texture(512, 288, (c, w, h) => {
+  if (plain && !image && whiteCloth) return whiteCloth
+  // Custom prints share one small fabric texture per power in the arena.
+  const scale = image ? 0.5 : 1
+  const w = 512,
+    h = 288
+  const cloth = texture(w * scale, h * scale, (c) => {
+    c.scale(scale, scale)
     c.fillStyle = color
     c.beginPath()
     c.moveTo(0, 0)
@@ -93,6 +98,14 @@ function silk(color: string) {
     c.clip()
     c.fillRect(0, 0, w, h)
     c.globalCompositeOperation = 'source-atop'
+    if (image) {
+      const fit = Math.min((w - 68) / image.width, (h - 36) / image.height)
+      const width = image.width * fit,
+        height = image.height * fit
+      // Print underneath the stitching and weave. Transparent PNG pixels
+      // expose the cloth itself and cannot cut holes in the silhouette.
+      c.drawImage(image, (w - width) / 2 + 8, (h - height) / 2, width, height)
+    }
     c.fillStyle = 'rgba(35,36,66,.21)'
     c.fillRect(0, h - 19, w, 19)
     c.fillRect(0, 0, 28, h)
@@ -133,11 +146,57 @@ function silk(color: string) {
       }
     }
   })
-  if (plain) {
+  if (plain && !image) {
     cloth.userData.keep = true
     whiteCloth = cloth
   }
   return cloth
+}
+
+export type FlagDecoder = (base64: string) => Promise<HTMLImageElement>
+async function decodeImage(base64: string) {
+  const image = new Image()
+  image.src = 'data:image/png;base64,' + base64
+  await image.decode()
+  return image
+}
+// Only hash-checked packs provide flag artwork. The decoder gets raw PNG
+// data, never an asset path. Keep the cache scoped to one match, since two
+// hosts may define the same flag id with different art.
+export class FlagPrints {
+  private disposed = false
+  private textures = new Map<string, THREE.Texture>()
+  readonly ready: Promise<void>
+  constructor(catalog: Catalog, decode: FlagDecoder = decodeImage) {
+    this.ready = this.prepare(catalog, decode)
+  }
+  private async prepare(catalog: Catalog, decode: FlagDecoder) {
+    if (!catalog.art) return
+    // Decode serially to bound peak memory even on servers with many flags.
+    for (const [id, data] of Object.entries(catalog.art)) {
+      if (this.disposed) return
+      if (!Object.hasOwn(catalog.flags, id) || typeof data !== 'string' || !data.startsWith('iVBORw0KGgo'))
+        continue
+      try {
+        const image = await decode(data)
+        if (this.disposed) return
+        if (!image.width || !image.height || image.width > 512 || image.height > 512) continue
+        const fabric = silk('#ffffff', image)
+        fabric.userData.keep = true
+        this.textures.set(id, fabric)
+      } catch {
+        // An undecodable image leaves the ordinary white pennant in place.
+      }
+    }
+  }
+  get(id: string) {
+    return this.textures.get(id)
+  }
+  dispose() {
+    this.disposed = true
+    for (const texture of this.textures.values()) texture.dispose()
+    this.textures.clear()
+  }
 }
 
 function animateCloth(material: THREE.Material, state: THREE.Vector4) {
@@ -169,6 +228,7 @@ export class Pennant {
   private readonly wave?: THREE.Vector4
   private response = new FabricResponse()
   private label = ''
+  private print?: THREE.Texture
   constructor(w: number, h: number, color: string, bake = false) {
     this.w = w
     this.h = h
@@ -207,14 +267,14 @@ export class Pennant {
     this.paint(color)
     this.update(0)
   }
-  paint(color: string) {
+  paint(color: string, print?: THREE.Texture) {
     // An unmarked white cloth is the only material for loose superflags.
-    const label = color
-    if (this.label === label) return
-    this.label = label
+    if (this.label === color && this.print === print) return
+    this.label = color
+    this.print = print
     const mat = this.mesh.material
     if (!mat.map?.userData.keep) mat.map?.dispose()
-    mat.map = silk(color)
+    mat.map = print ?? silk(color)
     mat.emissiveMap = mat.map
     mat.emissive.setHex(color === '#ffffff' ? 0x8c9096 : 0x464446)
     mat.needsUpdate = true

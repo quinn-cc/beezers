@@ -1,3 +1,5 @@
+import type { GarageState } from './garage.js'
+
 export const nameClaimed = 'This name is now registered. Sign in or choose another name.'
 export const membershipEnded = 'This host now requires group membership.'
 export const sessionEnded = 'Your sign-in ended. Sign in again to resume play.'
@@ -11,6 +13,8 @@ export interface AccountState {
   secure: boolean
   delivery: 'smtp' | 'ses' | 'local' | 'off'
   player: PlayerAccount | null
+  garage?: GarageState
+  modReviewer?: boolean
 }
 export type CodeRequest = { challenge: string; validFor: number; resendIn: number }
 export type AccountResult = { player: PlayerAccount | null }

@@ -1,11 +1,12 @@
-import { roomCatalog } from '../../src/shared/teams.js'
+import { activeCatalog } from '../../src/shared/world.js'
 import { render } from 'preact'
 import { wheel } from './wheel.js'
 import { UpgradeDialog } from './upgrade-dialog.js'
 import type { UpgradeState } from './ipc.js'
 import { Lobby } from '../../src/client/ui/lobby.js'
+import { afterPaint, Loading } from '../../src/client/ui/loading.js'
 import { Hud } from '../../src/client/ui/hud.js'
-import type { Screen } from '../../src/client/ui/home.js'
+import type { Screen, ServerView } from '../../src/client/ui/home.js'
 import type { MatchView } from '../../src/client/ui/contract.js'
 import type { Group } from '../../src/client/session.js'
 import type { Live, ToView, Bounds } from './ipc.js'
@@ -30,14 +31,17 @@ let disconnected = false,
   screen: Screen = 'home'
 let session: MatchView | undefined
 let waiting: WaitingRoom | undefined
+let loading = ''
 let inviteCode = ''
+let serverView: ServerView | undefined
 let upgrade: UpgradeState | null = null
 const showUpgrade = () => !!upgrade && screen === 'home' && !pending && !error && !session
 function dismissUpgrade() {
   if (upgrade?.stage !== 'install') tell({ type: 'upgrade', action: 'dismiss' })
 }
-function switchServer(url: string, code: string) {
+function switchServer(url: string, code: string, view?: ServerView) {
   if (pending) return
+  serverView = view
   pending = true
   error = ''
   tell({ type: 'server', url, code })
@@ -51,6 +55,10 @@ const update: Update = (patch) => {
   refresh()
 }
 function show(next: Screen) {
+  if (next === 'home') {
+    inviteCode = ''
+    serverView = undefined
+  }
   screen = next
   tell({ type: 'screen', screen })
   refresh()
@@ -60,6 +68,7 @@ function cancel() {
   disconnected = false
   pending = false
   waiting = undefined
+  serverView = undefined
   error = ''
   refresh()
 }
@@ -92,7 +101,7 @@ function live(data: Live) {
       : undefined,
     engine: {
       counter: { fps: data.fps, p95: data.p95, peak: data.peak },
-      pacing: { hz: data.hz, divisor: data.divisor, budget: data.hz ? (1000 * data.divisor) / data.hz : 0 },
+      pacing: { hz: data.hz, divisor: data.divisor, budget: data.budget },
       canvas: { dataset: { rayBudget: data.rays, fire: data.fire, plumes: String(data.plumes) } },
       prefs: app.prefs,
       gpu: app.gpu,
@@ -102,7 +111,8 @@ function live(data: Live) {
 }
 function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
   const { welcome, rules, practice } = msg
-  const controls = { drive: 0, turn: 0, fire: false }
+  const catalog = activeCatalog(loaded ?? app.catalog, rules, welcome.settings)
+  const controls = { drive: 0, turn: 0, fire: false, jump: false }
   const touch = new Proxy(controls, {
     set(target, key: keyof typeof controls, value) {
       Reflect.set(target, key, value)
@@ -113,11 +123,7 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
   let tab = msg.live.group
   const view: MatchView = {
     ...live(msg.live),
-    arena: {
-      catalog: roomCatalog(loaded ?? app.catalog, rules),
-      map: (loaded ?? app.catalog).maps[rules.map],
-      rules,
-    },
+    arena: { catalog, map: catalog.maps[rules.map], rules },
     get group() {
       return tab
     },
@@ -174,7 +180,8 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
 }
 function refresh() {
   if (!app) return
-  if (session) {
+  if (loading) render(<Loading map={loading} />, root)
+  else if (session) {
     session.engine.prefs = app.prefs
     session.engine.gpu = app.gpu
     render(<Hud session={session} leave={leave} keepConsole />, root)
@@ -186,7 +193,10 @@ function refresh() {
           {...app}
           catalog={waiting && loaded ? loaded : app.catalog}
           inviteCode={inviteCode}
+          serverView={serverView}
           switchServer={switchServer}
+          displayTank={(model) => tell({ type: 'displayTank', model })}
+          openCreator={() => tell({ type: 'openCreator' })}
           sound={sound}
           pending={pending}
           disconnected={disconnected}
@@ -241,6 +251,7 @@ function scheduleLayout() {
 }
 function fullscreen(value: boolean) {
   app.fullscreen = value
+  app.prefs.fullscreen = value
   document.dispatchEvent(new Event('fullscreenchange'))
 }
 function nativeFullscreen() {
@@ -277,7 +288,7 @@ window.onNativePacket = (msg) => {
       document.querySelector<HTMLMetaElement>('meta[name="game-server"]')!.content = msg.url
       pending = false
       error = ''
-      show('rooms')
+      show(serverView?.screen === 'garage' ? 'garage' : 'rooms')
       break
     case 'options':
       app.prefs = msg.prefs
@@ -297,7 +308,14 @@ window.onNativePacket = (msg) => {
         refresh()
       }
       break
+    case 'loading':
+      loading = msg.map
+      refresh()
+      void afterPaint().then(() => tell({ type: 'painted' }))
+      break
     case 'begin':
+      loading = ''
+      serverView = undefined
       inviteCode = ''
       waiting = undefined
       session = begin(msg)
@@ -307,6 +325,8 @@ window.onNativePacket = (msg) => {
       refresh()
       break
     case 'lobby':
+      loading = ''
+      serverView = undefined
       disconnected = !!session && !!msg.error
       waiting = undefined
       session = undefined
@@ -355,7 +375,6 @@ window.onNativePacket = (msg) => {
         if (data.feed) session.feed = data.feed
         if (data.chat) session.chat = data.chat
         session.change()
-        if (session.watching) scheduleLayout()
         scheduleLayout()
       }
       break

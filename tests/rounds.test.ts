@@ -5,7 +5,7 @@ import { Match } from '../src/server/match.js'
 import { HZ, INTERMISSION, ROUND_READY } from '../src/shared/types.js'
 import { catalog, game, step } from './fixture.js'
 
-test('both official arenas play past the old limits, end on score and restart untimed', () => {
+test('both official arenas play past the old time and score limits', () => {
   const { servers } = loadLobby(catalog, 10)
   assert.deepEqual([...servers.keys()], ['WINDCT', 'LUNAR2'])
   for (const { catalog: pack, rules } of servers.values()) {
@@ -14,14 +14,27 @@ test('both official arenas play past the old limits, end on score and restart un
     const team = rules.teams[0]
     match.add('p1', 'River', team, 'comet')
     assert.equal(rules.minutes, 0)
-    assert.equal(rules.goal, rules.mode === 'capture' ? 5 : 25)
+    assert.equal(rules.goal, 0)
     assert.equal(frame.stage, 'play')
     const round = frame.round
     step(match, 10 * 60 * HZ)
     assert.equal(frame.round, round)
     assert.equal(frame.stage, 'play')
     assert.equal(frame.remaining, 0)
-    frame.scores[team] = rules.goal
+    frame.scores[team] = 201
+    match.advance()
+    assert.equal(frame.round, round)
+    assert.equal(frame.stage, 'play')
+  }
+})
+
+test('an optional score limit ends and restarts untimed rounds', () => {
+  for (const goal of [5, 25]) {
+    const { g: match, a } = game({ goal })
+    const { frame } = match
+    const { team } = a
+    const round = frame.round
+    frame.scores[team] = goal
     match.advance()
     assert.equal(frame.stage, 'over')
     assert.equal(frame.winner, team)

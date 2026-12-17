@@ -2,7 +2,7 @@
   "id": "osprey",
   "name": "Osprey",
   "number": "18",
-  "summary": "Low swept shoulders, a faceted canopy and brass rails.",
+  "summary": "Swept tail fins and twin ivory racing stripes.",
   "order": 1,
   "emitter": [0, 1.675, -4.682],
   "parts": [
@@ -543,9 +543,9 @@
     {
       "name": "Side deck rail",
       "shape": "box",
-      "paint": "gold",
+      "paint": "cream",
       "at": [1.306, 1.197, -1.3066],
-      "size": [0.032, 0.035, 2.5841],
+      "size": [0.1, 0.033, 2.58],
       "mirror": true,
       "detail": true,
       "assembly": "skirt"
@@ -584,7 +584,7 @@
     {
       "name": "Roof rim",
       "shape": "loft",
-      "paint": "deep",
+      "paint": "cream",
       "at": [0, 2.033, 0.32],
       "size": [1.2485, 0.062, 1.888],
       "mount": "turret",
@@ -631,7 +631,7 @@
     {
       "name": "Shoulder fins",
       "shape": "loft",
-      "paint": "gold",
+      "paint": "cream",
       "at": [0.945, 1.693, 0.524],
       "size": [0.568, 0.069, 1.38],
       "mount": "turret",
@@ -852,7 +852,7 @@
     {
       "name": "Painted sleeve",
       "shape": "drum",
-      "paint": "body",
+      "paint": "deep",
       "at": [0, 1.675, -2.14],
       "size": [0.435, 1.016, 0.435],
       "mount": "nose",
@@ -879,7 +879,7 @@
     {
       "name": "End piece",
       "shape": "lathe",
-      "paint": "steel",
+      "paint": "deep",
       "at": [0, 1.675, -4.422],
       "size": [0.35, 0.52, 0.35],
       "mount": "nose",
@@ -910,6 +910,72 @@
       "size": [0.313, 0.058, 0.313],
       "mount": "nose",
       "rotate": [90, 0, 0]
+    },
+    {
+      "name": "Tail planes",
+      "shape": "extrude",
+      "paint": "body",
+      "at": [0.914, 2.045, 1.04],
+      "size": [1.2, 0.71, 0.13],
+      "mount": "turret",
+      "assembly": "roof",
+      "mirror": true,
+      "rotate": [0, -90, 0],
+      "profile": [
+        [-0.5, -0.5],
+        [0.05, -0.46],
+        [0.5, 0.5],
+        [0.32, 0.48],
+        [-0.36, 0.02]
+      ]
+    },
+    {
+      "name": "Ivory flash",
+      "shape": "extrude",
+      "paint": "cream",
+      "at": [0.914, 2.04, 1.04],
+      "size": [1.22, 0.36, 0.143],
+      "mount": "turret",
+      "assembly": "roof",
+      "mirror": true,
+      "rotate": [0, -90, 0],
+      "profile": [
+        [-0.5, -0.45],
+        [0.12, -0.48],
+        [0.5, 0.4],
+        [0.28, 0.48],
+        [-0.34, -0.03]
+      ]
+    },
+    {
+      "name": "Air intakes",
+      "shape": "round",
+      "paint": "deep",
+      "at": [1.096, 1.319, -1.523],
+      "size": [0.406, 0.22, 0.857],
+      "mirror": true,
+      "radius": 0.055,
+      "assembly": "deck"
+    },
+    {
+      "name": "Duct rim",
+      "shape": "round",
+      "paint": "cream",
+      "at": [1.096, 1.32, -1.932],
+      "size": [0.41, 0.228, 0.065],
+      "mirror": true,
+      "radius": 0.021,
+      "assembly": "deck"
+    },
+    {
+      "name": "Inlet",
+      "shape": "round",
+      "paint": "ink",
+      "at": [1.096, 1.32, -1.97],
+      "size": [0.35, 0.168, 0.023],
+      "mirror": true,
+      "radius": 0.015,
+      "assembly": "deck"
     }
   ]
 }

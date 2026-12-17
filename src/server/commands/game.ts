@@ -24,12 +24,14 @@ export class Variables {
       rules,
       frame,
     } = control.room.match
+    const initialWorld = rules.world
     const bind = <T extends object, K extends keyof T>(
       name: string,
       obj: T,
       key: K,
       check: { safeParse: (n: unknown) => { success: boolean } },
       scale = 1,
+      worldKey?: keyof Physics | 'gravity',
     ) => {
       const initial = obj[key] as number | boolean
       const current = () => (typeof initial === 'boolean' ? (obj[key] as boolean) : Number(obj[key]) * scale)
@@ -50,6 +52,14 @@ export class Variables {
         )
         return () => {
           obj[key] = n as T[K]
+          // Keep discovery, partner listings and the live rules in sync.
+          // A reset must restore the sparse preset without mutating it.
+          if (worldKey) {
+            const world = { ...rules.world, [worldKey]: n }
+            if (n === initial && initialWorld?.[worldKey] === undefined) delete world[worldKey]
+            if (Object.keys(world).length) rules.world = world
+            else delete rules.world
+          }
           for (const pilot of frame.pilots) {
             if (key === 'slots') {
               pilot.slots.length = Math.min(physics.slots, pilot.slots.length)
@@ -69,6 +79,9 @@ export class Variables {
     }
     const physicsKeys: Record<keyof Physics, string> = {
       speed: '_tankSpeed',
+      reverse: '_reverseSpeed',
+      acceleration: '_tankAcceleration',
+      turnAcceleration: '_turnAcceleration',
       turn: '_tankAngVel',
       jump: '_jumpVelocity',
       dashCooldown: '_dashCooldown',
@@ -77,6 +90,8 @@ export class Variables {
       respawn: '_respawnTime',
       protection: '_spawnProtection',
       shotSpeed: '_shotSpeed',
+      shotRadius: '_shotRadius',
+      inheritVertical: '_inheritVertical',
       shotRange: '_shotRange',
       reload: '_reloadTime',
       health: '_tankHealth',
@@ -84,7 +99,7 @@ export class Variables {
       carrySpeed: '_flagSpeed',
     }
     for (const k of Object.keys(physicsKeys) as (keyof Physics)[])
-      bind(physicsKeys[k], physics, k, configSchema.shape.physics.shape[k])
+      bind(physicsKeys[k], physics, k, configSchema.shape.physics.shape[k], 1, k)
     const rule = (name: string, k: keyof Rules, scale = 1) =>
       bind(name, rules, k, rulesSchema.shape[k], scale)
     rule('_randomSpawn', 'randomSpawn')
@@ -93,7 +108,7 @@ export class Variables {
     rule('_ricochet', 'ricochet')
     rule('_scoreLimit', 'goal')
     rule('_timeLimit', 'minutes', 60)
-    bind('_gravity', map, 'gravity', mapSchema.shape.gravity, -1)
+    bind('_gravity', map, 'gravity', mapSchema.shape.gravity, -1, 'gravity')
   }
   match(key = '*') {
     const s = key.toLowerCase()

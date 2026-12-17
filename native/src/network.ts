@@ -1,5 +1,5 @@
 import { ObserverCamera } from '../../src/client/observer.js'
-import { roomCatalog } from '../../src/shared/teams.js'
+import { activeCatalog } from '../../src/shared/world.js'
 import { lineupRules } from '../../src/shared/layout.js'
 import { WebSocket } from 'ws'
 import { gameHeaders } from './signin.js'
@@ -9,7 +9,7 @@ import { Prediction } from '../../src/client/prediction.js'
 import type { Catalog } from '../../src/shared/content.js'
 import {
   PROTOCOL,
-  modeInfo,
+  defaultGoal,
   type ServerPacket,
   type WaitingRoom,
   type JoinRequest,
@@ -29,7 +29,11 @@ export type Welcome = Extract<ServerPacket, { op: 'welcome' }>
 import { selectedCatalog } from './mods.js'
 export type Action = JoinRequest['action']
 export function endpoint(server?: string) {
-  return discover(server, { content, root: bundled ? resolve(home, 'web') : resolve('dist/web') })
+  return discover(server, {
+    content,
+    root: bundled ? resolve(home, 'web') : resolve('dist/web'),
+    bundledWorker: bundled ? resolve(home, 'mod-worker.cjs') : undefined,
+  })
 }
 export type Endpoint = Awaited<ReturnType<typeof endpoint>> & { auth?: string }
 export function requestFor(
@@ -57,7 +61,7 @@ export function requestFor(
       difficulty: p.difficulty,
       mode,
       ...lineupRules(c, c.maps[p.map]),
-      goal: mode === c.defaults.mode ? c.defaults.goal : modeInfo[mode].goal,
+      goal: defaultGoal(c.defaults, mode),
       fill: fill ?? c.defaults.fill,
     }
   }
@@ -86,17 +90,8 @@ export class Room {
     readonly hello: Welcome,
   ) {
     const { frame, rules, settings } = hello
-    const map = { ...catalog.maps[rules.map] }
-    if (settings) map.gravity = settings.gravity
-    this.arena = {
-      map,
-      rules: { ...rules },
-      catalog: {
-        ...roomCatalog(catalog, rules),
-        physics: { ...(settings?.physics ?? catalog.physics) },
-        maps: { ...catalog.maps, [rules.map]: map },
-      },
-    }
+    const active = activeCatalog(catalog, rules, settings)
+    this.arena = { map: active.maps[rules.map], rules: { ...rules }, catalog: active }
     this.commands = hello.console
     this.observers = hello.observers ?? []
     this.prediction = new Prediction(
@@ -148,10 +143,20 @@ export class Room {
       this.send({ op: 'ping', time })
     }
   }
-  sample(time: number, dt: number, read: (until: number, dead: boolean) => Commands, firePending = false) {
+  sample(
+    time: number,
+    dt: number,
+    read: (until: number, dead: boolean, grounded: boolean) => Commands,
+    firePending = false,
+  ) {
     const selected = this.selected
     const dead = this.prediction.latest.pilots.find((p) => p.id === selected)?.hp === 0
-    const f: Frame = this.prediction.sample(time, dt, (until) => read(until, dead), firePending)
+    const f: Frame = this.prediction.sample(
+      time,
+      dt,
+      (until, grounded) => read(until, dead, grounded),
+      firePending,
+    )
     const viewer =
       f.pilots.find((p) => p.id === selected) ??
       f.pilots[0] ??

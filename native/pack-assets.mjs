@@ -21,10 +21,19 @@ export function pack(tmp, portable = false) {
   add(
     'web',
     'dist/web',
-    /^web\/(?:sounds\/[\w.-]+\.(?:wav|txt)|assets\/.+\.(?:js|css|woff2?)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|(?:community|index)\.html|downloads\/[a-z.0-9-]+)$/,
+    /^web\/(?:sounds\/[\w.-]+\.(?:wav|txt)|assets\/.+\.(?:js|css|woff2?|png)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|(?:community|index)\.html|downloads\/[a-z.0-9-]+)$/,
   )
   add('shaders', join(tmp, 'shaders'), /\.spv$/)
-  for (const name of ['hud.cjs', portable ? 'game.cjs' : 'sky-ui', 'view.js', 'view.css', 'sky.node'])
+  for (const name of ['afterglow.beezers.zip', 'beezers-mod-reference.zip'])
+    add('web/examples/' + name, 'dist/web/examples/' + name)
+  for (const name of [
+    'hud.cjs',
+    'mod-worker.cjs',
+    portable ? 'game.cjs' : 'beezers-ui',
+    'view.js',
+    'view.css',
+    'beezers.node',
+  ])
     add(name, join(tmp, name))
   const suffix = process.platform === 'win32' ? '-msvc' : process.platform === 'linux' ? '-gnu' : ''
   for (const packageName of ['canvas', ['canvas', process.platform, process.arch].join('-') + suffix]) {

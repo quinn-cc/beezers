@@ -73,7 +73,12 @@ export class Scene {
     readonly shadows: number,
   ) {
     this.adapter = nativeAdapter(info)
-    this.field = new Field(arena, renderPlan(this.adapter, prefs).low)
+    this.field = new Field(
+      arena,
+      renderPlan(this.adapter, prefs).low,
+      this.adapter.maxTexture,
+      async (image) => (await canvas.loadImage(Buffer.from(image, 'base64'))) as unknown as HTMLImageElement,
+    )
     this.field.resize(info.width, info.height)
     this.meshes = new Meshes(new Materials(arena.map))
     const { map } = arena,
@@ -93,7 +98,7 @@ export class Scene {
     new T.Color(style.lane).lerp(new T.Color('#fffae8'), 0.55).toArray(w, 40 * 4)
   }
   async ready() {
-    await Promise.all([assetsReady(), loadPlume()])
+    await Promise.all([assetsReady(), loadPlume(), this.field.flagPrints.ready])
     this.sky = this.meshes.materials.texture(this.field.lighting.sky.material.uniforms.sky.value)
   }
   private light(at: T.Vector3, range: number, r: number, g: number, b: number, energy: number) {
@@ -165,12 +170,12 @@ export class Scene {
         o.shadow.updateMatrices(o)
         const cam = o.shadow.camera
         pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).toArray(w, 48 + count++ * 16)
-      } else if (o instanceof T.PointLight && o.visible && prefs.lights) {
+      } else if (o instanceof T.PointLight && o.visible && plan.lights) {
         this.light(o.position, o.distance, o.color.r, o.color.g, o.color.b, o.intensity)
       }
     }
     if (count === 1) w.copyWithin(64, 48, 64)
-    if (prefs.lights)
+    if (plan.lights)
       for (const item of fixtures.sources) {
         this.light(item.center, 6, 1, 0.465, 0.14, 6.25 * item.power)
       }
@@ -188,7 +193,7 @@ export class Scene {
     w[140] = shutter.uniforms.shutter.value
     w[141] = prefs.clarity
     w[142] = Number(plan.fxaa)
-    w[143] = prefs.bloom ? (prefs.reduced ? 0.063 : 0.145) : 0
+    w[143] = plan.bloom ? (prefs.reduced ? 0.063 : 0.145) : 0
     field.phase.lens.toArray(w, 144)
     visor.state.toArray(w, 148)
     w[164] = camera.near

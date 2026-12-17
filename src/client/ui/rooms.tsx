@@ -1,24 +1,44 @@
-import { practiceSite, arenaData, singleTab, phoneApp, supportsMods } from '../transport.js'
+import {
+  currentServer,
+  publicArena,
+  publicHost,
+  directoryData,
+  practiceSite,
+  arenaData,
+  singleTab,
+  phoneApp,
+  supportsMods,
+} from '../transport.js'
 import { communityOrigin } from '../../shared/lan.js'
-import { HostedLobby, onLocalHost, onPublicHost, Servers } from './lan.js'
+import { RoomHost, Servers } from './lan.js'
+import { DirectoryScreen } from './directory.js'
+import { useAccount } from './account.js'
 import { Check, ChevronDown, Globe2, Network, PackageOpen, Download } from 'lucide-preact'
 import { applyMods, type ModRecord } from '../../shared/mods.js'
 import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
-import { useMods, ModBank, PrivateMods, ModLabel, DownloadGame } from './mods.js'
+import { useMods, PrivateMods, ModLabel, DownloadGame } from './mods.js'
 import { designRules, roomCatalog } from '../../shared/teams.js'
 import { TeamEditor, TeamList } from './teams.js'
 import { useEffect, useState, useRef } from 'preact/hooks'
 import { Bot, Eye, KeyRound, LockKeyhole, Plus, RotateCw, UsersRound } from 'lucide-preact'
-import type { Catalog, Mode, Rules, TeamDesign } from '../../shared/content.js'
+import {
+  MAX_BOTS,
+  MAX_PLAYERS,
+  type Catalog,
+  type Mode,
+  type Rules,
+  type TeamDesign,
+} from '../../shared/content.js'
 import { botLevels, modeInfo, type RoomInfo } from '../../shared/types.js'
 import { ordered } from '../profile.js'
-import { clock, roundDuration, Picker, Popup, Switch, type PopupProps } from './common.js'
+import { clock, roundDuration, Picker, Switch, type PopupProps } from './common.js'
 import { joinPrefs, newRules, type MenuProps } from './home.js'
 import { Row } from './options.js'
 import { BotPicker, MapArt, modes } from './quick.js'
+import { extraSettings, WorldSettings } from './world-settings.js'
 
-type RoomTab = 'browse' | 'code' | 'host' | 'servers' | 'mods'
+type RoomTab = 'browse' | 'code' | 'host' | 'servers'
 function roomCode(value: string) {
   return value
     .toUpperCase()
@@ -93,7 +113,7 @@ function Preview({ room, catalog: c }: { room: RoomInfo; catalog: Catalog }) {
     </svg>
   )
 }
-function Requirements({ room, local }: { room: RoomInfo; local: Map<string, ModRecord> }) {
+function Requirements({ room, local }: { room: RoomInfo; local: ReadonlySet<string> }) {
   return (
     <div class="stack tight requirements">
       <h3>Required mods</h3>
@@ -105,15 +125,24 @@ function Requirements({ room, local }: { room: RoomInfo; local: Map<string, ModR
     </div>
   )
 }
-function WorldDetails({ room, local }: { room: RoomInfo; local: Map<string, ModRecord> }) {
+function WorldDetails({
+  room,
+  local,
+  catalog,
+}: {
+  room: RoomInfo
+  local: ReadonlySet<string>
+  catalog: Catalog
+}) {
   const r = room.rules,
     w = room.world,
     mode = modeInfo[r.mode]
   const settings = [
     ['Mode', mode.name],
-    ['Goal', r.goal + ' ' + mode.unit],
+    ['Goal', r.goal ? r.goal + ' ' + mode.unit : 'No score limit'],
     ['Round', roundDuration(r.minutes)],
     ['Players', 'Up to ' + r.capacity],
+    ...(r.maxPerTeam ? [['Per team', 'Up to ' + r.maxPerTeam]] : []),
     ['Bots', r.fill ? 'Fill to ' + r.fill + ' · ' + botLevels[r.difficulty] : 'Off'],
     ['Flags', r.flags === 'none' ? 'Off' : r.flags === 'all' ? 'All' : 'Positive'],
     ['Jumping', r.jump ? 'On' : 'Off'],
@@ -122,6 +151,7 @@ function WorldDetails({ room, local }: { room: RoomInfo; local: Map<string, ModR
     ['Spawn', r.randomSpawn ? 'Anywhere' : 'Bases'],
     ['Gravity', w.gravity + ' m/s²'],
     ['World', w.size.join(' × ') + ' m'],
+    ...extraSettings(r, catalog, room.mods),
   ]
   return (
     <div class="stack room-detail">
@@ -149,7 +179,15 @@ function WorldDetails({ room, local }: { room: RoomInfo; local: Map<string, ModR
     </div>
   )
 }
-function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProps & { room: RoomInfo }) {
+function RoomCard({
+  room,
+  catalog: c,
+  prefs: p,
+  launch,
+  switchServer,
+  directory = false,
+  publicAction,
+}: MenuProps & { room: RoomInfo; directory?: boolean; publicAction?: 'join' | 'watch' }) {
   const r = room.rules,
     full = room.humans >= r.capacity
   const [open, expand] = useState(false)
@@ -158,7 +196,23 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
   const [issue, warn] = useState('')
   const prompt = useRef<HTMLDivElement>(null)
   const needsApp = room.mods.length > 0 && !supportsMods()
-  const library = useMods(room.mods)
+  const library = useMods(room.mods, directory)
+  const { account } = useAccount()
+  const acted = useRef(false)
+  useEffect(() => {
+    if (
+      !publicAction ||
+      !publicHost() ||
+      room.private ||
+      room.remote ||
+      !account ||
+      library.busy ||
+      acted.current
+    )
+      return
+    acted.current = true
+    enter(publicAction)
+  }, [publicAction, library.busy, account])
   const missing = room.mods.filter((m) => !library.saved.has(m.sha256))
   const total = missing.reduce((n, m) => n + m.bytes, 0)
   useEffect(() => {
@@ -166,19 +220,31 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
     prompt.current?.focus({ preventScroll: true })
     prompt.current?.scrollIntoView({ block: 'nearest' })
   }, [intent])
-  function enter(action: 'join' | 'watch', cache = library.saved) {
+  async function enter(action: 'join' | 'watch', downloadMissing = false) {
     warn('')
     if (needsApp) return confirm(action)
     if (room.remote) return
-    if (room.mods.some((m) => !cache.has(m.sha256))) {
+    if (directory && !publicHost()) {
+      if (!/^[A-Z2-9]{6}$/.test(room.code)) return warn('Invalid public room code.')
+      if (switchServer) switchServer(publicArena, room.code, { screen: 'code', action })
+      else location.assign(publicArena + '/?room=' + room.code + '&play=' + action)
+      return
+    }
+    if (missing.length && !downloadMissing) {
       confirm(action)
       return
     }
     try {
-      const catalog = applyMods(
-        c,
-        room.mods.map((m) => cache.get(m.sha256)!.pack),
-      )
+      let catalog = c
+      if (room.mods.length) {
+        const records = await library.acquire(room.mods, downloadMissing)
+        if (!records) return
+        catalog = applyMods(
+          c,
+          room.mods.map((m) => records.get(m.sha256)!.pack),
+        )
+      }
+      confirm(undefined)
       const rules = validateRules(catalog, r)
       const team = rules.teams.includes(p.team) ? p.team : rules.teams[0]
       launch(
@@ -194,14 +260,6 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
       )
     } catch (e) {
       warn(e instanceof Error ? e.message : 'Incompatible mod set.')
-    }
-  }
-  async function accept() {
-    if (!intent || needsApp) return
-    const next = await library.acquire(missing)
-    if (next) {
-      confirm(undefined)
-      enter(intent, next)
     }
   }
   const version = room.mods.map((m) => m.name + ' v' + m.version).join(', ')
@@ -227,7 +285,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
           </div>
           <h3>{room.world.name}</h3>
           <b>
-            {r.maxPerTeam === 1 ? r.teams.map(() => '1').join('v') + ' · ' : ''}
+            {r.maxPerTeam ? r.teams.length + ' teams of ' + r.maxPerTeam + ' · ' : ''}
             {modeInfo[r.mode].name} · {roundDuration(r.minutes)}
           </b>
           {room.membersOnly && <span class="small">Members only</span>}
@@ -403,7 +461,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
             <button
               class="primary compact"
               disabled={library.busy || (full && intent === 'join')}
-              onClick={() => void accept()}
+              onClick={() => void enter(intent, true)}
             >
               <Download />
               {library.busy
@@ -413,7 +471,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
           </div>
         </div>
       ) : open ? (
-        <WorldDetails room={room} local={library.saved} />
+        <WorldDetails room={room} local={library.saved} catalog={c} />
       ) : null}
       {(issue || library.error) && (
         <p role="alert" class="room-detail error-text">
@@ -423,7 +481,7 @@ function RoomCard({ room, catalog: c, prefs: p, launch, switchServer }: MenuProp
     </article>
   )
 }
-function Browse(props: MenuProps) {
+function Browse({ directory = false, ...props }: MenuProps & { directory?: boolean }) {
   const [rooms, list] = useState<RoomInfo[]>()
   const [revision, reload] = useState(0)
   const [failed, error] = useState(false)
@@ -432,7 +490,8 @@ function Browse(props: MenuProps) {
     const ctrl = new AbortController()
     const load = async () => {
       try {
-        const r = await arenaData('/api/rooms', { signal: ctrl.signal })
+        const get = directory ? directoryData : arenaData
+        const r = await get('/api/rooms', { signal: ctrl.signal })
         if (!r.ok) throw new Error()
         const result = await r.json()
         if (!ctrl.signal.aborted) {
@@ -449,20 +508,17 @@ function Browse(props: MenuProps) {
       ctrl.abort()
       clearInterval(id)
     }
-  }, [revision])
+  }, [revision, directory])
   return (
     <div class="stack">
       <div class="subhead room-sources">
         <h3>
           {practiceSite()
             ? 'Rooms in this browser'
-            : (props.switchServer || phoneApp()) && onPublicHost()
+            : directory
               ? 'Public servers · beezers.io'
-              : onLocalHost()
-                ? 'Local servers'
-                : 'Public servers'}
+              : 'Rooms on ' + new URL(currentServer()).host}
         </h3>
-        <HostedLobby switchServer={props.switchServer} />
         <button class="link" onClick={() => reload((n) => n + 1)}>
           <RotateCw />
           Refresh
@@ -473,7 +529,7 @@ function Browse(props: MenuProps) {
         <p class="error-text">Couldn’t load the room list. Check the connection and refresh.</p>
       ) : !rooms ? (
         <div class="loader" />
-      ) : rooms.some((room) => room.revision !== c.revision) ? (
+      ) : (!directory || publicHost()) && rooms.some((room) => room.revision !== c.revision) ? (
         <ReloadCatalog />
       ) : !rooms.length ? (
         <div class="empty-state">
@@ -486,7 +542,7 @@ function Browse(props: MenuProps) {
           {rooms
             .filter((room) => !room.remote)
             .map((room) => (
-              <RoomCard key={room.code} {...props} room={room} />
+              <RoomCard key={room.code} {...props} directory={directory} room={room} />
             ))}
           {!phoneApp() && rooms.some((room) => room.remote && communityOrigin(room.remote)) && (
             <>
@@ -504,6 +560,17 @@ function Browse(props: MenuProps) {
   )
 }
 function Code(props: MenuProps & { initial: string }) {
+  const [action] = useState<'join' | 'watch' | undefined>(() => {
+    if (!publicHost() || !props.initial) return
+    const url = new URL(location.href)
+    const intent =
+      (props.serverView?.screen === 'code' && props.serverView.action) || url.searchParams.get('play')
+    if (url.searchParams.has('play')) {
+      url.searchParams.delete('play')
+      history.replaceState(null, '', url)
+    }
+    return intent === 'join' || intent === 'watch' ? intent : undefined
+  })
   const [code, change] = useState(roomCode(props.initial))
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -543,6 +610,7 @@ function Code(props: MenuProps & { initial: string }) {
   const { catalog: c } = props
   return (
     <div class="stack">
+      <RoomHost switchServer={props.switchServer} screen="code" />
       <div class="code-entry">
         <h3>Room code</h3>
         <p>
@@ -576,7 +644,7 @@ function Code(props: MenuProps & { initial: string }) {
       ) : room && room.revision !== c.revision ? (
         <ReloadCatalog />
       ) : room && room.code === code ? (
-        <RoomCard {...props} room={room} />
+        <RoomCard {...props} room={room} publicAction={code === props.initial ? action : undefined} />
       ) : (
         code.length === 6 && <div class="loader" />
       )}
@@ -617,17 +685,25 @@ function NumberField({
 }
 function adjust(c: Catalog, old: Rules, patch: Partial<Rules>): Rules {
   const result = { ...old, ...patch }
-  if (patch.mode) result.goal = patch.mode === c.defaults.mode ? c.defaults.goal : modeInfo[patch.mode].goal
+  if (patch.mode && old.goal)
+    result.goal = (patch.mode === c.defaults.mode && c.defaults.goal) || modeInfo[patch.mode].goal
   result.capacity = Math.max(result.capacity, result.teams.length)
+  if (result.maxPerTeam)
+    result.maxPerTeam = Math.min(result.capacity, Math.max(result.maxPerTeam, seatsPerTeam(result)))
   result.fill = Math.min(result.fill, result.capacity)
   return result
 }
-function Host({ catalog: base, prefs: p, launch }: MenuProps) {
+function seatsPerTeam(rules: Rules) {
+  return Math.ceil(rules.capacity / Math.max(2, rules.teams.length))
+}
+function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: MenuProps) {
+  const [initial, started] = useState(serverView?.screen === 'host' ? serverView.mod : undefined)
   const [mods, load] = useState<ModRecord[]>([])
   const [c, select] = useState(base)
   const [r, set] = useState<Rules>(() => ({ ...newRules(p, c), ...designRules(c, []) }))
   const [editing, edit] = useState<number>()
   const [lobby, wait] = useState(true)
+  const [issue, warn] = useState('')
   const update = (patch: Partial<Rules>) => set((old) => adjust(c, old, patch))
   const map = c.maps[r.map]
   const info = modeInfo[r.mode]
@@ -659,7 +735,10 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
       class="stack host-form"
       onSubmit={(e) => {
         e.preventDefault()
-        if (eligible)
+        if (!eligible || initial) return
+        try {
+          validateRules(c, r)
+          warn('')
           launch(
             {
               ...joinPrefs(p, c),
@@ -671,8 +750,12 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
             },
             c,
           )
+        } catch (error) {
+          warn(error instanceof Error ? error.message : 'Check your room settings.')
+        }
       }}
     >
+      <RoomHost switchServer={switchServer} screen="host" />
       <div class="tip">
         <LockKeyhole />
         {singleTab()
@@ -683,16 +766,34 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
       </div>
       {supportsMods() && (
         <PrivateMods
-          catalog={base}
           picked={mods}
+          initial={initial}
+          started={() => started(undefined)}
           change={(next) => {
             const catalog = applyMods(
               base,
               next.map((m) => m.pack),
             )
             const teams = (r.teamDesigns ?? []).filter((d) => Object.hasOwn(catalog.palettes, d.palette))
-            const mapId = Object.hasOwn(catalog.maps, r.map) ? r.map : base.defaults.map
-            set(adjust(catalog, r, { map: mapId, ...designRules(catalog, teams) }))
+            const preset = initial ? next[0]?.pack : undefined
+            const mapId =
+              preset?.maps?.[0]?.id ??
+              preset?.variants?.[0]?.id ??
+              (Object.hasOwn(catalog.maps, r.map) ? r.map : base.defaults.map)
+            const modSettings = Object.fromEntries(
+              Object.entries(r.modSettings ?? {}).filter(([id]) => next.some((m) => m.info.id === id)),
+            )
+            const flagSettings = Object.fromEntries(
+              Object.entries(r.flagSettings ?? {}).filter(([id]) => Object.hasOwn(catalog.flags, id)),
+            )
+            set(
+              adjust(catalog, r, {
+                map: mapId,
+                ...designRules(catalog, teams),
+                modSettings: Object.keys(modSettings).length ? modSettings : undefined,
+                flagSettings: Object.keys(flagSettings).length ? flagSettings : undefined,
+              }),
+            )
             load(next)
             select(catalog)
           }}
@@ -732,29 +833,38 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
           <div class="numeric-grid">
             <NumberField
               label="Player limit"
-              items={numberRange(Math.max(2, r.teams.length), 24)}
+              items={numberRange(Math.max(2, r.teams.length), MAX_PLAYERS)}
               value={r.capacity}
               change={(capacity) => update({ capacity })}
             />
             <NumberField
               label="Fill with bots to"
-              items={numberRange(0, r.capacity)}
+              items={numberRange(0, Math.min(MAX_BOTS, r.capacity))}
               value={r.fill}
               zero="Off"
               change={(fill) => update({ fill })}
             />
             <NumberField
               label="Time limit"
-              items={numberRange(1, 30)}
+              items={numberRange(0, 30)}
+              zero="No time limit"
               unit=" min"
               value={r.minutes}
               change={(minutes) => update({ minutes })}
             />
             <NumberField
               label={'Goal · ' + info.unit}
-              items={numberRange(1, 200)}
+              items={numberRange(0, 200)}
+              zero="No score limit"
               value={r.goal}
               change={(goal) => update({ goal })}
+            />
+            <NumberField
+              label="Limit per team"
+              items={[0, ...numberRange(seatsPerTeam(r), r.capacity)]}
+              zero="No team limit"
+              value={r.maxPerTeam ?? 0}
+              change={(value) => update({ maxPerTeam: value || undefined })}
             />
           </div>
 
@@ -811,12 +921,18 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
           </Row>
         )}
       </div>
+      <WorldSettings catalog={c} rules={r} mods={mods} change={update} />
       <div class="stack tight room-access">
         <Row title="Wait in lobby" description="Chat and check who’s ready before the match begins.">
           <Switch label="Wait in lobby" on={lobby} toggle={wait} />
         </Row>
       </div>
-      <button class="primary" type="submit" disabled={!eligible}>
+      {issue && (
+        <p class="error-text" role="alert">
+          {issue}
+        </p>
+      )}
+      <button class="primary" type="submit" disabled={!eligible || !!initial}>
         <Plus />
         {singleTab() ? 'Create bot match' : practiceSite() ? 'Create code-only room' : 'Create private room'}
       </button>
@@ -825,51 +941,56 @@ function Host({ catalog: base, prefs: p, launch }: MenuProps) {
 }
 export function Rooms(props: MenuProps & PopupProps) {
   const initial = props.inviteCode ?? new URLSearchParams(location.search).get('room') ?? ''
-  const [tab, select] = useState<RoomTab>(initial && !singleTab() ? 'code' : 'browse')
+  const [tab, select] = useState<RoomTab>(() => {
+    if (initial && !singleTab()) return 'code'
+    const view = props.serverView?.screen ?? new URLSearchParams(location.search).get('multiplayer')
+    return view === 'host' || (view === 'code' && !singleTab()) ? view : 'browse'
+  })
+  const tabs = [
+    ['browse', UsersRound, practiceSite() ? 'Browse' : 'Public lobby'],
+    ['code', KeyRound, 'Join by code'],
+    ['host', Plus, 'Private server'],
+    ['servers', Network, 'LAN & hosts'],
+  ] as const
   return (
-    <Popup title="Multiplayer" close={props.close} wide extra="room-popup">
-      <div class="stack">
-        <div class="selector server-tabs">
-          {(
-            [
-              ['browse', UsersRound, practiceSite() ? 'Browse' : 'Public lobby'],
-              ['code', KeyRound, 'Join by code'],
-              ['host', Plus, 'Private server'],
-              ['mods', PackageOpen, 'Mod bank'],
-              ['servers', Network, 'LAN & hosts'],
-            ] as const
-          )
+    <DirectoryScreen
+      title="Multiplayer"
+      close={props.close}
+      extra="rooms"
+      section={tab}
+      sidebar={
+        <nav class="directory-sidebar server-tabs" aria-label="Multiplayer">
+          {tabs
             .filter(
-              ([tab]) =>
-                (tab !== 'servers' || (!practiceSite() && !phoneApp())) && (tab !== 'code' || !singleTab()),
+              ([id]) =>
+                (id !== 'servers' || (!practiceSite() && !phoneApp())) && (id !== 'code' || !singleTab()),
             )
             .map(([id, Icon, label]) => (
               <button
                 key={id}
                 class={tab === id ? 'chosen' : ''}
                 aria-pressed={tab === id}
-                onClick={(e) => {
-                  select(id)
-                  e.currentTarget.closest('.pop-body')?.scrollTo(0, 0)
-                }}
+                onClick={() => select(id)}
               >
                 <Icon />
                 {label}
               </button>
             ))}
-        </div>
-        {tab === 'browse' ? (
-          <Browse {...props} />
-        ) : tab === 'code' ? (
-          <Code {...props} initial={initial} />
-        ) : tab === 'mods' ? (
-          <ModBank catalog={props.catalog} />
-        ) : tab === 'servers' ? (
+        </nav>
+      }
+    >
+      {tab === 'browse' ? (
+        <Browse {...props} directory={!practiceSite()} />
+      ) : tab === 'code' ? (
+        <Code {...props} initial={initial} />
+      ) : tab === 'servers' ? (
+        <>
           <Servers switchServer={props.switchServer} />
-        ) : (
-          <Host {...props} />
-        )}
-      </div>
-    </Popup>
+          {!publicHost() && <Browse {...props} />}
+        </>
+      ) : (
+        <Host {...props} />
+      )}
+    </DirectoryScreen>
   )
 }

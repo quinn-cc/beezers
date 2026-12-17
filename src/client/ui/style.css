@@ -487,6 +487,18 @@ strong {
 .corner-right {
   right: var(--pad);
 }
+.game-version {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  padding: 2px 7px 3px;
+  border-radius: 3px;
+  font-size: clamp(12px, 1.54vh, 16px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: #fff3d6;
+  background: #0c2129c9;
+}
 .quiet,
 .online {
   display: flex;
@@ -1064,5 +1076,56 @@ a.download-client {
 @media (max-width: 1080px), (max-height: 595px) {
   .connection-actions .feedback-link span {
     display: none;
+  }
+}
+/* Make room for the fifth destination without moving the tank off its plinth. */
+@media (max-aspect-ratio: 1/1) {
+  .home .buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7vh 1.5vw;
+  }
+  .home .bar.go {
+    grid-column: 1 / -1;
+  }
+  .home .bar:not(.go) {
+    justify-content: flex-start;
+    gap: 0.5em;
+    padding-inline: 0.82em;
+    min-height: 6.2vh;
+  }
+  .home .bar:not(.go) .tail {
+    display: none;
+  }
+  .home .model-nav {
+    bottom: calc(var(--safe-bottom) + 33vh);
+  }
+  .home .corner-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .home .game-version {
+    position: static;
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+}
+@media (max-aspect-ratio: 1/1) and (max-width: 360px) {
+  .home .corner-right .quiet span {
+    display: none;
+  }
+  .home .corner-right .quiet {
+    width: 30px;
+    padding: 0;
+  }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 390px) {
+  .home .menu h1 {
+    width: 74%;
+  }
+  .home .bar {
+    min-height: 2.24em;
+    padding-block: 0.28em;
   }
 }

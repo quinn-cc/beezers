@@ -1,4 +1,5 @@
 import { home, loadLocal } from './platform.js'
+import { gameTitle } from '../../src/client/version.js'
 import { join } from 'node:path'
 import type { SubmissionTimes } from './cadence.js'
 import type { InputEvent } from './controls.js'
@@ -52,7 +53,9 @@ export interface Surface {
   serial: number
 }
 interface Graphics {
-  open(o: GraphicsOptions & { shaders: string }): GraphicsInfo
+  open(o: GraphicsOptions & { shaders: string; title: string }): GraphicsInfo
+  openCheckout(url: string): boolean
+  openCreator(): boolean
   info(): GraphicsInfo
   geometry(points: Float32Array, indices: Uint32Array, temporary?: boolean): number
   rayMesh(positions: Float32Array): number
@@ -80,7 +83,7 @@ interface Graphics {
   capture(): Buffer
   unload(): void
   poll(): InputEvent[]
-  fullscreen(): void
+  fullscreen(): boolean
   relative(enable: boolean): boolean
   multisample(enable: boolean): void
   waitRemaining(ms: number): void
@@ -130,8 +133,8 @@ interface Graphics {
 }
 export const emptySurface: Surface = { pixels: new Uint8Array(4), width: 1, height: 1, serial: 0xffffffff }
 if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loading SDL and the Vulkan loader')
-export const gpu = loadLocal(join(home, 'sky.node')) as Graphics
+export const gpu = loadLocal(join(home, 'beezers.node')) as Graphics
 if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loaded renderer')
 export function open(o: GraphicsOptions) {
-  return gpu.open({ ...o, shaders: join(home, 'shaders') })
+  return gpu.open({ ...o, shaders: join(home, 'shaders'), title: gameTitle })
 }

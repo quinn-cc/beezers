@@ -35,6 +35,7 @@ export interface Live {
   peak: number
   p95: number
   hz: number
+  budget: number
   divisor: number
   debug: number
   rays: string
@@ -54,6 +55,7 @@ export type ToView =
       audio: Library
       fullscreen: boolean
     }
+  | { type: 'loading'; map: string }
   | { type: 'begin'; welcome: Welcome; rules: Rules; practice: string; live: Live }
   | { type: 'options'; prefs: Prefs; gpu: Adapter }
   | { type: 'commands'; list: CommandInfo[]; rank: Rank; history: string[] }
@@ -69,8 +71,9 @@ export type ToView =
   | { type: 'offline'; error: string }
 export type FromView =
   | { type: 'upgrade'; action: 'start' | 'dismiss' }
-  | { type: 'ready' | 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' }
+  | { type: 'ready' | 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' | 'openCreator' }
   | { type: 'screen'; screen: Screen }
+  | { type: 'displayTank'; model: string }
   | { type: 'join'; request: JoinRequest }
   | { type: 'server'; url: string; code: string }
   | { type: 'options'; patch: Partial<Prefs> }
@@ -80,10 +83,11 @@ export type FromView =
   | { type: 'client'; packet: ClientPacket }
   | { type: 'command'; text: string }
   | { type: 'tap'; key: string }
-  | { type: 'touch'; drive: number; turn: number; fire: boolean }
+  | { type: 'touch'; drive: number; turn: number; fire: boolean; jump: boolean }
   | { type: 'shortcut'; key: Shortcut }
   | { type: 'observe'; id?: string }
   | { type: 'preview'; cue: Cue }
+  | { type: 'meter'; enabled: boolean }
   | { type: 'library'; id: number; cue?: Cue; data?: string; name?: string }
   | { type: 'health' }
   | { type: 'failure'; message: string }

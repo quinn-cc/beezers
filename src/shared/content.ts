@@ -1,8 +1,10 @@
 import { armingDelay, areaLife } from './shots.js'
 import { cueIds } from './samples.js'
 import { z } from 'zod'
+import type { Extension } from './mod-effects.js'
+import type { modSoundEvents } from './mod-audio.js'
 
-// Blueprints are data. No user-authored JavaScript runs in the host or the browser.
+// Blueprints are data. Mod scripts are parsed into a closed set of gameplay actions.
 export const id = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)
 const title = z.string().trim().min(1).max(36)
 const short = z.string().trim().min(1).max(150)
@@ -246,7 +248,11 @@ export const flightSchema = z.strictObject({
   phaseDash: z.boolean().optional(),
   traverse: z.enum(['forward', 'gate']).optional(),
   bury: z.number().min(0.15).max(1.25).optional(),
+  burrowSpeed: scalar.optional(),
+  burrowTurn: scalar.optional(),
   agility: z.boolean().optional(),
+  agilityDuration: z.number().min(0.05).max(5).optional(),
+  agilitySpeed: scalar.optional(),
   size: z.number().min(0.35).max(1.6).optional(),
   height: z.number().min(0.35).max(1.6).optional(),
   width: z.number().min(0.001).max(1.35).optional(),
@@ -578,23 +584,78 @@ export const mapSchema = z.strictObject({
   gravity: z.number().min(1).max(50).default(9.8),
 })
 
+// A room may tune values on an installed flag. Its identity, ability type,
+// media, geometry and scripts are never accepted as part of room settings.
+export const flagFields = {
+  motion: flightSchema.omit({ lock: true, traverse: true, hitShape: true }),
+  shot: shotSchema.omit({ kind: true, visual: true, defeat: true, effect: true }),
+  chassis: chassisSchema.pick({ shield: true, repair: true, ram: true }),
+  sight: sightSchema.omit({ radar: true, cloak: true }),
+  use: useSchema.options[2].omit({ kind: true }),
+  release: flagSchema.shape.release.unwrap(),
+}
+const flagSettingsSchema = z.strictObject({
+  enabled: z.boolean().optional(),
+  duration: flagSchema.shape.duration.unwrap().optional(),
+  charges: z.int().min(0).max(40).optional(),
+  motion: flagFields.motion.optional(),
+  shot: flagFields.shot.optional(),
+  chassis: flagFields.chassis.optional(),
+  sight: flagFields.sight.optional(),
+  use: flagFields.use.optional(),
+  release: flagFields.release.optional(),
+})
+export type FlagSettings = z.infer<typeof flagSettingsSchema>
+
+// The host, room editor and downloaded settings share the same bounds.
+// Apply defaults only to the base config. Room overrides must stay sparse.
+export const worldFields = {
+  gravity: mapSchema.shape.gravity.unwrap(),
+  speed: z.number().min(6).max(35),
+  reverse: z.number().min(0).max(1),
+  acceleration: z.number().min(0).max(250),
+  turnAcceleration: z.number().min(0).max(20),
+  turn: z.number().min(0.2).max(5),
+  jump: z.number().min(5).max(24),
+  dashCooldown: z.number().min(0).max(15),
+  slots: z.int().min(1).max(12),
+  manualRestart: z.boolean(),
+  respawn: z.number().min(1).max(12),
+  protection: z.number().min(0).max(8),
+  shotSpeed: z.number().min(20).max(150),
+  shotRadius: z.number().min(0.05).max(2),
+  inheritVertical: z.boolean(),
+  shotRange: z.number().min(10).max(800),
+  reload: z.number().min(0.15).max(4),
+  health: z.int().min(1).max(8),
+  returnTime: z.number().min(3).max(60),
+  carrySpeed: z.number().min(0.5).max(1.5),
+}
+const worldSchema = z.strictObject(worldFields)
+const settingId = id.refine((s) => s !== 'constructor')
+const modSettings = z.record(settingId, z.record(settingId, z.union([z.number(), z.boolean()])))
+export const MAX_PLAYERS = 40
+export const MAX_BOTS = 24
 export const MODES = ['capture', 'relay', 'skirmish', 'solo', 'crown'] as const
 export const rulesSchema = z.strictObject({
   map: id,
   mode: z.enum(MODES),
   teams: z.array(id).min(2).max(6),
   teamDesigns: z.array(teamDesignSchema).min(2).max(6).optional(),
-  capacity: z.int().min(2).max(24),
-  maxPerTeam: z.int().min(1).max(24).optional(),
-  fill: z.int().min(0).max(24),
+  capacity: z.int().min(2).max(MAX_PLAYERS),
+  maxPerTeam: z.int().min(1).max(MAX_PLAYERS).optional(),
+  fill: z.int().min(0).max(MAX_BOTS),
   minutes: z.int().min(0).max(30).describe('Round length in minutes. Zero disables the time limit.'),
-  goal: z.int().min(1).max(200),
+  goal: z.int().min(0).max(200).describe('Score limit. Zero disables the score limit.'),
   difficulty: z.enum(['rookie', 'pilot', 'ace', 'neural']),
   flags: z.enum(['all', 'boosts', 'none']),
   jump: z.boolean(),
   ricochet: z.boolean(),
   friendlyFire: z.boolean(),
   randomSpawn: z.boolean().default(true),
+  world: worldSchema.partial().optional(),
+  flagSettings: z.record(settingId, flagSettingsSchema).optional(),
+  modSettings: modSettings.optional(),
 })
 
 export const configSchema = z.strictObject({
@@ -605,21 +666,15 @@ export const configSchema = z.strictObject({
     clients: z.int().min(2).max(500),
     observers: z.int().min(0).max(20),
   }),
-  physics: z.strictObject({
-    speed: z.number().min(6).max(35),
-    turn: z.number().min(0.2).max(5),
-    jump: z.number().min(5).max(24),
-    dashCooldown: z.number().min(0).max(15).default(0),
-    slots: z.int().min(1).max(12).default(3),
-    manualRestart: z.boolean().default(true),
-    respawn: z.number().min(1).max(12),
-    protection: z.number().min(0).max(8),
-    shotSpeed: z.number().min(20).max(150),
-    shotRange: z.number().min(10).max(800),
-    reload: z.number().min(0.15).max(4),
-    health: z.int().min(1).max(8),
-    returnTime: z.number().min(3).max(60),
-    carrySpeed: z.number().min(0.5).max(1.5),
+  physics: worldSchema.omit({ gravity: true }).extend({
+    reverse: worldFields.reverse.default(0.5),
+    acceleration: worldFields.acceleration.default(0),
+    turnAcceleration: worldFields.turnAcceleration.default(0),
+    shotRadius: worldFields.shotRadius.default(0.5),
+    inheritVertical: worldFields.inheritVertical.default(false),
+    dashCooldown: worldFields.dashCooldown.default(0),
+    slots: worldFields.slots.default(3),
+    manualRestart: worldFields.manualRestart.default(true),
   }),
 })
 export type Mode = (typeof MODES)[number]
@@ -637,8 +692,14 @@ export type Layout = z.infer<typeof mapSchema>
 export type Block = z.infer<typeof blockSchema>
 export type Point = [number, number]
 export type Gate = z.infer<typeof gateSchema>
+export type FlagSound = (typeof modSoundEvents)[number]
 export type Catalog = {
   revision: string
+  extensions?: Extension[]
+  /** PNG data, scoped to newly introduced flag IDs by applyMods. */
+  art?: Record<string, string>
+  /** Canonical mono PCM16 WAV data for custom flags in verified packs. */
+  sounds?: Record<string, Partial<Record<FlagSound, string>>>
   models: Record<string, Model>
   teams: Record<string, Team>
   palettes: Record<string, Palette>

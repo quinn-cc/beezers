@@ -4,7 +4,7 @@ import { clamp, dist } from '../shared/geometry.js'
 import { aimPoint } from '../shared/vision.js'
 import { traceSound, type Arrival } from './propagation.js'
 import { spaceAt } from './acoustics.js'
-import type { Catalog, Defeat } from '../shared/content.js'
+import type { Catalog, Defeat, FlagSound } from '../shared/content.js'
 import type { Cue } from '../shared/samples.js'
 export type { Cue }
 export const cueNames: Record<Cue, string> = {
@@ -75,6 +75,16 @@ const events: Partial<Record<EventKind, Cue>> = {
   spawn: 'spawn',
   echo: 'warp',
 }
+// Match the flag-specific cue routes below. Look up the flag on the
+// event, since a projectile may outlive its shooter's current loadout.
+const flagSounds: Partial<Record<EventKind, FlagSound>> = {
+  grab: 'pickup',
+  squall: 'pickup',
+  launch: 'jump',
+  fire: 'fire',
+  spark: 'impact',
+  wave: 'impact',
+}
 export function cueFor(e: GameEvent, catalog?: Catalog): Cue | undefined {
   const flag = e.info ? catalog?.flags[e.info] : undefined
   const audio = flag?.audio
@@ -123,6 +133,7 @@ export function guidedThreat(viewer: Pilot, frame: Frame, arena: Arena) {
 }
 export type Playback = {
   cue: Cue
+  sample?: string
   volume: number
   pan: number
   space: number
@@ -188,6 +199,9 @@ export function worldCue(
     rate: burn ? 0.59 : e.kind === 'blast' && e.defeat === 'mushroom' ? 0.73 : 1,
     space: internal || global ? -1 : spaceAt(e, arena),
   }
+  const event = flagSounds[e.kind]
+  const sample = event && e.info && arena.catalog.sounds?.[e.info]?.[event]
+  if (sample) playback.sample = sample
   if (
     reflections &&
     !global &&

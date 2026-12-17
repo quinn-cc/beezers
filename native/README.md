@@ -8,9 +8,13 @@ Run the **Beezers** file. It opens the main menu on Wayland or X11. Choose the g
 
 The Linux x86-64 executable includes the game, server, HUD, shaders, blueprints and art. You can move this file by itself. If a browser download stripped its execute permission, run `chmod +x Beezers`. The archive includes the software notices and file checksums. Run `sha256sum -c SHA256SUMS` in the extracted directory to check the bundle.
 
+The title bar shows **Beezers - MAJOR.MINOR.PATCH**. The installed game starts in fullscreen and limits rendering to 60 FPS. In **Settings → Graphics**, select a window mode and frame cap, pick Auto, Low, Medium, High or Ultra, and expand Advanced for individual effects. Settings persist on this device.
+
+**Mod Bank** opens the free public catalog. Preview a mod, download it, and choose **Create world** to configure its settings. [Creators can submit complete packages](../docs/MARKETPLACE.md) through the website.
+
 ## Public multiplayer and bots
 
-Select **Multiplayer → Play online at beezers.io** to use the same [lobby](https://beezers.io/?multiplayer) as web players. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Connecting to the public host is optional.
+Open **Multiplayer** to browse the [public lobby](https://beezers.io/?multiplayer). Pick a room and team, then press **U** or right-click to spawn. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Connecting to the public host is optional.
 
 For a local Neural match, open the strip below **Flag Guide**, select **Neural** and choose **Play now**. From the command line, use `./Beezers --quick --difficulty neural`. The [server-side bot](../docs/BOTS.md) works without Python or a GPU for inference.
 
@@ -46,16 +50,21 @@ For a host that keeps running when you close the game, use the dedicated server 
 
 ## Graphics and sound
 
-The 3D scene runs on Vulkan. Native ray queries use the graphics driver's acceleration structures on supported devices. The fallback uses shadow maps, contact shading and environment reflections. Regular explosions use GPU raymarching by default. Turn off **Settings → Graphics → Raymarched explosions** for particle fire. Only one fire style runs at a time. The interface uses an offscreen WebKitGTK view for text and menus and a separate instrument layer composited in Vulkan. Node and an external browser installation are unnecessary at runtime.
+Desktop starts in **Fullscreen** at **60 FPS**. Choose **Settings → Graphics → Display mode → Windowed** or press **F1** to switch modes. The game remembers both the mode and the frame cap. **Graphics → Advanced** includes frame pacing, anti-aliasing, ray tracing, raymarched explosions and lighting. The available effects depend on the device and the quality preset.
+
+The 3D scene runs on Vulkan. Native ray queries use the graphics driver's acceleration structures on supported devices. The fallback uses shadow maps, contact shading and environment reflections. Regular explosions use GPU raymarching by default. Turn off **Raymarched explosions** for particle fire. The interface uses an offscreen WebKitGTK view for text and menus and a separate instrument layer composited in Vulkan. Node and an external browser installation are unnecessary at runtime.
+
+**Audio → Sound mode** and **Graphics → Advanced → Sound mode** share one setting. **Regular** plays positional stereo cues. **Ray-traced** also models blocked paths and echoes from nearby surfaces, even when graphics ray tracing is unavailable.
 
 ```sh
 ./Beezers --info
 ./Beezers --gpu NVIDIA --quality ultra --fullscreen
+./Beezers --windowed --quality medium --frame-cap 90
 ./Beezers --width 1280 --height 720 --tracing off --msaa 1
 ./Beezers --help
 ```
 
-Window sizes use the desktop's logical pixels. `--msaa` sets the maximum sample count. Display pacing follows the current monitor. `--no-vsync` and `--benchmark` bypass the software limiter. Use `/debug 4` while playing to inspect timings.
+Command-line overrides last for one launch. Supplying a width or height selects a window in logical pixels unless you also pass `--fullscreen`. Use `--frame-cap 0` to remove the cap while keeping display pacing. `--msaa` sets the maximum sample count. `--no-vsync` and `--benchmark` bypass the match limiter. Use `/debug 4` while playing to inspect timings.
 
 The build needs Linux x86-64, glibc, a compatible Vulkan device and driver, SDL 2, GTK 3 and WebKitGTK 4.1. The build was tested on Ubuntu 26.04 with an RTX 5080 Laptop GPU. Runtime libraries and drivers come from the system. `ldd` on the executable alone cannot identify dependencies loaded by the renderer or the menu helper.
 

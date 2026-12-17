@@ -104,14 +104,26 @@ export class Engine {
     this.renderer.setAnimationLoop((now) => this.render(now))
   }
   apply(prefs: Prefs) {
-    const change = this.prefs.quality !== prefs.quality || !this.last
-    if (this.prefs.pacing !== prefs.pacing || change) this.pacing.reset()
-    this.backgroundDrawn = false
+    const prev = this.prefs
+    const change = prev.quality !== prefs.quality || !this.last
+    if (prev.pacing !== prefs.pacing || prev.frameCap !== prefs.frameCap || change) this.pacing.reset()
     this.prefs = prefs
-    document.body.classList.toggle('reduce-motion', prefs.reduced)
-    this.sound.apply(prefs)
-    this.garage.select(prefs.model, prefs.team, prefs.previewFlag)
-    if (renderPlan(this.gpu, prefs).volumes) void preparePlume()
+    // Retain a static menu's scene across slider, binding and audio edits.
+    if (!this.last || prev.reduced !== prefs.reduced || prev.antialias !== prefs.antialias) {
+      document.body.classList.toggle('reduce-motion', prefs.reduced)
+      this.backgroundDrawn = false
+    }
+    if (!this.last || prev.muted !== prefs.muted || prev.volume !== prefs.volume) this.sound.apply(prefs)
+    if (
+      !this.last ||
+      prev.model !== prefs.model ||
+      prev.team !== prefs.team ||
+      prev.previewFlag !== prefs.previewFlag
+    ) {
+      this.garage.select(prefs.model, prefs.team, prefs.previewFlag)
+      this.backgroundDrawn = false
+    }
+    if ((!this.last || !prev.raymarchedFire) && prefs.raymarchedFire) void preparePlume()
     if (change) {
       this.gpu.pressure = 0
       this.budget.reset()
@@ -137,7 +149,7 @@ export class Engine {
             ? 6000000
             : quality === 'high'
               ? 3650000
-              : this.gpu.discrete
+              : this.gpu.discrete && quality !== 'medium'
                 ? 2750000
                 : 1630000
     const ratio =
@@ -173,9 +185,11 @@ export class Engine {
     const still = !this.active && this.staticMenu
     if (still && this.backgroundDrawn) return
     if (!still) this.backgroundDrawn = false
-    const due = this.pacing.due(now, !!this.active, this.prefs.pacing)
+    const cap = this.prefs.frameCap
+    const menuRate = Math.min(cap || Infinity, this.gpu.software ? 17 : 48)
+    const due = this.pacing.due(now, !!this.active, this.prefs.pacing, this.active ? cap : menuRate)
     const dt = Math.min(0.1, (now - this.last) * 0.001)
-    if (!this.active && this.last > 0 && dt < 1 / (this.gpu.software ? 17 : 48)) return
+    if (!this.active && !due && !still) return
     if (this.active && this.budget.sample(now - this.last, this.gpu, this.prefs)) this.resize()
     this.last = now
     if (!due && this.active) {
@@ -197,7 +211,7 @@ export class Engine {
     }
     if (this.active) this.active.draw(this.renderer, now / 1000, dt, true)
     else {
-      this.garage.render(this.renderer, this.phase, dt, this.prefs.reduced)
+      this.garage.render(this.renderer, this.phase, dt, this.prefs.reduced, renderPlan(this.gpu, this.prefs))
       this.backgroundDrawn = still
     }
     this.counter.drawn(now)

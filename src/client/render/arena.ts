@@ -23,6 +23,7 @@ import { LightProbe } from './gpu/environment.js'
 import { prepareSurfaces } from './gpu/surfaces.js'
 import { Effects } from './effects.js'
 import { Markers } from './markers.js'
+import { FlagPrints, type FlagDecoder } from './pennant.js'
 import { release } from './shapes.js'
 import { Sky } from './sky.js'
 import { Fleet } from './fleet.js'
@@ -34,6 +35,7 @@ export class Field {
   readonly scene = new THREE.Scene()
   readonly camera = new THREE.PerspectiveCamera(63, 1, 0.065, 1800)
   readonly fx: Effects
+  readonly flagPrints: FlagPrints
   private fleet: Fleet
   get tanks() {
     return this.fleet.live
@@ -64,8 +66,10 @@ export class Field {
     readonly arena: Arena,
     low = false,
     maxTexture = 8192,
+    decodeFlag?: FlagDecoder,
   ) {
     const { map } = arena
+    this.flagPrints = new FlagPrints(arena.catalog, decodeFlag)
     this.pipeline = new Pipeline(map)
     const scene = this.scene
     this.fleet = new Fleet(scene, arena.catalog)
@@ -227,6 +231,7 @@ export class Field {
         showStyle,
         p.buried,
         deployment,
+        this.flagPrints.get(p.flag),
       )
       this.flares.exhaust(tank, this.time, prefs.reduced, p.vy)
     }
@@ -366,6 +371,7 @@ export class Field {
     this.sky.dispose()
     this.fx.wreckage.dispose()
     this.fleet.dispose()
+    this.flagPrints.dispose()
     this.world.openings.views.dispose()
     this.world.openings.sconces.dispose()
     release(this.scene)

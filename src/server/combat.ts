@@ -1,5 +1,13 @@
 import { flightLeg, redirect, surfaceEpsilon, surfacesPerTick } from '../shared/surfaces.js'
-import { launchPlan, pelletOffset, projectile, readySlot, spendSlot, turnFlight } from '../shared/launch.js'
+import {
+  hasShotCapacity,
+  launchPlan,
+  pelletOffset,
+  projectile,
+  readySlot,
+  spendSlot,
+  turnFlight,
+} from '../shared/launch.js'
 import { launchView } from './driver.js'
 import { useDoor } from './doors.js'
 import type { ShotMod } from '../shared/content.js'
@@ -11,6 +19,7 @@ import {
   DT,
   HZ,
   individual,
+  type Combatant,
   type GameEvent,
   position,
   type Pilot,
@@ -40,6 +49,7 @@ interface BeamPath {
 // set across every branch so a shield cannot be hit twice by one chain.
 interface Front {
   owner: Pilot
+  source: Combatant
   center: Position
   due: number
   reached: Set<string>
@@ -47,8 +57,22 @@ interface Front {
   zone: boolean
   defeat?: ShotMod['defeat']
 }
+function snapshot({ name, team, flag, banner }: Pilot): Combatant {
+  return { name, team, flag, banner }
+}
+interface ImpactOptions {
+  trigger?: boolean
+  contact?: boolean
+  origin?: Position
+  reached?: Set<string>
+  shot?: Shot
+  source?: Combatant
+}
+const sweepLimit = 4
 export class Combat {
+  private readonly targetReach: number
   private fronts: Front[] = []
+  private readonly launches = new WeakMap<Shot, Combatant>()
   private readonly before = new Map<string, Position>()
   private beams = new Map<number, BeamPath>()
   beginStep() {
@@ -57,7 +81,7 @@ export class Combat {
   }
   private prior(p: Pilot) {
     const prev = this.before.get(p.id)
-    return prev && Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) + Math.abs(p.y - prev.y) < 4
+    return prev && Math.abs(p.x - prev.x) + Math.abs(p.z - prev.z) + Math.abs(p.y - prev.y) < sweepLimit
       ? prev
       : undefined
   }
@@ -117,7 +141,7 @@ export class Combat {
           if (p === owner && !line.reflected) continue
           if (!Number.isFinite(strike(line.from, line.to, p, hull, q.radius))) continue
           seen.add(p.id)
-          this.impact(owner, p, m)
+          this.impact(owner, p, m, { shot: q })
           break
         }
       }
@@ -129,7 +153,12 @@ export class Combat {
     private readonly s: State,
     private readonly flags: Flags,
     private readonly goals: Objectives,
-  ) {}
+  ) {
+    // A segment can touch the largest enabled hull at its previous position.
+    // Keep this conservative for tuned and modded flags, including decoys.
+    const hulls = Object.values(s.catalog.flags).map((flag) => extents(flag.motion).radius)
+    this.targetReach = Math.max(extents().radius, ...hulls) + sweepLimit
+  }
   reset() {
     this.fronts = []
     this.helpers.clear()
@@ -144,7 +173,7 @@ export class Combat {
     this.s.frame.shots = this.s.frame.shots.filter((shot) => shot.owner !== id)
     this.s.frame.echoes = this.s.frame.echoes.filter((e) => e.owner !== id)
   }
-  decoy(p: Pilot) {
+  decoy(p: Pilot, life = 3.25) {
     const { frame } = this.s
     frame.echoes = frame.echoes.filter((e) => e.owner !== p.id)
     frame.echoes.push({
@@ -153,7 +182,7 @@ export class Combat {
       owner: p.id,
       flag: p.flag,
       yaw: p.yaw,
-      life: 3.25,
+      life,
     })
     this.s.emit('echo', p, p.id, { team: p.team })
   }
@@ -173,6 +202,7 @@ export class Combat {
   private finish(
     owner: Pilot,
     victim: Pilot,
+    shooter: Combatant,
     contact = false,
     defeat?: ShotMod['defeat'],
     source?: Position,
@@ -205,6 +235,7 @@ export class Combat {
     this.goals.release(victim)
     this.flags.clear(victim, true)
     this.s.emit('blast', victim, victim.id, {
+      source: shooter,
       other: owner.id,
       team: victim.team,
       info: contact ? 'contact' : undefined,
@@ -237,13 +268,11 @@ export class Combat {
     owner: Pilot,
     victim: Pilot,
     m: ShotMod,
-    trigger = true,
-    contact = false,
-    origin: Position = owner,
-    reached?: Set<string>,
-    shotHit = trigger && !contact,
+    { trigger = true, contact = false, origin = owner, reached, shot, source }: ImpactOptions = {},
   ) {
     const { catalog, frame, map } = this.s
+    const shotHit = !!shot
+    const shooter = source ?? (shot && this.launches.get(shot)) ?? snapshot(owner)
     const defense = catalog.flags[victim.flag]?.chassis
     // The shooter may have dropped or picked up a flag since firing. Resolve the
     // reversal once, without starting a second hit, blast chain or transfer.
@@ -257,7 +286,7 @@ export class Combat {
     ) {
       this.s.emit('block', victim, victim.id, { other: owner.id, team: victim.team, info: victim.flag })
       this.s.emit('hit', owner, owner.id, { other: victim.id, team: victim.team, value: owner.hp })
-      this.finish(victim, owner)
+      this.finish(victim, owner, snapshot(victim))
       return
     }
     // A transfer exchanges the carried power itself, including a live shield.
@@ -331,6 +360,8 @@ export class Combat {
     if (!damage) return
     victim.hp = Math.max(0, victim.hp - damage)
     this.s.emit('hit', victim, victim.id, {
+      source: shooter,
+      info: contact ? 'contact' : undefined,
       other: owner.id,
       value: damage,
       team: owner.team,
@@ -349,6 +380,7 @@ export class Combat {
         seen.add(victim.id)
         this.fronts.push({
           owner,
+          source: shooter,
           center: position(victim),
           zone: victim.zoned,
           radius,
@@ -357,14 +389,14 @@ export class Combat {
           defeat: m.defeat,
         })
       }
-      this.finish(owner, victim, contact, m.defeat, origin, radius)
+      this.finish(owner, victim, shooter, contact, m.defeat, origin, radius)
       // Apply once per confirmed hostile KO. Secondary impacts cannot
       // recursively cascade, bypass spawn protection or create another hit
       // on the original target.
       if (m.teamCascade && !individual(this.s.rules.mode) && !allied(owner, victim, this.s.rules.mode)) {
         for (const ally of frame.pilots) {
           if (ally === victim || ally.team !== victim.team || !this.vulnerable(owner, ally)) continue
-          this.impact(owner, ally, { damage: ally.hp, defeat: m.defeat }, false)
+          this.impact(owner, ally, { damage: ally.hp, defeat: m.defeat }, { trigger: false, source: shooter })
         }
       }
       return
@@ -402,10 +434,7 @@ export class Combat {
           owner,
           rival,
           { damage: rival.hp, defeat, cascadeRadius: radius },
-          false,
-          false,
-          center,
-          reached,
+          { trigger: false, origin: center, reached, source: f.source },
         )
       }
     }
@@ -422,7 +451,7 @@ export class Combat {
         this.accepts(owner, other, m, false, source ? !!source.zoned : owner.zoned) &&
         Math.hypot(dist(other, center), other.y - center.y) < radius
       ) {
-        this.impact(owner, other, m, false, false, center, undefined, !!source)
+        this.impact(owner, other, m, { trigger: false, origin: center, shot: source })
       }
   }
   ram(p: Pilot) {
@@ -451,8 +480,7 @@ export class Combat {
           defeat: contact?.ramDefeat ?? (chain?.cascadeRadius ? chain.defeat : undefined),
           cascadeRadius: chain?.cascadeRadius,
         },
-        true,
-        true,
+        { contact: true },
       )
       break
     }
@@ -460,9 +488,11 @@ export class Combat {
   private makeShot(p: Pilot, from: Position, yaw: number, pitch: number, m: ShotMod, flag = p.flag) {
     const shot = projectile(p, this.s, ++this.s.serial, from, yaw, pitch, m, flag)
     this.touched.set(shot, new Set())
+    this.launches.set(shot, snapshot(p))
     return shot
   }
   mine(p: Pilot) {
+    if (!hasShotCapacity(p, this.s.frame.shots)) return
     this.s.frame.shots.push(this.makeShot(p, { ...position(p), y: p.y + 0.4 }, p.yaw, 0, { kind: 'pod' }, ''))
   }
   fire(p: Pilot, request?: number, view?: ViewPose) {
@@ -511,7 +541,7 @@ export class Combat {
           continue
         }
         if (!this.touched.get(shot)?.has('@reflected')) {
-          inheritLaunch(shot, p, m.inheritVertical)
+          inheritLaunch(shot, p, m.inheritVertical ?? catalog.physics.inheritVertical)
         }
       }
       frame.shots.push(shot)
@@ -532,12 +562,16 @@ export class Combat {
     if (flag.shot.seek) {
       const { target, locked } = sightSelection(p, this.s.frame, this.s, true)
       p.lock = locked && target ? target.id : ''
-      return this.s.emit('identify', p, p.id, { other: target?.id, info: p.lock ? 'lock' : undefined })
+      return this.s.emit('identify', p, p.id, {
+        other: target?.id,
+        source: target && snapshot(target),
+        info: p.lock ? 'lock' : undefined,
+      })
     }
   }
   identify(p: Pilot) {
     const { target } = sightSelection(p, this.s.frame, this.s, false)
-    return this.s.emit('identify', p, p.id, { other: target?.id })
+    return this.s.emit('identify', p, p.id, { other: target?.id, source: target && snapshot(target) })
   }
   private guide(q: Shot, owner: Pilot, m: ShotMod) {
     if (!m.seek || !owner.lock) return
@@ -560,10 +594,17 @@ export class Combat {
     for (let iter = 0; iter < limit && length > surfaceEpsilon; iter++) {
       const leg = flightLeg(map, q, length, !!(m.through || q.zoned), q.gateCd <= 0)
       const { start, end } = leg
+      // Reject distant targets before eligibility checks, swept-hull work and
+      // decoy owner lookups. Keep the original hit order for nearby targets.
+      const minX = Math.min(start.x, end.x) - this.targetReach
+      const maxX = Math.max(start.x, end.x) + this.targetReach
+      const minZ = Math.min(start.z, end.z) - this.targetReach
+      const maxZ = Math.max(start.z, end.z) + this.targetReach
       let t = leg.contact,
         victim: Pilot | undefined
       if (armed)
         for (const p of frame.pilots) {
+          if (p.x < minX || p.x > maxX || p.z < minZ || p.z > maxZ) continue
           if (!this.accepts(owner, p, m, allowSelf, !!q.zoned) || seen.has(p.id)) continue
           const hull = extents(catalog.flags[p.flag]?.motion)
           const previous = clearance || q.kind === 'beam' ? undefined : this.prior(p)
@@ -586,6 +627,7 @@ export class Combat {
       let decoy: (typeof frame.echoes)[number] | undefined
       if (armed)
         for (const e of frame.echoes) {
+          if (e.x < minX || e.x > maxX || e.z < minZ || e.z > maxZ) continue
           const source = this.s.player(e.owner)
           if (!source || allied(owner, source, this.s.rules.mode)) continue
           const v = strike(
@@ -612,7 +654,7 @@ export class Combat {
         if (!m.pierce) return false
       } else if (victim) {
         seen.add(victim.id)
-        this.impact(owner, victim, m)
+        this.impact(owner, victim, m, { shot: q })
         if (!m.pierce) return false
       } else {
         const change = redirect(q, leg, !q.zoned && m.bounces !== 0, q.kind === 'beam')
@@ -658,7 +700,7 @@ export class Combat {
         )
           continue
         hit.add(p.id)
-        this.impact(owner, p, m, false, false, q, undefined, true)
+        this.impact(owner, p, m, { trigger: false, origin: q, shot: q })
       }
     } else {
       this.guide(q, owner, m)

@@ -22,11 +22,18 @@ export function advanceReload(p: Pilot) {
   p.fired = Math.min(10, p.fired + DT)
 }
 
-export function readySlot(p: Pilot, arena: Arena, shots: readonly Shot[]) {
-  if (!alive(p) || p.cooldown > 0 || shots.length >= 420) return -1
-  if ((p.boost > 0 && arena.catalog.flags[p.flag]?.motion.phaseDash) || insideCover(p, arena)) return -1
+// Ability and mod mines share the projectile budget with regular shots.
+export function hasShotCapacity(p: Pilot, shots: readonly Shot[]) {
+  if (shots.length >= 420) return false
   let own = 0
-  for (const shot of shots) if (shot.owner === p.id && ++own >= 30) return -1
+  for (const shot of shots) if (shot.owner === p.id && ++own >= 30) return false
+  return true
+}
+
+export function readySlot(p: Pilot, arena: Arena, shots: readonly Shot[]) {
+  if (!alive(p) || p.cooldown > 0) return -1
+  if ((p.boost > 0 && arena.catalog.flags[p.flag]?.motion.phaseDash) || insideCover(p, arena)) return -1
+  if (!hasShotCapacity(p, shots)) return -1
   return p.slots.findIndex((time) => time <= 0)
 }
 

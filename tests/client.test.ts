@@ -106,7 +106,11 @@ test('radar arrows use the bearing to the objective and stop at the square inset
 test('relative radar height mirrors the diamond and leaves matching decks unmarked', () => {
   for (const deck of [-3, 0, 5, 30]) {
     assert.equal(elevationMarker(deck - deck, 3, 1), undefined)
-    assert.equal(elevationMarker(deck + 0.25 - deck, 3, 1), undefined)
+    const quarter = elevationMarker(deck + 0.25 - deck, 3, 1)!
+    const half = elevationMarker(deck + 0.5 - deck, 3, 1)!
+    assert.ok(quarter.tip > 3 && quarter.strength > 0)
+    assert.equal(quarter.tip - 3, (half.tip - 3) / 2)
+    assert.equal(half.strength, 2 * quarter.strength)
     const up = elevationMarker(deck + 7 - deck, 3, 1)!
     assert.equal(up.direction, -1)
     assert.deepEqual(elevationMarker(deck - 7 - deck, 3, 1), { ...up, direction: 1 })

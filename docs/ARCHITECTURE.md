@@ -39,9 +39,34 @@ Observer names arrive in the welcome packet and in a separate presence update wh
 3. The website alone presents [groups](../src/community/groups.tsx) and [forums](../src/community/forum.tsx). A roster owner can invite members and share the roster with hosts. Each host decides which accepted shares to enable. [Room access](../src/server/community/groups.ts) comes from the intersection of the host’s grants and a pilot’s accepted memberships. The server rechecks active rooms on changes and on its heartbeat. See [account setup](ACCOUNTS.md) for a worked example.
 4. In the [waiting room](../src/server/waiting.ts), drivers can chat and mark themselves ready. The host starts play. If the host leaves, another driver can start the match without inheriting the host’s admin permissions. Empty rooms and ended matches leave the account directory intact.
 
+## How an upload becomes a playable mod
+
+```mermaid
+flowchart TD
+  creator["Verified creator"] -->|ZIP or JSON| intake["Submission limits and session checks"]
+  intake --> worker["Bounded validation worker"]
+  worker -->|Canonical package and SHA-256| queue[("Private review queue")]
+  queue -->|Files, images and audio| reviewer["Independent reviewer"]
+  reviewer -->|Reject with a reason| creator
+  reviewer -->|Approve this digest| gate["Repeat compatibility and ownership checks"]
+  gate --> bank["Published Mod Bank"]
+  builtin["Host-provided packs"] --> bank
+  bank -->|Metadata, pictures and notes| visitors["Public web and game browsing"]
+  bank -->|Download with consent| install["Client verifies and caches by digest"]
+  install -->|Chosen digests and settings| room["Room admission"]
+  bank -->|Currently available digests| room
+  room --> simulation["Host interprets allowed game actions"]
+```
+
+The [package format](MOD-PACKAGES.md) separates the creator’s project from the release. Authors can organize their work into files, and the host builds one self-contained document. It reads archives in memory and normalizes the artwork and sound. Review, publication, client verification and room matching all refer to the same normalized bytes. Each update goes through a new decision. Revocation blocks further downloads and admissions. The [review workflow](MARKETPLACE.md) describes the resource limits, role checks and external design references.
+
+The [world configuration](MODS.md#configure-a-world) belongs to each room. Hosts can change a setting without making a new release. The server combines the base catalog, approved packs, world values and per-flag overrides for that room. It checks mod settings against the definitions in each selected pack. The [script interpreter](../src/shared/mod-script.ts) turns the allowed syntax into a bounded sequence of event checks and effects. [The host](../src/server/mods.ts) supplies the current pilot, applies cooldowns and owns the result.
+
+The [garage](../src/server/community/garage.ts) has a separate store of optional cosmetic purchases. The host checks the authenticated pilot’s access when the driver takes a seat and during play. The model ID selects the rendering blueprint. Movement and hit detection use the same chassis for all five stock appearances. The free Mod Bank cannot issue purchases.
+
 ## What happens in a server tick
 
-The host limits catch-up to six ticks per scheduler pass. In a sustained overload, matches can slow down. The first round starts immediately. A zero-minute rule disables timeouts in play. Setup and intermission timers still work. When a goal or time limit ends the round, an intermission displays results for 12 seconds. The next round keeps the same participants and room code and gives returning players a three-second countdown.
+The host limits catch-up to six ticks per scheduler pass. In a sustained overload, matches can slow down. The first round starts immediately. Zero values for `minutes` and `goal` disable timeouts and score limits independently. Both are zero by default. Setup and intermission timers still work. When a goal or time limit ends the round, an intermission displays results for 12 seconds. The next round keeps the same participants and room code and gives returning players a three-second countdown.
 
 During play the host rotates the first driver each tick to share priority for contested pickups. An ordered queue preserves the duration of each input, even when a press and a release arrive together. It processes at most one driving step per host tick and ignores old sequence numbers. A steady input needs one transmission every two ticks. The host fills the intervening step only after the next timestamp confirms it. During a short network gap the host holds the last reported pose. After the wait allowance runs out, at most 450 ms, neutral controls and gravity take over. Shots, reloads and match time keep advancing during that wait.
 

@@ -11,9 +11,11 @@ import { Scene, saveScreen } from './scene.js'
 import { Audio } from './audio.js'
 import { Controls } from './controls.js'
 import { Hud } from './hud.js'
-import { Profile } from './preferences.js'
+import { Profile, profileSnapshot, launchFullscreen } from './preferences.js'
+import { frameCaps, qualities } from '../../src/client/profile.js'
 import { botLevels, modeInfo } from '../../src/shared/types.js'
 import { clamp } from '../../src/shared/geometry.js'
+import { gameTitle } from '../../src/client/version.js'
 
 const str = { type: 'string' } as const,
   yes = { type: 'boolean' } as const
@@ -40,6 +42,8 @@ const { values: o } = parseArgs({
     msaa: str,
     gpu: str,
     fullscreen: yes,
+    windowed: yes,
+    'frame-cap': str,
     validate: yes,
     'no-vsync': yes,
     'no-update-check': yes,
@@ -53,7 +57,7 @@ const { values: o } = parseArgs({
     muted: yes,
   },
 })
-const usage = `Beezers  /  Vulkan · ${process.platform} ${process.arch}
+const usage = `${gameTitle} · Vulkan · ${process.platform} ${process.arch}
   Run without options to open the main menu and garage.
   --no-update-check            Skip checking for a desktop update this time
   --quick                      Quick Play
@@ -63,10 +67,12 @@ const usage = `Beezers  /  Vulkan · ${process.platform} ${process.arch}
   --server http://127.0.0.1:4173   Use a running server (auto-start locally if omitted)
   --map ID --mode MODE --team ID --model ID --name CALLSIGN
   --practice FLAG              Test-drive a flag by ID or code
-  --fullscreen --quality auto|high|ultra|low --msaa 1|2|4 --shadow 3072
+  --fullscreen | --windowed     Override saved display mode this session
+  --frame-cap ${frameCaps.join('|')} (0 removes the limit)
+  --quality ${qualities.join('|')} --msaa 1|2|4 --shadow 3072
   --width 1600 --height 900 --gpu NVIDIA --tracing auto|on|off --no-vsync --muted
   --benchmark --frames 360 --offscreen --capture shot.png --validate --info
-  IJKL / arrows drive, F or E fires, D uses a flag, R identifies, Q drops, Space jumps, U restarts, H toggles radar flags
+  IJKL / arrows drive, F or E fires, D uses a flag, R identifies, Q drops, Space jumps, U spawns or restarts, H toggles radar flags
   S scores, C console, Shift+R radar, B zoom, F1 fullscreen, Esc menu
   N chat, M team, . direct message, / command, O command browser, F5 screenshot
 `
@@ -98,6 +104,8 @@ async function run() {
   let width = positive(o.width, 1600, 320, 8192),
     height = positive(o.height, 900, 200, 8192)
   if (o.tracing && !['auto', 'on', 'off'].includes(o.tracing)) throw Error('Unknown tracing mode')
+  const snapshot = profileSnapshot()
+  const fullscreen = launchFullscreen(o, snapshot)
   const info = open({
     fitWindow: !o.width && !o.height,
     disableQueries: o.tracing === 'off',
@@ -106,7 +114,7 @@ async function run() {
     samples: positive(o.msaa, 4, 1, 4),
     shadow,
     validate: !!o.validate,
-    fullscreen: !!o.fullscreen,
+    fullscreen,
     hidden: !!o.hidden,
     offscreen: !!o.offscreen || !!o.info,
     vsync: !o['no-vsync'],
@@ -119,8 +127,14 @@ async function run() {
     if (o.info) return
     e = await endpoint(o.server)
     const cat = e.catalog,
-      profile = new Profile(cat),
+      profile = new Profile(cat, snapshot),
       p = profile.prefs
+    p.fullscreen = fullscreen
+    if (o['frame-cap'] !== undefined) {
+      if (!frameCaps.some((cap) => String(cap) === o['frame-cap']))
+        throw Error('Choose a frame cap from ' + frameCaps.join(', '))
+      p.frameCap = +o['frame-cap']
+    }
     for (const [arg, field, definitions] of [
       ['team', 'team', cat.teams],
       ['model', 'model', cat.models],
@@ -135,7 +149,7 @@ async function run() {
       Object.assign(p, { [field]: requested })
     }
     if (o.quality) {
-      if (!['low', 'high', 'auto', 'ultra'].includes(o.quality)) throw Error('Unknown quality')
+      if (!qualities.some((quality) => quality === o.quality)) throw Error('Unknown quality')
       p.quality = o.quality as typeof p.quality
     }
     if (o.tracing) p.tracing = o.tracing as typeof p.tracing
@@ -166,11 +180,13 @@ async function run() {
       positive(o.bots, cat.defaults.fill, 0, cat.defaults.capacity),
     )
     const auto = o.join || o.watch || o.create || o.quick || o.benchmark || o.practice || o.offscreen
-    desktop = new Desktop(e, profile, info, !!o.fullscreen)
+    desktop = new Desktop(e, profile, info)
     await desktop.open(!!o.offscreen && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY)
     let practice = flag ?? ''
-    if (auto) room = await connect(e, request)
-    else if (!o['no-update-check'] && !o.hidden && !target) void desktop.updates.check()
+    if (auto) {
+      room = await connect(e, request)
+      if (!target) await desktop.loading(room.arena.map.name)
+    } else if (!o['no-update-check'] && !o.hidden && !target) void desktop.updates.check()
     while (!closing && !desktop.quit) {
       if (!room) {
         const chosen = await desktop.lobby(() => closing, target, o.capture)
@@ -196,6 +212,8 @@ async function run() {
       scene = new Scene(room.arena, info, p, shadow)
       await scene.ready()
       const controls = new Controls(p, gpu.relative)
+      // Non-interactive captures and benchmarks have no driver at the keyboard.
+      if (target && !practice && !room.hello.watch) controls.tap('restart')
       hud = new Hud(room, scene, controls, profile, info, practice)
       const port = hud.console
       const ui = new MatchView(desktop, hud)
@@ -248,7 +266,7 @@ async function run() {
         const { f, viewer } = room.sample(
           time,
           dt,
-          (t, down) => controls.sample(t, down, width, height),
+          (t, down, grounded) => controls.sample(t, down, width, height, grounded),
           controls.firePending,
         )
         if (!viewer || minimized) {
@@ -339,9 +357,16 @@ async function run() {
             frames.push(result)
           }
           if (target && rendered >= target) break
-          if (pace && info.hz) {
-            const deadline = pacer.deadline(time, Math.max(submit, result.total), info.hz, p.pacing)
+          if (pace) {
+            const deadline = pacer.deadline(
+              time,
+              Math.max(submit, result.total),
+              info.hz ?? 0,
+              p.pacing,
+              p.frameCap,
+            )
             port.engine.pacing.divisor = pacer.divisor
+            port.engine.pacing.budget = pacer.budget
             const left = deadline - performance.now()
             if (left > 1.65) await sleep(Math.floor(left - 0.6))
             const tail = deadline - performance.now()
@@ -387,7 +412,7 @@ async function run() {
       if (closing || desktop.quit || target) break
       const reason = ui.leave ? undefined : room.ended || undefined
       room.leave()
-      audio.suspend(true)
+      audio.close()
       await hud.dispose()
       hud = undefined
       scene.dispose()

@@ -53,7 +53,7 @@ async function inspect(url: URL, timeout: number): Promise<Catalog> {
 // An explicitly selected server must never silently become a local match.
 export async function discover(
   server: string | undefined,
-  paths: { content: string; root: string },
+  paths: { content: string; root: string; bundledWorker?: string },
   port = 4173,
 ) {
   const url = new URL(server ?? 'http://127.0.0.1:' + port)
@@ -65,7 +65,9 @@ export async function discover(
   } catch (e) {
     if (server !== undefined) throw e
   }
-  const host = await createHost({ ...paths, community: portalOptions('127.0.0.1') })
+  const community = portalOptions('127.0.0.1')
+  if (community) community.bundledWorker = paths.bundledWorker
+  const host = await createHost({ content: paths.content, root: paths.root, community })
   try {
     // Bind loopback only. If the familiar port is claimed, ask the OS for
     // a free port without terminating or modifying the existing application.

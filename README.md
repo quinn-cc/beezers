@@ -8,13 +8,17 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **[Download for desktop](https://beezers.io/downloads/)** for smoother play and richer graphics. The Vulkan client supports hardware ray tracing on compatible GPUs and shares matches with the browser game.
 
-**First drive** · Open [the game](https://beezers.io/). Choose the gold **Quick Play** button on the left. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Radar arrows point toward distant objectives. A diamond points up or down for tanks above or below you. Adjust **Radar size** independently of zoom in Settings. Choose **Controls** to reassign the keys.
+**First drive** · Open [the game](https://beezers.io/). Choose **Quick Play**, then press **U**, right click or tap **Spawn** when you’re ready. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Radar arrows point toward distant objectives. A diamond points up or down for tanks above or below you. Adjust **Radar size** independently of zoom in Settings. Choose **Controls** to reassign the keys.
 
 **Choose a bot** · Open the mode and map strip under **Flag Guide**, choose **Bot difficulty** and press **Play now** or **Save choice**. Pilot is the default. Ace uses the improved scripted driver. Neural uses a trained model in duels. [How the bots see, train and play](docs/BOTS.md).
 
 **Reserve a pilot name** · On a host with email delivery, choose **Sign in** and **Create account** on the game menu in either build. Open [Community](https://beezers.io/community/) in a browser for forums, groups and host sharing. For a local host, use [its community page](http://127.0.0.1:4173/community/). A local test host writes verification messages to disk. See [Accounts and email](docs/ACCOUNTS.md) to enable delivery on your server.
 
-**What ships** · Four models with independent team paint, ten maps, four team colors, five modes, 36 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
+**Garage** · Comet is free. Preview four optional supporter tanks in the garage. Osprey costs $5, Badger $10, Bumble $20 and Monarch $100 when checkout is enabled. They share Comet’s hitbox and gameplay stats. Purchases belong to the signed-in pilot on the host. The server verifies ownership when you join. [Set up checkout](docs/ACCOUNTS.md#supporter-tanks).
+
+**Free mods** · Open **Mod Bank** on the main menu or [browse on the web](https://beezers.io/mods). Install a pack in the downloaded game and select **Create world**. Hosts can adjust gravity, Shield strength, Wings jumps, shot speed and [per-mod settings](docs/MODS.md). Verified players can submit a [ZIP with code, blueprints, art and sound](docs/MOD-PACKAGES.md) for [review](docs/MARKETPLACE.md).
+
+**What ships** · Five models with independent team paint, ten maps, four team colors, five modes, 36 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
 **Try the new maps** · Select the mode and map strip under **Flag Guide**, choose a map, then press **Play now**. Both maps are also available under **Multiplayer → Private server**.
 
@@ -29,7 +33,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **Drive at night** · Choose **Midnight Pass** under **Choose mode and map**. The four illuminated tunnel entrances nearest the bases lead to roads beneath the raised decks. Your headlights switch on automatically. Follow the chevrons to the central plaza, or take a ramp for an exposed shortcut.
 
-**Check smoothness** · The top-left counter measures rendered FPS. Open **Settings → Graphics** to check your graphics device, pacing and anti-aliasing. In a match, type `/debug 3` to see the timing graph, `/debug 4` for draw and correction peaks or `/debug 1` to return to FPS only. The [frame timing guide](docs/PACING.md) explains how to distinguish uneven rendering from movement corrections.
+**Check smoothness** · Desktop starts in fullscreen. Switch to windowed mode or change the 60 FPS default limit in **Settings → Graphics**. The top-left counter measures rendered FPS. Open **Settings → Graphics** to check your graphics device, pacing and anti-aliasing. In a match, type `/debug 3` to see the timing graph, `/debug 4` for draw and correction peaks or `/debug 1` to return to FPS only. The [frame timing guide](docs/PACING.md) explains how to distinguish uneven rendering from movement corrections.
 
 **Use the RTX GPU on Linux** · On a hybrid NVIDIA system, run `node Play-RTX.mjs --check` to see the adapter and `node Play-RTX.mjs` to play. The [launcher](Play-RTX.mjs) opens a separate Chromium profile with NVIDIA PRIME offload. Your regular browser settings stay unchanged. With the game built from source, `npm run play:rtx` does the same thing. Check the GPU in the game window too. [How the launcher works](docs/GRAPHICS.md#selecting-the-gpu-on-a-hybrid-linux-laptop).
 
@@ -45,7 +49,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 Starting with version 2.4.2, the desktop game checks for [updates](docs/UPDATES.md) on launch. Select **Update now** or **Later**. Earlier versions need a one-time install from [Downloads](https://beezers.io/downloads/).
 
-[Play online](https://beezers.io/) or open **Multiplayer → Play online at beezers.io** in the [desktop game](native/README.md). In **Public lobby**, click a world preview to inspect the map, rules and required mods. **Harbor League** seats one player on each of four teams on Windward Isle XL. **Night Shift** is a red versus green duel that requires the Moonrise pack. Install the game to play or observe rooms that use mods. Both run in Northern Virginia with human players only and no time limit. Select **Join** to see who is on each team. Pick an open side to spawn immediately. Harbor League plays to five captures and Night Shift plays to 25 knockouts. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
+[Play online](https://beezers.io/) or open **Multiplayer → Public lobby** in the [desktop game](native/README.md). Select a preview to inspect the world and required mods. **Harbor League** seats four teams of ten on Windward Isle XL. **Night Shift** seats two teams of twenty and uses the Moonrise pack. Install the game to play or observe rooms that use mods. Both rooms are human-only and run without time or score limits. Choose **Join**, pick an open team and press **Spawn** when ready. Use **Private server** for a custom match with friends. [Host and publish a server](docs/MODS.md).
 
 The separate [browser practice edition](https://skytreads.sarevok222.chatgpt.site) runs matches on your device. You can share rooms with other tabs in the same browser profile where shared workers are supported. Other browsers get a bot match in one tab. Sound works without a local library. Registration, forums and groups require a dedicated host. To host your own game for browsers and the [native Vulkan client](native/README.md), run the dedicated host below.
 
@@ -92,28 +96,28 @@ Private rooms are unlisted. Guests can join with the code unless the host restri
 
 ## Learn the game
 
-| Mode | Default goal | How to score |
+| Mode | Example goal | How to score |
 | --- | ---: | --- |
-| Capture the Flag | 5 captures | Bring a rival banner to your base and touch down. Your own banner may be away. Touch your dropped banner to return it. |
+| Capture the Flag | 5 captures | Bring a rival banner to your base and touch down. Your own banner may be away. Pick up your own banner and carry it back to base to return it. |
 | Sky Relay | 3 deliveries | Take the central baton through any beacon, then return it home. A pass keeps the charge. |
 | Team Battle | 20 knockouts | Knock out opponents to earn team points. A self-hit or friendly knockout can cost a point. |
 | Free-for-All | 12 knockouts | Everyone is a rival, including tanks of the same color. |
 | Crown Run | 60 seconds | Carry the crown for full seconds. A drop resets the fractional second. |
 
-A round ends at the target or the time limit. A tied lead at time is a draw. Results stay up for 12 seconds. The match continues while the menu is open.
+In Capture the Flag, the Captures column shows captures made and conceded. Each rival row puts your captures against them first and their captures against you second. Your own row shows totals. Stock rooms and Quick Play run continuously. A host can set a score goal or time limit in [world settings](docs/MODS.md#configure-a-world). A tied lead when time expires is a draw. Results stay up for 12 seconds before another round. The match continues while the menu is open.
 
 ## Driving and controls
 
-The only driving view is the cockpit. It tilts with the slope and returns to level over the crest. Drive straight up a ramp to get onto a roof. At full speed a level jump lasts about 3.88 seconds and covers about 97 units. A normal jump carries the velocity and rotation you had at takeoff. **Wings** permits steering in flight. A hit normally ends a life. Right click or **U** during the two-second wait to queue a restart.
+The only driving view is the cockpit. It tilts with the slope and returns to level over the crest. Drive straight up a ramp to get onto a roof. At full speed a level jump lasts about 3.88 seconds and covers about 97 units. A normal jump carries the velocity and rotation you had at takeoff. Hold jump to jump again on landing. **Wings** permits steering in flight and an extra jump with a fresh press. A hit normally ends a life. Right click or **U** during the two-second wait to queue a restart.
 
 | Action | Keyboard and mouse | Standard controller |
 | --- | --- | --- |
-| Drive and steer | I and K for forward and reverse, J and L to turn. The arrows work too. Move the mouse outside the center box to steer, center it to stop. A toggles half speed | Left stick |
+| Drive and steer | I and K for forward and reverse, J and L to turn. The arrows work too. Mouse steering starts when you move the mouse after spawning. Center the pointer to stop. A toggles half speed | Left stick |
 | Fire | F, E or left click. Tap for each shot unless holding Machine Gun | Right trigger |
 | Use flag (guided lock, portal or one-floor drop) | D | Right bumper |
 | Identify | R or right click | B |
-| Queue a restart | U or right click while out | B |
-| Jump | Space or Tab | A |
+| Spawn or queue a restart | U or right click | B |
+| Jump | Space or Tab. Hold to jump again on landing | A |
 | Drop a flag or objective | Q or middle click | X |
 | Pass an objective | X | Y |
 | Toggle the roster, open the menu | S, Esc or P | View, Start |
@@ -136,9 +140,11 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 **Aim** · Regular shots start on the center line, 4.42 units ahead of a normal-sized tank and 1.57 above its base on flat ground. The server also checks the short gap from the cockpit to that point. On a ramp, the shot follows the pitch of the view. A Shock Wave expands from the position of the chassis at the instant of firing. Ricochets are enabled by default and a returning shot can hit you. See [where a shot starts](docs/BZFLAG-RESEARCH.md#where-a-shot-actually-starts).
 
-**Set up your cockpit** · **Controls** lets you bind up to two keys per action. Direct is the default. Smooth eases into a press. Releasing a movement key returns that axis to neutral in both settings. Airborne motion follows takeoff speed unless a movement power changes it. **Settings → Graphics** shows the active device. Auto selects features for it. Ultra raises image quality and High preserves headroom at large resolutions. Low reduces resolution and omits dynamic lighting. Use **Settings → Gameplay** for radar range and **Settings → HUD** for panel layout and flag visibility. If flags are hidden, press **Show flags** in the match controls.
+**Set up your cockpit** · **Controls** lets you bind up to two keys per action. Direct is the default. Smooth eases into a press. Releasing a movement key returns that axis to neutral in both settings. Airborne motion follows takeoff speed unless a movement power changes it. Use **Settings → Gameplay** for radar range and **Settings → HUD** for panel layout and flag visibility. If flags are hidden, press **Show flags** in the match controls.
 
-**Read the field** · Your callsign and score sit at the upper left. Look to the upper right for the power you hold, or the clock when the slot is empty. A shield counts remaining hits and a lightning bolt counts remaining uses. The driver list on the left shows scores, head-to-head results and flag codes. The team scoreboard sits on the right. Three independent reload bars sit just to the right of the aiming box. The square radar turns with you. Small white crosses mark anonymous pickups and large colored crosses mark objectives. The bottom console separates chat, server news and match events.
+**Graphics and sound** · Desktop starts in fullscreen. Press **F1** or select **Windowed** under **Settings → Graphics** to change the saved mode. Both clients default to **60 FPS**. Choose Auto, Low, Medium, High or Ultra, then open **Advanced** for frame pacing, anti-aliasing, raymarched explosions and lighting. Choose Regular or Ray-traced sound there or under **Audio**. See the [graphics guide](docs/GRAPHICS.md#quality-levels) for preset details.
+
+**Read the field** · Your callsign and score sit at the upper left. Look to the upper right for the power you hold, or the clock when the slot is empty. A shield counts remaining hits and a lightning bolt counts remaining uses. The driver list on the left shows scores, head-to-head results and flag codes. The team scoreboard sits on the right. Three independent reload bars sit just to the right of the aiming box. The square radar turns with you. Small white crosses mark pickups and large colored crosses mark objectives. A cross beneath a tank marks a carried power. A pennant shows a banner carrier. The altitude marker grows with the difference in height. The bottom console separates chat, server news and match events.
 
 **Try the rays** · Open **Flag Guide**, search for **beam** and choose **Test drive**. A bot waits in front of you for ten seconds. Press **F** to try Laser and watch the team-colored line continue through the knockout. In Thief, the short cyan ray has a soft white core and a refractive halo. It takes the bot’s Shield. Check the **SH** code and shield icon at the upper right. Both rays show their paths on the radar. Press **G** or tap **Refill** to set up another try.
 
@@ -180,6 +186,8 @@ npm run build
 npm run test:browser
 npm run test:practice
 npm run test:accounts
+npm run phone:build
+npm run test:marketplace -- --play
 npm run test:mods
 npm run test:lan
 npm run test:ramps

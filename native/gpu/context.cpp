@@ -37,7 +37,8 @@ void Renderer::open(const Options& options) {
     SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS","Beezers");
     if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) throw std::runtime_error(SDL_GetError());
     SDL_Rect area{};
-    if (opts.fitWindow && !opts.fullscreen && !SDL_GetDisplayUsableBounds(0, &area)) {
+    // SDL retains this size for the first switch back to windowed mode.
+    if (opts.fitWindow && !SDL_GetDisplayUsableBounds(0, &area)) {
       const double scale = std::min({1., .91 * area.w / opts.width, .9 * area.h / opts.height});
       opts.width = std::max(640u, uint32_t(opts.width * scale));
       opts.height = std::max(400u, uint32_t(opts.height * scale));
@@ -45,7 +46,7 @@ void Renderer::open(const Options& options) {
     auto flags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
     if (opts.hidden) flags |= SDL_WINDOW_HIDDEN;
     if (opts.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-    window = SDL_CreateWindow("Beezers  /  Vulkan", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+    window = SDL_CreateWindow(opts.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                               opts.width, opts.height, flags);
     if (!window) throw std::runtime_error(SDL_GetError());
     SDL_SetWindowMinimumSize(window, 640, 400);

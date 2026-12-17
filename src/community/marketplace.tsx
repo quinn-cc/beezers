@@ -1,0 +1,309 @@
+import { useState } from 'preact/hooks'
+import { ArrowLeft, ArrowRight, CodeXml, Download, Search, Upload } from 'lucide-preact'
+import { AccountForm, useAccount } from '../client/ui/account.js'
+import { modSize } from '../client/mod-bank.js'
+import { ModArt, ModGallery, ModSettings, ModNotes } from '../client/ui/mod-art.js'
+import { MAX_SUBMISSION_BYTES, type ModRef } from '../shared/mods.js'
+import { useResource } from './api.js'
+import { Inspect, Reviewers, SubmissionList } from './review.js'
+import './marketplace.css'
+
+function Browse({ slug }: { slug?: string }) {
+  const { data, state, refresh } = useResource<ModRef[]>('mods')
+  const [search, filter] = useState('')
+  const query = search.trim().toLowerCase()
+  const items = data?.filter((mod) =>
+    (mod.name + ' ' + mod.author + ' ' + mod.description).toLowerCase().includes(query),
+  )
+  const info = data?.find((mod) => mod.id === slug)
+  if (slug)
+    return (
+      <div class="stack">
+        <div class="row">
+          <a class="line-link" href="#mods">
+            <ArrowLeft />
+            All mods
+          </a>
+          {refresh}
+        </div>
+        {state}
+        {data && !info && <p role="status">This mod is no longer available.</p>}
+        {info && (
+          <article class="market-detail panel">
+            <ModGallery info={info} key={info.sha256} />
+            <div class="pad stack">
+              <div class="row">
+                <h2>{info.name}</h2>
+                <span class="free">Free</span>
+              </div>
+              <p>
+                By <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
+                {info.scripted ? ' · Gameplay script' : ''}
+              </p>
+              <p class="market-summary">{info.description}</p>
+              <ModSettings info={info} />
+              {info.notes && <ModNotes info={info} key={info.sha256} />}
+              <div class="row">
+                <a class="primary" href="/downloads/">
+                  <Download />
+                  Get Beezers
+                </a>
+                <a class="line-link" href={'/?mods=' + info.id}>
+                  View in game <ArrowRight />
+                </a>
+              </div>
+              <p>
+                Open the Mod Bank in the installed game to download {info.name}. Enable it under Multiplayer →
+                Private server when creating a world.
+              </p>
+              <details>
+                <summary>File details</summary>
+                <small>API {info.api} · SHA-256</small>
+                <code>{info.sha256}</code>
+              </details>
+            </div>
+          </article>
+        )}
+      </div>
+    )
+  return (
+    <div class="stack">
+      <div class="market-tools">
+        <h2>Free mods{data && <span> {data.length}</span>}</h2>
+        <label>
+          <Search />
+          <input
+            type="search"
+            aria-label="Search mods"
+            placeholder="Search mods or authors"
+            value={search}
+            onInput={(e) => filter(e.currentTarget.value)}
+          />
+        </label>
+        {refresh}
+      </div>
+      {state}
+      {items &&
+        (items.length ? (
+          <div class="market-grid">
+            {items.map((mod) => (
+              <a class="market-card panel" href={'#mods/view/' + mod.id} key={mod.sha256}>
+                <ModArt info={mod} />
+                <div class="stack">
+                  <div class="row">
+                    <h3>{mod.name}</h3>
+                    <span class="free">Free</span>
+                  </div>
+                  <small>
+                    By {mod.author} · v{mod.version}
+                  </small>
+                  <p>{mod.description}</p>
+                  <div class="row">
+                    <small>
+                      {modSize(mod.bytes)}
+                      {mod.scripted && (
+                        <>
+                          <CodeXml />
+                          Script
+                        </>
+                      )}
+                    </small>
+                    <ArrowRight />
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <p role="status">
+            {query ? 'No matching mods. Try another name or author.' : 'There are no published mods yet.'}
+          </p>
+        ))}
+    </div>
+  )
+}
+
+function Starter() {
+  return (
+    <div class="stack">
+      <h2>Build a mod</h2>
+      <p>
+        Start with Afterglow. Its custom flag leaves a decoy when the carrier jumps. The example includes a
+        script, settings, artwork, a screenshot, a sound effect and a manifest.
+      </p>
+      <div class="row">
+        <a class="secondary" href="/examples/afterglow.beezers.zip" download="afterglow-1.0.0.beezers.zip">
+          <Download />
+          Download example ZIP
+        </a>
+        <a href="/?mods=editor" class="line-link">
+          Blueprint editor <ArrowRight />
+        </a>
+      </div>
+      <details class="market-guide">
+        <summary>Package requirements</summary>
+        <ul>
+          <li>Choose a unique mod ID. Give updates a higher three-part version.</li>
+          <li>
+            Put <code>manifest.json</code> at the root of your ZIP. Reference each file once. Use lowercase
+            paths and keep both the archive and its contents within 2 MiB and 48 files.
+          </li>
+          <li>
+            Include JSON blueprints, a PNG cover and up to three more screenshots (1280 × 720 each), PNG flag
+            prints (512 × 512) and optional plain-text readme and license files.
+          </li>
+          <li>
+            Add up to five mono 16-bit PCM WAV effects, each up to three seconds at 22050, 44100 or 48000 Hz.
+          </li>
+          <li>
+            Scripts use the Beezers event API. Use up to five JavaScript files, 12 KiB total. External
+            libraries and executable files are blocked.
+          </li>
+          <li>For a single blueprint, export JSON from the in-game editor and submit it directly.</li>
+        </ul>
+      </details>
+      <p>
+        The creator reference includes the script API, file formats, JSON editor schemas and examples from
+        Mirage and Tremors. Keep it outside your mod folder.
+      </p>
+      <div>
+        <a class="line-link" href="/examples/beezers-mod-reference.zip" download="beezers-mod-reference.zip">
+          <Download />
+          Download creator reference
+        </a>
+      </div>
+    </div>
+  )
+}
+
+function Submit({ name }: { name?: string }) {
+  const [file, select] = useState<File>()
+  const [busy, work] = useState(false)
+  const [error, warn] = useState('')
+  async function send() {
+    if (!file || busy) return
+    warn('')
+    work(true)
+    try {
+      if (!file.size || file.size > MAX_SUBMISSION_BYTES) throw Error('Choose a nonempty file up to 2 MiB.')
+      if (!/\.(json|zip)$/i.test(file.name)) throw Error('Choose a JSON blueprint or ZIP package.')
+      const response = await fetch('/api/community/mods/submit', {
+        method: 'POST',
+        credentials: 'same-origin',
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(45000),
+        body: file,
+        headers: {
+          'X-Beezers': 'account',
+          'Content-Type': /\.zip$/i.test(file.name) ? 'application/zip' : 'application/json',
+        },
+      })
+      const result = await response.json()
+      if (!response.ok) throw Error(result.error || 'The package could not be submitted.')
+      if (location.hash === '#mods/submit') location.hash = '#mods/inspect/' + result.id
+    } catch (e) {
+      warn(e instanceof Error ? e.message : 'Check My submissions before trying again.')
+    } finally {
+      work(false)
+    }
+  }
+  return (
+    <div class="access market-submit">
+      <Starter />
+      <section class="panel pad">
+        {name ? (
+          <form
+            class="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void send()
+            }}
+          >
+            <h3>Submit for review</h3>
+            <p>
+              This version stays private until a reviewer approves it. Approved mods are free and list{' '}
+              <b>{name}</b> as the author.
+            </p>
+            <label class="form-label">
+              Mod package
+              <input
+                type="file"
+                required
+                accept=".zip,.json"
+                disabled={busy}
+                onChange={(e) => {
+                  select(e.currentTarget.files?.[0])
+                  warn('')
+                }}
+              />
+              <small>{file ? modSize(file.size) : 'ZIP or JSON · 2 MiB maximum'}</small>
+            </label>
+            <label class="row market-attest">
+              <input type="checkbox" required disabled={busy} key={file?.name} />I have permission to share
+              all the included art, code and other files for free.
+            </label>
+            {error && (
+              <p role="alert" class="error-text">
+                {error}
+              </p>
+            )}
+            <button class="primary" disabled={!file || busy}>
+              <Upload />
+              {busy ? 'Checking package…' : 'Submit for review'}
+            </button>
+          </form>
+        ) : (
+          <div class="stack">
+            <h3>Sign in to submit a mod</h3>
+            <p>Use your verified Beezers account so you can track feedback and publish updates.</p>
+            <AccountForm />
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+export function Marketplace({ section, item }: { section?: string; item?: string }) {
+  const { account } = useAccount()
+  const name = account?.player?.name
+  const reviewer = !!account?.modReviewer
+  const owner = account?.player?.role === 'owner'
+  const page = item && /^\d{1,5}$/.test(item) ? Math.min(Number(item), 10000) : 0
+  const tab = (id: string, label: string) => (
+    <a
+      href={'#mods' + (id ? '/' + id : '')}
+      aria-current={(section === 'view' || !section ? '' : section) === id ? 'page' : undefined}
+    >
+      {label}
+    </a>
+  )
+  return (
+    <div class="market stack">
+      <nav aria-label="Mod Bank" class="market-nav">
+        {tab('', 'Browse')}
+        {tab('submit', 'Submit a mod')}
+        {name && tab('mine', 'My submissions')}
+        {reviewer && tab('queue', 'Review queue')}
+        {reviewer && tab('published', 'Published')}
+        {owner && tab('reviewers', 'Reviewers')}
+      </nav>
+      {!section || section === 'view' ? (
+        <Browse slug={item} />
+      ) : !account ? (
+        <p role="status">Checking your account…</p>
+      ) : section === 'submit' || !name ? (
+        <Submit name={name} />
+      ) : section === 'mine' || (reviewer && (section === 'queue' || section === 'published')) ? (
+        <SubmissionList view={section} page={page} />
+      ) : section === 'reviewers' && owner ? (
+        <Reviewers />
+      ) : section === 'inspect' && item && /^[a-f0-9]{24}$/.test(item) ? (
+        <Inspect id={item} reviewer={reviewer} />
+      ) : (
+        <p role="alert">This section is unavailable to your account.</p>
+      )}
+    </div>
+  )
+}

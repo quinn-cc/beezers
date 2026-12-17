@@ -1,4 +1,5 @@
-import { addTeams, chooseTeam } from './host-teams.js'
+import { spawnDriver } from './spawn.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
@@ -67,7 +68,7 @@ try {
     }),
   )
   await page.goto('http://127.0.0.1:' + port, { waitUntil: 'networkidle' })
-  await click('Multiplayer')
+  await localMultiplayer(page)
   await click('Private server')
   await addTeams(page, 2)
   await page.getByLabel('Fill with bots to').selectOption('0')
@@ -79,6 +80,7 @@ try {
   await click('Create private room')
   await chooseTeam(page)
   await page.getByRole('button', { name: 'Match menu' }).waitFor()
+  await spawnDriver(page)
   await page.locator('.countdown').waitFor({ state: 'hidden' })
   await page.waitForTimeout(450)
   const game = Array.from(host.rooms.rooms.values())[0].match

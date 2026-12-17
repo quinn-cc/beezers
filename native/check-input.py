@@ -4,7 +4,7 @@ import os
 import sys
 
 # The check harness acquires this number from Xvfb's displayfd pipe.
-number = os.environ["SKY_TEST_DISPLAY"]
+number = os.environ.get("BEEZERS_TEST_DISPLAY") or os.environ["SKY_TEST_DISPLAY"]
 if not number.isdecimal() or os.environ["DISPLAY"] != ":" + number:
     raise RuntimeError("Expected the private test display")
 x11 = c.CDLL("libX11.so.6")

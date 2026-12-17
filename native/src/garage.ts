@@ -1,21 +1,24 @@
 import * as T from 'three'
 import { Garage } from '../../src/client/render/garage.js'
+import { renderPlan } from '../../src/client/render/gpu/profile.js'
 import type { Catalog } from '../../src/shared/content.js'
 import type { Prefs } from '../../src/client/profile.js'
 import { gpu, emptySurface, type Surface } from './gpu.js'
 import { Materials } from './materials.js'
 import { Meshes } from './meshes.js'
 import { assetsReady } from './platform.js'
-import { loadPlume } from './scene.js'
+import { loadPlume, nativeAdapter } from './scene.js'
 import { frameFloats } from './rays.js'
 
 export class Terrace {
   readonly place: Garage
+  displayTank = ''
   private backdrop = new T.TextureLoader().load('/art/highlands.webp')
   private sky = 0
   private uniforms = new Float32Array(frameFloats)
   private matrix = new T.Matrix4()
   private meshes: Meshes
+  private adapter = nativeAdapter(gpu.info())
   private t = 0
   private background?: ReturnType<Meshes['gather']>
   private identity = ''
@@ -37,7 +40,7 @@ export class Terrace {
   private compose(width: number, height: number, dt: number, focus: boolean) {
     const { place, p, uniforms: w, matrix: m } = this
     const { camera, mainLight: light, scene } = place
-    place.select(p.model, p.team, p.previewFlag)
+    place.select(this.displayTank || p.model, p.team, p.previewFlag)
     place.setFocus(focus, width, height)
     place.resize(width, height)
     place.advance((this.t += dt), dt, p.reduced)
@@ -71,8 +74,9 @@ export class Terrace {
     }
     w.set([1, 1, 1], 156)
     w.set([camera.near, camera.far], 164)
-    gpu.multisample(this.p.antialias === 'auto' || this.p.antialias === 'msaa')
-    w[142] = Number(this.p.antialias === 'fxaa')
+    const plan = renderPlan(this.adapter, p)
+    gpu.multisample(!!(plan.samples || plan.colorSamples))
+    w[142] = Number(plan.fxaa)
     w[172] = 1
     w[173] = width / height / (this.backdrop.image.width / this.backdrop.image.height)
     return this.meshes.gather(scene, camera)
@@ -87,7 +91,17 @@ export class Terrace {
     still = false,
   ) {
     const { p } = this
-    const key = [width, height, focus, p.model, p.team, p.previewFlag, p.antialias, p.reduced].join('/')
+    const key = [
+      width,
+      height,
+      focus,
+      this.displayTank || p.model,
+      p.team,
+      p.previewFlag,
+      p.quality,
+      p.antialias,
+      p.reduced,
+    ].join('/')
     // Retain the packet too. After a resize or swapchain replacement
     // the renderer can rebuild the backdrop without stale scene handles.
     if (!still || this.identity !== key || !this.background) {

@@ -1,10 +1,11 @@
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
 import { initialMotion, relocate } from '../src/shared/motion.js'
 import { launchBrowser } from './chromium.js'
-import { addTeams, chooseTeam } from './host-teams.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 
 interface Draw {
   at: number
@@ -69,7 +70,7 @@ let closed = false
 try {
   await page.addInitScript(() => {
     localStorage.setItem(
-      'skytreads.profile.v3',
+      'beezers.profile.v3',
       JSON.stringify({ quality: 'auto', steering: 'keys', muted: true }),
     )
     window.draws = []
@@ -102,7 +103,7 @@ try {
   })
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await page.goto('http://127.0.0.1:' + port, { waitUntil: 'networkidle' })
-  await click('Multiplayer')
+  await localMultiplayer(page)
   await click('Private server')
   await addTeams(page, 2)
   await page.getByLabel('Fill with bots to').selectOption('0')
@@ -110,6 +111,7 @@ try {
   await click('Create private room')
   await chooseTeam(page)
   await page.getByRole('button', { name: 'Match menu' }).waitFor()
+  await spawnDriver(page)
   const g = [...host.rooms.rooms.values()][0].match
   const me = g.humans[0]
   relocate(me, initialMotion({ x: -197, y: 0, z: 133 }, 0))

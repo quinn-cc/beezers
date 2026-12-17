@@ -1,0 +1,330 @@
+.market.stack {
+  gap: clamp(22px, 3vw, 34px);
+  overflow-wrap: anywhere;
+}
+.market-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+  border-bottom: 1px solid var(--line);
+  margin-top: -15px;
+}
+.market-nav a {
+  padding: 12px 0;
+  min-height: 46px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 700;
+}
+.market-nav a:hover,
+.market-nav a[aria-current] {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+.market-tools {
+  display: grid;
+  grid-template-columns: 1fr minmax(240px, 36%) auto;
+  align-items: center;
+  gap: 10px;
+}
+.market-tools h2 span {
+  color: var(--muted);
+  font-size: 0.65em;
+  padding-left: 4px;
+}
+.market-tools label {
+  position: relative;
+}
+.market-tools label svg {
+  color: var(--muted);
+  position: absolute;
+  top: calc(50% - 9px);
+  left: 13px;
+}
+.market-tools input {
+  padding-left: 42px;
+}
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2.3vw, 26px);
+}
+.market-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  transition:
+    border-color 120ms,
+    background 120ms;
+}
+.market-card:hover {
+  border-color: #cfa866;
+  background: #1b3035;
+}
+.market-card:focus-visible {
+  outline-offset: 2px;
+}
+.market-card > img,
+.market .art-placeholder {
+  background: radial-gradient(ellipse at 30% 0%, #395b5d, #192f35 68%);
+  width: 100%;
+  aspect-ratio: 1.85;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+}
+.market .art-placeholder svg {
+  color: var(--gold);
+  width: 21%;
+  height: auto;
+  opacity: 0.63;
+}
+.market-card .stack {
+  padding: clamp(16px, 2vw, 22px);
+  gap: 10px;
+  flex: 1;
+}
+.market-card .row {
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+.market-card h3 {
+  font-size: clamp(22px, 2.1vw, 26px);
+}
+.market-card p {
+  font-weight: 500;
+  line-height: 1.43;
+  margin: 4px 0 10px;
+}
+.market-card .row:last-child {
+  margin-top: auto;
+  color: var(--gold);
+}
+.market-card .row small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.market-card small svg {
+  margin-left: 7px;
+}
+.free,
+.review-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 15px;
+  padding: 3px 10px 4px;
+  line-height: 1.25;
+  border-radius: 4px;
+  background: #2c4249;
+  color: #d0e1e3;
+  text-transform: capitalize;
+}
+.free,
+.review-status.approved {
+  background: #1b443e;
+  color: #a1eac6;
+}
+.review-status.pending {
+  color: #ffe2a2;
+  background: #564126;
+}
+.review-status.rejected,
+.review-status.revoked {
+  color: #ffb2a3;
+  background: #562e2d;
+}
+.market-detail {
+  width: min(100%, 880px);
+  margin-inline: auto;
+}
+.market-detail .mod-gallery img {
+  display: block;
+  width: 100%;
+  max-height: 52vh;
+  object-fit: contain;
+  background: #0a181d;
+}
+.review-files audio {
+  max-width: 100%;
+  min-width: 0;
+}
+.review-status.inactive {
+  color: #ffb8a7;
+}
+.market-summary {
+  font-size: 1.16em;
+  color: var(--light);
+}
+.market .mod-settings {
+  border-block: 1px solid var(--line);
+  padding-block: 16px;
+}
+.market .mod-settings dl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.market .mod-settings dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.market .mod-settings dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--gold);
+}
+.market .mod-settings small {
+  display: inline;
+  margin-right: 12px;
+}
+.market summary {
+  color: var(--gold);
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 10px;
+}
+.market code {
+  font:
+    500 14px/1.55 ui-monospace,
+    monospace;
+}
+.market-detail code,
+.review-header code {
+  color: var(--muted);
+}
+.market-submit.access {
+  max-width: 100%;
+  gap: clamp(24px, 5vw, 72px);
+}
+.market-submit.access > div {
+  padding: 0;
+}
+.market-submit.access > div p {
+  margin: 0;
+}
+.market-submit input[type='file'] {
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.market-submit input[type='file']::file-selector-button {
+  font: inherit;
+  background: #223940;
+  color: var(--light);
+  border: 1px solid #435a61;
+  border-radius: 4px;
+  padding: 6px 10px;
+  margin-right: 12px;
+  cursor: pointer;
+}
+.market-submit .market-attest {
+  flex-wrap: nowrap;
+  align-items: start;
+  gap: 12px;
+  font-weight: 500;
+}
+.market-submit .market-attest input {
+  flex: none;
+  margin-top: 4px;
+}
+.market-guide ul {
+  padding-left: 20px;
+  color: var(--muted);
+}
+.market-guide li {
+  margin: 10px 0;
+}
+.review-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 14px;
+}
+.review-item:hover {
+  background: #1e3338;
+}
+.review-item h4 {
+  margin-bottom: 5px;
+}
+.review-item svg {
+  color: var(--gold);
+}
+.review-art {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr));
+  gap: 20px;
+}
+.review-art figure {
+  margin: 0;
+}
+.review-art img {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  max-height: 36vh;
+  background: #09181d;
+}
+.review-art figcaption {
+  color: var(--muted);
+  margin-top: 6px;
+}
+.review-files pre {
+  margin: 0;
+  padding: 18px;
+  max-height: 60vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: #0a1b20;
+  border-radius: 5px;
+  tab-size: 2;
+}
+.review-files pre,
+.review-files code {
+  font:
+    500 15px/1.55 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .market-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .market-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .market-tools {
+    grid-template-columns: 1fr auto;
+  }
+  .market-tools label {
+    grid-row: 2;
+    grid-column: span 2;
+  }
+  .market-nav {
+    column-gap: 18px;
+  }
+  .review-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .review-item .review-status {
+    grid-row: 1;
+    justify-self: start;
+  }
+  .review-item > div {
+    grid-column: 1;
+  }
+  .review-item > svg {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+}

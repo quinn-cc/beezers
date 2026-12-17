@@ -91,7 +91,7 @@ write(join(client, adapter), channel)
 for (const file of ['crest.svg', 'beezers.svg', 'sky-worker.js']) cpSync(join(web, file), join(client, file))
 cpSync(join(web, 'art'), join(client, 'art'), {
   recursive: true,
-  filter: (s) => /\/art$|\/sky$|\.(webp|bin)$/.test(s),
+  filter: (s) => /\/art$|\/sky$|\/mods$|\.(webp|bin)$/.test(s),
 })
 const assets = join(client, 'assets')
 mkdirSync(assets, { recursive: true })
@@ -116,6 +116,7 @@ let license =
   'Beezers\n\n' + ['NOTICE.txt', 'MPL-2.0.txt'].map((name) => read(join(web, 'sounds', name))).join('\n\n')
 for (const name of [
   'three',
+  'acorn',
   'fflate',
   '@noble/hashes',
   'lucide-preact',

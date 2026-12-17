@@ -2,21 +2,24 @@ import { verifyArchiveAudio, verifyServedAudio } from './sound-assets.js'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { unzipSync } from 'fflate'
+import { exampleZip, referenceZip } from './mod-files.js'
 import { WebSocket } from 'ws'
 import { loadCatalog } from '../src/server/catalog.js'
+import { starterModel } from '../src/shared/garage.js'
 import { PROTOCOL } from '../src/shared/types.js'
 import { decode } from '../src/shared/wire.js'
 import { cueIds } from '../src/shared/samples.js'
 
-const dir = mkdtempSync(join(tmpdir(), 'sky-release-'))
+const dir = mkdtempSync(join(tmpdir(), 'beezers-release-'))
 try {
   const entries = unzipSync(readFileSync('artifacts/Beezers.zip'))
   verifyArchiveAudio(entries)
   assert.ok(entries['Beezers/Play-RTX.mjs'])
+  assert.ok(entries['Beezers/mod-worker.cjs'])
   const stock = JSON.parse(readFileSync('content/commands.json', 'utf8')) as { name: string }[]
   for (const [name, file] of Object.entries(entries)) {
     const path = resolve(dir, name)
@@ -29,7 +32,7 @@ try {
     cwd: dir,
     stdio: ['ignore', 'pipe', 'inherit'],
     env: {
-      ...process.env,
+      ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('BEEZERS_'))),
       HOST: '127.0.0.1',
       PORT: '0',
       BEEZERS_DATA_DIR: join(dir, 'data'),
@@ -43,7 +46,7 @@ try {
     },
   })
   try {
-    const signal = AbortSignal.timeout(15000)
+    const signal = AbortSignal.timeout(30000)
     const [line] = await once(server.stdout, 'data', { signal })
     const port = String(line).match(/127\.0\.0\.1:(\d+)/)?.[1]
     assert.ok(port)
@@ -59,6 +62,44 @@ try {
     assert.equal((await get('/api/community/groups')).status, 401)
     assert.deepEqual((await get('/api/community/forum').then((r) => r.json())).topics, [])
     assert.equal((await get('/api/account/session').then((r) => r.json())).delivery, 'local')
+    // Test the packaged validation worker with no source checkout beside it.
+    const post = (path: string, body: object) =>
+      fetch(url + '/api/account/' + path, {
+        method: 'POST',
+        headers: { Origin: url, 'X-Beezers': 'account', 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      })
+    const registration = await post('register', {
+      name: 'Juniper',
+      email: 'juniper@beezers.test',
+      password: 'Juniper mountain trail',
+    }).then((r) => r.json())
+    const mail = join(dir, 'data', 'local-mail')
+    const code = readFileSync(join(mail, readdirSync(mail)[0]), 'utf8').match(/\b[0-9]{8}\b/)?.[0]
+    assert.ok(code)
+    const verified = await post('verify', { challenge: registration.challenge, code })
+    const cookie = verified.headers.get('set-cookie')?.split(';')[0]
+    assert.ok(cookie)
+    const response = await get('/examples/afterglow.beezers.zip')
+    assert.equal(response.headers.get('content-type'), 'application/zip')
+    const pack = new Uint8Array(await response.arrayBuffer())
+    assert.deepEqual(pack, exampleZip())
+    const reference = await get('/examples/beezers-mod-reference.zip')
+    assert.equal(reference.headers.get('content-type'), 'application/zip')
+    assert.deepEqual(new Uint8Array(await reference.arrayBuffer()), referenceZip())
+    const review = await fetch(url + '/api/community/mods/submit', {
+      method: 'POST',
+      signal,
+      body: Buffer.from(pack),
+      headers: { Origin: url, cookie, 'X-Beezers': 'account', 'Content-Type': 'application/zip' },
+    })
+    assert.equal(review.status, 201, await review.text())
+    const listing = (await get('/api/mods').then((r) => r.json())) as { id: string; preview?: string }[]
+    assert.ok(!listing.some((info) => info.id === 'afterglow'))
+    for (const info of listing)
+      if (info.preview) assert.equal((await get('/art/mods/' + info.preview + '.webp')).status, 200)
+    console.log('The standalone validator accepted the example package and kept it private for review.')
     const menu = (await get('/api/commands').then((r) => r.json())) as { name: string }[]
     assert.deepEqual(menu.map((d) => d.name).sort(), stock.map((d) => d.name).sort())
     for (const file of ['coast', 'alpine', 'blossom', 'mesa']) {
@@ -87,7 +128,7 @@ try {
         assert.equal((await get('/' + page + '.js')).status, 200)
       }
     assert.equal((await get('/api/sounds')).status, 404)
-    const headers = { 'X-SkyTreads': 'audio', Origin: url }
+    const headers = { 'X-Beezers': 'audio', Origin: url }
     const loaded = await fetch(url + '/api/sounds', { headers, signal }).then((r) => r.json())
     assert.ok(Array.isArray(loaded) && loaded.every((id) => cueIds.includes(id)))
     if (process.env.REQUIRE_ALL === '1') {
@@ -114,7 +155,7 @@ try {
           action: 'quick',
           name: 'Ready',
           team: c.defaults.teams[0],
-          model: Object.keys(c.models)[0],
+          model: starterModel(c.models),
           version: PROTOCOL,
           revision: c.revision,
         }),

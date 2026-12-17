@@ -2,6 +2,8 @@ import { render } from 'preact'
 import { useState, useEffect } from 'preact/hooks'
 import { ArrowUpRight, BadgeCheck, Download, MessageSquare, Users, UserRound } from 'lucide-preact'
 import { AccountProvider, AccountForm, useAccount } from '../client/ui/account.js'
+import { gameTitle, gameVersion } from '../client/version.js'
+import { Marketplace } from './marketplace.js'
 import { Groups } from './groups.js'
 import { SupportPage } from './support.js'
 import { Admins } from './admins.js'
@@ -22,19 +24,22 @@ function Home() {
   const groups = page === 'groups'
   const signing = page === 'account' || page === 'register'
   const owner = account?.player?.role === 'owner'
-  const info = feedback
-    ? 'Feedback'
-    : page === 'updates'
-      ? 'Updates'
-      : page === 'about'
-        ? 'About'
-        : page === 'privacy'
-          ? 'Privacy'
-          : page === 'support'
-            ? 'Support'
-            : page === 'admins'
-              ? 'Admins'
-              : ''
+  const info =
+    page === 'mods'
+      ? 'Mod Bank'
+      : feedback
+        ? 'Feedback'
+        : page === 'updates'
+          ? 'Updates'
+          : page === 'about'
+            ? 'About'
+            : page === 'privacy'
+              ? 'Privacy'
+              : page === 'support'
+                ? 'Support'
+                : page === 'admins'
+                  ? 'Admins'
+                  : ''
   const title = info || (groups ? 'Groups' : signing ? 'Account' : 'Forums')
   useEffect(() => {
     const next = () => {
@@ -45,7 +50,7 @@ function Home() {
     return () => window.removeEventListener('hashchange', next)
   }, [])
   useEffect(() => {
-    document.title = title + ' · Beezers'
+    document.title = title + ' · ' + gameTitle
   }, [title])
   const valid = key && /^[a-f0-9]{24}$/.test(key) ? key : ''
   const index = Number(offset) || 0
@@ -80,6 +85,9 @@ function Home() {
           <a href="#forum" aria-current={title === 'Forums' ? 'page' : undefined}>
             <MessageSquare />
             Forums
+          </a>
+          <a href="#mods" aria-current={page === 'mods' ? 'page' : undefined}>
+            Mod Bank
           </a>
           <a href="#feedback" aria-current={feedback ? 'page' : undefined}>
             Feedback
@@ -121,6 +129,8 @@ function Home() {
           <Updates />
         ) : page === 'support' ? (
           <SupportPage step={key} id={offset} key={route} />
+        ) : page === 'mods' ? (
+          <Marketplace section={key} item={offset} key={route} />
         ) : !account ? (
           <p role="status">Checking your account…</p>
         ) : page === 'admins' ? (
@@ -187,7 +197,7 @@ function Home() {
         )}
       </main>
       <footer class="wrap">
-        <span>Beezers</span>
+        <span>Beezers {gameVersion}</span>
         <a href="#feedback">Feedback</a>
         <a href="#privacy">Privacy</a>
         <a href="#support">Support me</a>

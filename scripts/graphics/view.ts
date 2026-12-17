@@ -1,6 +1,7 @@
 import { lineupFor } from '../../src/shared/layout.js'
 import { device, renderPlan } from '../../src/client/render/gpu/profile.js'
 import { shimmer } from './shimmer.js'
+import { applyMods, type ModPack } from '../../src/shared/mods.js'
 import { passTimers } from './timers.js'
 import { take } from './take.js'
 import { preparePlume } from '../../src/client/render/gpu/plume.js'
@@ -11,7 +12,7 @@ import { wetViews, nightViews, abbeyViews, crossingViews, terrainView } from './
 import { Field } from '../../src/client/render/arena.js'
 import { Garage } from '../../src/client/render/garage.js'
 import { readPrefs, type Prefs } from '../../src/client/profile.js'
-import type { Catalog } from '../../src/shared/content.js'
+import type { Catalog, Rules } from '../../src/shared/content.js'
 import type { Frame } from '../../src/shared/types.js'
 import { randomSeed } from '../../src/shared/geometry.js'
 
@@ -35,6 +36,10 @@ const q = (values: number[], frac: number) =>
 
 export type Sample = {
   scene: string
+  pack?: ModPack
+  mode?: Rules['mode']
+  eventAge?: number
+  webp?: boolean
   frame: Frame
   map: string
   settings: Partial<Prefs>
@@ -43,16 +48,35 @@ export type Sample = {
   passes?: boolean
   clip?: number
 }
-async function sample({ scene, frame, map, settings, frames, clip, passes, measure }: Sample) {
+async function sample({
+  scene,
+  frame,
+  map,
+  settings,
+  frames,
+  clip,
+  passes,
+  measure,
+  pack,
+  mode,
+  eventAge,
+  webp,
+}: Sample) {
   Math.random = randomSeed(1937)
-  const catalog: Catalog = await (await fetch('/api/catalog')).json()
+  const base: Catalog = await (await fetch('/api/catalog')).json()
+  const catalog = pack ? applyMods(base, [pack]) : base
   const prefs = { ...readPrefs(catalog), ...settings }
   const low = prefs.quality === 'low'
   renderer.shadowMap.enabled = !low
   const arena = {
     catalog,
     map: catalog.maps[map],
-    rules: { ...catalog.defaults, map, teams: lineupFor(catalog, catalog.maps[map]) },
+    rules: {
+      ...catalog.defaults,
+      map,
+      mode: mode ?? catalog.defaults.mode,
+      teams: lineupFor(catalog, catalog.maps[map]),
+    },
   }
   const me = frame.pilots[0]
   if (clip && scene === 'waveSky') {
@@ -80,9 +104,15 @@ async function sample({ scene, frame, map, settings, frames, clip, passes, measu
     else garage?.render(renderer, 2, dt, true)
   }
   if (loading) await textures
+  if (field) await field.flagPrints.ready
   if (field && !(await preparePlume())) throw Error('Missing 3D field')
   draw()
   sync()
+  if (field && scene === 'flagPrint') {
+    const texture = field.flagPrints.get(frame.pilots[1].flag)
+    const tank = field.tanks.get(frame.pilots[1].id)
+    if (!texture || tank?.pennants[0]?.mesh.material.map !== texture) throw Error('Missing printed pennant')
+  }
   if ((scene.startsWith('portal') || scene === 'scarPortal') && !field?.gateways.active.length)
     throw Error('No live exit view')
   const cold = Math.round(performance.now() - start)
@@ -307,9 +337,17 @@ async function sample({ scene, frame, map, settings, frames, clip, passes, measu
     )
       draw()
   }
-  draw(scene.startsWith('super') ? 0 : 1 / 60)
+  if (field && eventAge) {
+    for (const e of frame.events) field.event(e, me, prefs)
+    const plan = renderPlan(device(renderer), prefs)
+    const steps = Math.ceil(60 * eventAge)
+    for (let i = 1; i < steps; i++) field.advance(frame, me, prefs, eventAge / steps, plan, innerHeight)
+    draw(eventAge / steps)
+  } else draw(scene.startsWith('super') ? 0 : 1 / 60)
   sync()
-  const image = renderer.domElement.toDataURL('image/png')
+  const image = webp
+    ? renderer.domElement.toDataURL('image/webp', 0.91)
+    : renderer.domElement.toDataURL('image/png')
   const { calls, triangles } = renderer.info.render
   const memory = { ...renderer.info.memory }
   await tick()

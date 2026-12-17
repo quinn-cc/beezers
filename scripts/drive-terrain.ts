@@ -1,5 +1,6 @@
 // Use the released page and server. Only the harness sets the starting
 // position so crossing the ford is repeatable regardless of spawn policy.
+import { spawnDriver } from './spawn.js'
 import { mkdir } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { createHost } from '../src/server/host.js'
@@ -55,6 +56,7 @@ try {
   }
   await target.click()
   await button('Match menu').waitFor()
+  await spawnDriver(page)
   await page.locator('.countdown').waitFor({ state: 'hidden' })
   await page.locator('.instruments').waitFor()
   const room = Array.from(host.rooms.rooms.values())[0]
@@ -86,6 +88,7 @@ try {
   await button('Midnight Pass').click()
   await target.click()
   await button('Match menu').waitFor()
+  await spawnDriver(page)
   await page.locator('.countdown').waitFor({ state: 'hidden' })
   await page.locator('.instruments').waitFor()
   const night = Array.from(host.rooms.rooms.values()).find((r) => r.match.map.id === 'midnight')!

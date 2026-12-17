@@ -1,6 +1,6 @@
 import { ObserverCamera } from './observer.js'
 import { arenaSocket, phoneApp } from './transport.js'
-import { roomCatalog } from '../shared/teams.js'
+import { activeCatalog } from '../shared/world.js'
 import { listeningSpace } from './acoustics.js'
 import { ClientCommands } from './commands.js'
 import { keyName, driveKeys, type Action } from './bindings.js'
@@ -23,6 +23,7 @@ import {
   type WaitingRoom,
 } from '../shared/types.js'
 import { guidedThreat, worldCue } from './cues.js'
+import { combatReport } from './combat-report.js'
 import { decode } from '../shared/wire.js'
 import type { ActiveView, Engine } from './engine.js'
 import { Controls, type Shortcut } from './input.js'
@@ -192,15 +193,8 @@ export class Session implements ActiveView {
     gameCatalog = engine.catalog,
   ) {
     const { id, frame, rules, settings } = welcome
-    const base = roomCatalog(gameCatalog, rules)
-    const map = { ...base.maps[rules.map] }
-    if (settings) map.gravity = settings.gravity
-    const catalog = {
-      ...base,
-      physics: { ...(settings?.physics ?? base.physics) },
-      maps: { ...base.maps, [rules.map]: map },
-    }
-    this.arena = { rules: { ...rules }, catalog, map }
+    const catalog = activeCatalog(gameCatalog, rules, settings)
+    this.arena = { rules: { ...rules }, catalog, map: catalog.maps[rules.map] }
     this.commands = new ClientCommands(this, welcome.console)
     this.field = new Field(this.arena, !engine.renderer.shadowMap.enabled, engine.gpu.maxTexture)
     this.instruments = new Instruments(this.field)
@@ -259,7 +253,7 @@ export class Session implements ActiveView {
           key('use') +
           '      Identify   ' +
           key('identify') +
-          '      Restart   ' +
+          '      Spawn / restart   ' +
           key('restart'),
         '#dcece1',
         'server',
@@ -451,12 +445,13 @@ export class Session implements ActiveView {
     const feed = (text: string, tint = color) => {
       this.log(text, tint)
     }
-    if (e.kind === 'blast' && actor && other) {
-      if (mine) {
-        this.nemesis = other.id
-      }
-      if (mine) this.lastKnockout = other.id === self.id ? 'Your ricochet' : other.name
-      if (e.other === self.id && !mine) announce('Defeated ' + actor.name, '#ffde47', 1240)
+    if (mine && e.kind === 'hit' && self.hp > 0) announce(combatReport(e, this.arena, other), '#ffca8b')
+    if (mine && e.kind === 'blast') {
+      this.nemesis = e.other ?? ''
+      this.lastKnockout = combatReport(e, this.arena, other)
+      feed(this.lastKnockout, '#ffca8b')
+    } else if (e.kind === 'blast' && actor && other) {
+      if (e.other === self.id) announce('Defeated ' + actor.name, '#ffde47', 1240)
       else
         feed(
           other === actor ? actor.name + ' caught a ricochet' : other.name + ' defeated ' + actor.name,
@@ -469,15 +464,8 @@ export class Session implements ActiveView {
     }
     if (mine && e.kind === 'door' && e.info === 'blocked') announce('Portal blocked', '#ffca8b', 1150)
     if (mine && e.kind === 'identify') {
-      const flag = catalog.flags[other?.flag ?? '']
-      const text = other
-        ? (e.info === 'lock' ? 'Locked on   ' : '') +
-          other.name +
-          '   /   ' +
-          catalog.teams[other.team].name +
-          (flag ? '   /   ' + flag.name + ' (' + flag.code + ')' : '')
-        : 'No tank in sight'
-      announce(text, other ? paletteFor(catalog, other.team).hud : '#e4f5ee', 1700)
+      const team = e.source?.team ?? other?.team
+      announce(combatReport(e, this.arena, other), team ? paletteFor(catalog, team).hud : '#e4f5ee')
     }
     if (mine && (e.kind === 'grab' || e.kind === 'squall') && e.info) {
       const f = catalog.flags[e.info]
@@ -497,7 +485,8 @@ export class Session implements ActiveView {
             : 'Banner secured',
           '#ffdb44',
         )
-      else if (e.team === self.team) announce(actor.name + ' took your banner', '#ff895e')
+      else if (e.team === self.team && actor.team !== self.team)
+        announce(actor.name + ' took your banner', '#ff895e')
       else if (allied(self, actor, this.arena.rules.mode))
         feed(actor.name + (e.team === '*' ? ' has the baton' : ' has a banner'))
     }
@@ -546,7 +535,7 @@ export class Session implements ActiveView {
         : this.prediction.sample(
             t * 1000,
             dt,
-            (until) => this.controls.read(this.viewer?.hp === 0, until),
+            (until, grounded) => this.controls.read(this.viewer?.hp === 0, until, grounded),
             this.controls.firePending,
           )
     const selected = this.selected
@@ -594,7 +583,7 @@ export class Session implements ActiveView {
           this.engine.pacing.budget,
           performance.now() - now,
           gpu,
-          this.engine.pacing.divisor,
+          this.engine.pacing.drawSlots,
         )
       } else this.field.draw(renderer, f, viewer, prefs, this.sceneTime)
       const click = this.field.headlights.takeClick()

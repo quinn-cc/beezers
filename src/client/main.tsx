@@ -1,4 +1,5 @@
 import { prepareTransport, arenaData } from './transport.js'
+import { gameTitle } from './version.js'
 import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../shared/content.js'
@@ -6,6 +7,7 @@ import { Engine } from './engine.js'
 import { readPrefs, save, type Update } from './profile.js'
 import type { MenuProps, Screen } from './ui/home.js'
 import { Lobby } from './ui/lobby.js'
+import { afterPaint, Loading } from './ui/loading.js'
 import { Session, JoinDenied, connect } from './session.js'
 import { Hud } from './ui/hud.js'
 import type { JoinRequest, WaitingRoom } from '../shared/types.js'
@@ -18,11 +20,20 @@ function App({ engine }: { engine: Engine }) {
   const catalog = engine.catalog
   const [prefs, change] = useState(engine.prefs)
   const entry = new URLSearchParams(location.search)
-  const [screen, show] = useState<Screen>(entry.get('room') || entry.has('multiplayer') ? 'rooms' : 'home')
+  const [screen, show] = useState<Screen>(
+    entry.get('room') || entry.has('multiplayer')
+      ? 'rooms'
+      : entry.has('mods')
+        ? 'mods'
+        : entry.has('garage')
+          ? 'garage'
+          : 'home',
+  )
   const [playing, setPlaying] = useState<Session>()
   const [error, setError] = useState('')
   const [waiting, queue] = useState<WaitingRoom>()
   const [pending, setPending] = useState(false)
+  const [loading, setLoading] = useState('')
   const abort = useRef<AbortController | null>(null)
   useEffect(() => {
     if (playing) return
@@ -56,6 +67,17 @@ function App({ engine }: { engine: Engine }) {
     try {
       const [ws, welcome] = await connect(request, ctrl.signal, queue)
       socket = ws
+      // A local server can answer before the joining dialog is visible.
+      // Keep any notices and frames sent immediately after welcome.
+      const early: MessageEvent[] = []
+      ws.onmessage = (e) => early.push(e)
+      setLoading(gameCatalog.maps[welcome.rules.map].name)
+      await afterPaint()
+      if (ctrl.signal.aborted) {
+        ws.close()
+        return
+      }
+      if (ws.readyState !== WebSocket.OPEN) throw new JoinDenied('Connection closed. Please try again.')
       const game = new Session(
         engine,
         socket,
@@ -64,6 +86,7 @@ function App({ engine }: { engine: Engine }) {
         update,
         gameCatalog,
       )
+      for (const event of early) ws.onmessage?.call(ws, event)
       engine.switch(game)
       setPlaying(game)
       show('home')
@@ -76,11 +99,13 @@ function App({ engine }: { engine: Engine }) {
       }
     } finally {
       queue(undefined)
+      setLoading('')
       setPending(false)
       abort.current = null
     }
   }
   const props: MenuProps = { prefs, catalog: waiting ? loaded : catalog, update, show, launch }
+  if (loading) return <Loading map={loading} />
   if (playing)
     return (
       <Hud
@@ -95,6 +120,7 @@ function App({ engine }: { engine: Engine }) {
   return (
     <Lobby
       {...props}
+      displayTank={(model) => engine.garage.select(model, prefs.team, prefs.previewFlag)}
       screen={screen}
       sound={engine.sound}
       gpu={engine.gpu}
@@ -111,6 +137,7 @@ function App({ engine }: { engine: Engine }) {
 }
 
 async function main() {
+  document.title = gameTitle
   const ui = document.querySelector<HTMLDivElement>('#ui')!
   const canvas = document.querySelector('canvas')!
   try {
@@ -118,6 +145,9 @@ async function main() {
     const catalog: Catalog = await arenaData('/api/catalog', { signal: AbortSignal.timeout(12000) }).then(
       (r) => r.json(),
     )
+    // Mount custom flag assets only from verified packs.
+    delete catalog.art
+    delete catalog.sounds
     await document.fonts.load('700 226px "Barlow Condensed"')
     const engine = new Engine(canvas, catalog, readPrefs(catalog))
     render(<App engine={engine} />, ui)

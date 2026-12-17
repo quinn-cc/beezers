@@ -16,10 +16,20 @@ interface StoredClip {
 }
 type Clip = { buffer: AudioBuffer; name: string; saved: boolean }
 
-function database<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T>) {
+function transaction<T>(
+  name: string,
+  mode: IDBTransactionMode,
+  fn: (store: IDBObjectStore) => IDBRequest<T>,
+  initial: StoredClip[] = [],
+) {
   return new Promise<T>((resolve, reject) => {
-    const request = indexedDB.open('skytreads-audio', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('clips', { keyPath: 'cue' })
+    const request = indexedDB.open(name, 1)
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore('clips', { keyPath: 'cue' })
+      // Seed only a brand-new store, atomically. A later reset must never
+      // restore a clip from a previous installation.
+      for (const clip of initial) store.put(clip)
+    }
     request.onerror = () => reject(request.error)
     request.onblocked = () => reject(new Error('Audio storage is unavailable.'))
     request.onsuccess = () => {
@@ -36,6 +46,28 @@ function database<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => ID
       }
     }
   })
+}
+
+let library: Promise<string> | undefined
+async function clipLibrary() {
+  const current = 'beezers-audio'
+  const previous = 'skytreads-audio'
+  try {
+    // Older browsers cannot enumerate databases. Keep using their existing
+    // library in place rather than losing access to custom sounds.
+    const names = await indexedDB.databases()
+    if (names.some((d) => d.name === current) || !names.some((d) => d.name === previous)) return current
+    const clips = await transaction<StoredClip[]>(previous, 'readonly', (s) => s.getAll())
+    await transaction(current, 'readonly', (s) => s.count(), clips)
+    return current
+  } catch {
+    return previous
+  }
+}
+
+async function database<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBRequest<T>) {
+  const name = await (library ??= clipLibrary())
+  return transaction(name, mode, fn)
 }
 
 // Browsers can disable persistent storage independently of Web Audio.
@@ -64,7 +96,7 @@ export class Clips {
         const timer = setTimeout(() => cancel.abort(), 5000)
         try {
           const response = await fetch(url, {
-            ...(privateFile ? { headers: { 'X-SkyTreads': 'audio' }, cache: 'no-store' as const } : {}),
+            ...(privateFile ? { headers: { 'X-Beezers': 'audio' }, cache: 'no-store' as const } : {}),
             mode: 'same-origin',
             redirect: 'error',
             signal: cancel.signal,

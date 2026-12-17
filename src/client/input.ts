@@ -79,9 +79,8 @@ export class Controls {
   private readonly events = new AbortController()
   private keyboard = new KeyDrive()
   private firing = new Set<string>()
-  private lastX = 0
-  private lastY = 0
-  private keyboardMode = false
+  private jumping = new Set<string>()
+  private dead = false
   private pointerTravel = 0
   private edges = new Set<Tap>()
   private gamepad = new Set<number>()
@@ -90,7 +89,7 @@ export class Controls {
   private haveTap = false
   private suspended = false
   pointer = { x: 0, y: 0, active: false }
-  touch = { drive: 0, turn: 0, fire: false }
+  touch = { drive: 0, turn: 0, fire: false, jump: false }
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -133,6 +132,7 @@ export class Controls {
         if (!this.suspended && action) this.press(e.code, action, e.timeStamp)
         this.keyboard.release(e.code, e.timeStamp)
         this.firing.delete(e.code)
+        this.jumping.delete(e.code)
       },
       opt,
     )
@@ -188,34 +188,32 @@ export class Controls {
       (e) => {
         if (
           this.suspended ||
+          this.dead ||
           this.observing() ||
           e.pointerType === 'touch' ||
           this.prefs().steering === 'keys'
         )
           return
         const locked = document.pointerLockElement === this.canvas
-        const distance = locked
-          ? Math.hypot(e.movementX, e.movementY)
-          : Math.hypot(e.clientX - this.lastX, e.clientY - this.lastY)
-        this.lastX = e.clientX
-        this.lastY = e.clientY
+        if (!locked && e.target !== this.canvas) {
+          this.clearPointer()
+          return
+        }
         if (this.keyboard.active) return
-        if (this.keyboardMode) {
-          this.pointerTravel += distance
+        // The absolute cursor may have been parked at the edge of the
+        // menu. Count only motion since spawn or keyboard takeover.
+        if (!this.pointer.active) {
+          this.pointerTravel += Math.hypot(e.movementX, e.movementY)
           if (this.pointerTravel < 12) return
-          this.keyboardMode = false
           this.keyboard.reset()
         }
         if (locked) {
           const r = steeringBox(innerWidth, innerHeight, this.prefs().sensitivity).radius
           this.pointer.x = clamp(this.pointer.x + e.movementX, -r, r)
           this.pointer.y = clamp(this.pointer.y + e.movementY, -r, r)
-        } else if (e.target === this.canvas) {
+        } else {
           this.pointer.x = e.clientX - innerWidth / 2
           this.pointer.y = e.clientY - innerHeight / 2
-        } else {
-          this.clearPointer()
-          return
         }
         this.pointer.active = true
       },
@@ -261,18 +259,19 @@ export class Controls {
   private clearPointer() {
     this.pointer.x = this.pointer.y = 0
     this.pointer.active = false
+    this.pointerTravel = 0
   }
   private press(code: string, action: Action, at: number) {
     if (directional(action)) {
       this.clearPointer()
       this.keyboard.press(code, action, at)
-      this.keyboardMode = true
-      this.pointerTravel = 0
+    } else if (action === 'jump') {
+      this.jumping.add(code)
+      this.tap('jump')
     } else if (action === 'fire') {
       this.haveTap = true
       this.firing.add(code)
     } else if (
-      action === 'jump' ||
       action === 'drop' ||
       action === 'pass' ||
       action === 'use' ||
@@ -285,12 +284,12 @@ export class Controls {
   private reset() {
     this.onRelease.clear()
     this.keyboard.reset()
-    this.keyboardMode = false
     this.firing.clear()
+    this.jumping.clear()
     this.edges.clear()
     this.pressed = this.haveTap = false
     this.clearPointer()
-    this.touch = { drive: 0, turn: 0, fire: false }
+    this.touch = { drive: 0, turn: 0, fire: false, jump: false }
   }
   get firePending() {
     if (this.suspended || document.hidden || this.observing()) return false
@@ -300,7 +299,9 @@ export class Controls {
         !!navigator.getGamepads?.().find((p) => p?.mapping === 'standard')?.buttons[7]?.pressed)
     )
   }
-  read(down = false, until = Infinity): Commands {
+  read(down = false, until = Infinity, grounded = false): Commands {
+    if (down) this.clearPointer()
+    this.dead = down
     if (document.hidden) return neutral()
     const pad = navigator.getGamepads?.().find((p) => p?.mapping === 'standard')
     if (!pad) this.gamepad.clear()
@@ -344,7 +345,10 @@ export class Controls {
       turn: clamp(turn, -1, 1),
       fire: this.haveTap,
       held,
-      jump: this.edges.has('jump'),
+      // An aerial jump (Wings) still needs a fresh press.
+      jump:
+        this.edges.has('jump') ||
+        (grounded && (this.jumping.size > 0 || this.gamepad.has(0) || this.touch.jump)),
       drop: this.edges.has('drop'),
       pass: this.edges.has('pass'),
       dash: false,

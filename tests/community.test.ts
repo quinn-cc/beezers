@@ -9,54 +9,8 @@ import { setup, pilot } from './network-fixture.js'
 import { catalog } from './fixture.js'
 import { smtp, type Delivery } from '../src/server/community/mail.js'
 import { Portal } from '../src/server/community/portal.js'
-const password = 'correct horse maple racing'
+import { accountFixture as fixture, password } from './account-fixture.js'
 const sender = 'no-reply@beezers.test'
-async function fixture(database = ':memory:', ownerRegistration?: { name: string; email: string }) {
-  let now = Date.now()
-  const inbox = new Map<string, string>()
-  const delivery: Delivery = {
-    kind: 'local',
-    send: async (to, _subject, text) => {
-      inbox.set(to, text.match(/\b\d{8}\b/)?.[0] ?? '')
-    },
-  }
-  const { host, join, base } = await setup({
-    community: { database, delivery, ownerRegistration, now: () => now },
-  })
-  const call = async (route: string, body?: object, cookie = '', extra: Record<string, string> = {}) => {
-    const response = await fetch(
-      base + '/api/' + (route.startsWith('community/') ? '' : 'account/') + route,
-      {
-        method: body ? 'POST' : 'GET',
-        headers: {
-          ...(body ? { 'Content-Type': 'application/json', 'X-Beezers': 'account', Origin: base } : {}),
-          cookie,
-          ...extra,
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      },
-    )
-    const data = await response.json()
-    const key = response.headers.get('set-cookie') ?? ''
-    return { data, status: response.status, cookie: key.split(';')[0], key }
-  }
-  const register = async (name: string) => {
-    const email = name.toLowerCase() + '@beezers.test'
-    const request = await call('register', { name, email, password })
-    assert.equal(request.status, 200, JSON.stringify(request.data))
-    const code = inbox.get(email)
-    assert.match(code ?? '', /^\d{8}$/)
-    const result = await call('verify', { challenge: request.data.challenge, code })
-    assert.equal(result.status, 200)
-    assert.equal(result.data.player.name, name)
-    assert(!result.data.token)
-    return result.cookie
-  }
-  const advance = (ms: number) => {
-    now += ms
-  }
-  return { host, base, join, call, inbox, register, advance }
-}
 test('email verification reserves names only after confirmation and rejects reuse, expired codes and cross-site requests', async (t) => {
   const { host, call, inbox, join, advance } = await fixture()
   t.after(() => host.close())
@@ -420,7 +374,8 @@ test('only the exact reserved name and verified address can claim ownership and 
   assert.equal((await call('community/forum', undefined, extra)).data.moderator, false)
   const id = host.community!.owner
   await host.close()
-  const reopened = new Portal({ database: db, ownerRegistration: claim })
+  // The Compose deployment sets an unconfigured owner override to an empty string.
+  const reopened = new Portal({ database: db, ownerRegistration: claim, ownerId: '' })
   try {
     assert.equal(reopened.owner, id)
     assert.ok(reopened.accounts.isAdmin(id!))

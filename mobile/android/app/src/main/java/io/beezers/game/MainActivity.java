@@ -181,7 +181,7 @@ public final class MainActivity extends ComponentActivity {
                 if (!"https".equals(u.getScheme()) || !"GET".equals(req.getMethod()) || path == null)
                     return missing();
                 if ("beezers.io".equals(u.getAuthority()) &&
-                        path.matches("/api/(rooms(/[a-zA-Z0-9-]+)?|mods(/[a-f0-9]{64})?)"))
+                        path.matches("/api/(rooms(/[a-zA-Z0-9-]+)?|mods(/[a-f0-9]{64})?|mod-art/[a-f0-9]{64}(/[1-3])?|mod-notes/[a-f0-9]{64})"))
                     return null;
                 if (!DOMAIN.equals(u.getAuthority()) || !path.matches("/[a-zA-Z0-9_./-]+")
                         || path.contains("..") || path.contains("//")) return missing();

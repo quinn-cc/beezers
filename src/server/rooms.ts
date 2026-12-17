@@ -1,6 +1,7 @@
 import type { Lobby, PublicServer } from './lobby.js'
 import { applyMods, modsRequireApp, type ModRef } from '../shared/mods.js'
 import { roomCatalog, teamFull } from '../shared/teams.js'
+import { starterModel, tankOffer } from '../shared/garage.js'
 import type { Portal } from './community/portal.js'
 import type { Actor } from './community/identity.js'
 import {
@@ -19,7 +20,7 @@ import {
   BROADCAST_EVERY,
   HZ,
   OFFLINE_VIEW_TIMEOUT_MS,
-  modeInfo,
+  defaultGoal,
   type JoinRequest,
   type RoomInfo,
   type WorldPreview,
@@ -71,7 +72,7 @@ export function describeWorld(base: Catalog, catalog: Catalog, rules: Rules): Wo
     name,
     description,
     size,
-    gravity,
+    gravity: rules.world?.gravity ?? gravity,
     bases,
     buildings: map.blocks.length,
     gates: map.gates.length,
@@ -180,14 +181,7 @@ export class Room {
     commands: CommandPack,
     readonly quick = false,
   ) {
-    // Only mutable tuning values are room-local. Share maps' immutable
-    // geometry, textures and navigation indices across rooms.
-    const local = {
-      ...catalog,
-      physics: { ...catalog.physics },
-      maps: { ...catalog.maps, [rules.map]: { ...catalog.maps[rules.map] } },
-    }
-    this.match = new Match(local, { ...rules, teams: [...rules.teams] }, randomInt(0x100000000))
+    this.match = new Match(catalog, { ...rules, teams: [...rules.teams] }, randomInt(0x100000000))
     this.control = new RoomConsole(this, commands)
   }
   info(): RoomInfo {
@@ -311,6 +305,16 @@ export class Rooms {
           peer.depart(nameClaimed)
           continue
         }
+        const pilot = room.match.player(peer.id)
+        if (
+          pilot &&
+          tankOffer(pilot.model) &&
+          (!peer.player || !service.garage.owns(peer.player, pilot.model))
+        ) {
+          pilot.model = starterModel(this.catalog.models)
+          peer.notice(['Your tank is no longer unlocked. Switched to the free tank.'], 'info')
+          room.waiting?.update()
+        }
         const grant = host && peer.player ? service.groups.access(host, peer.player.id) : undefined
         const admin =
           !!grant?.admin || (!room.unlisted && !!peer.player && service.accounts.isAdmin(peer.player.id))
@@ -373,6 +377,8 @@ export class Rooms {
     const slot = this.lobby.servers.get(code)
     const expected = found?.mods ?? slot?.mods
     if (!expected || (found && !found.joinable)) throw Error('Room not found. Check the code with your host.')
+    if (expected.some((mod) => !this.lobby.mods.has(mod.sha256)))
+      throw Error('A required mod has been retired. Choose a different room.')
     if (hashes.length !== expected.length || !expected.every((mod, i) => hashes[i] === mod.sha256))
       throw Error('Required mods changed or are missing. Refresh the server list.')
     return found ?? this.create(slot!.rules, { slot })
@@ -407,8 +413,8 @@ export class Rooms {
         ...defaults,
         mode: 'solo',
         randomSpawn: false,
-        goal: 100,
-        minutes: 15,
+        goal: 0,
+        minutes: 0,
         difficulty: 'rookie',
         flags: 'none',
         capacity: defaults.teams.length,
@@ -430,7 +436,7 @@ export class Rooms {
       if (request.lobby) room.waiting = new Waiting(room, c.id)
     } else if (action === 'quick') {
       const { map, mode } = rules ?? this.catalog.defaults
-      const goal = mode === this.catalog.defaults.mode ? this.catalog.defaults.goal : modeInfo[mode].goal
+      const goal = defaultGoal(this.catalog.defaults, mode)
       const defaults = quickRules(this.catalog, map, mode, goal)
       room = this.create(
         { ...defaults, difficulty: rules?.difficulty ?? defaults.difficulty },
@@ -476,6 +482,8 @@ export class Rooms {
     this.seat(room, c, team, model)
   }
   private checkAdmission(c: Client, room: Room) {
+    if (room.mods.some((mod) => !this.lobby.mods.has(mod.sha256)))
+      throw Error('A required mod has been retired. Choose a different room.')
     if (c.player && !this.community?.active(c.player)) throw Error(sessionEnded)
     if (!c.player && this.community?.accounts.unavailable(c.name)) throw Error(registeredName)
     if (room.hostAccount && this.community) {
@@ -495,6 +503,11 @@ export class Rooms {
   private seat(room: Room, c: Client, team: string, model: string) {
     // Access, capacity and name ownership can change while the chooser is open.
     this.checkAdmission(c, room)
+    // This is the single entry point for human drivers, including deferred
+    // team choices and direct socket clients. A stale profile can still play.
+    const locked =
+      !c.watch && tankOffer(model) && (!c.player || !this.community?.garage.owns(c.player, model))
+    if (locked) model = starterModel(this.catalog.models)
     const name = c.name
     if (this.community) {
       // Check the final guest suffix too. A duplicate guest name cannot be
@@ -515,7 +528,9 @@ export class Rooms {
       }
     }
     if (c.watch) {
-      if (room.info().viewers >= this.limits.observers) throw new Error('No observer slots left.')
+      // Public observers share only the host-wide connection limit.
+      if (room.unlisted && room.info().viewers >= this.limits.observers)
+        throw new Error('No observer slots left.')
       const names = new Set(
         [...room.clients]
           .map((p) => p.name.toLowerCase())
@@ -523,7 +538,15 @@ export class Rooms {
       )
       for (let i = 2; names.has(c.name.toLowerCase()); i++) c.name = name.slice(0, 12) + '-' + i
     } else {
-      const p = room.match.add(c.id, c.name, team, model, false, room.selecting.has(c) ? 'exact' : 'balance')
+      const p = room.match.add(
+        c.id,
+        c.name,
+        team,
+        model,
+        false,
+        room.selecting.has(c) ? 'exact' : 'balance',
+        room.practice ? 'spawn' : 'wait',
+      )
       p.badge = room.control.badge(c)
       c.name = p.name
       if (!room.waiting) room.match.fill()
@@ -541,6 +564,7 @@ export class Rooms {
       this.welcome(room, c)
       if (c.watch) room.publishObservers(c)
     }
+    if (locked) c.notice(['That tank is locked for this pilot. Using the free tank.'], 'info')
   }
   private welcome(room: Room, c: Client) {
     send(c, {
@@ -635,7 +659,8 @@ export class Rooms {
       const now = performance.now()
       credit = Math.min(120, credit + (now - last) * 0.09) - 1
       last = now
-      if (credit < 0 || binary) {
+      // Only the initial room definition needs more than the ordinary packet budget.
+      if (credit < 0 || binary || (c.room && data instanceof Uint8Array && data.length > 4096)) {
         socket.close(1008, 'Invalid packet rate or format')
         return
       }
@@ -649,7 +674,19 @@ export class Rooms {
       const parsed = packetSchema.safeParse(input)
       if (!parsed.success) {
         if (!c.room || ++invalid >= 5) {
-          send(c, { op: 'error', message: 'Invalid request. Refresh the game to update.' })
+          const mismatch =
+            !c.room &&
+            input &&
+            typeof input === 'object' &&
+            'op' in input &&
+            input.op === 'join' &&
+            parsed.error.issues.some((issue) => issue.path[0] === 'version')
+          send(c, {
+            op: 'error',
+            message: mismatch
+              ? 'Invalid game version. Update the client and server together or refresh the browser.'
+              : 'Invalid request. Refresh the game to update.',
+          })
           socket.close(1008)
         }
         return

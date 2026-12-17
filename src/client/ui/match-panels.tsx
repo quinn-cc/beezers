@@ -11,7 +11,6 @@ import {
   Play,
   Terminal,
   Settings as Cog,
-  Trophy,
 } from 'lucide-preact'
 import { membershipEnded } from '../../shared/community.js'
 import { nativeMenu } from './account.js'
@@ -117,10 +116,6 @@ function Menu({ session: s, leave }: MatchProps) {
               <Keyboard />
               Controls
             </button>
-            <button class="secondary" onClick={() => s.show('scores')}>
-              <Trophy />
-              Scores
-            </button>
           </div>
           <button class="secondary" onClick={() => s.shortcut('commands')}>
             <Terminal />
@@ -163,7 +158,7 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
           <span>
             {a.map.name} · {modeInfo[r.mode].name}
           </span>
-          <span>First to {goalLabel(r)}</span>
+          <span>{r.goal > 0 ? 'First to ' + goalLabel(r) : r.minutes > 0 ? 'Timed round' : 'Open play'}</span>
         </div>
         {!individual(r.mode) && (
           <div class="score-teams">

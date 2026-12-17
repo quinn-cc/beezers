@@ -5,8 +5,10 @@ import { displayShot } from './projectiles.js'
 import { aimPoint, cockpit } from '../shared/vision.js'
 import { clamp, dist, lerpPos, mix, wrap, clear } from '../shared/geometry.js'
 import { move, refit, insideCover } from '../shared/motion.js'
+import { awaitingSpawn } from '../shared/pilots.js'
 import {
   DT,
+  neutral,
   type Arena,
   type Commands,
   type ControlPacket,
@@ -286,6 +288,11 @@ export class Prediction {
     const prev = this.sent
     this.localTick++
     const body = this.local
+    if (awaitingSpawn(body)) {
+      // Wait for the host to place us before starting the pose stream.
+      if (input.identify) this.transmit({ op: 'input', seq: ++this.seq, ...neutral(), identify: true })
+      return
+    }
     let launch: ViewPose | undefined
     if (body.hp > 0) {
       if (this.launches) advanceReload(body)
@@ -377,7 +384,12 @@ export class Prediction {
     }
   }
 
-  sample(time: number, dt: number, read: (until: number) => Commands, firePending = false): Frame {
+  sample(
+    time: number,
+    dt: number,
+    read: (until: number, grounded: boolean) => Commands,
+    firePending = false,
+  ): Frame {
     const before = this.localTick
     this.leftover = Math.min(this.leftover + dt, 0.1)
     while (this.leftover + 1e-10 >= DT) {
@@ -386,7 +398,7 @@ export class Prediction {
       const remaining = this.leftover - DT
       const catchingUp = remaining + 1e-10 >= DT
       this.step(
-        read(catchingUp ? time - remaining * 1000 : Infinity),
+        read(catchingUp ? time - remaining * 1000 : Infinity, !!this.local?.grounded),
         catchingUp ? time - remaining * 1000 : time,
         clamp(remaining / DT, 0, 1),
       )

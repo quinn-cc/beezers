@@ -18,7 +18,7 @@
       "maxItems": 32,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema7"
+        "$ref": "#/definitions/__schema9"
       }
     }
   },
@@ -41,7 +41,7 @@
           "$ref": "#/definitions/__schema3"
         },
         "mods": {
-          "$ref": "#/definitions/__schema6"
+          "$ref": "#/definitions/__schema8"
         }
       },
       "required": [
@@ -99,12 +99,12 @@
         "capacity": {
           "type": "integer",
           "minimum": 2,
-          "maximum": 24
+          "maximum": 40
         },
         "maxPerTeam": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 24
+          "maximum": 40
         },
         "fill": {
           "type": "integer",
@@ -119,8 +119,9 @@
         },
         "goal": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 200
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Score limit. Zero disables the score limit."
         },
         "difficulty": {
           "type": "string",
@@ -151,6 +152,499 @@
         "randomSpawn": {
           "default": true,
           "type": "boolean"
+        },
+        "world": {
+          "type": "object",
+          "properties": {
+            "gravity": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 6,
+              "maximum": 35
+            },
+            "reverse": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "acceleration": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 250
+            },
+            "turnAcceleration": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "turn": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 5
+            },
+            "jump": {
+              "type": "number",
+              "minimum": 5,
+              "maximum": 24
+            },
+            "dashCooldown": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "slots": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "manualRestart": {
+              "type": "boolean"
+            },
+            "respawn": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "protection": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "shotSpeed": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 150
+            },
+            "shotRadius": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 2
+            },
+            "inheritVertical": {
+              "type": "boolean"
+            },
+            "shotRange": {
+              "type": "number",
+              "minimum": 10,
+              "maximum": 800
+            },
+            "reload": {
+              "type": "number",
+              "minimum": 0.15,
+              "maximum": 4
+            },
+            "health": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "returnTime": {
+              "type": "number",
+              "minimum": 3,
+              "maximum": 60
+            },
+            "carrySpeed": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 1.5
+            }
+          },
+          "additionalProperties": false
+        },
+        "flagSettings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/__schema6"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "duration": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 120
+              },
+              "charges": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 40
+              },
+              "motion": {
+                "type": "object",
+                "properties": {
+                  "speed": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "turn": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "accel": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "traction": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "gravity": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "lift": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2.5
+                  },
+                  "air": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "jumps": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  },
+                  "dashRate": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "dashPower": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "bounce": {
+                    "type": "boolean"
+                  },
+                  "invert": {
+                    "type": "boolean"
+                  },
+                  "phaseDash": {
+                    "type": "boolean"
+                  },
+                  "bury": {
+                    "type": "number",
+                    "minimum": 0.15,
+                    "maximum": 1.25
+                  },
+                  "burrowSpeed": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "burrowTurn": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "agility": {
+                    "type": "boolean"
+                  },
+                  "agilityDuration": {
+                    "type": "number",
+                    "minimum": 0.05,
+                    "maximum": 5
+                  },
+                  "agilitySpeed": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema7"
+                      }
+                    ]
+                  },
+                  "size": {
+                    "type": "number",
+                    "minimum": 0.35,
+                    "maximum": 1.6
+                  },
+                  "height": {
+                    "type": "number",
+                    "minimum": 0.35,
+                    "maximum": 1.6
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": 0.001,
+                    "maximum": 1.35
+                  }
+                },
+                "additionalProperties": false
+              },
+              "shot": {
+                "type": "object",
+                "properties": {
+                  "teamCascade": {
+                    "type": "boolean"
+                  },
+                  "cascadeRadius": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 80
+                  },
+                  "inheritVertical": {
+                    "type": "boolean"
+                  },
+                  "crossZone": {
+                    "type": "boolean"
+                  },
+                  "passCloaked": {
+                    "type": "boolean"
+                  },
+                  "allowFriendlyTransfer": {
+                    "type": "boolean"
+                  },
+                  "recovery": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "speed": {
+                    "type": "number",
+                    "minimum": 0.05,
+                    "maximum": 1000
+                  },
+                  "range": {
+                    "type": "number",
+                    "minimum": 0.05,
+                    "maximum": 100
+                  },
+                  "cooldown": {
+                    "type": "number",
+                    "minimum": 0.06,
+                    "maximum": 8
+                  },
+                  "damage": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "spread": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 360
+                  },
+                  "bounces": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "reflectionLimit": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 99
+                  },
+                  "through": {
+                    "type": "boolean"
+                  },
+                  "pierce": {
+                    "type": "boolean"
+                  },
+                  "seek": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 8
+                  },
+                  "startRadius": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 80
+                  },
+                  "radius": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 80
+                  },
+                  "areaLife": {
+                    "type": "number",
+                    "minimum": 0.075,
+                    "maximum": 15
+                  },
+                  "armingDelay": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 12
+                  },
+                  "repeat": {
+                    "type": "boolean"
+                  },
+                  "silent": {
+                    "type": "boolean"
+                  },
+                  "automatic": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "chassis": {
+                "type": "object",
+                "properties": {
+                  "shield": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4
+                  },
+                  "repair": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 30
+                  },
+                  "ram": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  }
+                },
+                "additionalProperties": false
+              },
+              "sight": {
+                "type": "object",
+                "properties": {
+                  "reveal": {
+                    "type": "boolean"
+                  },
+                  "identify": {
+                    "type": "boolean"
+                  },
+                  "disguise": {
+                    "type": "boolean"
+                  },
+                  "radarDisguise": {
+                    "type": "boolean"
+                  },
+                  "noBlip": {
+                    "type": "boolean"
+                  },
+                  "fov": {
+                    "type": "number",
+                    "minimum": 40,
+                    "maximum": 115
+                  },
+                  "haze": {
+                    "type": "boolean"
+                  },
+                  "coverDistortion": {
+                    "type": "boolean"
+                  },
+                  "colorWash": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "use": {
+                "type": "object",
+                "properties": {
+                  "speedScale": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 5
+                  },
+                  "speed": {
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 750
+                  },
+                  "range": {
+                    "type": "number",
+                    "minimum": 5,
+                    "maximum": 4000
+                  },
+                  "inheritVertical": {
+                    "type": "boolean"
+                  },
+                  "through": {
+                    "type": "boolean"
+                  },
+                  "radius": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": 3
+                  },
+                  "glow": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2
+                  }
+                },
+                "additionalProperties": false
+              },
+              "release": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": 60
+                  },
+                  "grabs": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "modSettings": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/definitions/__schema6"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/definitions/__schema6"
+            },
+            "additionalProperties": {
+              "type": [
+                "number",
+                "boolean"
+              ]
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -177,13 +671,25 @@
       "additionalProperties": false
     },
     "__schema6": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/__schema4"
+        }
+      ]
+    },
+    "__schema7": {
+      "type": "number",
+      "minimum": 0.05,
+      "maximum": 5
+    },
+    "__schema8": {
       "maxItems": 6,
       "type": "array",
       "items": {
         "$ref": "#/definitions/__schema4"
       }
     },
-    "__schema7": {
+    "__schema9": {
       "type": "object",
       "properties": {
         "code": {
@@ -196,7 +702,7 @@
           "$ref": "#/definitions/__schema3"
         },
         "mods": {
-          "$ref": "#/definitions/__schema6"
+          "$ref": "#/definitions/__schema8"
         },
         "origin": {
           "type": "string"

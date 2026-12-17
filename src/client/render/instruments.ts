@@ -72,11 +72,15 @@ export function scoreLayout(
 // observed cockpit as the datum, including on moving and sloped surfaces.
 export function elevationMarker(delta: number, radius: number, unit: number) {
   const height = Math.abs(delta)
-  if (height < 0.5) return
+  if (!height) return
+  // Begin at the edge of the dot. Fade the outline and arrow in as the
+  // diamond emerges so even a sub-metre change has no visible step.
+  const growth = Math.min(1, height / 16)
   return {
     direction: delta > 0 ? -1 : 1,
-    half: radius + 2.1 * unit,
-    tip: radius + (4 + Math.min(13, Math.sqrt(height) * 2.3)) * unit,
+    half: radius + 2.1 * unit * growth,
+    tip: radius + 17 * unit * growth,
+    strength: Math.min(1, height / 4),
   }
 }
 
@@ -161,6 +165,24 @@ export class Instruments {
   private cross(x: number, y: number, d: number, color: string, weight = 1) {
     this.line(x - d, y, x + d, y, color, weight)
     this.line(x, y - d, x, y + d, color, weight)
+  }
+  private powerCross(x: number, y: number, reach: number, unit: number) {
+    this.cross(x, y, reach, ink, 3.6 * unit)
+    this.cross(x, y, reach, white, 1.8 * unit)
+  }
+  private pennant(x: number, y: number, unit: number, color: string) {
+    const c = this.c
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(x, y - 10 * unit)
+    c.lineTo(x + 8 * unit, y - 8 * unit)
+    c.lineTo(x, y - 4 * unit)
+    c.strokeStyle = ink
+    c.lineWidth = 2.8 * unit
+    c.stroke()
+    c.fillStyle = color
+    c.fill()
+    this.line(x, y, x, y - 10 * unit, white, 1.15 * unit)
   }
   private bearing(x: number, y: number, r: number, unit: number, color: string, lane = 0) {
     const edge = radarEdge(x, y, r, (9 + lane * 12) * unit)
@@ -313,8 +335,7 @@ export class Instruments {
       for (const item of f.pickups) {
         if (item.cooldown) continue
         const p = offset(item.x, item.z)
-        this.cross(p.x, p.y, 3.6 * unit, ink, 3.6)
-        this.cross(p.x, p.y, 3.6 * unit, white, 1.8)
+        this.powerCross(p.x, p.y, 3.6 * unit, unit)
       }
     for (const beam of this.field.fx.beams.segments) {
       if (!onRadar(catalog, beam.flag, beam.owner, me.id, sight?.reveal)) continue
@@ -353,6 +374,7 @@ export class Instruments {
       const d = b.owner ? Math.max(9 * unit, Math.min(7, 1.5 * k) + 4) : 6 * unit
       this.cross(x, y, d, ink, 3.7)
       this.cross(x, y, d, tint, 2.2)
+      if (b.owner) this.pennant(x + d * 0.8, y - 2 * unit, unit, tint)
     }
     const carried = me.banner && f.banners.find((b) => b.owner === me.id)
     if (carried && (rules.mode === 'capture' || rules.mode === 'relay')) {
@@ -376,8 +398,9 @@ export class Instruments {
       const radius = Math.max(d, 2.8 * unit)
       const level = elevationMarker(p.y - me.y, radius, unit)
       if (level) {
-        const { direction, half, tip } = level
+        const { direction, half, tip, strength } = level
         c.save()
+        c.globalAlpha *= strength
         c.translate(x, y)
         c.scale(1, direction)
         c.beginPath()
@@ -394,13 +417,14 @@ export class Instruments {
         c.stroke()
         c.beginPath()
         c.moveTo(0, tip)
-        c.lineTo(-2.15 * unit, tip - 3.8 * unit)
-        c.lineTo(2.15 * unit, tip - 3.8 * unit)
+        c.lineTo(-2.15 * unit * strength, tip - 3.8 * unit * strength)
+        c.lineTo(2.15 * unit * strength, tip - 3.8 * unit * strength)
         c.closePath()
         c.fillStyle = paint
         c.fill()
         c.restore()
       }
+      if (prefs.radarFlags && p.flag) this.powerCross(x, y, radius + 3.8 * unit, unit)
       c.beginPath()
       c.arc(x, y, radius, 0, TAU)
       c.strokeStyle = ink
@@ -428,6 +452,7 @@ export class Instruments {
         c.fill()
       }
     }
+    if (prefs.radarFlags && me.flag && alive(me)) this.powerCross(0, 0, 9 * unit, unit)
     c.fillStyle = alive(me) ? white : '#b7cccc'
     c.strokeStyle = ink
     c.lineWidth = 1.6

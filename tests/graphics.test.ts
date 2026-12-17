@@ -1,6 +1,9 @@
 import { debrisScale } from '../src/client/render/debris.js'
 import { Rings } from '../src/client/render/gpu/rings.js'
 import { looseFlagOpacity } from '../src/client/render/markers.js'
+import { PortalGlints } from '../src/client/render/flag-portal.js'
+import { FlagPrints } from '../src/client/render/pennant.js'
+import { printedCatalog, printedFlag } from '../scripts/graphics/flag-print.js'
 import { blockSchema } from '../src/shared/content.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,6 +27,8 @@ import { combustion, smokeMap } from '../src/client/render/gpu/soot.js'
 import { Bolts } from '../src/client/render/gpu/bolts.js'
 import { Lamps } from '../src/client/render/gpu/lamps.js'
 import { DT, paletteFor } from '../src/shared/types.js'
+import { defaultPrefs, readPrefs } from '../src/client/profile.js'
+import { launchFullscreen } from '../native/src/preferences.js'
 
 function config() {
   const gpu: Adapter = {
@@ -55,6 +60,94 @@ function config() {
   return { gpu, prefs, frames, plan: () => renderPlan(gpu, prefs) }
 }
 
+test('new, migrated and corrupt display preferences all have safe defaults', () => {
+  const prefs = defaultPrefs(catalog)
+  assert.equal(prefs.fullscreen, true)
+  assert.equal(prefs.frameCap, 60)
+  const load = (settings: object) => readPrefs(catalog, { getItem: () => JSON.stringify(settings) })
+  assert.equal(load({ quality: 'high' }).frameCap, 60)
+  assert.equal(load({ quality: 'high' }).fullscreen, true)
+  assert.equal(load({ frameCap: -1 }).frameCap, 60)
+  assert.equal(load({ frameCap: 0 }).frameCap, 0)
+  const saved = load({ frameCap: 144, quality: 'medium', fullscreen: false, reflections: false })
+  assert.equal(saved.frameCap, 144)
+  assert.equal(saved.quality, 'medium')
+  assert.equal(saved.fullscreen, false)
+  assert.equal(saved.reflections, false)
+  const windowed = JSON.stringify(saved)
+  assert.equal(launchFullscreen({}, '{}'), true)
+  assert.equal(launchFullscreen({}, 'invalid json'), true)
+  assert.equal(launchFullscreen({}, windowed), false)
+  assert.equal(launchFullscreen({ fullscreen: true }, windowed), true)
+  assert.equal(launchFullscreen({ windowed: true }, '{}'), false)
+  assert.equal(launchFullscreen({ width: '1024' }, '{}'), false)
+  assert.equal(launchFullscreen({ hidden: true }, '{}'), false)
+  assert.equal(launchFullscreen({ offscreen: true, fullscreen: true }, '{}'), false)
+  assert.throws(() => launchFullscreen({ windowed: true, fullscreen: true }, '{}'), /Choose either/)
+})
+test('Medium retains lighting with lighter edges and automatic rays off unless explicitly enabled', () => {
+  const { prefs, plan } = config()
+  prefs.quality = 'low'
+  assert.ok(!plan().hdr && !plan().lights && !plan().bloom && !plan().samples)
+  prefs.quality = 'medium'
+  assert.ok(plan().hdr && plan().lights && plan().fxaa && !plan().tracing && !plan().prelight)
+  assert.equal(plan().shadowSize, 2048)
+  prefs.quality = 'high'
+  assert.ok(plan().tracing && plan().prelight && plan().samples)
+  assert.equal(plan().shadowSize, 4096)
+  prefs.quality = 'medium'
+  prefs.tracing = 'on'
+  prefs.antialias = 'msaa'
+  assert.ok(plan().tracing && plan().samples && !plan().fxaa)
+})
+test('portal sparkles have depth, move continuously and share a bounded instance buffer', () => {
+  const batch = new PortalGlints()
+  const sample = (time: number, distance = 20) => {
+    batch.count = 0
+    batch.addBurst(0, 11, 0, 1, time, distance)
+    return batch.instanceMatrix.array.slice(0, batch.count * 16)
+  }
+  const start = sample(0.57)
+  assert.ok(batch.count > 30)
+  const heights = start.filter((_, i) => i % 16 === 13)
+  assert.ok(Math.min(...heights) < 9 && Math.max(...heights) > 12)
+  assert.notDeepEqual(start, sample(0.77))
+  assert.deepEqual(start, sample(0.57), 'seeking to the same flight time reproduces each glint')
+  assert.ok(sample(0.57, 115).length < start.length)
+  assert.equal(sample(0.57, 140).length, 0)
+  batch.addBurst(0, 11, 0, 0, 0.57, 20)
+  assert.equal(batch.count, 0)
+  for (let i = 0; i < 128; i++) batch.addBurst(i, 11, i, 1, i / 60, 5)
+  assert.equal(batch.count, batch.instanceMatrix.count)
+  assert.equal(batch.count, batch.instanceColor!.count)
+  assert.ok(batch.instanceMatrix.array.every(Number.isFinite))
+})
+test('flag prints stay local, recover from decode failure and stop loading when the match closes', async () => {
+  const pack = printedCatalog(catalog)
+  assert.equal(catalog.art?.[printedFlag], undefined)
+  const png = pack.art![printedFlag]
+  const seen: string[] = []
+  const images = new FlagPrints(
+    { ...pack, art: { ...pack.art, unknown: png, wings: 'https://example.invalid/image.png' } },
+    async (image) => {
+      seen.push(image)
+      throw Error('Damaged pixels')
+    },
+  )
+  await images.ready
+  assert.deepEqual(seen, [png])
+  assert.equal(images.get(printedFlag), undefined)
+  images.dispose()
+
+  const closed = new FlagPrints({ ...pack, art: { ...pack.art, wings: png } }, async (image) => {
+    seen.push(image)
+    return { width: 40, height: 24 } as HTMLImageElement
+  })
+  closed.dispose()
+  await closed.ready
+  assert.deepEqual(seen, [png, png])
+  assert.equal(closed.get(printedFlag), undefined)
+})
 test('quality settings respect texture limits, HDR, motion reduction and tracing overrides', () => {
   const { gpu, prefs, plan } = config()
   assert.ok(plan().volumes && plan().bloom && plan().tracing && plan().shafts)

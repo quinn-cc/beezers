@@ -203,7 +203,9 @@ void main(){
       c+=flux.rgb*(diffuse/PI+specular(v,l,normal,f0,rough))*weight;
     }
   }
-  c+=m.emission.rgb;
+  // Waving pennants use the same texture for the dye and the light
+  // scattered through the cloth. Flat white emission washes out prints.
+  c+=m.emission.rgb*((int(m.pass.y)&256)!=0?raw.rgb:vec3(1.));
   if(kind==0 && aux.w>0.)c=hotMetal(c,aux.xyz,1.-saturate(dot(normal,v)),aux.w);
   float fog=outside*smoothstep(g.mist.w,g.zenith.w,depth);
   if(kind!=1||(int(m.pass.y)&2)==0)c=mix(c,g.mist.rgb,fog);

@@ -1,7 +1,9 @@
 import { DriverTrack } from './driver.js'
 import { advanceReload } from '../shared/launch.js'
-import { newPilot } from '../shared/pilots.js'
-import { roomCatalog, teamFull } from '../shared/teams.js'
+import { awaitingSpawn, newPilot } from '../shared/pilots.js'
+import { basePosition } from '../shared/layout.js'
+import { teamFull } from '../shared/teams.js'
+import { activeCatalog } from '../shared/world.js'
 import type { Catalog, Rules } from '../shared/content.js'
 import { spawnPoint } from './spawn.js'
 import { randomSeed } from '../shared/geometry.js'
@@ -24,6 +26,7 @@ import { Flags } from './flags.js'
 import { Objectives } from './objectives.js'
 import type { TestDrive } from './practice.js'
 import { State } from './state.js'
+import { gameplayMods } from './mods.js'
 
 const names = [
   'Pip',
@@ -119,13 +122,14 @@ export class Match extends State {
   readonly goals = new Objectives(this)
   readonly combat = new Combat(this, this.flags, this.goals)
   readonly bots = new Bots(this)
+  private readonly triggerMods = gameplayMods(this)
   private readonly spawnRoll: () => number
   private held = new Map<string, Held>()
   private lines = new Map<string, InputLine>()
   private tracks = new WeakMap<Pilot, DriverTrack>()
 
   constructor(catalog: Catalog, rules: Rules, seed = 1) {
-    super(roomCatalog(catalog, rules), rules, seed)
+    super(activeCatalog(catalog, rules), rules, seed)
     this.spawnRoll = randomSeed(seed ^ 0x66731aaf)
     this.restart(true)
   }
@@ -164,7 +168,7 @@ export class Match extends State {
       p.teamKills = p.kills = p.losses = p.assists = p.points = 0
       this.bots.remove(p.id)
     }
-    for (const p of f.pilots) this.spawn(p)
+    for (const p of f.pilots) if (!awaitingSpawn(p)) this.spawn(p)
     if (this.lesson) for (const p of this.humans) this.lesson.prepare(p, true)
     if (!opening) this.emit('ready', at(this.map.relay), '')
   }
@@ -191,6 +195,7 @@ export class Match extends State {
       fired: 5,
       age: 0,
     })
+    this.goals.spawned(p)
     if (!p.bot) this.tracks.set(p, new DriverTrack(p, this.frame.tick))
     this.emit('spawn', p, p.id, { team: p.team })
   }
@@ -211,6 +216,7 @@ export class Match extends State {
     model: string,
     bot = false,
     selection: 'balance' | 'exact' = 'balance',
+    start: 'spawn' | 'wait' = 'spawn',
   ) {
     if (this.player(id)) throw new Error('Pilot already exists.')
     if (!Object.hasOwn(this.catalog.models, model)) throw new Error('Select a valid model.')
@@ -231,8 +237,16 @@ export class Match extends State {
       dup = 2
     while (this.frame.pilots.some((p) => p.name.toLowerCase() === unique.toLowerCase()))
       unique = label.slice(0, 13) + ' ' + dup++
-    const p = newPilot(at(this.map.relay), id, unique, selected, model, bot)
-    this.spawn(p)
+    const p = newPilot(
+      basePosition(this.map, this.rules.teams.indexOf(selected)),
+      id,
+      unique,
+      selected,
+      model,
+      bot,
+    )
+    if (bot || start === 'spawn') this.spawn(p)
+    else p.placement = 0
     this.frame.pilots.push(p)
     this.emit('join', p, p.id, { info: p.name, team: p.team })
     return p
@@ -266,7 +280,14 @@ export class Match extends State {
   input(id: string, packet: ControlPacket) {
     const p = this.player(id)
     let line = this.lines.get(id)
-    if (!p || p.bot || packet.seq <= (line?.seq ?? this.held.get(id)?.seq ?? 0)) return
+    if (!p || p.bot || packet.seq <= (line?.seq ?? this.held.get(id)?.seq ?? p.seq)) return
+    // A pre-spawn command can only request entry. In particular, don't seed
+    // the driving clock with a packet that has no authoritative pose yet.
+    if (awaitingSpawn(p)) {
+      p.seq = packet.seq
+      if (this.frame.stage === 'play' && packet.identify) p.queued = true
+      return
+    }
     if (packet.step === undefined) {
       if (!line) this.latch(id, packet, this.frame.tick)
       return
@@ -391,7 +412,7 @@ export class Match extends State {
     if (!alive(p)) {
       p.respawn = tickDown(p.respawn)
       if (cmd.identify) p.queued = true
-      if (!p.respawn && (p.bot || p.queued || !this.catalog.physics.manualRestart)) {
+      if (!p.respawn && (p.bot || p.queued || (!this.catalog.physics.manualRestart && !awaitingSpawn(p)))) {
         this.spawn(p)
         if (!p.bot) this.lesson?.prepare(p, true)
       }
@@ -446,6 +467,7 @@ export class Match extends State {
     if (e.pad === 'repair') this.heal(p)
     if (cmd.pass || (cmd.drop && p.banner)) this.goals.release(p, cmd.pass)
     this.flags.update(p, cmd.drop, e.pad === 'wash')
+    this.triggerMods?.(p, e, !old && !!p.flag)
     if (cmd.drop || cmd.pass) track?.released(p, this.frame.tick)
     this.combat.ram(p)
     const use = cmd.use ? this.combat.use(p) : undefined
@@ -482,10 +504,10 @@ export class Match extends State {
     this.combat.update()
     this.flags.time()
     this.goals.update()
+    const expired = this.rules.minutes > 0 && f.remaining === 0
+    if (!expired && !this.rules.goal) return
     const scores = standings(f, this)
-    if ((this.rules.minutes > 0 && f.remaining === 0) || (scores[0]?.score ?? 0) >= this.rules.goal) {
-      this.finishRound(scores)
-    }
+    if (expired || (scores[0]?.score ?? 0) >= this.rules.goal) this.finishRound(scores)
   }
   drainEvents() {
     this.frame.events = []

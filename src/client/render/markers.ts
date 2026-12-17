@@ -168,7 +168,7 @@ export class Markers {
   private items = new Map<number, Marker>()
   constructor(private arena: Arena) {
     const { catalog, map, rules } = arena
-    this.root.add(this.portals.mesh)
+    this.root.add(this.portals.mesh, this.portals.glints)
     if (rules.mode === 'crown' || rules.mode === 'relay') {
       this.trophy = new Trophy(rules.mode === 'crown')
       this.root.add(this.trophy.root)
@@ -262,7 +262,7 @@ export class Markers {
         this.root.add(mark.root)
         this.items.set(item.id, mark)
       }
-      if (air?.portal) this.portals.add(item.x, air.y, item.z, air.portal, reduced ? 0 : t + item.id)
+      if (air?.portal) this.portals.add(item, air, tick, camera.position, reduced)
       mark.update(
         camera,
         reduced ? 0 : t,

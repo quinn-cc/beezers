@@ -7,7 +7,7 @@ try {
   const port = await host.listen(0)
   const page = await browser.newPage({ viewport: { width: 2240, height: 1024 } })
   await page.addInitScript(() =>
-    localStorage.setItem('skytreads.profile.v3', JSON.stringify({ reduced: true, quality: 'ultra' })),
+    localStorage.setItem('beezers.profile.v3', JSON.stringify({ reduced: true, quality: 'ultra' })),
   )
   await page.goto('http://127.0.0.1:' + port + '/', { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: 'Quick Play', exact: true }).waitFor()

@@ -1,8 +1,9 @@
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import type { Page } from 'playwright'
 import { launchBrowser } from './chromium.js'
-import { addTeams, chooseTeam } from './host-teams.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 import { createHost } from '../src/server/host.js'
 
 const dir = 'artifacts/checks/lan/'
@@ -22,7 +23,7 @@ async function page() {
 }
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click()
 const servers = async (p: Page) => {
-  await click(p, 'Multiplayer')
+  await localMultiplayer(p)
   await click(p, 'LAN & hosts')
 }
 async function snap(p: Page, file: string) {
@@ -58,6 +59,7 @@ try {
   await click(guest, 'Ready up')
   await click(host, 'Start match')
   await guest.getByRole('button', { name: 'Match menu' }).waitFor()
+  await Promise.all([spawnDriver(host), spawnDriver(guest)])
   assert.equal(game.match.humans.length, 2)
   await snap(guest, 'connected')
   await click(host, 'Match menu')

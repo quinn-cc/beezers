@@ -61,7 +61,7 @@ async function watch(p: Page, name: string) {
   })
   await p.addInitScript(
     (name) =>
-      localStorage.setItem('skytreads.profile.v3', JSON.stringify({ name, quality: 'low', muted: true })),
+      localStorage.setItem('beezers.profile.v3', JSON.stringify({ name, quality: 'low', muted: true })),
     name,
   )
   return state
@@ -100,6 +100,7 @@ try {
   await button(page, 'Create private room').tap()
   await chooseTeam(page)
   await button(page, 'Start match').tap()
+  await button(page, 'Spawn').tap()
   await page.locator('.touch-play .stick').waitFor()
   await until(() => phone.frame?.stage === 'play', 'Phone did not enter online play')
   const joined = phone.welcome
@@ -109,6 +110,7 @@ try {
   await guest.goto(host + '/?room=' + joined.code)
   await button(guest, 'Join').click()
   await chooseTeam(guest, 'rays')
+  await button(guest, 'Spawn').click()
   await until(() => web.frame?.stage === 'play' && phone.frame?.pilots.length === 2, 'Guest did not join')
   assert.equal(web.welcome?.code, joined.code)
   const avatar = () => web.frame?.pilots.find((p) => p.id === joined.id)

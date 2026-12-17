@@ -12,6 +12,7 @@ import {
 } from '../../shared/flag-guide.js'
 import { Picker, Popup, type PopupProps } from './common.js'
 import { joinPrefs, type MenuProps } from './home.js'
+import { FlagArt } from './flag-art.js'
 
 type Kind = FlagGroup | 'all'
 const tips: Record<Kind, string> = {
@@ -89,6 +90,7 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
       </div>
       <div class="guide-list" ref={scroll}>
         {flags.map(({ f, family, limit, extra }) => {
+          const image = c.art?.[f.id]
           return (
             <article key={f.id} style={{ '--flag': f.color }}>
               <div class="power-header">
@@ -98,6 +100,7 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
               </div>
               <p>{f.description}</p>
               <div class="guide-bottom">
+                {image && <FlagArt image={image} />}
                 <div class="family">
                   <span>{flagGroups[family]}</span>
                   {extra.length > 0 && <span>{extra}</span>}

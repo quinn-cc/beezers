@@ -1,6 +1,6 @@
-import { byScore, pilotScore } from '../../shared/pilots.js'
+import { awaitingSpawn, byScore, pilotScore } from '../../shared/pilots.js'
 import { keyName, type Action } from '../bindings.js'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   ChevronLeft,
   ChevronRight,
@@ -22,7 +22,7 @@ import {
   type Pilot,
 } from '../../shared/types.js'
 import { angleTo, dist, wrap } from '../../shared/geometry.js'
-import { nearestFlag, standings } from '../../shared/vision.js'
+import { captureRecord, nearestFlag, standings } from '../../shared/vision.js'
 import type { Group } from '../session.js'
 import type { MatchView as Session } from './contract.js'
 import { wantsTouch, silenced, toggleAudio } from '../profile.js'
@@ -30,6 +30,7 @@ import { panelLayout, scoreLayout } from '../render/instruments.js'
 import { clock, PilotMark } from './common.js'
 import { Chat, MatchPanels, type MatchProps } from './match-panels.js'
 import { Touch } from './touch.js'
+import { FlagArt } from './flag-art.js'
 
 type Props = { s: Session }
 function held(s: Session, p: Pilot) {
@@ -142,25 +143,33 @@ function Teams({ s }: Props) {
   const { frame: f, arena: a } = s,
     { catalog: c, rules: r } = a
   const solo = individual(r.mode)
+  const viewer = s.watching ? undefined : s.viewer?.team
   return (
     <section class={'field-teams' + (solo ? ' individual' : '')} aria-label="Team scores">
       <div class="team-line heading">
         <span>{solo ? 'Leaders' : 'Team'}</span>
-        <span>{r.mode === 'capture' ? 'Caps' : 'Pts'}</span>
-        {!solo && <span>Pilots</span>}
+        <span>{r.mode === 'capture' ? 'Captures' : 'Points'}</span>
       </div>
       {standings(f, a)
         .slice(0, solo ? 4 : 6)
         .map((entry) => {
-          const banner = f.banners.find((b) => b.team === entry.team)
+          const record = r.mode === 'capture' && captureRecord(f, entry.team, viewer)
           return (
             <div class="team-line" key={entry.id} style={{ color: paletteFor(c, entry.team).hud }}>
-              <span>
-                {banner?.owner ? '◆ ' : banner?.reset ? '◇ ' : ''}
-                {entry.name}
-              </span>
-              <b>{entry.score}</b>
-              {!solo && <span>{f.pilots.filter((p) => p.team === entry.team).length}</span>}
+              <span>{entry.name}</span>
+              {record ? (
+                <b
+                  title={
+                    viewer && viewer !== entry.team
+                      ? 'Your captures against ' + entry.name + ' – their captures against you'
+                      : 'Total captures for and against'
+                  }
+                >
+                  {record.join('–')}
+                </b>
+              ) : (
+                <b>{entry.score}</b>
+              )}
             </div>
           )
         })}
@@ -267,6 +276,7 @@ function Tools({ s }: Props) {
   const p = s.viewer
   const { catalog: c, rules } = s.arena
   const current = p && c.flags[p.flag]
+  const image = !p?.banner && current && c.art?.[current.id]
   const { prefs } = s.engine
   const docked =
     (prefs.showConsole || s.panel === 'chat') &&
@@ -310,6 +320,7 @@ function Tools({ s }: Props) {
         >
           {name ? (
             <>
+              {image && <FlagArt image={image} />}
               <span>
                 {p.zoned
                   ? 'Out of phase'
@@ -346,25 +357,23 @@ function Tools({ s }: Props) {
       </div>
       {p && (
         <div class="field-timer">
-          {rules.minutes === 0 && s.frame.stage !== 'over' ? (
-            <strong title="No time limit" aria-label="No time limit">
-              ∞
-            </strong>
-          ) : (
+          {rules.minutes > 0 && (
             <strong>{clock(s.frame.stage === 'ready' ? rules.minutes * 60 : s.frame.remaining)}</strong>
           )}
           <span class={s.delayed ? 'late' : ''}>
             {s.delayed
               ? 'Connecting'
-              : !p.hp
-                ? 'Out'
-                : p.protected > 0
-                  ? 'Protected'
-                  : p.cooldown > 0
-                    ? 'Loading ' + p.cooldown.toFixed(1)
-                    : p.lock
-                      ? 'Locked'
-                      : 'Ready'}
+              : awaitingSpawn(p)
+                ? 'Ready'
+                : !p.hp
+                  ? 'Out'
+                  : p.protected > 0
+                    ? 'Protected'
+                    : p.cooldown > 0
+                      ? 'Loading ' + p.cooldown.toFixed(1)
+                      : p.lock
+                        ? 'Locked'
+                        : 'Ready'}
           </span>
         </div>
       )}
@@ -389,10 +398,20 @@ function Console({ s, retained }: Props & { retained: boolean }) {
   const group = s.group
   const touch = wantsTouch(s.engine.prefs)
   const docked = !panelLayout(innerWidth, innerHeight, s.engine.prefs, s.watching).compact
-  const entries = s.feed.filter(
-    (e) => (e.group !== 'chat' || s.engine.prefs.chat) && (group === 'all' || e.group === group),
+  const chat = s.engine.prefs.chat
+  const end = s.feed.at(-1)?.id
+  const lines = useMemo(
+    () =>
+      s.feed
+        .filter((e) => (e.group !== 'chat' || chat) && (group === 'all' || e.group === group))
+        .map((e) => (
+          <div key={e.id} style={{ color: e.prefix ? '#fffaef' : e.color }}>
+            {e.prefix && <b style={{ color: e.color }}>{e.prefix} </b>}
+            {e.text}
+          </div>
+        )),
+    [s.feed, end, group, chat],
   )
-  const end = entries.at(-1)?.id
   useLayoutEffect(() => {
     const node = element.current!
     node.scrollTop = node.scrollHeight
@@ -422,6 +441,7 @@ function Console({ s, retained }: Props & { retained: boolean }) {
     if (!p) return 'Waiting for players'
     if (s.watching)
       return 'Observer   /   Click a player or use ' + key('previous') + ' and ' + key('next') + ' to switch'
+    if (awaitingSpawn(p)) return touch ? 'Tap to spawn' : 'Spawn with ' + key('restart') + ' or right click'
     if (!p.hp)
       return p.queued
         ? 'Restart queued'
@@ -438,7 +458,7 @@ function Console({ s, retained }: Props & { retained: boolean }) {
             : Math.round((Math.abs(bearing) * 180) / Math.PI) + '° ' + (bearing > 0 ? 'right' : 'left')
       return 'Nearest flag   ·   ' + Math.round(nearby.distance) + ' m   ·   ' + cue
     }
-    if (p.flag && s.frame.banners.some((b) => b.team !== p.team && !b.owner && dist(b, p) < 10))
+    if (p.flag && s.frame.banners.some((b) => !b.owner && dist(b, p) < 10))
       return flag.sticky
         ? 'Sticky flag blocks pickup.'
         : 'Drop ' + flag.code + (touch ? ' with ×' : ' with ' + key('drop')) + ' to take the objective.'
@@ -449,6 +469,7 @@ function Console({ s, retained }: Props & { retained: boolean }) {
         (flag.sticky ? 'Sticky' : touch ? 'Tap × to drop' : key('drop') + ' to drop')
       )
     if (p.banner) {
+      if (p.banner === p.team) return 'Carrying your team flag. Bring it home to return it.'
       if (r.mode === 'crown') return 'Keep possession to score.'
       if (r.mode === 'relay' && !s.frame.banners[0].charged)
         return touch
@@ -489,13 +510,7 @@ function Console({ s, retained }: Props & { retained: boolean }) {
         {docked && <Actions s={s} />}
       </div>
       <div ref={element} class="console-lines" role="log" aria-live="polite">
-        {entries.map((e) => (
-          <div key={e.id} style={{ color: e.prefix ? '#fffaef' : e.color }}>
-            {e.prefix && <b style={{ color: e.color }}>{e.prefix} </b>}
-            {e.text}
-          </div>
-        ))}
-        {!entries.length && <div class="no-log">No messages yet.</div>}
+        {lines.length ? lines : <div class="no-log">No messages yet.</div>}
       </div>
       {composing ? (
         <Chat session={s} />
@@ -525,23 +540,34 @@ function Intro({ s }: Props) {
         <b key={Math.ceil(f.remaining)}>{Math.max(1, Math.ceil(f.remaining))}</b>
       </div>
     )
-  if (!p.hp)
+  if (!p.hp) {
+    const first = awaitingSpawn(p)
+    const action = first ? 'spawn' : 'restart'
     return (
-      <div class="center-title knockout">
-        <span>{s.lastKnockout ? 'Defeated by ' + s.lastKnockout : 'Knocked out'}</span>
+      <div class={'center-title ' + (first ? 'spawn' : 'knockout')}>
+        <span>{first ? s.arena.map.name : s.lastKnockout || 'Knocked out'}</span>
         {s.watching ? (
-          <strong>Waiting for restart</strong>
-        ) : c.physics.manualRestart && !p.queued ? (
-          <button onClick={() => s.controls.tap('restart')} class="respawn" aria-label="Restart">
-            {s.engine.prefs.touch === 'always' || matchMedia('(pointer: coarse)').matches
-              ? 'Tap to restart'
-              : 'Press ' + keyName(s.engine.prefs.bindings, 'restart') + ' or right click to restart'}
+          <strong>Waiting for {action}</strong>
+        ) : (first || c.physics.manualRestart) && !p.queued ? (
+          <button
+            onClick={() => s.controls.tap('restart')}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              s.controls.tap('restart')
+            }}
+            class="respawn"
+            aria-label={first ? 'Spawn' : 'Restart'}
+          >
+            {wantsTouch(s.engine.prefs)
+              ? 'Tap to ' + action
+              : 'Press ' + keyName(s.engine.prefs.bindings, 'restart') + ' or right click to ' + action}
           </button>
         ) : (
-          <strong>Restarting in {Math.ceil(p.respawn)}s</strong>
+          <strong>{first ? 'Spawning…' : 'Restarting in ' + Math.ceil(p.respawn) + 's'}</strong>
         )}
       </div>
     )
+  }
   if (s.notice && s.notice.time > performance.now())
     return (
       <div key={s.notice.id} class="notice" style={{ color: s.notice.color }}>

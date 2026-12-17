@@ -1,3 +1,5 @@
+export const publicArena = 'https://beezers.io'
+
 export interface LanEntry {
   name: string
   url: string

@@ -58,7 +58,7 @@ if (!process.argv.includes('--styles')) {
       '-Wno-missing-field-initializers',
       'native/interface.cpp',
       '-o',
-      tmp + '/sky-ui',
+      tmp + '/beezers-ui',
       ...gtkFlags,
     ],
     { stdio: 'inherit' },

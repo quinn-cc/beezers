@@ -96,7 +96,7 @@ export function bankAim(
     mod.through ||
     me.zoned ||
     Math.abs(me.pitch) > 0.005 ||
-    (mod.inheritVertical && Math.abs(me.vy) > 0.4) ||
+    ((mod.inheritVertical ?? arena.catalog.physics.inheritVertical) && Math.abs(me.vy) > 0.4) ||
     (!c.seen && (c.elevation || c.samples < 2))
   )
     return

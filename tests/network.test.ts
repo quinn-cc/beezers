@@ -4,6 +4,33 @@ import { once } from 'node:events'
 import { catalog } from './fixture.js'
 import { neutral, PROTOCOL, type Frame } from '../src/shared/types.js'
 import { pilot, setup } from './network-fixture.js'
+import { awaitingSpawn } from '../src/shared/pilots.js'
+
+test('Quick Play reserves a seat and starts the bots, then waits for a spawn request', async (t) => {
+  const { host, join } = await setup()
+  t.after(() => host.close())
+  const peer = await join({ ...pilot, action: 'quick' })
+  const { code, id, frame } = await peer.next('welcome')
+  const driver = frame.pilots.find((p) => p.id === id)!
+  assert.ok(awaitingSpawn(driver))
+  assert.equal(driver.losses, 0)
+  assert.equal(driver.protected, 0)
+  assert.ok(frame.pilots.some((p) => p.bot && p.hp > 0))
+  assert.ok(!frame.events.some((e) => e.kind === 'spawn' && e.who === id))
+  const room = host.rooms.rooms.get(code)!
+  room.match.catalog.physics.manualRestart = false
+  peer.send({ op: 'input', seq: 1, step: 1, ...neutral(), drive: 1, jump: true, fire: true })
+  const still = await peer.next('frame', ({ frame }) => frame.tick >= 9)
+  assert.ok(awaitingSpawn(still.frame.pilots.find((p) => p.id === id)!))
+  assert.ok(!still.frame.shots.some((s) => s.owner === id))
+  const live = await peer.spawn(id, 2)
+  assert.equal(live.placement, 1)
+  assert.equal(live.losses, 0)
+  assert.ok(live.protected > 0)
+  assert.equal(live.vx, 0)
+  assert.equal(live.vz, 0)
+})
+
 test('private room, independent clients, authority, spectator, team chat and cleanup', async (t) => {
   const { host, base, join } = await setup()
   t.after(() => host.close())
@@ -30,6 +57,7 @@ test('private room, independent clients, authority, spectator, team chat and cle
   assert.equal(welcome.frame.stage, 'play')
   await a.next('frame', (p) => p.frame.stage === 'play')
   const get = (frame: Frame) => frame.pilots.find((p) => p.id === welcome.id)!
+  assert.ok(spectator.frame.pilots.every(awaitingSpawn))
   const z = get(welcome.frame).z
   const input = { op: 'input', ...neutral(), drive: 1, seq: 1 } as const
   a.socket.send(JSON.stringify({ ...input, x: 0, z: -64, score: 99 }))
@@ -40,10 +68,12 @@ test('private room, independent clients, authority, spectator, team chat and cle
   assert.equal(get(afterInvalid.frame).seq, 0)
   assert.equal(get(afterInvalid.frame).z, z)
   assert.equal(get(afterInvalid.frame).points, 0)
-  a.send(input)
-  a.send({ ...input, drive: -1 })
-  const valid = await a.next('frame', (p) => get(p.frame).z < z - 1)
-  assert.equal(get(valid.frame).seq, 1)
+  const live = await a.spawn(welcome.id)
+  a.send({ ...input, seq: 2 })
+  a.send({ ...input, seq: 2, drive: -1 })
+  const valid = await a.next('frame', (p) => get(p.frame).z < live.z - 1)
+  assert.equal(get(valid.frame).seq, 2)
+  assert.ok(awaitingSpawn(valid.frame.pilots.find((p) => p.id === second.id)!))
   for (const other of [b, viewer]) {
     const seen = await other.next('frame', (p) => p.frame.tick === valid.frame.tick)
     assert.deepEqual(seen.frame, valid.frame)
@@ -105,6 +135,7 @@ test('public arenas stay human-only through joins, spectating, restarts and depa
       after.frame.pilots.map((p) => p.id),
       [first.id],
     )
+    assert.ok(awaitingSpawn(after.frame.pilots[0]))
     a.socket.close()
     await watcher.next('frame', (p) => p.frame.tick > after.frame.tick && !p.frame.pilots.length)
     assert.equal(room.info().bots, 0)
@@ -195,7 +226,7 @@ test('public servers forbid arbitrary maps and modes, ignore rule edits and reje
   const unknown = await join({ ...pilot, model: 'missing' })
   assert.match((await unknown.next('error')).message, /model/)
   const invalid = await join({ ...pilot, version: PROTOCOL + 1 })
-  assert.match((await invalid.next('error')).message, /Invalid/)
+  assert.match((await invalid.next('error')).message, /Invalid game version.*Update the client and server/)
   const invalidTeams = await join({
     ...pilot,
     action: 'create',
@@ -273,6 +304,7 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   anonymous(welcome.frame)
   anonymous((await observer.next('welcome')).frame)
   for (const client of [a, observer]) anonymous((await client.next('frame')).frame)
+  await a.spawn(welcome.id)
   const site = g.frame.pickups.find((s) => !catalog.flags[s.flag].sticky)!
   const driver = g.player(welcome.id)!
   Object.assign(driver, { x: site.x, z: site.z, y: site.y })
@@ -280,7 +312,7 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   const view = await a.next('frame', ({ frame }) => frame.pilots[0].flag === site.flag)
   anonymous(view.frame)
   assert.ok(view.frame.events.some((e) => e.kind === 'grab' && e.info === site.flag))
-  a.send({ op: 'input', ...neutral(), drop: true, seq: 1 })
+  a.send({ op: 'input', ...neutral(), drop: true, seq: 2 })
   const dropped = await observer.next('frame', ({ frame }) => frame.events.some((e) => e.kind === 'drop'))
   anonymous(dropped.frame)
   assert.ok(dropped.frame.events.every((e) => e.kind !== 'drop' || !e.info))

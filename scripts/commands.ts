@@ -1,4 +1,5 @@
-import { addTeams, chooseTeam } from './host-teams.js'
+import { spawnDriver } from './spawn.js'
+import { addTeams, chooseTeam, localMultiplayer } from './host-teams.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { build } from 'vite'
@@ -31,18 +32,24 @@ async function snap(name: string) {
 }
 try {
   await page.goto(url, { waitUntil: 'networkidle' })
-  await button('Multiplayer').click()
+  await localMultiplayer(page)
   await button('Private server').click()
   await addTeams(page, 4)
   await page.getByLabel('Fill with bots to').selectOption('0')
   await button('Create private room').click()
   await chooseTeam(page)
   await button('Match menu').waitFor()
+  await spawnDriver(page)
   const room = [...host.rooms.rooms.values()][0]
   assert.ok(room)
   await page.keyboard.press('o')
   await input.waitFor()
   assert.equal(await input.inputValue(), '/')
+  const commandSize = await input.evaluate((node) => getComputedStyle(node).fontSize)
+  const suggestionSize = await page
+    .locator('.command-items button')
+    .first()
+    .evaluate((node) => getComputedStyle(node).fontSize)
   assert.equal(await page.locator('.command-items button').count(), 84)
   await page.keyboard.press('ArrowDown')
   await snap('commands')
@@ -67,6 +74,9 @@ try {
   await page.keyboard.press('n')
   await input.waitFor()
   await last.waitFor()
+  const chatSize = await input.evaluate((node) => getComputedStyle(node).fontSize)
+  assert.equal(commandSize, chatSize)
+  assert.equal(suggestionSize, chatSize)
   await input.fill('/lag')
   await page.locator('.command-items button').first().waitFor()
   assert.ok(await last.isVisible(), 'typing must keep the existing log visible')

@@ -1,6 +1,10 @@
 {
   "json.schemas": [
     {
+      "fileMatch": ["examples/*/manifest.json"],
+      "url": "./docs/schemas/mod-manifest.json"
+    },
+    {
       "fileMatch": ["content/mods/*.json"],
       "url": "./docs/schemas/mods.json"
     },
@@ -18,7 +22,8 @@
     },
     {
       "fileMatch": [
-        "content/flags/*.json"
+        "content/flags/*.json",
+        "examples/*/flags/*.json"
       ],
       "url": "./docs/schemas/flags.json"
     },

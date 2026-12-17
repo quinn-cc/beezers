@@ -26,12 +26,11 @@
     0 4px 0 #07181b,
     inset 0 0 0 1px #a4b2a551;
   outline: none;
-  animation: show-popup 0.15s ease-out;
+  animation: show-popup 90ms ease-out;
 }
 @keyframes show-popup {
   from {
-    transform: translateY(7px);
-    opacity: 0.6;
+    opacity: 0.8;
   }
 }
 .popup.wide {
@@ -198,6 +197,25 @@
   font-size: 14px;
   min-width: 50px;
 }
+select.frame-cap {
+  width: 146px;
+  padding: 8px 11px;
+}
+.graphics-advanced {
+  margin-top: 14px;
+  justify-content: space-between;
+}
+@media (min-width: 640px) and (max-height: 800px) {
+  .popup.options .pop-body {
+    padding-block: 18px;
+  }
+  .popup.options .pop-body > .stack {
+    gap: 14px;
+  }
+  .popup.options .option-row {
+    padding-block: 10px;
+  }
+}
 .switch {
   border-radius: 22px;
   width: 53px;
@@ -315,6 +333,23 @@ kbd {
 }
 .error-text {
   color: #ffaea0;
+}
+.arena-loading {
+  background: radial-gradient(ellipse at center, #203f43, #0c1e22 78%);
+  backdrop-filter: none;
+  text-align: center;
+}
+.arena-loading > div {
+  width: min(26rem, 85vw);
+}
+.arena-loading span {
+  color: var(--yellow);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.arena-loading h2 {
+  margin: 0.18em 0 0.6em;
+  font: 700 clamp(2.1rem, 6vw, 3.6rem)/1.1 var(--display);
 }
 .loader {
   height: 6px;

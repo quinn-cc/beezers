@@ -3,6 +3,10 @@ import { RefreshCw } from 'lucide-preact'
 import { request } from '../client/ui/account.js'
 
 export function useCommunity<T>(path: string) {
+  return useResource<T>('community/' + path)
+}
+
+export function useResource<T>(path: string) {
   const [data, set] = useState<T>()
   const [busy, work] = useState(false)
   const [error, report] = useState('')
@@ -26,7 +30,7 @@ export function useCommunity<T>(path: string) {
       }
     }
   }, [])
-  const reload = useCallback(() => void run(() => request<T>('community/' + path), set), [path, run])
+  const reload = useCallback(() => void run(() => request<T>(path), set), [path, run])
   useEffect(() => {
     reload()
     return () => {

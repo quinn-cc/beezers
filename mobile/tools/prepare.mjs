@@ -68,7 +68,7 @@ const policy = [
   "connect-src 'self' blob: https://beezers.io wss://beezers.io",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:",
+  "img-src 'self' blob: data: https://beezers.io/api/mod-art/",
   "font-src 'self' data:",
   "base-uri 'none'",
   "object-src 'none'",

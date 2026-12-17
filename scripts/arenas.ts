@@ -1,3 +1,4 @@
+import { spawnDriver } from './spawn.js'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createHost } from '../src/server/host.js'
@@ -23,7 +24,7 @@ try {
     })
     await page.addInitScript(() =>
       localStorage.setItem(
-        'skytreads.profile.v3',
+        'beezers.profile.v3',
         JSON.stringify({ muted: true, radarSize: 23, radar: 0, quality: 'high', touch: 'never' }),
       ),
     )
@@ -38,6 +39,7 @@ try {
     await capture(id + '-menu')
     await click('Play now')
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
+    await spawnDriver(page)
     const match = [...host.rooms.rooms.values()].at(-1)!.match
     assert.equal(match.map.id, id)
     assert.equal(match.rules.teams.length, id === 'ashfall' ? 2 : 4)

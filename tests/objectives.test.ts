@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HZ, INTERMISSION, ROUND_READY, at, neutral } from '../src/shared/types.js'
 import { game, place, step, equip } from './fixture.js'
+import { captureRecord } from '../src/shared/vision.js'
 
 test('one slot for a power or a banner and a grounded delivery to score', () => {
   const { g, a } = game()
@@ -24,6 +25,8 @@ test('one slot for a power or a banner and a grounded delivery to score', () => 
   step(g, HZ)
   assert.equal(a.points, 1)
   assert.equal(g.frame.scores[a.team], 1)
+  assert.deepEqual(captureRecord(g.frame, a.team, a.team), [1, 0])
+  assert.deepEqual(captureRecord(g.frame, 'rays', a.team), [1, 0])
   assert.equal(a.banner, '')
   assert.equal(g.frame.banners[1].owner, '')
   assert.equal(g.frame.banners[1].z, -60)
@@ -47,6 +50,13 @@ test('banner toss has a pickup lock, friendly recovery and a timed home reset', 
   assert.equal(b.assists, 0)
   step(g, 12)
   assert.equal(b.assists, 1)
+  assert.equal(b.banner, b.team)
+  assert.equal(item.owner, b.id)
+  place(b, ...g.base(b))
+  step(g, 5)
+  assert.equal(item.owner, '')
+  assert.equal(b.banner, '')
+  assert.equal(b.points, 0)
   assert.equal(item.z, -60)
   place(a, 0, -60)
   step(g, 10)
@@ -59,6 +69,77 @@ test('banner toss has a pickup lock, friendly recovery and a timed home reset', 
   assert.equal(item.x, 0)
   assert.equal(item.z, -60)
   assert.equal(item.reset, 0)
+})
+test('a base spawn starts empty and permits a deliberate pickup on the next crossing', () => {
+  const { g, a } = game()
+  g.countdown(0)
+  step(g, HZ)
+  assert.equal(a.banner, '')
+  assert.equal(g.frame.banners[0].owner, '')
+  place(a, 0, 30)
+  step(g, 1)
+  place(a, ...g.base(a))
+  step(g, 1)
+  assert.equal(a.banner, a.team)
+})
+test('carrying a home flag needs an empty slot and a complete trip, with no score, heal or assist', () => {
+  const { g, a } = game()
+  const flag = g.frame.banners[0]
+  g.catalog.physics.health = 3
+  a.hp = 1
+  equip(g, a, 'high-speed')
+  place(a, ...flag.home)
+  step(g, 1)
+  assert.equal(a.banner, '')
+  step(g, 1, a, { drop: true })
+  step(g, HZ)
+  assert.equal(a.banner, a.team)
+  assert.equal(flag.owner, a.id)
+  place(a, 20, 30)
+  step(g, 1)
+  place(a, ...flag.home)
+  step(g, HZ)
+  assert.equal(a.banner, '')
+  assert.equal(flag.owner, '')
+  assert.equal(g.frame.scores[a.team], 0)
+  assert.equal(a.points + a.assists, 0)
+  assert.equal(a.hp, 1)
+  place(a, 20, 30)
+  step(g, 1)
+  place(a, ...flag.home)
+  step(g, 1)
+  assert.equal(a.banner, a.team)
+})
+test('a four-team CTF record separates total captures from each opponent', () => {
+  const { g, a, b } = game(
+    { teams: ['kites', 'rays', 'finches', 'wasps'] },
+    {
+      bases: [
+        [0, 60],
+        [0, -60],
+        [60, 0],
+        [-60, 0],
+      ],
+    },
+  )
+  const score = (player: typeof a, victim: number) => {
+    g.goals.assign(g.frame.banners[victim], player)
+    place(player, ...g.base(player))
+    g.goals.update()
+    place(player, 5, 5)
+  }
+  score(a, 1)
+  score(a, 2)
+  score(a, 2)
+  score(b, 0)
+  score(b, 3)
+  assert.deepEqual(captureRecord(g.frame, a.team, a.team), [3, 1])
+  assert.deepEqual(captureRecord(g.frame, b.team, a.team), [1, 1])
+  assert.deepEqual(captureRecord(g.frame, b.team), [2, 1])
+  assert.deepEqual(captureRecord(g.frame, 'finches', a.team), [2, 0])
+  assert.deepEqual(captureRecord(g.frame, a.team, 'finches'), [0, 2])
+  g.goals.reset()
+  assert.deepEqual(g.frame.captures, {})
 })
 test('relay charges only at a beacon and survives a pass to a teammate', () => {
   const { g, a } = game({ mode: 'relay' })
@@ -165,7 +246,7 @@ test('friendly fire uses host rules, with no reward for team knockouts', () => {
   assert.equal(a.points, 0)
 })
 test('a timed tie gives no winner and no movement during results', () => {
-  const { g, a } = game()
+  const { g, a } = game({ minutes: 5 })
   g.frame.remaining = 0.001
   step(g, 1)
   assert.equal(g.frame.winner, '')

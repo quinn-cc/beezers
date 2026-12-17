@@ -9,10 +9,15 @@ import { smtp, outbox, sesRelay, type Delivery } from './mail.js'
 import { Accounts, sessionLife, type Actor, type Agent, type OwnerClaim } from './identity.js'
 import { Groups } from './groups.js'
 import { supportOptions, type Support } from './support.js'
+import { Garage } from './garage.js'
 import { Forum } from './forum.js'
+import { Marketplace } from './marketplace.js'
+import { MAX_SUBMISSION_BYTES, type ModRecord } from '../../shared/mods.js'
+import type { Catalog } from '../../shared/content.js'
 
 export interface PortalOptions {
   database: string
+  bundledWorker?: string
   support?: Support
   delivery?: Delivery
   origin?: string
@@ -71,21 +76,34 @@ const send = (res: ServerResponse, status: number, data: unknown) => {
   })
   res.end(JSON.stringify(data))
 }
+async function readBytes(req: IncomingMessage, limit: number) {
+  // Keep the allocation bounded even for many tiny transfer chunks.
+  const body = Buffer.alloc(Math.min(Number(req.headers['content-length'] ?? limit), limit))
+  let size = 0
+  for await (const chunk of req) {
+    if (size + chunk.length > body.length) throw new Problem('Request is too long.', 413)
+    body.set(chunk, size)
+    size += chunk.length
+  }
+  return body.subarray(0, size)
+}
+async function readPackage(req: IncomingMessage) {
+  const deadline = setTimeout(() => req.destroy(), 30000).unref()
+  try {
+    return await readBytes(req, MAX_SUBMISSION_BYTES)
+  } finally {
+    clearTimeout(deadline)
+  }
+}
 async function read(req: IncomingMessage) {
   if (
     req.headers['content-type']?.split(';')[0] !== 'application/json' ||
     req.headers['x-beezers'] !== 'account'
   )
     throw new Problem('Use the Beezers sign-in form.', 403)
-  const chunks: Buffer[] = []
-  let size = 0
-  for await (const chunk of req) {
-    size += chunk.length
-    if (size > 16384) throw new Problem('Request is too long.', 413)
-    chunks.push(chunk)
-  }
+  const raw = await readBytes(req, 16384)
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
+    return JSON.parse(raw.toString('utf8')) as unknown
   } catch {
     throw new Problem('Expected JSON.')
   }
@@ -95,6 +113,8 @@ export class Portal {
   readonly accounts: Accounts
   readonly groups: Groups
   readonly forum: Forum
+  readonly garage: Garage
+  readonly marketplace?: Marketplace
   private pending = new Set<Promise<void>>()
   get owner() {
     return this.accounts.owner
@@ -122,7 +142,10 @@ export class Portal {
     }
   }
   changed = () => {}
-  constructor(readonly config: PortalOptions) {
+  constructor(
+    readonly config: PortalOptions,
+    game?: { catalog: Catalog; mods: Map<string, ModRecord> },
+  ) {
     if (config.proxy && !isIP(config.proxy)) throw Error('BEEZERS_PROXY_IP must be one exact IP address.')
     if (config.ownerId && !/^[a-f0-9]{24}$/.test(config.ownerId))
       throw Error('BEEZERS_OWNER_ID must be a verified account ID.')
@@ -148,6 +171,8 @@ export class Portal {
     }
     this.groups = new Groups(this.accounts)
     this.forum = new Forum(this.accounts)
+    this.garage = new Garage(this.accounts, config.support, game && new Set(Object.keys(game.catalog.models)))
+    if (game) this.marketplace = new Marketplace(this.accounts, game.catalog, game.mods, config.bundledWorker)
   }
   private context(req: IncomingMessage): Context {
     const host = req.headers.host || ''
@@ -225,6 +250,12 @@ export class Portal {
       throw new Problem('Open this server’s own sign-in page.', 403)
     if (community && agent === 'native')
       throw new Problem('Visit the Beezers website to use the community.', 403)
+    if (secure && method === 'POST' && path === '/api/community/stripe') {
+      const signature = req.headers['stripe-signature']
+      if (typeof signature !== 'string') throw new Problem('Missing payment signature.')
+      this.garage.webhook(await readBytes(req, 256 * 1024), signature)
+      return send(res, 200, { received: true })
+    }
     const me = this.identify(req, ctx)
     if (method === 'GET' && path === '/api/account/session') {
       const state: AccountState = {
@@ -232,6 +263,8 @@ export class Portal {
         secure,
         delivery: secure ? (this.config.delivery?.kind ?? 'off') : 'off',
         player: me ? this.accounts.profile(me) : null,
+        ...(me && this.marketplace?.canReview(me) ? { modReviewer: true } : {}),
+        ...(secure ? { garage: this.garage.status(me) } : {}),
       }
       return send(res, 200, state)
     }
@@ -248,6 +281,11 @@ export class Portal {
         .min(0)
         .max(10000)
         .parse(u.searchParams.get('page') ?? 0)
+      if (path === '/api/community/mods' && this.marketplace) {
+        if (!me) throw new Problem('Sign in to see submissions.', 401)
+        auth.limits.take('mod-read:' + me.id, 120, 60000)
+        return send(res, 200, this.marketplace.read(me, u.searchParams, page))
+      }
       if (path === '/api/community/feedback')
         return send(res, 200, this.forum.feedback(me, page, Object.fromEntries(u.searchParams)))
       if (path === '/api/community/forum') {
@@ -264,9 +302,44 @@ export class Portal {
     if (agent === 'web' && req.headers.origin !== origin)
       throw new Problem('Open the sign-in form on this server.', 403)
     auth.limits.take('post:' + ip, 150, 60000)
+    if (path === '/api/community/mods/submit' && this.marketplace) {
+      // Authenticate and reserve a rate-limit slot before accepting a
+      // larger body. All other community routes retain their small limit.
+      if (!me) throw new Problem('Sign in before submitting a mod.', 401)
+      const format = req.headers['content-type']?.split(';')[0]
+      if (
+        req.headers['x-beezers'] !== 'account' ||
+        req.headers['content-encoding'] ||
+        (format !== 'application/json' && format !== 'application/zip')
+      )
+        throw new Problem('Submit a JSON blueprint or ZIP package from the Mod Bank.', 415)
+      if (Number(req.headers['content-length']) > MAX_SUBMISSION_BYTES)
+        throw new Problem('Packages must fit in 2 MiB.', 413)
+      auth.limits.take('mod-submit:' + me.id, 6, 60000)
+      auth.limits.take('mod-upload:' + ip, 18, 60000)
+      auth.limits.take('mod-upload-total', 60, 60000)
+      return send(
+        res,
+        201,
+        await this.marketplace.submit(me, () => readPackage(req), format === 'application/zip'),
+      )
+    }
     const data = await read(req)
     if (me && !this.active(me)) throw new Problem('Please sign in again.', 401)
+    if (path === '/api/account/garage') {
+      if (!me) throw new Problem('Sign in to buy a tank.', 401)
+      auth.limits.take('garage:' + me.id, 15, 60000)
+      auth.limits.take('support-total', 180, 60000)
+      const result = await this.garage.handle(me, data)
+      if (!this.active(me)) throw new Problem('Please sign in again.', 401)
+      return send(res, 200, result)
+    }
     if (community) {
+      if (path === '/api/community/tank-receipt') {
+        auth.limits.take('support:' + ip, 15, 60000)
+        auth.limits.take('support-total', 180, 60000)
+        return send(res, 200, await this.garage.receipt(data))
+      }
       if (path === '/api/community/support') {
         if (!this.config.support) throw new Problem('Payments are not open yet.', 503)
         auth.limits.take('support:' + ip, 15, 60000)
@@ -274,6 +347,10 @@ export class Portal {
         return send(res, 200, await this.config.support.handle(data))
       }
       if (!me) throw new Problem('Sign in first.', 401)
+      if (path === '/api/community/mods' && this.marketplace) {
+        auth.limits.take('mod-action:' + me.id, 45, 60000)
+        return send(res, 200, this.marketplace.change(me, data))
+      }
       if (path === '/api/community/admins') return send(res, 200, this.admins(me, data))
       if (path === '/api/community/groups') {
         auth.limits.take('groups:' + me.id, 50, 60000)

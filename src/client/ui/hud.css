@@ -3,6 +3,23 @@
   align-items: center;
   gap: 0.65em;
 }
+.flag-art {
+  object-fit: contain;
+  align-self: center;
+  flex: none;
+  width: 1.83em;
+  height: 1.2em;
+  padding: 0.06em;
+  border-radius: 0.12em;
+  background: #fff;
+}
+.guide-bottom .flag-art {
+  width: 3em;
+  height: 2em;
+}
+.guide-bottom .flag-art + .family {
+  margin-right: auto;
+}
 .cloth {
   background: var(--flag);
   clip-path: polygon(0 0, 100% 0, 86% 50%, 100% 100%, 0 100%);
@@ -688,10 +705,7 @@
   max-width: 28vw;
 }
 .team-line {
-  grid-template-columns: minmax(6.2em, 1fr) 2.4em 2.6em;
-}
-.individual .team-line {
-  grid-template-columns: minmax(6.2em, 1fr) 2.4em;
+  grid-template-columns: minmax(0, 1fr) minmax(5.2em, max-content);
 }
 .team-line b {
   font-weight: 700;
@@ -856,10 +870,7 @@
 }
 .compact-hud .team-line {
   gap: 0.37em;
-  grid-template-columns: minmax(0, 1fr) 2.14em 2.4em;
-}
-.compact-hud .individual .team-line {
-  grid-template-columns: minmax(0, 1fr) 2.14em;
+  grid-template-columns: minmax(0, 1fr) minmax(4.9em, max-content);
 }
 .compact-hud .field-name,
 .compact-hud .flag-status {
@@ -941,7 +952,7 @@
   .compact-hud .field-timer {
     left: 44%;
   }
-  .compact-hud .field-timer span {
+  .compact-hud .field-timer strong + span {
     display: none;
   }
   .compact-hud .field-name {
@@ -1061,9 +1072,6 @@
     height: 15px;
   }
 }
-.hud .field-log .command-line {
-  font-size: clamp(12px, 1.48vh, 15px);
-}
 .command-box {
   background: rgba(5, 19, 25, 0.958);
   border: 1px solid #b1faff4f;
@@ -1107,6 +1115,8 @@
   scrollbar-width: thin;
 }
 .hud .command-items button {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1.4em;
   display: grid;
   grid-template-columns: 10.5em 1fr;
   width: 100%;
@@ -1125,8 +1135,7 @@
   gap: 0.5em;
 }
 .command-items b,
-.command-description b,
-.hud .command-line input {
+.command-description b {
   color: #a1e7f2;
   font-family: ui-monospace, monospace;
 }

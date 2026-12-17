@@ -11,6 +11,7 @@ import { resolve, join } from 'node:path'
 import assert from 'node:assert/strict'
 import { addTeams, chooseTeam } from '../scripts/host-teams.js'
 import { launchBrowser } from '../scripts/chromium.js'
+import { spawnDriver } from '../scripts/spawn.js'
 import { createHost } from '../src/server/host.js'
 import { initialMotion, relocate } from '../src/shared/motion.js'
 import { HZ, pos } from '../src/shared/types.js'
@@ -45,6 +46,7 @@ const host = deployed
   ? undefined
   : await createHost({
       root,
+      lan: { links: () => [] },
       ...(env.ACCOUNT === '1'
         ? {
             community: {
@@ -67,6 +69,14 @@ if (env.OBSERVE) assert.ok(observerRoom && host && !originalHost, 'Need an isola
 const browser = env.MENU === '1' || observerRoom ? undefined : await launchBrowser(deployed?.key)
 const nativeEnv = {
   ...env,
+  // The public directory opens first. Keep its requests offline while the
+  // test switches to a private invite or scans for a local host.
+  NODE_USE_ENV_PROXY: '1',
+  NODE_OPTIONS: [env.NODE_OPTIONS, '--disable-warning=UNDICI-EHPA'].filter(Boolean).join(' '),
+  HTTPS_PROXY: 'http://127.0.0.1:9',
+  https_proxy: 'http://127.0.0.1:9',
+  NO_PROXY: '127.0.0.1,localhost,::1',
+  no_proxy: '127.0.0.1,localhost,::1',
   LIBGL_ALWAYS_SOFTWARE: '1',
   HOME: temp,
   XDG_CONFIG_HOME: temp,
@@ -96,7 +106,7 @@ async function until(check: () => boolean | Promise<boolean>, label: string, all
 try {
   const display = (await once(xvfb.stdout, 'data'))[0].toString().trim()
   assert.match(display, /^[0-9]+$/)
-  const isolated = { ...nativeEnv, DISPLAY: ':' + display, SKY_TEST_DISPLAY: display }
+  const isolated = { ...nativeEnv, DISPLAY: ':' + display, BEEZERS_TEST_DISPLAY: display }
   const input = (...keys: string[]) =>
     execFileSync(
       'python3',
@@ -106,6 +116,7 @@ try {
   const client = spawn(
     path,
     [
+      '--no-update-check',
       '--server',
       launchUrl,
       ...(observerRoom ? ['--watch', observerRoom.code] : browser && !env.LOBBY ? ['--create'] : []),
@@ -251,11 +262,11 @@ try {
   } else if (!browser && env.DRIVE) {
     await until(() => !!log('LOBBY'), 'terrain menu')
     await delay(650)
-    await click(216, 570)
+    await click(216, 603)
     await click(env.DRIVE === 'midnight' ? 795 : 691, 418)
     await click(1120, 536)
     await capture('picker-' + env.DRIVE)
-    await click(917, 630)
+    await click(980, 609)
   } else if (browser && env.LOBBY) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
     if (env.ACCOUNT === '1') {
@@ -266,12 +277,17 @@ try {
     p.setDefaultTimeout(12500)
     const press = (name: string) => p.getByRole('button', { name, exact: true }).click()
     if (env.MODDED) await installedPhone(p, url)
-    else await p.goto(url, { waitUntil: 'networkidle' })
+    else {
+      await p.route('https://beezers.io/api/**', (route) => route.abort())
+      await p.goto(url, { waitUntil: 'networkidle' })
+    }
     await press('Multiplayer')
     await press('Private server')
     if (env.MODDED) {
       await p.locator('.select-mods summary').click()
-      await press('Download & enable')
+      const moonrise = p.locator('.select-mods .mod-entry').filter({ hasText: 'Moonrise' })
+      await moonrise.getByRole('button', { name: 'Download & enable' }).click()
+      await moonrise.getByRole('button', { name: 'Remove' }).waitFor()
       await p.getByLabel('Map', { exact: true }).selectOption('moonrise-pass')
     }
     await addTeams(p, 2, true)
@@ -280,11 +296,11 @@ try {
     await p.getByRole('button', { name: 'Start match' }).waitFor()
     await until(() => !!log('LOBBY'), 'menu')
     await delay(540)
-    await click(198, 377)
+    await click(198, 350)
+    await click(120, 304) // LAN & hosts
     if (originalHost) {
-      await click(912, 197)
       await capture('servers')
-      await click(521, 390)
+      await click(521, 252)
       input(
         ...'127',
         'period',
@@ -304,8 +320,8 @@ try {
     await capture('listed')
     const invite = await p.locator('.share .copy-row b').innerText()
     assert.match(invite, /^[A-Z0-9]{6}$/)
-    await click(494, 193)
-    await click(634, 460)
+    await click(120, 193) // Join by code
+    await click(764, 286)
     input(...invite.toLowerCase())
     await delay(600)
     await capture('private-code')
@@ -313,7 +329,12 @@ try {
     await delay(800)
     if (env.MODDED) {
       await capture('mod-prompt')
-      await click(882, 636)
+      const moonrise = [...host!.rooms.lobby.mods.values()].find((mod) => mod.info.id === 'moonrise')!
+      const pack = join(temp, 'Beezers/mods', moonrise.info.sha256 + '.json')
+      assert.equal(existsSync(pack), false)
+      await click(1100, 680)
+      await until(() => existsSync(pack), 'native mod download')
+      assert.equal(readFileSync(pack, 'utf8'), moonrise.payload)
       await delay(900)
     }
     await capture('teams')
@@ -337,24 +358,25 @@ try {
     await capture('both-ready')
     await press('Start match')
     await p.getByRole('button', { name: 'Match menu' }).waitFor()
+    await spawnDriver(p)
   } else if (!browser && env.ACCOUNT === '1') {
     await reserveName()
-    await click(222, 311)
+    await click(222, 280)
   } else if (!browser) {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
     await capture('intro')
-    await click(198, 377)
+    await click(198, 350)
+    await click(120, 304)
     await capture('rooms')
-    // The private server tab sits between Join by code and the mod bank.
-    await click(640, 202)
+    await click(120, 246) // Private server
     await capture('host')
-    await click(810, 592)
+    await click(955, 631)
     await capture('team-editor')
     // Choose the fourth stock color and add it under its default name.
-    await click(718, 419)
+    await click(840, 300)
     await capture('team-green')
-    await click(845, 599)
+    await click(958, 484)
     await capture('first-team')
     const photos = ['rooms', 'host', 'team-editor', 'team-green', 'first-team'].map((name) =>
       readFileSync(join(out, name + '.png')),
@@ -365,13 +387,13 @@ try {
     // selected team's swatch in the saved row at this test's fixed size.
     const saved = createCanvas(1280, 720).getContext('2d')
     saved.drawImage(await loadImage(photos[4]), 0, 0)
-    const [red, green, blue] = saved.getImageData(650, 596, 1, 1).data
+    const [red, green, blue] = saved.getImageData(765, 632, 1, 1).data
     assert.ok(green > 130 && green > red + 60 && green > blue + 25, 'Expected a saved green team')
     input('Escape')
     await delay(460)
-    await click(206, 445)
+    await click(206, 411)
     await capture('garage')
-    await click(322, 555)
+    await click(322, 536)
     input('End', 'Return')
     await until(
       () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).previewFlag === 'wings',
@@ -379,9 +401,12 @@ try {
     )
     await delay(875)
     await capture('wingPreview')
+    await click(210, 385) // Monarch is preview-only for a guest.
+    await capture('locked-preview')
+    assert.equal(JSON.parse(readFileSync(profile, 'utf8')).model, 'comet')
     input('Escape')
     await delay(440)
-    await click(204, 509)
+    await click(204, 535)
     await capture('guide')
     await wheel(742, 462, -5, 'guide-down')
     await wheel(742, 462, 9, 'guide-up')
@@ -389,17 +414,18 @@ try {
     input('Escape')
     await delay(460)
     await click(1230, 42)
+    await click(566, 160)
     await capture('graphics')
-    await click(833, 173)
+    await click(833, 160)
     await capture('audio')
-    await click(712, 589)
+    await click(712, 610)
     await capture('sample-list')
     await wheel(592, 396, -7, 'sample-down')
     await wheel(592, 396, 12, 'sample-up')
     await verifyScroll('sample-list', 'sample-down', 'sample-up')
     input('Home', 'Down', 'Return')
     await delay(360)
-    await click(864, 590)
+    await click(864, 610)
     await capture('preview')
     input('Escape')
     await delay(510)
@@ -417,16 +443,30 @@ try {
     await capture('remapped')
     input('Escape')
     await delay(510)
-    await click(222, 311)
+    await click(222, 280)
   }
   await until(() => !!log('READY'), 'native room')
-  const { code } = JSON.parse(log('ROOM')!)
+  const { code, id } = JSON.parse(log('ROOM')!)
   const room = host && Array.from(host.rooms.rooms.values())[0]
   if (host) {
     assert.ok(room, 'expected a live room on the local host')
     assert.equal(code, room.code)
   }
   const g = room?.match
+  if (!observerRoom) {
+    const seat = g?.player(id)
+    if (g) {
+      assert.equal(seat?.hp, 0)
+      assert.equal(seat?.placement, 0)
+    }
+    if (env.MENU) {
+      await capture('loading')
+      await delay(600)
+      await capture('spawn')
+    }
+    input('u')
+    if (seat) await until(() => !!seat.hp, 'native spawn')
+  }
   if (observerRoom && g && room) {
     assert.equal(room.observers().length, 1)
     assert.equal(g.frame.pilots.length, 0)
@@ -612,28 +652,30 @@ try {
     input('Escape')
     await delay(590)
     await capture('menu')
-    await click(545, 442)
+    await click(545, 469)
     await capture('match-settings')
     input('Escape')
     await delay(530)
     await capture('menu-return')
-    await click(643, 604)
+    await click(643, 579)
     await until(() => lines.filter((s) => s.startsWith('LOBBY ')).length >= 2, 'back to lobby')
     await delay(450)
-    await click(216, 570)
+    await click(216, 603)
     await capture('picker')
-    await click(835, 430)
+    await click(587, 430)
     await click(916, 605)
     await until(() => lines.filter((s) => s.startsWith('READY ')).length === 2, 'change map')
-    assert.equal(
-      JSON.parse(
-        lines
-          .filter((s) => s.startsWith('ROOM '))
-          .at(-1)!
-          .slice(5),
-      ).map,
-      'scarwall',
+    const next = JSON.parse(
+      lines
+        .filter((s) => s.startsWith('ROOM '))
+        .at(-1)!
+        .slice(5),
     )
+    assert.equal(next.map, 'scarwall')
+    const second = host.rooms.rooms.get(next.code)?.match.player(next.id)
+    assert.equal(second?.model, 'comet')
+    assert.equal(second.hp, 0)
+    await delay(600)
     await capture('scarwall')
     const done = once(client, 'close')
     client.kill('SIGINT')
@@ -650,7 +692,7 @@ try {
     })
     await page.addInitScript(() =>
       localStorage.setItem(
-        'skytreads.profile.v3',
+        'beezers.profile.v3',
         JSON.stringify({
           name: 'Azure',
           team: 'rays',
@@ -665,6 +707,7 @@ try {
     await page.getByRole('button', { name: 'Join', exact: true }).click()
     await chooseTeam(page, 'rays')
     await page.getByRole('button', { name: 'Match menu' }).waitFor()
+    await spawnDriver(page)
     await until(() => g.humans.length === 2 && g.frame.stage === 'play', 'both drivers')
     const [a, b] = g.humans
     assert.equal(a.name, 'Ember')

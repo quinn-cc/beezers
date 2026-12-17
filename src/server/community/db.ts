@@ -83,7 +83,40 @@ export class Store {
       user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
       added INTEGER NOT NULL
     ) STRICT;
-    PRAGMA user_version=2;
+    CREATE TABLE IF NOT EXISTS tank_orders(
+      id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+      model TEXT NOT NULL, live INTEGER NOT NULL CHECK(live IN (0,1)),
+      cents INTEGER NOT NULL CHECK(cents>0), created INTEGER NOT NULL,
+      session TEXT UNIQUE, intent TEXT UNIQUE,
+      state TEXT NOT NULL CHECK(state IN ('pending','paid','expired','refunded'))
+    ) STRICT;
+    CREATE UNIQUE INDEX IF NOT EXISTS active_tank_order ON tank_orders(user,live,model)
+      WHERE state IN ('pending','paid');
+    CREATE TABLE IF NOT EXISTS mod_reviewers(
+      user TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+      added INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS mod_submissions(
+      id TEXT PRIMARY KEY, author TEXT NOT NULL REFERENCES accounts(id),
+      slug TEXT NOT NULL, name TEXT NOT NULL, version TEXT NOT NULL,
+      sha256 TEXT NOT NULL UNIQUE, bytes INTEGER NOT NULL, payload TEXT,
+      status TEXT NOT NULL CHECK(status IN ('pending','approved','rejected','withdrawn','superseded','revoked')),
+      reviewer TEXT REFERENCES accounts(id), note TEXT NOT NULL DEFAULT '',
+      created INTEGER NOT NULL, updated INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS mod_queue ON mod_submissions(status,created,id);
+    CREATE INDEX IF NOT EXISTS mod_authored ON mod_submissions(author,created,id);
+    CREATE INDEX IF NOT EXISTS mod_retained ON mod_submissions(updated,id,status,bytes)
+      WHERE payload IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS mod_pending ON mod_submissions(slug,author) WHERE status='pending';
+    CREATE UNIQUE INDEX IF NOT EXISTS mod_published ON mod_submissions(slug) WHERE status='approved';
+    CREATE UNIQUE INDEX IF NOT EXISTS mod_releases ON mod_submissions(slug,version)
+      WHERE status IN ('approved','superseded','revoked');
+    CREATE TABLE IF NOT EXISTS mod_audit(
+      id INTEGER PRIMARY KEY, actor TEXT NOT NULL REFERENCES accounts(id),
+      target TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL
+    ) STRICT;
+    PRAGMA user_version=4;
   `)
   }
   private stmt(sql: string) {

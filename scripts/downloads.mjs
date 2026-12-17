@@ -87,7 +87,7 @@ if (standalone) {
   for (const name of [...files.map((f) => f.name), 'SHA256SUMS'])
     copyFileSync(join(release, name), join(website, name))
   // The parent on a standalone website redirects here, so a relative play link would loop.
-  const target = play === '../' ? practice : play
+  const target = play === '../' ? 'https://beezers.io/' : play
   writeFileSync(join(website, 'manifest.json'), manifest(target))
   const home = join(website, 'index.html')
   const attr = target.replaceAll('&', '&amp;').replaceAll('"', '&quot;')

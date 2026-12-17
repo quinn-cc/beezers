@@ -624,6 +624,7 @@ export class Tank {
     showStyle = true,
     compression = 0,
     deployment = 1,
+    print?: THREE.Texture,
   ) {
     this.equipStyle(showStyle ? flag : '')
     const dt = Math.min(0.06, Math.max(0, t - this.lastTime))
@@ -669,7 +670,7 @@ export class Tank {
         team = this.catalog.teams[banner]
       if (!this.showroom) {
         const color = banner ? paletteFor(this.catalog, banner).body : f ? '#ffffff' : this.palette.body
-        pennant.paint(color)
+        pennant.paint(color, f && !banner ? print : undefined)
         pennant.root.visible = !!(team || f)
       }
       if (!this.showroom) {

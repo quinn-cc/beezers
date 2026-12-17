@@ -169,6 +169,7 @@ test('direct chat, moderation, room policy and reconnect use connection identiti
   const { join, host, base } = await setup({ commands: { refresh: () => ({ words: ['greenpeas'] }) } })
   t.after(() => host.close())
   const cookie = (await fetch(base + '/api/catalog')).headers.get('set-cookie')!.split(';')[0]
+  assert.match(cookie, /^beezers-room=[a-f0-9]{48}$/)
   const a = await join(create),
     { code } = await a.next('welcome')
   const guest = { ...pilot, action: 'join', name: 'Blue Goose', code } as const
@@ -192,6 +193,8 @@ test('direct chat, moderation, room policy and reconnect use connection identiti
   assert.match((await b.next('depart')).reason, /idle/)
   const retry = await join(guest, cookie)
   assert.match((await retry.next('error')).message, /Banned/)
+  const earlier = await join(guest, cookie.replace('beezers-room=', 'sky-session='))
+  assert.match((await earlier.next('error')).message, /Banned/)
   await request(a, '/ban 192.0.2.0/24 2d example', /Added ip/)
   await request(a, '/checkip 192.0.2.4', /matches/)
   await request(a, '/unban 192.0.2.0/24', /Removed/)
@@ -213,6 +216,7 @@ test('flag administration, voting, veto and independent replay streams', async (
   const b = await join({ ...pilot, name: 'Crow', action: 'join', code })
   await b.next('welcome')
   const room = host.rooms.rooms.get(code)!
+  await a.spawn(id)
   await request(a, '/flag give #0 GM', /Gave GM/)
   assert.equal(catalog.flags[room.match.player(id)!.flag].code, 'GM')
   await a.next('frame', (m) => m.frame.pilots[0].flag !== '')
@@ -303,7 +307,7 @@ test('misconfigured command levels and overlapping group names fail validation',
 test('a room owner can disable, restore and end a round clock without accidental timeouts', async (t) => {
   const { host, join } = await setup()
   t.after(() => host.close())
-  const peer = await join(create)
+  const peer = await join({ ...create, rules: { ...create.rules, minutes: 5 } })
   const first = await peer.next('welcome')
   const { match } = host.rooms.rooms.get(first.code)!
   const round = first.frame.round
@@ -316,7 +320,7 @@ test('a room owner can disable, restore and end a round clock without accidental
   assert.equal(match.frame.stage, 'play')
   await request(peer, '/reset _timeLimit', /_timeLimit = /)
   assert.ok(match.frame.remaining > 0)
-  assert.equal(match.rules.minutes, catalog.defaults.minutes)
+  assert.equal(match.rules.minutes, 5)
   await request(peer, '/countdown 10', /Countdown/)
   await request(peer, '/set _timeLimit 0', /_timeLimit = 0/)
   assert.ok(match.frame.remaining > 0 && match.frame.remaining <= 10)

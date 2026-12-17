@@ -82,7 +82,8 @@ export function flight(physics: Physics, m: ShotMod, ricochet: boolean) {
     speed,
     life,
     maxLife: life,
-    radius: kind === 'wave' ? (m.startRadius ?? 0) : kind === 'pod' ? 0.56 : SHOT_RADIUS,
+    radius:
+      kind === 'wave' ? (m.startRadius ?? 0) : kind === 'pod' ? 0.56 : (physics.shotRadius ?? SHOT_RADIUS),
     bounces: fixed ? 0 : rebounds(m, ricochet),
   }
 }

@@ -148,7 +148,7 @@ export class LocalLaunches {
         }
         if (change === 'straight') {
           preview.direct.push({ q, speed: q.speed, yaw: q.yaw, pitch: q.pitch })
-          inheritLaunch(q, p, m.inheritVertical)
+          inheritLaunch(q, p, m.inheritVertical ?? this.arena.catalog.physics.inheritVertical)
         }
       }
       preview.starts.push(q)
@@ -163,7 +163,11 @@ export class LocalLaunches {
     if (!flight || flight.flag !== p.flag) return
     for (const { q, speed, yaw, pitch } of flight.direct) {
       Object.assign(q, { speed, yaw, pitch })
-      inheritLaunch(q, p, this.arena.catalog.flags[q.flag]?.shot.inheritVertical)
+      inheritLaunch(
+        q,
+        p,
+        this.arena.catalog.flags[q.flag]?.shot.inheritVertical ?? this.arena.catalog.physics.inheritVertical,
+      )
     }
   }
 

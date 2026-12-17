@@ -119,6 +119,7 @@ test('a cyan transfer ray can take a cloaking power and can retrieve a teammateâ
   match.g.combat.fire(match.a)
   assert.equal(match.b.banner, '')
   assert.equal(match.a.flag, '')
+  assert.equal(match.a.banner, match.a.team)
   assert.equal(match.g.frame.banners[0].reset, 0)
   assert.equal(match.a.assists, 1)
 })

@@ -1,4 +1,8 @@
 import { gateView } from './graphics/gate-view.js'
+import { flagPortalView } from './graphics/flag-portal.js'
+import { flagPrintView, printPack } from './graphics/flag-print.js'
+import { modScene, modScenes, poseMod } from './graphics/mods.js'
+import { applyMods } from '../src/shared/mods.js'
 import { lineupFor } from '../src/shared/layout.js'
 import { build } from 'esbuild'
 import { cp, mkdir, writeFile } from 'node:fs/promises'
@@ -13,6 +17,8 @@ import { pos } from '../src/shared/types.js'
 import type { Prefs } from '../src/client/profile.js'
 
 const { catalog } = loadCatalog()
+// GPU=1 npm run test:graphics -- --mod-previews
+const previews = process.argv.includes('--mod-previews')
 const root = 'artifacts/.graphics/web'
 const out = 'artifacts/visuals/' + (process.env.LABEL ?? 'latest')
 await mkdir(out, { recursive: true })
@@ -52,22 +58,24 @@ page.on('console', (m) => {
   if (m.type() === 'error' && !m.text().includes('favicon')) errors.push(m.text())
   if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 1800))
 })
-const scenes = process.env.SCENES?.split(',') ?? [
-  'garage',
-  'brass',
-  'road',
-  'ridge',
-  'gate',
-  'frost',
-  'petal',
-  'dune',
-  'fire',
-  'smoke',
-]
+const scenes = previews
+  ? modScenes
+  : (process.env.SCENES?.split(',') ?? [
+      'garage',
+      'brass',
+      'road',
+      'ridge',
+      'gate',
+      'frost',
+      'petal',
+      'dune',
+      'fire',
+      'smoke',
+    ])
 const reports = []
 try {
   await page.goto('http://127.0.0.1:' + port)
-  if (!process.env.SKIP_PARTS) {
+  if (!previews && !process.env.SKIP_PARTS) {
     const parts = await page.evaluate((pack) => window.checkParts(pack), catalog)
     await writeFile(out + '/parts.json', JSON.stringify(parts, null, 2))
     console.log(
@@ -79,11 +87,14 @@ try {
   if (process.env.GPU === '1')
     console.log('GPU intersection distances', await page.evaluate(() => window.verifyTracing()))
   for (const scene of scenes) {
+    const mod = modScene(scene)
+    const pack = mod?.pack ?? (scene === 'flagPrint' ? printPack(catalog).pack : undefined)
+    const active = pack ? applyMods(catalog, [pack]) : catalog
     const tidal = wetViews.some((s) => s === scene)
     const dark = nightViews.some((s) => s === scene)
     const abbey = abbeyViews.some((s) => s === scene)
     const crossing = crossingViews.some((s) => s === scene)
-    const map = abbey
+    const standard = abbey
       ? 'ashfall'
       : crossing
         ? 'highcross'
@@ -103,9 +114,17 @@ try {
                       scene.startsWith('arch')
                     ? 'red-rock'
                     : 'windward'
+    const map = mod?.map ?? standard
     const g = new Match(
-      catalog,
-      { ...catalog.defaults, map, teams: lineupFor(catalog, catalog.maps[map]), fill: 0, capacity: 24 },
+      active,
+      {
+        ...active.defaults,
+        map,
+        mode: mod?.mode ?? active.defaults.mode,
+        teams: lineupFor(active, active.maps[map]),
+        fill: 0,
+        capacity: 24,
+      },
       253,
     )
     const me = g.add('me', 'Test', 'kites', 'comet')
@@ -118,7 +137,9 @@ try {
     Object.assign(pal, initialMotion(pos(6.8, base - 16), -0.46))
     Object.assign(far, initialMotion(pos(9.8, base - 46), 0.67))
     for (const p of g.frame.pilots) p.protected = 0
-    if (tidal || dark || abbey || crossing) terrainView(scene, g.frame)
+    let eventAge: number | undefined
+    if (mod) eventAge = poseMod(scene, g)
+    else if (tidal || dark || abbey || crossing) terrainView(scene, g.frame)
     else if (scene.startsWith('plate-') || scene === 'teamcolors') {
       g.frame.pilots = scene === 'teamcolors' ? [me] : [me, rival]
       g.frame.stage = 'play'
@@ -148,6 +169,10 @@ try {
         else if (view && view !== 'front' && view !== 'left') rival.flag = view
         if (view === 'burrow') rival.buried = g.catalog.flags[view].motion.bury!
       }
+    } else if (scene === 'flagPortal') {
+      flagPortalView(g.frame, g.map)
+    } else if (scene === 'flagPrint') {
+      flagPrintView(g.frame, g.map)
     } else if (scene === 'snowflags' || scene === 'white') {
       g.frame.pilots = [me]
       g.frame.pickups = g.frame.pickups.slice(0, 4)
@@ -586,7 +611,8 @@ try {
       if (scene === 'shots') for (const q of g.frame.shots) q.flag = ''
     }
     const settings: Partial<Prefs> = {
-      quality: process.env.QUALITY ?? 'high',
+      quality: process.env.QUALITY ?? (mod ? 'ultra' : 'high'),
+      ...mod?.settings,
       ...JSON.parse(process.env.PREFS ?? '{}'),
     }
     if (clip) {
@@ -594,6 +620,10 @@ try {
       await mkdir(directory, { recursive: true })
     }
     const input: Sample = {
+      pack,
+      mode: mod?.mode,
+      eventAge,
+      webp: previews,
       clip,
       measure: process.env.SHIMMER === '1',
       passes: process.env.PASSES === '1',
@@ -605,8 +635,13 @@ try {
     }
     const { image, info, trace } = await page.evaluate((data) => window.sample(data), input)
     if (trace) await writeFile(out + '/' + scene + '-gpu.json', JSON.stringify(trace))
-    await writeFile(out + '/' + scene + '.png', Buffer.from(image.split(',')[1], 'base64'))
     if (errors.length) throw Error('Rendering failed in ' + scene)
+    const bytes = Buffer.from(image.split(',')[1], 'base64')
+    if (previews) {
+      if (!mod || !image.startsWith('data:image/webp;')) throw Error('Missing WebP preview')
+      await mkdir('public/art/mods', { recursive: true })
+      await writeFile('public/art/mods/' + scene + '.webp', bytes)
+    } else await writeFile(out + '/' + scene + '.png', bytes)
     reports.push(info)
     console.log(
       reports.length === 1 || process.env.PROFILE_ALL === '1'

@@ -6,6 +6,7 @@ import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import { gpu, type GraphicsInfo } from './gpu.js'
 import { DesktopUpdates } from './updates.js'
 import { PanelHost } from './panel.js'
+import { DisplayPacer } from './cadence.js'
 import { Recordings } from './library.js'
 import { Terrace } from './garage.js'
 import { nativeAdapter, saveScreen } from './scene.js'
@@ -25,12 +26,12 @@ export class Desktop {
   quit = false
   private jobs = Promise.resolve()
   private meterAt = 0
+  private meter = false
   private active = false
   constructor(
     readonly endpoint: Endpoint,
     readonly profile: Profile,
     readonly info: GraphicsInfo,
-    private full: boolean,
   ) {
     this.bank = new Recordings(profile)
     this.updates = new DesktopUpdates(
@@ -56,13 +57,14 @@ export class Desktop {
     }
   }
   fullscreen = () => {
-    gpu.fullscreen()
-    this.panel.send({ type: 'full', value: (this.full = !this.full) })
+    const fullscreen = gpu.fullscreen()
+    this.profile.patch({ fullscreen })
+    this.panel.send({ type: 'full', value: fullscreen })
   }
   options = () => {
     this.panel.send({ type: 'options', prefs: this.profile.prefs, gpu: nativeAdapter(this.info) })
   }
-  poll(match: boolean, showMeter = false) {
+  poll(match: boolean) {
     const { panel, bank, profile, endpoint } = this
     const actions: FromView[] = []
     if (!this.active) return actions
@@ -77,7 +79,7 @@ export class Desktop {
             alternate: endpoint.alternate,
             catalog: endpoint.catalog,
             audio: bank.status,
-            fullscreen: this.full,
+            fullscreen: profile.prefs.fullscreen,
           })
           break
         case 'quit':
@@ -89,8 +91,15 @@ export class Desktop {
         case 'fullscreen':
           this.fullscreen()
           break
+        case 'openCreator':
+          if (!match && !gpu.openCreator())
+            panel.send({ type: 'lobby', error: 'Open beezers.io/mods in your browser to submit a mod.' })
+          break
         case 'preview':
           bank.preview(msg.cue)
+          break
+        case 'meter':
+          this.meter = msg.enabled
           break
         case 'library':
           this.jobs = this.jobs.then(async () => {
@@ -107,18 +116,43 @@ export class Desktop {
           if (match) actions.push(msg)
           else {
             profile.patch(msg.patch)
-            bank.volume()
+            if ('volume' in msg.patch || 'muted' in msg.patch) bank.volume()
           }
           break
         default:
           actions.push(msg)
       }
     }
-    if ((match ? showMeter : this.screen === 'settings') && performance.now() > this.meterAt) {
+    if (this.meter && performance.now() > this.meterAt) {
       this.meterAt = performance.now() + 70
       panel.send({ type: 'audio', status: bank.status })
     }
     return actions
+  }
+  // The HTML view and Vulkan present on different clocks. Before building
+  // the arena, present a new menu surface after the loading view has painted.
+  async loading(map: string, menu?: Terrace) {
+    if (!this.active) return
+    const { panel, info } = this
+    const before = panel.frame().serial
+    panel.painted = false
+    panel.send({ type: 'loading', map })
+    const terrace = menu ?? new Terrace(this.endpoint.catalog, this.profile.prefs)
+    try {
+      if (!menu) await terrace.ready()
+      const start = performance.now()
+      while (!this.quit) {
+        const ui = panel.frame()
+        if (panel.painted && ui.serial !== before) {
+          const frame = terrace.draw(info.width, info.height, 0, this.screen === 'garage', ui, false, true)
+          if (frame.drawn) return
+        }
+        if (performance.now() - start > 15000) throw Error('Loading view timed out')
+        await wait(3)
+      }
+    } finally {
+      if (!menu) terrace.dispose()
+    }
   }
   async lobby(stopped: () => boolean, target: number, capture?: string) {
     if (!this.active)
@@ -172,7 +206,9 @@ export class Desktop {
     }
     try {
       await terrace.ready()
+      const pacer = new DisplayPacer()
       let last = performance.now(),
+        nextDraw = 0,
         rendered = 0,
         lastSurface = -1,
         minimized = false,
@@ -181,6 +217,8 @@ export class Desktop {
       while (!stopped() && !this.quit && !joined) {
         const now = performance.now()
         for (const msg of this.poll(false)) {
+          if (msg.type === 'displayTank' && Object.hasOwn(this.endpoint.catalog.models, msg.model))
+            terrace.displayTank = msg.model
           if (msg.type === 'shortcut' && msg.key === 'snapshot') snapshot = snapshotFile()
           if (msg.type === 'upgrade' && !joining && this.screen === 'home') {
             if (msg.action === 'dismiss') this.updates.dismiss()
@@ -215,7 +253,11 @@ export class Desktop {
             panel.send({ type: 'server', url, catalog, prefs: profile.prefs, code })
           }
         }
-        for (const ev of gpu.poll()) {
+        const events = gpu.poll()
+        for (const [index, ev] of events.entries()) {
+          // Coalesce only adjacent absolute menu movements. Always deliver a
+          // press or release at its own point, including during a drag.
+          if (ev.type === 'move' && events[index + 1]?.type === 'move') continue
           if (ev.type === 'quit') {
             this.quit = true
             break
@@ -238,10 +280,16 @@ export class Desktop {
           await wait(40)
           continue
         }
-        const ui = panel.frame()
         // Menu controls are the only moving part of these screens.
         // Home and the model viewer retain their animated turntable.
         const onDemand = !target && this.screen !== 'home' && this.screen !== 'garage'
+        // Process input between capped scene submissions. A newly painted
+        // dialog can be composited over the retained terrace immediately.
+        if (!onDemand && !snapshot && now < nextDraw) {
+          await wait(Math.min(4, nextDraw - now))
+          continue
+        }
+        const ui = panel.frame()
         if (onDemand && !snapshot && lastSurface === ui.serial && now - last < 1000) {
           await wait(3)
           continue
@@ -276,10 +324,11 @@ export class Desktop {
             if (++rendered === target) break
           }
         }
-        await wait(
-          onDemand ? 0 : Math.max(0, 1000 / Math.min(120, info.hz || 60) - (performance.now() - now)),
-        )
+        const cap = Math.min(120, this.profile.prefs.frameCap || 120)
+        nextDraw = onDemand ? 0 : pacer.deadline(now, 0, info.hz ?? 0, 'native', cap)
+        await wait(0)
       }
+      if (joined) await this.loading(joined.room.arena.map.name, terrace)
       return joined
     } finally {
       if (!joined) joining?.abort()

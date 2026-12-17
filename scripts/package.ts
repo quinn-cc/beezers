@@ -54,13 +54,25 @@ const host = await build({
   write: false,
 })
 const encode = (v: string) => new TextEncoder().encode(v)
+const validator = await build({
+  entryPoints: ['src/server/community/mod-worker.ts'],
+  platform: 'node',
+  target: 'node22',
+  bundle: true,
+  format: 'cjs',
+  write: false,
+})
 const files = {
   ...source('dist/web'),
   ...source('content', /\.json$/),
   'Beezers.mjs': host.outputFiles[0].contents,
+  'mod-worker.cjs': validator.outputFiles[0].contents,
   'Play-RTX.mjs': readFileSync('Play-RTX.mjs'),
   'ACCOUNTS.md': readFileSync('docs/ACCOUNTS.md'),
   'MODS.md': readFileSync('docs/MODS.md'),
+  'MOD-PACKAGES.md': readFileSync('docs/MOD-PACKAGES.md'),
+  'MOD-SCRIPTS.md': readFileSync('docs/MOD-SCRIPTS.md'),
+  'MARKETPLACE.md': readFileSync('docs/MARKETPLACE.md'),
   'START HERE.txt': encode(
     [
       'Beezers  ' + manifest.version,
@@ -79,6 +91,9 @@ const files = {
       'For accounts, groups and forums, open http://127.0.0.1:4173/community/ in a browser.',
       'Local test verification messages go to Beezers/local-mail in your user data folder.',
       'Read ACCOUNTS.md for production email delivery, trusted HTTPS and backups.',
+      'Open /mods to browse the free Mod Bank. See MARKETPLACE.md for submissions and review.',
+      'Download the Afterglow example from Submit a mod or open dist/web/examples/afterglow.beezers.zip.',
+      'Keep mod-worker.cjs beside Beezers.mjs for package validation.',
       'For a LAN match, stop the server with Ctrl+C and run',
       '',
       '    node Beezers.mjs --lan',
@@ -90,7 +105,7 @@ const files = {
       '',
       'The camera stays in the cockpit. Move with I J K L, arrows or mouse.',
       'F, E or left click fires. Space jumps. Q or middle click drops a flag.',
-      'D uses the flag. R identifies. U queues a restart. Right click identifies or restarts.',
+      'D uses the flag. R identifies. U or right click spawns and restarts. Hold jump to jump again on landing.',
       'C toggles the console. S toggles scores. Shift + R toggles the radar. H shows or hides radar flags.',
       'X passes an objective. Esc opens the menu. N and M open room and team chat.',
       'Press O to browse commands or / to start one. Try /help, /lagstats and /flaghistory.',
@@ -174,6 +189,7 @@ for (const path of [
   '.dockerignore',
   '.prettierrc.json',
   'content',
+  'examples/afterglow',
   '.github/workflows',
   'native/installers',
   ...readdirSync('native/panel-runtime')

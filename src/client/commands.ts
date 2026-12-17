@@ -14,7 +14,7 @@ import {
 import { blockTop, DEG, world } from '../shared/geometry.js'
 import type { CommandIndex } from '../shared/types.js'
 import { actions, allActions, changeBinding, labelKey } from './bindings.js'
-import { defaultPrefs, maxRadarSize, type Prefs } from './profile.js'
+import { defaultPrefs, frameCaps, maxRadarSize, qualities, type Prefs } from './profile.js'
 import type { Session } from './session.js'
 
 export type CommandSurface = Pick<
@@ -53,6 +53,7 @@ const switches = [
   'showFps',
   'showFrameTime',
   'muted',
+  'reflections',
   'raymarchedFire',
   'bloom',
   'shafts',
@@ -80,7 +81,8 @@ const sliders = {
   motionBlur: [0, 1],
 }
 const choices = {
-  quality: ['auto', 'low', 'high', 'ultra'],
+  quality: qualities,
+  frameCap: frameCaps.map(String),
   pacing: ['auto', 'native', 'half'],
   tracing: ['auto', 'on', 'off'],
   antialias: ['auto', 'msaa', 'fxaa', 'off'],
@@ -102,9 +104,9 @@ function setting(name: keyof Prefs, value: string) {
     return n
   }
   if (Object.hasOwn(choices, name)) {
-    const options = choices[name as keyof typeof choices]
+    const options: readonly string[] = choices[name as keyof typeof choices]
     requireValue(options.includes(value), 'Choose ' + options.join(', ') + '.')
-    return value
+    return name === 'frameCap' ? +value : value
   }
   if (/^(yes|true|1|on)$/i.test(value)) return true
   if (/^(no|false|0|off)$/i.test(value)) return false
@@ -155,7 +157,8 @@ function preferences(api: LocalAPI) {
         ' · ' +
         (pacing.hz ? pacing.hz + ' Hz callbacks' : 'calibrating') +
         ' · rendering 1 in ' +
-        pacing.divisor,
+        pacing.divisor +
+        (prefs.frameCap ? ' · capped at ' + prefs.frameCap + ' FPS' : ''),
       counter.fps +
         ' fps · p95 ' +
         counter.p95.toFixed(2) +
@@ -384,6 +387,7 @@ function timingSummary(
 }
 export class ClientCommands {
   private api: LocalAPI = new CommandAPI()
+  private permitted: CommandInfo[] = []
   rank: Rank = 'player'
   readonly history: string[] = []
   readonly blocked = new Set<string>()
@@ -401,12 +405,7 @@ export class ClientCommands {
     const api: LocalAPI = new CommandAPI()
     this.rank = index.level
     for (const setup of [preferences, files, observe]) setup(api)
-    api.provide('localHelp', () =>
-      api
-        .describe()
-        .filter((d) => allowed(this.rank, d.level))
-        .map((d) => syntax(d) + ' · ' + d.summary),
-    )
+    api.provide('localHelp', () => this.permitted.map((d) => syntax(d) + ' · ' + d.summary))
     api.provide('highlight', ({ args }) => {
       this.highlight = args.join(' ')
       return this.highlight ? 'Highlighting · ' + this.highlight : 'Highlight cleared.'
@@ -439,12 +438,13 @@ export class ClientCommands {
         })
     }
     this.api = api
+    this.permitted = api.describe().filter((d) => allowed(this.rank, d.level))
   }
   lookup(line: string) {
     return this.api.find(commandName(line))
   }
   visible() {
-    return this.api.describe().filter((d) => allowed(this.rank, d.level))
+    return this.permitted
   }
   matches(text: string) {
     return !!this.highlight && wildcard(text, '*' + this.highlight + '*')
@@ -474,8 +474,12 @@ export class ClientCommands {
 }
 export function suggestions(entries: CommandInfo[], text: string) {
   const query = commandName(text)
-  const names = (d: CommandInfo) => [d.name, ...(d.aliases ?? [])]
-  return entries
-    .filter((d) => names(d).some((n) => n.startsWith(query)))
-    .sort((a, b) => Number(names(b).includes(query)) - Number(names(a).includes(query)))
+  if (!query) return entries
+  const matches: CommandInfo[] = []
+  for (const item of entries) {
+    if (item.name === query || item.aliases?.includes(query)) matches.unshift(item)
+    else if (item.name.startsWith(query) || item.aliases?.some((name) => name.startsWith(query)))
+      matches.push(item)
+  }
+  return matches
 }

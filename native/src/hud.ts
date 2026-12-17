@@ -1,3 +1,4 @@
+import { combatReport } from '../../src/client/combat-report.js'
 import { readFileSync } from 'node:fs'
 import { Worker } from 'node:worker_threads'
 import { join } from 'node:path'
@@ -95,13 +96,16 @@ export class Hud {
     }
     if (mine && e.kind === 'spawn') this.lastKnockout = ''
     if (mine && e.kind === 'door' && e.info === 'blocked') this.note('Portal blocked')
-    if (mine && e.kind === 'identify')
-      this.note(other ? (e.info === 'lock' ? 'Locked on   ' : '') + other.name : 'No target')
-    if (e.kind === 'blast' && actor && other) {
-      if (mine) {
-        this.console.nemesis = other.id
-        this.lastKnockout = actor === other ? 'Your ricochet' : other.name
-      }
+    if (mine && (e.kind === 'identify' || (e.kind === 'hit' && me.hp > 0))) {
+      const text = combatReport(e, this.room.arena, other)
+      this.log(text, e.kind === 'hit' ? '#ffca8b' : '#e4f5ee')
+      this.note(text)
+    }
+    if (mine && e.kind === 'blast') {
+      this.console.nemesis = e.other ?? ''
+      this.lastKnockout = combatReport(e, this.room.arena, other)
+      this.log(this.lastKnockout, '#ffca8b')
+    } else if (e.kind === 'blast' && actor && other) {
       this.log(
         actor === other ? actor.name + ' caught a ricochet' : other.name + ' defeated ' + actor.name,
         color,

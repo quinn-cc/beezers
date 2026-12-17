@@ -194,6 +194,7 @@ for (const path of [
   'content',
   'examples/afterglow',
   '.github/workflows',
+  '.github/actions',
   'native/installers',
   ...readdirSync('native/panel-runtime')
     .filter((name) => /\.(cjs|json)$/.test(name))

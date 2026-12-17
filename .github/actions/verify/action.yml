@@ -1,0 +1,33 @@
+name: Verify Beezers
+description: Check the web client, practice edition, game host and desktop code
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      with:
+        node-version: '22.x'
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          native/package-lock.json
+          native/panel-runtime/package-lock.json
+    - shell: bash
+      run: npm ci --no-fund --no-audit
+    - name: Build server and website without desktop dependencies
+      shell: bash
+      run: npm run build
+    - shell: bash
+      run: npm run validate
+    - name: Check the standalone browser practice build
+      shell: bash
+      run: node scripts/site/build.mjs --check
+    - shell: bash
+      run: npm test
+    - shell: bash
+      run: npm run test:ramps
+    - shell: bash
+      run: npm ci --prefix native --no-audit --no-fund
+    - shell: bash
+      run: npx --no-install tsc -p native --noEmit
+    - shell: bash
+      run: node --import tsx scripts/package.ts && npm run check:package

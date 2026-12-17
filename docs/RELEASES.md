@@ -39,10 +39,14 @@ gh run list --workflow build.yml --limit 3
 
 Use the run ID from the list with `gh run watch RUN_ID --exit-status`. The build validates maps and tests the game server, HTTPS proxy, isolated mail service and WebSocket connections. The native jobs exercise a Linux install, Windows install, upgrade and removal, and macOS package installation and startup. A startup check on a hosted runner does not test gameplay on that platform's GPU.
 
-The **download-page** artifact contains `Beezers-Downloads.tar.gz` with a complete static site. A draft also holds each installer, the server, checksums and a manifest separately. Keep the packages together by run. To test the static site independently, use a new directory.
+For official private candidates, the workflow attaches the installers, server, phone archives, checksums and `Beezers-Downloads.tar.gz` directly to the `candidate-RUN_ID` draft. Wait for the complete build to pass before installing anything. The archive contains a static download site. A standalone build without a draft uses the **download-page** Actions artifact.
+
+Each [transfer](../scripts/ci-transfer.mjs) checks the repository, draft ID, run and commit. The originating runner passes the verified file hashes through job outputs. Receiving runners check the hashes before extracting the shaders, running the Android app or signing desktop downloads. Nightly builds use a temporary draft removed after successful publication. Pull requests run the [checks](../.github/actions/verify/action.yml) with read-only permissions.
+
+To test the candidate download site independently, use a new directory.
 
 ```sh
-gh run download RUN_ID -n download-page -D artifacts/candidate
+gh release download candidate-RUN_ID -p Beezers-Downloads.tar.gz -D artifacts/candidate
 mkdir -p artifacts/candidate/site
 tar -xzf artifacts/candidate/Beezers-Downloads.tar.gz -C artifacts/candidate/site
 (cd artifacts/candidate/site/downloads && sha256sum -c SHA256SUMS)

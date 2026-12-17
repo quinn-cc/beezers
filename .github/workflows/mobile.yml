@@ -17,6 +17,9 @@ on:
         required: false
   workflow_call:
     inputs:
+      draft:
+        type: string
+        default: ''
       platform:
         type: string
         default: both
@@ -28,6 +31,10 @@ env:
 
 jobs:
   android:
+    outputs:
+      android: ${{ steps.asset.outputs.android }}
+    permissions:
+      contents: write
     if: inputs.platform != 'ios'
     timeout-minutes: 24
     runs-on: ubuntu-24.04
@@ -51,14 +58,28 @@ jobs:
           sdkmanager --install 'platforms;android-36' 'build-tools;35.0.0' > /dev/null
           bash mobile/tools/android.sh
           cp artifacts/phone/build.json artifacts/phones/android/
+      - name: Keep android in the private build
+        id: asset
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ inputs.draft }}
+        run: node scripts/ci-transfer.mjs put android
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !inputs.draft }}
         with:
           name: android
           path: artifacts/phones/android/
           if-no-files-found: error
           retention-days: 7
+      - name: Keep android-lint in the private build
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ inputs.draft }}
+        run: node scripts/ci-transfer.mjs put android-lint
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
+        if: always() && !inputs.draft
         with:
           name: android-lint
           path: mobile/android/app/build/reports/lint-results-release.*
@@ -67,6 +88,8 @@ jobs:
   # A fresh disk leaves room for the system image and the minimum userdata
   # reservation even after a large Gradle build. Exercise the exact upload.
   emulator:
+    permissions:
+      contents: write
     needs: android
     runs-on: ubuntu-24.04
     timeout-minutes: 19
@@ -74,8 +97,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          sparse-checkout: mobile/tools
+          sparse-checkout: |
+            mobile/tools
+            scripts
+      - name: Retrieve the exact Android build for the emulator
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ inputs.draft }}
+          BEEZERS_DIGESTS: '[${{ needs.android.outputs.android }}]'
+        run: node scripts/ci-transfer.mjs get android
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: ${{ !inputs.draft }}
         with:
           name: android
           path: artifacts/phones/android/
@@ -85,14 +118,22 @@ jobs:
       - name: Launch an offline game on the Android emulator
         timeout-minutes: 16
         run: bash mobile/tools/emulator.sh
+      - name: Keep android-checks in the private build
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ inputs.draft }}
+        run: node scripts/ci-transfer.mjs put android-checks
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
+        if: always() && !inputs.draft
         with:
           name: android-checks
           path: artifacts/smoke/
           retention-days: 4
 
   ios:
+    permissions:
+      contents: write
     if: inputs.platform != 'android'
     timeout-minutes: 21
     runs-on: macos-15
@@ -113,7 +154,14 @@ jobs:
           npm run phone:build
       - name: Archive iOS and build the iPhone simulator app
         run: bash mobile/tools/ios.sh
+      - name: Keep ios in the private build
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ inputs.draft }}
+        run: node scripts/ci-transfer.mjs put ios
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !inputs.draft }}
         with:
           name: ios
           path: artifacts/phones/ios/
@@ -128,8 +176,14 @@ jobs:
           retention-days: 1
       - name: Launch an offline game on an iPhone simulator
         run: bash mobile/tools/simulator.sh
+      - name: Keep ios-checks in the private build
+        if: inputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ inputs.draft }}
+        run: node scripts/ci-transfer.mjs put ios-checks
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
+        if: always() && !inputs.draft
         with:
           name: ios-checks
           path: artifacts/smoke/

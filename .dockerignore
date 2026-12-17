@@ -27,6 +27,7 @@ mobile/**/.env*
 native/node_modules/
 native/panel-runtime/node_modules/
 !.github/workflows/
+!.github/actions/
 !.prettierrc.json
 !tests/
 !README.md

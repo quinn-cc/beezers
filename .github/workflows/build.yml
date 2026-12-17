@@ -28,41 +28,41 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    if: (github.event_name != 'schedule' && inputs.platforms != 'nightly') || (github.repository == 'quinn-cc/bzflag3' && github.ref == 'refs/heads/main')
-    outputs:
-      build_attempt: ${{ steps.identity.outputs.attempt }}
+  check:
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: ./.github/actions/verify
+
+  verify:
+    if: >-
+      startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch' && inputs.platforms != 'nightly' ||
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly') &&
+      github.repository == 'quinn-cc/bzflag3' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    outputs:
+      build_attempt: ${{ steps.identity.outputs.attempt }}
+      draft: ${{ steps.transfer.outputs.draft }}
+      host: ${{ steps.asset.outputs.host }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: '22.x'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            native/package-lock.json
-            native/panel-runtime/package-lock.json
+          persist-credentials: false
       - name: Identify nightly builds
         if: env.NIGHTLY == 'true'
         id: identity
         run: |
           node scripts/nightly.mjs stamp
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - run: npm ci --no-fund --no-audit
-      - name: Build server and website without desktop dependencies
-        run: npm run build
-      - run: npm run validate
-      - name: Check the standalone browser practice build
-        run: node scripts/site/build.mjs --check
-      - run: npm test
-      - run: npm run test:ramps
-      - run: npm ci --prefix native --no-audit --no-fund
-      - run: npx --no-install tsc -p native --noEmit
-      - run: node --import tsx scripts/package.ts && npm run check:package
+      - uses: ./.github/actions/verify
       - name: Exercise HTTPS, email verification, restart and WSS behind the reverse proxy
         if: env.NIGHTLY == 'true' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
         run: npm run test:deployment
@@ -72,28 +72,51 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y glslang-tools spirv-tools
           node --import tsx native/shaders.ts
+      - name: Open an isolated release draft for this build
+        id: transfer
+        if: >-
+          github.repository == 'quinn-cc/bzflag3' && github.ref == 'refs/heads/main' &&
+          (env.NIGHTLY == 'true' || inputs.platforms == 'all' && inputs.candidate)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/ci-transfer.mjs init
+      - name: Stage the verified host and shaders
+        id: asset
+        if: steps.transfer.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ steps.transfer.outputs.draft }}
+        run: node scripts/ci-transfer.mjs put host
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: env.NIGHTLY == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: steps.transfer.outputs.draft == ''
         with:
           name: compiled-shaders
           path: artifacts/.native/shaders/*.spv
           if-no-files-found: error
           retention-days: 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: env.NIGHTLY == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        if: steps.transfer.outputs.draft == ''
         with:
           name: server
           path: artifacts/Beezers.zip
           if-no-files-found: error
-          retention-days: ${{ env.NIGHTLY == 'true' && 1 || 7 }}
+          retention-days: 2
 
   phones:
+    needs: verify
+    permissions:
+      contents: write
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","mobile","android","ios"]'), inputs.platforms))
     uses: ./.github/workflows/mobile.yml
     with:
+      draft: ${{ needs.verify.outputs.draft }}
       platform: ${{ (inputs.platforms == 'ios' || inputs.platforms == 'android') && inputs.platforms || 'both' }}
 
   linux:
+    outputs:
+      linux: ${{ steps.asset.outputs.linux }}
+    permissions:
+      contents: write
     needs: verify
     if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","nightly","linux"]'), inputs.platforms))
     runs-on: ubuntu-24.04
@@ -142,14 +165,27 @@ jobs:
           npx --no-install playwright install --only-shell chromium
           npm run downloads
           npm run test:downloads
+      - name: Stage verified Linux installers
+        id: asset
+        if: needs.verify.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+        run: node scripts/ci-transfer.mjs put linux
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.verify.outputs.draft == ''
         with:
           name: linux
           path: artifacts/releases/Beezers-Linux-*
           if-no-files-found: error
-          retention-days: ${{ env.NIGHTLY == 'true' && 1 || 7 }}
+          retention-days: 2
 
   portable:
+    outputs:
+      macos: ${{ steps.asset.outputs.macos }}
+      windows: ${{ steps.asset.outputs.windows }}
+    permissions:
+      contents: write
     needs: verify
     if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","nightly","windows","macos"]'), inputs.platforms))
     strategy:
@@ -179,7 +215,15 @@ jobs:
       - run: npm ci --prefix native --no-fund --no-audit
       - run: npm ci --prefix native/panel-runtime --no-fund --no-audit
       - run: npm run build
+      - name: Fetch and verify the compiled shaders
+        if: needs.verify.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+          BEEZERS_DIGESTS: '[${{ needs.verify.outputs.host }}]'
+        run: node scripts/ci-transfer.mjs get shaders
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.verify.outputs.draft == ''
         with:
           name: compiled-shaders
           path: artifacts/.native/shaders
@@ -201,14 +245,24 @@ jobs:
           app="Beezers"
           if [[ "$NIGHTLY" == 'true' ]]; then app="Beezers Nightly"; fi
           node native/installers/test-mac.mjs "/Applications/$app.app/Contents/MacOS/Beezers"
+      - name: Stage verified installer
+        id: asset
+        if: needs.verify.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+        run: node scripts/ci-transfer.mjs put ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.verify.outputs.draft == ''
         with:
           name: ${{ matrix.target }}
           path: artifacts/releases/Beezers-*
           if-no-files-found: error
-          retention-days: ${{ env.NIGHTLY == 'true' && 1 || 7 }}
+          retention-days: 2
 
   nightly:
+    permissions:
+      contents: write
     if: github.ref == 'refs/heads/main' && github.repository == 'quinn-cc/bzflag3' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly'))
     environment:
       name: nightly-downloads
@@ -226,14 +280,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22.x'
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          pattern: "{windows,macos,linux,server}"
-          path: artifacts/releases
-          merge-multiple: true
+      - name: Fetch the complete nightly set
+        if: needs.verify.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+          BEEZERS_DIGESTS: '[${{ needs.verify.outputs.host }},${{ needs.linux.outputs.linux }},${{ needs.portable.outputs.windows }},${{ needs.portable.outputs.macos }}]'
+        run: node scripts/ci-transfer.mjs get installers
       - name: Verify all five nightly downloads
         run: |
-          mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip
           node scripts/downloads.mjs --all
           (cd artifacts/releases && sha256sum --check SHA256SUMS)
       - name: Publish to the nightly channel and check the live files
@@ -241,10 +296,16 @@ jobs:
           BEEZERS_BUILD_ATTEMPT: ${{ needs.verify.outputs.build_attempt }}
           BEEZERS_NIGHTLY_SIGNING_KEY: ${{ secrets.BEEZERS_NIGHTLY_SIGNING_KEY }}
         run: node scripts/nightly.mjs publish
+      - name: Remove only this published nightly draft
+        if: needs.verify.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+        run: node scripts/ci-transfer.mjs clear
 
   distribution:
     environment: desktop-updates
-    needs: [verify, linux, portable]
+    needs: [verify, linux, portable, phones]
     runs-on: ubuntu-24.04
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
     permissions:
@@ -257,7 +318,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22.x'
+      - name: Fetch and verify the release downloads
+        if: needs.verify.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+          BEEZERS_DIGESTS: '[${{ needs.verify.outputs.host }},${{ needs.linux.outputs.linux }},${{ needs.portable.outputs.windows }},${{ needs.portable.outputs.macos }}]'
+        run: node scripts/ci-transfer.mjs get installers
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.verify.outputs.draft == ''
         with:
           pattern: "{windows,macos,linux,server}"
           path: artifacts/releases
@@ -267,7 +336,7 @@ jobs:
           BEEZERS_PLAY_URL: ${{ vars.BEEZERS_PLAY_URL }}
           BEEZERS_UPDATE_SIGNING_KEY: ${{ secrets.BEEZERS_UPDATE_SIGNING_KEY }}
         run: |
-          mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip
+          if [[ -f artifacts/releases/Beezers.zip ]]; then mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip; fi
           chmod +x artifacts/releases/*.run
           args=(--all --site)
           if [[ "$GITHUB_REPOSITORY" == 'quinn-cc/bzflag3' ]]; then args+=(--require-signature); fi
@@ -275,14 +344,21 @@ jobs:
           (cd artifacts/releases && sha256sum --check SHA256SUMS)
           (cd artifacts/download-site/downloads && sha256sum --check SHA256SUMS)
           (cd artifacts/download-site && tar -czf ../Beezers-Downloads.tar.gz .)
+      - name: Finish the verified private release
+        if: needs.verify.outputs.draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+        run: node scripts/ci-transfer.mjs finish
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: needs.verify.outputs.draft == ''
         with:
           name: download-page
           path: artifacts/Beezers-Downloads.tar.gz
           if-no-files-found: error
           retention-days: 7
       - name: Publish a version tag or prepare a private test release
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.candidate
+        if: needs.verify.outputs.draft == '' && (startsWith(github.ref, 'refs/tags/v') || inputs.candidate)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

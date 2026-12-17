@@ -397,8 +397,20 @@ try {
     await capture('home-monarch-garage')
     const listing = createCanvas(1280, 720).getContext('2d')
     listing.drawImage(await loadImage(join(out, 'home-monarch-garage.png')), 0, 0)
-    const [r, g, b] = listing.getImageData(300, 350, 1, 1).data
-    assert.ok(r > 220 && g > 180 && b < 185, 'Expected the gold selection on the Monarch row')
+    // The local host adds a connect button, which shifts the centered panel.
+    // Sample one vertical strip through the five row backgrounds.
+    const rows: boolean[] = []
+    const strip = listing.getImageData(300, 140, 1, 235).data
+    let inRow = false
+    for (let i = 0; i < strip.length; i += 4) {
+      const [r, g, b] = strip.subarray(i, i + 3)
+      const gold = r > 220 && g > 180 && b < 185
+      const plain = r > 36 && r < 66 && g > 56 && g < 90 && b > 58 && b < 96
+      if (!inRow && (gold || plain)) rows.push(gold)
+      inRow = gold || plain
+      if (rows.length === 5) break
+    }
+    assert.deepEqual(rows, [false, false, false, false, true], 'Expected only Monarch to be highlighted')
     input('Escape')
     await delay(460)
     await click(198, 350)

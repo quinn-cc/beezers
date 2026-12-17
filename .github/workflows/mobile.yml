@@ -119,7 +119,7 @@ jobs:
         timeout-minutes: 16
         run: bash mobile/tools/emulator.sh
       - name: Keep android-checks in the private build
-        if: inputs.draft
+        if: always() && inputs.draft && hashFiles('artifacts/smoke/**') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BEEZERS_DRAFT: ${{ inputs.draft }}
@@ -177,7 +177,7 @@ jobs:
       - name: Launch an offline game on an iPhone simulator
         run: bash mobile/tools/simulator.sh
       - name: Keep ios-checks in the private build
-        if: inputs.draft
+        if: always() && inputs.draft && hashFiles('artifacts/smoke/**') != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BEEZERS_DRAFT: ${{ inputs.draft }}

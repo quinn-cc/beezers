@@ -177,23 +177,23 @@ final class GameViewController: UIViewController, WKNavigationDelegate, SKStoreP
             addEventListener('unhandledrejection', e => window.__issues.push(String(e.reason)))
             b.click()
           }
-          // Wait for compositing. The HUD can mount while WebKit is still
-          // presenting the last menu frame on a cold simulator.
+          // Quick Play is untimed. Enter through the real spawn button and
+          // wait for the worker to acknowledge the request with live controls.
+          const spawn = document.querySelector('.respawn')
+          if (spawn?.closest('.spawn')) window.__spawned = true
+          spawn?.click()
           const pad = document.querySelector('.touch-play .stick')
-          const time = document.querySelector('.field-timer strong')?.textContent
-          if (!window.__entered && pad?.getBoundingClientRect().width && document.querySelector('#world')?.width > 1) {
-            window.__entered = performance.now()
-            window.__time = time
-            requestAnimationFrame(() => requestAnimationFrame(() => { window.__painted = true }))
+          const playing = window.__spawned && pad?.getBoundingClientRect().width &&
+            document.querySelector('#world')?.width > 1 && !document.querySelector('[role=dialog]') &&
+            !!document.querySelector('.field-timer span:not(.late)')
+          if (playing && !window.__entered) window.__entered = performance.now()
+          // A stalled worker marks the HUD late after 1.6 s. Require a fresh
+          // paint after the cold launch window, including after a respawn.
+          if (playing && performance.now() - window.__entered > 33000) {
+            if (window.__painted === pad) return 'ARENA_READY'
+            requestAnimationFrame(() => requestAnimationFrame(() => { window.__painted = pad }))
           }
-          // Confirm that the input channel reached the worker. A mounted
-          // HUD alone is insufficient if the clock never started moving.
-          if (window.__painted && time && window.__time !== time &&
-              !document.querySelector('[role=dialog]') && !document.querySelector('.field-timer .late')) {
-            window.__progress = window.__progress || time
-            if (performance.now() - window.__entered > 33000 && window.__progress !== time) return 'ARENA_READY'
-          }
-          const flags = [!!pad, !!window.__painted, time, window.__progress].join('/')
+          const flags = [!!window.__spawned, !!pad, !!playing, !!window.__painted].join('/')
           return [location.origin, flags, ...(window.__issues || []), document.body.innerText.replace(/\\s+/g,' ')]
             .join(' ').slice(0,480)
         })()

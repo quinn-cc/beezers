@@ -233,18 +233,31 @@ public final class MainActivity extends ComponentActivity {
 
     private void probe(WebView web, int attempt) {
         if (!BuildConfig.DEBUG || web != arena) return;
-        web.evaluateJavascript("(() => { const b=document.querySelector('.home .go');"
-            + "if(b&&!window.__started){window.__started=true;b.click()}"
-            + "const pad=document.querySelector('.touch-play .stick');"
-            + "const time=document.querySelector('.field-timer strong')?.textContent;"
-            + "if(!window.__entered&&pad?.getBoundingClientRect().width&&document.querySelector('#world')?.width>1){"
-            + "window.__entered=performance.now();window.__time=time;"
-            + "requestAnimationFrame(()=>requestAnimationFrame(()=>{window.__painted=true}))}"
-            + "if(window.__painted&&time&&time!==window.__time&&!document.querySelector('[role=dialog]')"
-            + "&&!document.querySelector('.field-timer .late')) return 'ARENA';"
-            + "return [document.visibilityState,time,window.__time,!!window.__painted,"
-            + "!!pad?.getBoundingClientRect().width,!!document.querySelector('.field-timer .late'),"
-            + "document.body.innerText.slice(-165)].join(' ') })()", value -> {
+        web.evaluateJavascript("""
+            (() => {
+              const b = document.querySelector('.home .go')
+              if (b && !window.__started) {
+                window.__started = true
+                b.click()
+              }
+              const spawn = document.querySelector('.respawn')
+              if (spawn?.closest('.spawn')) window.__spawned = true
+              spawn?.click()
+              const pad = document.querySelector('.touch-play .stick')
+              const playing = window.__spawned && pad?.getBoundingClientRect().width &&
+                document.querySelector('#world')?.width > 1 && !document.querySelector('[role=dialog]') &&
+                !!document.querySelector('.field-timer span:not(.late)')
+              if (playing && !window.__entered) window.__entered = performance.now()
+              // Untimed matches have no clock. Wait past the 1.6 s stale
+              // frame threshold, then confirm the live HUD is still painting.
+              if (playing && performance.now() - window.__entered > 2500) {
+                if (window.__painted === pad) return 'ARENA'
+                requestAnimationFrame(() => requestAnimationFrame(() => { window.__painted = pad }))
+              }
+              return [document.visibilityState, !!window.__spawned, !!pad, !!playing,
+                !!window.__painted, document.body.innerText.slice(-165)].join(' ')
+            })()
+            """, value -> {
             if ("\"ARENA\"".equals(value)) Log.i("BeezersTest", "ARENA_READY");
             else if (attempt < 120) {
                 if (attempt % 10 == 0) Log.i("BeezersTest", "Loading " + value);

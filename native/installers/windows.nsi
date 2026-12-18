@@ -2,21 +2,14 @@ Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-!ifdef NIGHTLY
-  !define APP "Beezers Nightly"
-  !define LABEL "Beezers Nightly #${NIGHTLY}"
-!else
-  !define APP "Beezers"
-  !define LABEL "Beezers"
-!endif
 Name "${APP}"
-Caption "${APP} Setup"
+Caption "${TITLE} Setup"
 OutFile "..\..\artifacts\releases\Beezers-Windows-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 32
-BrandingText "${LABEL}  ${VERSION}"
+BrandingText "${TITLE}"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${APP}"
 VIAddVersionKey /LANG=1033 "FileDescription" "Beezers Windows Installer"
@@ -61,7 +54,7 @@ Section "${APP}" Game
   File /r "..\..\artifacts\.native\windows\*.*"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   Delete "$INSTDIR\Beezers.previous"
-  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\Beezers.exe" "" "$INSTDIR\Beezers.exe"
+  CreateShortcut "$SMPROGRAMS\${APP}.lnk" "$INSTDIR\Beezers.exe" "" "$INSTDIR\Beezers.exe" 0 SW_SHOWNORMAL "" "${TITLE}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\Beezers.exe"
@@ -73,7 +66,7 @@ Section "${APP}" Game
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 SectionEnd
 Section "Desktop shortcut" Desktop
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\Beezers.exe" "" "$INSTDIR\Beezers.exe"
+  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\Beezers.exe" "" "$INSTDIR\Beezers.exe" 0 SW_SHOWNORMAL "" "${TITLE}"
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current

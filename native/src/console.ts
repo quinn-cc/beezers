@@ -1,36 +1,20 @@
 import { ClientCommands, type CommandSurface } from '../../src/client/commands.js'
 import { FrameHistory, FrameRate } from '../../src/client/frame-rate.js'
-import type { Group, Feed, Message, Panel } from '../../src/client/session.js'
+import { MatchConsole, type Panel } from '../../src/client/match-console.js'
 import type { Prefs } from '../../src/client/profile.js'
-import {
-  paletteFor,
-  type ClientPacket,
-  type ServerPacket,
-  type CommandIndex,
-} from '../../src/shared/types.js'
+import { type ClientPacket, type ServerPacket, type CommandIndex } from '../../src/shared/types.js'
 import type { GraphicsInfo, Stats } from './gpu.js'
 import type { Room } from './network.js'
 import type { Scene } from './scene.js'
 import { exportText, type Profile } from './preferences.js'
 
-export class ConsolePort implements CommandSurface {
+export class ConsolePort extends MatchConsole implements CommandSurface {
   readonly engine
   readonly commands: ClientCommands
   readonly exportText = exportText
-  private serial = 0
   private known?: CommandIndex
-  readonly feed: Feed[] = []
   timings?: { history: FrameHistory }
-  group: Group = 'all'
-  teamChat = false
-  to = ''
-  lastTo = ''
-  nemesis = ''
-  chat: Message[] = []
-  chatStart = ''
-  menuCommands = false
   practice = ''
-  panel: Panel = 'race'
   fullscreen = () => {}
   takeSnapshot = () => {}
   show = (panel: Panel) => {
@@ -55,7 +39,6 @@ export class ConsolePort implements CommandSurface {
     this.field.zoom = v
   }
   options = () => {}
-  change = () => {}
   get watching() {
     return this.room.hello.watch
   }
@@ -77,11 +60,12 @@ export class ConsolePort implements CommandSurface {
     readonly profile: Profile,
     info: GraphicsInfo,
   ) {
+    super(room.hello.frame.round)
     this.engine = {
       prefs: scene.prefs,
       counter: new FrameRate(),
       pacing: { hz: info.hz ?? 0, divisor: 1, budget: 0 },
-      gpu: { name: info.device },
+      gpu: scene.adapter,
       canvas: {
         width: info.width,
         height: info.height,
@@ -126,42 +110,21 @@ export class ConsolePort implements CommandSurface {
   send(packet: ClientPacket) {
     this.room.send(packet)
   }
-  log(text: string, color = '#f2eddd', group: Group = 'game', prefix?: string) {
-    if (this.commands.matches((prefix ?? '') + ' ' + text)) color = '#ffe06b'
-    this.feed.push({ text, color, group, prefix, time: performance.now(), id: ++this.serial })
-    if (this.feed.length > 300) this.feed.splice(0, 50)
+  protected feedChanged() {
     this.change()
   }
   scroll = (amount: number) => {
     void amount
   }
   sync() {
-    for (const line of this.room.reports) this.log(line.text, paletteFor(this.arena.catalog, line.team).hud)
+    this.acceptReports(this.frame.round, this.room.reports)
     this.room.reports.length = 0
     if (this.known !== this.room.commands && this.room.commands) {
       this.commands.load((this.known = this.room.commands))
     }
   }
   receive(p: ServerPacket) {
-    const block = this.commands.blocked,
-      chat = this.engine.prefs.chat
-    if (p.op === 'chat') {
-      if (!chat || block.has(p.name.toLowerCase())) return
-      if (p.to && p.id === this.welcome.id) this.lastTo = p.to
-      this.chat.push({ ...p, time: performance.now() })
-      if (this.chat.length > 60) this.chat.shift()
-      const recipient = p.to ? this.frame.pilots.find((q) => q.id === p.to) : undefined
-      const sender = p.name
-      const prefix = p.to
-        ? p.id === this.welcome.id
-          ? 'To ' + (recipient?.name ?? 'player')
-          : 'From ' + sender
-        : (p.team ? '[Team] ' : '') + sender
-      this.log(p.text, p.to ? '#fcb9fb' : p.team ? '#85ffe4' : '#e5f2ff', 'chat', prefix)
-      return p.to ? 'privatechat' : p.team ? 'teamchat' : 'chat'
-    }
+    if (p.op === 'chat' || p.op === 'notice') return this.message(p)
     if (p.op === 'error') this.commands.print(p.message, true)
-    if (p.op === 'notice' && (!p.sender || (chat && !block.has(p.sender.toLowerCase()))))
-      this.commands.print(p.lines, p.kind === 'error')
   }
 }

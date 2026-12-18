@@ -7,11 +7,11 @@ import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
+import { version } from '../../src/shared/version.mjs'
 
 const output = 'artifacts/phone'
 const src = 'artifacts/practice/dist/client'
 const game = join(output, 'Game')
-const version = JSON.parse(readFileSync('package.json')).version
 const run = Number(process.env.GITHUB_RUN_NUMBER || 0)
 const attempt = Number(process.env.GITHUB_RUN_ATTEMPT || 1)
 assert.ok(attempt > 0 && attempt < 100)

@@ -11,7 +11,7 @@ const { catalog } = loadCatalog()
 
 test('the first spawn sends only a request, then starts the pose clock on host placement', () => {
   const game = new Match(catalog, { ...catalog.defaults, flags: 'none', fill: 0 })
-  const pilot = game.add('p', 'Driver', 'kites', 'comet', false, 'balance', 'wait')
+  const pilot = game.add('p', 'Driver', 'kites', 'comet', { start: 'wait' })
   const sent: ControlPacket[] = []
   const predict = new Prediction(
     game,

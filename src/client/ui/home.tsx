@@ -1,6 +1,6 @@
 import { donationUrl } from '../../shared/support.js'
 import { arenaData, practiceSite, phoneApp } from '../transport.js'
-import { gameVersion } from '../version.js'
+import { gameVersion } from '../../shared/version.mjs'
 import { useAccount, nativeMenu } from './account.js'
 import { lineupRules } from '../../shared/layout.js'
 import { matchSides, rogue } from '../../shared/teams.js'

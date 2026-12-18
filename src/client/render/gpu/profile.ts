@@ -22,6 +22,8 @@ export interface Adapter {
   samples: number
   colorSamples: number
   pressure: number
+  // A backend without procedural smoke can defer the volume path until its atlas is resident.
+  volumeReady?: boolean
   maxTexture: number
 }
 const devices = new WeakMap<THREE.WebGLRenderer, Adapter>()
@@ -62,14 +64,28 @@ export function refreshDevice(renderer: THREE.WebGLRenderer) {
     devices.set(renderer, adapter)
   }
 }
+// Events can arrive between frames. Select the same effects at spawn and
+// draw time, including when Auto falls back to Low.
+export function effectPlan(gpu: Adapter, prefs: GraphicsPreferences) {
+  const low = prefs.quality === 'low' || (prefs.quality === 'auto' && (gpu.software || gpu.pressure >= 4))
+  return {
+    low,
+    volumes: !low && gpu.volumeReady !== false && prefs.raymarchedFire,
+    sparseParticles: low || prefs.reduced,
+    softFlash: prefs.reduced,
+  }
+}
+export type EffectPlan = ReturnType<typeof effectPlan>
+
 export function renderPlan(gpu: Adapter, prefs: GraphicsPreferences) {
   const { quality } = prefs
   const pressure = quality === 'auto' && !gpu.software ? gpu.pressure : 0
-  const low = quality === 'low' || (quality === 'auto' && gpu.software) || pressure >= 4
+  const effects = effectPlan(gpu, prefs)
+  const { low } = effects
   const hdr = !low && gpu.hdr
   const medium = quality === 'medium'
   const ultra = quality === 'ultra'
-  const high = ultra || quality === 'high' || (pressure < 3 && quality === 'auto' && gpu.discrete)
+  const high = ultra || quality === 'high' || (!low && pressure < 3 && quality === 'auto' && gpu.discrete)
   const tracing =
     hdr &&
     gpu.tracing &&
@@ -83,7 +99,6 @@ export function renderPlan(gpu: Adapter, prefs: GraphicsPreferences) {
       prefs.antialias === 'msaa' ||
       (prefs.antialias === 'auto' && !gpu.software))
   return {
-    low,
     high,
     ultra,
     hdr,
@@ -102,38 +117,46 @@ export function renderPlan(gpu: Adapter, prefs: GraphicsPreferences) {
     shafts: hdr && prefs.shafts,
     ambient: hdr && prefs.ambient,
     lights: !low && prefs.lights,
-    volumes: prefs.raymarchedFire !== false,
-    prelight: prefs.raymarchedFire !== false && hdr && high && !prefs.reduced,
+    ...effects,
+    prelight: effects.volumes && hdr && high && !prefs.reduced,
   }
 }
 export type RenderPlan = ReturnType<typeof renderPlan>
-// Auto measures delivered animation frames, so hidden GPU names and thermal
-// throttling still get a fallback. Only the 3D target changes resolution.
-// Input, the HUD and the fixed-rate server clock run independently.
+// Web browsers report animation intervals. The desktop also reports actual
+// render work, excluding intentional waits for the display or frame cap.
+// Both use elapsed time for warmup and stability windows.
 export class FrameBudget {
   private elapsed = 0
+  private cost = 0
   private frames = 0
   private late = 0
   private warm = 1600
   private good = 0
   private cooldown = 0
   reset() {
-    this.elapsed = this.frames = this.late = this.good = this.cooldown = 0
+    this.elapsed = this.cost = this.frames = this.late = this.good = this.cooldown = 0
     this.warm = 1600
   }
-  sample(dt: number, gpu: Adapter, prefs: GraphicsPreferences) {
-    if (prefs.quality !== 'auto' || gpu.software || dt <= 0 || dt > 750) return false
+  sample(dt: number, gpu: Adapter, prefs: GraphicsPreferences, workMs = dt) {
+    if (prefs.quality !== 'auto' || gpu.software) {
+      const changed = gpu.pressure !== 0
+      if (changed || this.warm !== 1600) this.reset()
+      gpu.pressure = 0
+      return changed
+    }
+    if (!(dt > 0 && dt <= 750) || !Number.isFinite(workMs) || workMs < 0) return false
     if (this.warm > 0) {
       this.warm -= Math.min(dt, 100)
       return false
     }
     this.frames++
     this.elapsed += Math.min(160, dt)
-    if (dt > 23) this.late++
+    this.cost += Math.min(160, workMs)
+    if (workMs > 23) this.late++
     if (this.elapsed < 1790 || this.frames < 12) return false
-    const average = this.elapsed / this.frames
+    const average = this.cost / this.frames
     const late = this.late / this.frames
-    this.elapsed = this.frames = this.late = 0
+    this.elapsed = this.cost = this.frames = this.late = 0
     this.cooldown = Math.max(0, this.cooldown - 1)
     this.good = average < 17.9 && late < 0.032 ? this.good + 1 : 0
     let next = gpu.pressure

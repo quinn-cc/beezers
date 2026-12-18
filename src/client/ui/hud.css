@@ -457,7 +457,7 @@
   font-variant-numeric: tabular-nums;
   color: #fbfff3;
   text-shadow: var(--shade);
-  background: linear-gradient(180deg, #06172450, transparent 20%, transparent 85%, #06172425);
+  background: var(--edge-shade);
 }
 .hud button {
   color: inherit;
@@ -1113,23 +1113,28 @@
   font-size: 0.84em;
 }
 .command-items {
+  --row-padding: 6px;
+  --row-line: 1.36em;
   max-height: min(29vh, 245px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+.command-placeholder {
+  height: calc(var(--rows) * (var(--row-line) + 2 * var(--row-padding)));
+}
 .hud .command-items button {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 1.4em;
+  contain-intrinsic-block-size: auto var(--row-line);
   display: grid;
   grid-template-columns: 10.5em 1fr;
   width: 100%;
-  padding: 6px 10px;
+  padding: var(--row-padding) 10px;
   border-radius: 0;
   border: none;
   font-size: 1em;
   min-height: 0;
-  line-height: 1.36;
+  line-height: var(--row-line);
   align-items: center;
   background: transparent;
   text-align: left;

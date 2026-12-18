@@ -54,13 +54,30 @@ function config() {
     reduced: false,
   }
   const budget = new FrameBudget()
-  const frames = (n: number, ms: number) => {
-    for (let i = 0; i < n; i++) budget.sample(ms, gpu, prefs)
+  const frames = (n: number, ms: number, workMs?: number) => {
+    for (let i = 0; i < n; i++) budget.sample(ms, gpu, prefs, workMs)
   }
   return { gpu, prefs, frames, plan: () => renderPlan(gpu, prefs) }
 }
 
-test('new, migrated and corrupt display preferences all have safe defaults', () => {
+test('desktop Auto excludes deliberate frame waits and drops to sprite fire under sustained load', () => {
+  const { gpu, prefs, frames, plan } = config()
+  frames(720, 1000 / 30, 6)
+  assert.equal(gpu.pressure, 0)
+  assert.ok(plan().tracing)
+  frames(135, 90, 87)
+  assert.ok(plan().low && plan().sparseParticles)
+  assert.ok(!plan().volumes && !plan().samples && !plan().tracing)
+  prefs.quality = 'high'
+  frames(1, 80, 75)
+  assert.equal(gpu.pressure, 0)
+  assert.ok(plan().tracing && plan().volumes)
+  prefs.quality = 'auto'
+  frames(60, 16, 12)
+  assert.ok(plan().high)
+})
+
+test('new, saved and corrupt display preferences all have safe defaults', () => {
   const prefs = defaultPrefs(catalog)
   assert.equal(prefs.fullscreen, true)
   assert.equal(prefs.frameCap, 60)
@@ -148,6 +165,32 @@ test('flag prints stay local, recover from decode failure and stop loading when 
   assert.deepEqual(seen, [png, png])
   assert.equal(closed.get(printedFlag), undefined)
 })
+test('Low overrides volumetric fire and trims particles in explicit and automatic modes', () => {
+  const { gpu, prefs, plan } = config()
+  function basic() {
+    const p = plan()
+    assert.ok(p.low && p.sparseParticles && !p.high)
+    assert.ok(!p.volumes && !p.prelight && !p.lights && !p.tracing)
+    assert.equal(p.softFlash, false)
+  }
+  prefs.quality = 'low'
+  basic()
+  prefs.quality = 'auto'
+  gpu.software = true
+  basic()
+  gpu.software = false
+  gpu.pressure = 4
+  basic()
+  prefs.quality = 'medium'
+  assert.ok(plan().volumes && !plan().low && !plan().sparseParticles)
+  gpu.volumeReady = false
+  assert.ok(!plan().volumes && !plan().prelight)
+  gpu.volumeReady = true
+  prefs.reduced = true
+  assert.ok(plan().volumes && plan().softFlash && plan().sparseParticles)
+  assert.equal(prefs.raymarchedFire, true)
+})
+
 test('quality settings respect texture limits, HDR, motion reduction and tracing overrides', () => {
   const { gpu, prefs, plan } = config()
   assert.ok(plan().volumes && plan().bloom && plan().tracing && plan().shafts)

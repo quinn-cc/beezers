@@ -10,7 +10,7 @@ The Linux x86-64 executable includes the game, server, HUD, shaders, blueprints 
 
 The title bar shows **Beezers - MAJOR.MINOR.PATCH**. The installed game starts in fullscreen and limits rendering to 60 FPS. In **Settings → Graphics**, select a window mode and frame cap, pick Auto, Low, Medium, High or Ultra, and expand Advanced for individual effects. Settings persist on this device.
 
-**Mod Bank** opens the free public catalog. Preview a mod, download it, and choose **Create world** to configure its settings. [Creators can submit complete packages](../docs/MARKETPLACE.md) through the website.
+**Mod Bank** opens the public catalog. Preview a mod, download it, and choose **Create world** to configure its settings. [Creators can submit complete packages](../docs/MARKETPLACE.md) through the website.
 
 ## Public multiplayer and bots
 
@@ -52,7 +52,9 @@ For a host that keeps running when you close the game, use the dedicated server 
 
 Desktop starts in **Fullscreen** at **60 FPS**. Choose **Settings → Graphics → Display mode → Windowed** or press **F1** to switch modes. The game remembers both the mode and the frame cap. **Graphics → Advanced** includes frame pacing, anti-aliasing, ray tracing, raymarched explosions and lighting. The available effects depend on the device and the quality preset.
 
-The 3D scene runs on Vulkan. Native ray queries use the graphics driver's acceleration structures on supported devices. The fallback uses shadow maps, contact shading and environment reflections. Regular explosions use GPU raymarching by default. Turn off **Raymarched explosions** for particle fire. The interface uses an offscreen WebKitGTK view for text and menus and a separate instrument layer composited in Vulkan. Node and an external browser installation are unnecessary at runtime.
+The 3D scene runs on Vulkan. Native ray queries use the graphics driver's acceleration structures on supported devices. The fallback uses shadow maps, contact shading and environment reflections. On Low, flags keep their colors and prints on fixed fabric, ordinary explosions use sprites and six fragments, and the renderer skips sun shadow passes. Other presets support GPU raymarching. Turn off **Raymarched explosions** to use sprites at those settings too. The interface uses an offscreen WebKitGTK view for text and menus and a separate instrument layer composited in Vulkan. Node and an external browser installation are unnecessary at runtime.
+
+On Linux, small windows use software drawing for the menus. At 1.44 million pixels (1600 × 900) or more, WebKitGTK can accelerate them. Beezers chooses the mode at launch. If a driver leaves the menus blank, run `BEEZERS_SOFTWARE_UI=1 ./Beezers`. Set the variable to `0` to allow acceleration at any size. The arena still uses Vulkan.
 
 **Audio → Sound mode** and **Graphics → Advanced → Sound mode** share one setting. **Regular** plays positional stereo cues. **Ray-traced** also models blocked paths and echoes from nearby surfaces, even when graphics ray tracing is unavailable.
 
@@ -89,6 +91,6 @@ npm run native:check
 npm run native:package
 ```
 
-The output is `artifacts/Beezers-Vulkan/Beezers`. The archive is `artifacts/Beezers-Vulkan.tar.gz`. The installer replaces the executable atomically while preserving the directory. Restart an open game to use the new version.
+The output is `artifacts/Beezers-Desktop/Beezers`. The archive is `artifacts/Beezers-Desktop.tar.gz`. The installer replaces the executable atomically while preserving the directory. Restart an open game to use the new version.
 
 `npm run test:vulkan:menu` exercises an isolated desktop. `GPU=1 npm run test:vulkan` checks a native and a browser player in one room. `npm run test:vulkan:visuals` exercises the offscreen Vulkan rendering path. These tests use disposable profiles. The menu and multiplayer tests need Xvfb, Python 3 and the XTest library. The multiplayer test also needs Playwright Chromium.

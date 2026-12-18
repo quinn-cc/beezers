@@ -1,6 +1,7 @@
 import type * as THREE from 'three'
 import { FlightGear } from './flight-gear.js'
 import { dist } from '../../shared/geometry.js'
+import { pilotModel } from '../../shared/garage.js'
 import type { Catalog } from '../../shared/content.js'
 import type { Pilot } from '../../shared/types.js'
 import type { RenderPlan } from './gpu/profile.js'
@@ -47,15 +48,16 @@ export class Fleet {
   select(p: Pilot, viewer: Pilot, plan: RenderPlan, preload: boolean, enableStyle = true) {
     const { id, team } = p
     const style = enableStyle ? p.flag : ''
-    const model = this.catalog.flags[style]?.appearance?.model ?? p.model
-    const { models, teams } = this.catalog
+    const model = pilotModel(this.catalog, p, style)
+    const cloth = plan.low ? 'fixed' : 'wave'
+    const { teams } = this.catalog
     let tank = this.live.get(id)
-    if (tank && (tank.model.id !== model || tank.team.id !== team)) {
+    if (tank && (tank.model.id !== model.id || tank.team.id !== team || tank.cloth !== cloth)) {
       this.remove(id)
       tank = undefined
     }
     if (!tank) {
-      tank = new Tank(models[model], teams[team], this.catalog, false, false)
+      tank = new Tank(model, teams[team], this.catalog, false, false, cloth)
       this.scene.add(tank.root)
       this.live.set(id, tank)
     }
@@ -73,7 +75,7 @@ export class Fleet {
       !tank.hero &&
       ((!this.primed && (preload || distance < threshold + 44)) || detail)
     ) {
-      other = new Tank(models[model], teams[team], this.catalog, true, false)
+      other = new Tank(model, teams[team], this.catalog, true, false, cloth)
       other.proxy = tank
       this.primed = true
       this.standby.set(id, other)

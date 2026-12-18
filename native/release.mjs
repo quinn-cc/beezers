@@ -1,3 +1,4 @@
+import { desktopDirectory as dist, desktopName as name } from './desktop-build.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -13,9 +14,7 @@ import { join, resolve, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '..'))
-const root = resolve('artifacts'),
-  dist = resolve(process.env.VULKAN_OUT || 'artifacts/Beezers-Vulkan')
-const name = 'Beezers-Vulkan'
+const root = resolve('artifacts')
 const archive = join(root, name + '.tar.gz')
 execFileSync(process.execPath, ['native/check-package.mjs'], { stdio: 'inherit' })
 mkdirSync(root, { recursive: true })

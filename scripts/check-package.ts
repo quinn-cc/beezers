@@ -16,6 +16,20 @@ import { cueIds } from '../src/shared/samples.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'beezers-release-'))
 try {
+  // Exercise the standalone source distribution as well as the bundled server.
+  const expected = new Set([
+    'native/desktop-build.mjs',
+    'native/desktop-build.d.mts',
+    'src/shared/models/sentry.json',
+    'src/shared/version.mjs',
+    'src/shared/version.d.mts',
+    'src/shared/build.json',
+  ])
+  const sources = unzipSync(readFileSync('artifacts/Beezers-source.zip'), {
+    filter: ({ name }) => expected.has(name.slice('Beezers-source/'.length)),
+  })
+  for (const file of expected)
+    assert.deepEqual(Buffer.from(sources['Beezers-source/' + file] ?? []), readFileSync(file), file)
   const entries = unzipSync(readFileSync('artifacts/Beezers.zip'))
   verifyArchiveAudio(entries)
   assert.ok(entries['Beezers/Play-RTX.mjs'])

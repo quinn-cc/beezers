@@ -6,6 +6,7 @@ import { shotStyle, shotTint, cascadeProgress } from '../../shared/shots.js'
 import { smokeMap } from './gpu/soot.js'
 import { Wreckage } from './wreckage.js'
 import { Bolts } from './gpu/bolts.js'
+import type { EffectPlan } from './gpu/profile.js'
 import { Blasts } from './blast.js'
 import * as THREE from 'three'
 import { TAU, rampContact } from '../../shared/geometry.js'
@@ -272,7 +273,8 @@ export class Effects {
       })
     }
   }
-  event(e: GameEvent, me: Pilot, reduced: boolean, volumes = true) {
+  event(e: GameEvent, me: Pilot, plan: EffectPlan) {
+    const { sparseParticles: reduced, volumes } = plan
     const color = paletteFor(this.arena.catalog, e.team ?? me.team).hud
     const self = e.who === me.id
     switch (e.kind) {
@@ -295,12 +297,12 @@ export class Effects {
           break
         }
         if (e.defeat === 'mushroom') {
-          this.blasts.burst(e, color, reduced, volumes, true)
+          this.blasts.burst(e, color, plan, true)
           if (e.value) this.groundFront(e, e.value, reduced)
           if (!volumes) this.fallout(e, reduced)
           break
         }
-        this.blasts.burst(e, color, reduced, volumes)
+        this.blasts.burst(e, color, plan)
         this.puff(e, '#ed7b3a', reduced ? 4 : 14, 1.27, 4.1, 0.87, true)
         if (!volumes) this.puff(e, '#483d39', reduced ? 4 : 15, 1.86, 4.26, 3.51, true)
         this.puff(e, '#988776', reduced ? 3 : 9, 1.83, 2.43, 2.71, true)
@@ -312,11 +314,11 @@ export class Effects {
         }
         if (e.other === me.id) this.hit = 0.25
         if (e.defeat && e.defeat !== 'blast') break
-        this.puff({ ...e, y: e.y + 1.1 }, '#ffb834', 8, 0.21, 6.5, 0.44)
+        this.puff({ ...e, y: e.y + 1.1 }, '#ffb834', reduced ? 3 : 8, 0.21, 6.5, 0.44)
         break
       case 'block':
         this.rings.add(e, '#89ffff', 4, 0.3)
-        this.puff(e, '#7effff', 8, 0.18, 3, 0.4)
+        this.puff(e, '#7effff', reduced ? 3 : 8, 0.18, 3, 0.4)
         break
       case 'spark':
       case 'bounce': {
@@ -325,7 +327,7 @@ export class Effects {
         const spark = shotStyle(catalog.flags[flag]?.shot).tint
           ? shotTint(catalog, e.team ?? me.team, flag)
           : '#ffe18e'
-        this.puff(e, spark, 9, 0.071, 6, 0.28)
+        this.puff(e, spark, reduced ? 3 : 9, 0.071, 6, 0.28)
         if (!reduced) this.puff(e, '#e5d1b8', 3, 0.32, 1.6, 0.47, true)
         break
       }
@@ -342,14 +344,15 @@ export class Effects {
             : e.kind === 'heal'
               ? '#68ffa6'
               : '#ffda37',
-          16,
+          reduced ? 5 : 16,
           0.18,
           4,
           0.73,
         )
         this.rings.add(e, color, 3.6, 0.39)
         if (e.kind === 'score')
-          for (let i = 0; i < 3; i++) this.puff(e, [color, '#ffe237', '#fff1ca'][i], 21, 0.26, 9, 1.4)
+          for (let i = 0; i < 3; i++)
+            this.puff(e, [color, '#ffe237', '#fff1ca'][i], reduced ? 6 : 21, 0.26, 9, 1.4)
         break
       case 'door':
         if (e.info !== 'blocked') this.puff(e, '#8cfff7', reduced ? 3 : 12, 0.087, 4, 0.27)
@@ -366,12 +369,12 @@ export class Effects {
           }
           break
         }
-        this.puff(e, e.kind === 'warp' ? '#af9bff' : '#c6f6ff', 7, 0.26, 3.5, 0.51)
+        this.puff(e, e.kind === 'warp' ? '#af9bff' : '#c6f6ff', reduced ? 3 : 7, 0.26, 3.5, 0.51)
         this.rings.add(e, '#e3fdff', 3, 0.31)
         break
       case 'echo':
         this.rings.add(e, color, 2.3, 0.42)
-        this.puff(e, color, 8, 0.22, 1.6, 0.42, true)
+        this.puff(e, color, reduced ? 3 : 8, 0.22, 1.6, 0.42, true)
         break
     }
   }
@@ -380,9 +383,8 @@ export class Effects {
     me: Pilot,
     eye: Position,
     dt: number,
-    reduced: boolean,
-    attachments = true,
-    volumes = true,
+    { sparseParticles: reduced, volumes }: EffectPlan,
+    attachments: boolean,
   ) {
     this.wreckage.update(dt, this.drifting, eye)
     this.hurt = Math.max(0, this.hurt - dt * 1.75)

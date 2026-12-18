@@ -43,7 +43,10 @@ class Surface {
   normals: number[] = []
   uv: number[] = []
   indices: number[] = []
-  constructor(readonly kind: Finish) {}
+  constructor(
+    readonly kind: Finish,
+    readonly bothSides: boolean,
+  ) {}
   add(face: ApocalypseFace, tint: string) {
     const first = this.positions.length / 3
     const color = new T.Color(tint)
@@ -75,7 +78,7 @@ class Surface {
     ] as const)
       geo.setAttribute(name, new T.Float32BufferAttribute(values, width))
     geo.setIndex(this.indices)
-    const object = new T.Mesh(geo, foundryMaterial(this.kind, low))
+    const object = new T.Mesh(geo, foundryMaterial(this.kind, low, this.bothSides))
     object.name = 'Apocalypse · ' + this.kind
     object.castShadow = this.kind !== 'mesh' && this.kind !== 'neon' && this.kind !== 'sign'
     object.receiveShadow = this.kind !== 'neon' && this.kind !== 'sign'
@@ -83,24 +86,52 @@ class Surface {
   }
 }
 
+// The source repeats complete pyramids and awnings. A few materials also
+// share a surface with the opposite-facing side of a neighbouring solid.
+// Keep each distinct side once, without touching the imported collision data.
+type SkinFace = { face: ApocalypseFace; bothSides: boolean }
+let visibleFaces: readonly SkinFace[] | undefined
+export function apocalypseSkins() {
+  if (visibleFaces) return visibleFaces
+  const world = apocalypse()
+  const seen = new Map<string, SkinFace[]>()
+  for (const face of world.faces) {
+    const material = world.materials[face.material]
+    if (material?.diffuse[3] === 0) continue
+    if (face.normal[1] < -0.999 && face.vertices.every((v) => Math.abs(v[1]) < 1e-5)) continue
+    const key = face.vertices
+      .map((v) => v.join(','))
+      .sort()
+      .join(';')
+    const sides = seen.get(key)
+    if (!sides) {
+      seen.set(key, [{ face, bothSides: !!material?.noCulling }])
+      continue
+    }
+    // Preserve explicit double-sided indicators except where the source
+    // already provided a separate reverse face with a different finish.
+    if (sides.length === 2 || sides[0].face.normal.every((v, i) => Math.abs(v - face.normal[i]) < 1e-5))
+      continue
+    sides[0].bothSides = false
+    sides.push({ face, bothSides: false })
+  }
+  visibleFaces = [...seen.values()].flat()
+  return visibleFaces
+}
+
 export function apocalypseWorld(root: T.Group, arena: Arena, low: boolean) {
   const w = apocalypse()
   const { map, catalog, rules } = arena
-  const surfaces = new Map<Finish, Surface>()
-  const signs = new Set<string>()
+  const surfaces = new Map<string, Surface>()
   const bases: Record<string, Skin> = {}
   for (const [i, id] of rules.teams.entries())
     bases['base-' + (i + 1)] = ['deck', paletteFor(catalog, id).body]
-  for (const face of w.faces) {
+  for (const { face, bothSides } of apocalypseSkins()) {
     const { material: name } = face
-    if (w.materials[name]?.diffuse[3] === 0) continue
     let [kind, color] = bases[name] ?? skins[name] ?? ['steel', '#959fa7']
     if (name.startsWith('billboard-') && name !== 'billboard-frame') {
       // The export layers five rotating adverts on each sign. Keep a single
       // local sign per plane so there is neither network access nor z-fighting.
-      const key = face.vertices[0].join(',')
-      if (signs.has(key)) continue
-      signs.add(key)
       kind = 'sign'
       color = '#ffffff'
     }
@@ -112,8 +143,9 @@ export function apocalypseWorld(root: T.Group, arena: Arena, low: boolean) {
         color = '#fff5e6'
       }
     }
-    let batch = surfaces.get(kind)
-    if (!batch) surfaces.set(kind, (batch = new Surface(kind)))
+    const key = bothSides ? kind + '-two-sided' : kind
+    let batch = surfaces.get(key)
+    if (!batch) surfaces.set(key, (batch = new Surface(kind, bothSides)))
     batch.add(face, color)
   }
   for (const batch of surfaces.values()) root.add(batch.mesh(low))

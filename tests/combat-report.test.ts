@@ -134,7 +134,7 @@ test('Rogue ricochets, manual elimination and capture wipes never credit a phant
   ])
 
   const { g, a, b } = game({ captureWipe: true })
-  const c = g.add('c', 'Casey', b.team, a.model, false, 'exact')
+  const c = g.add('c', 'Casey', b.team, a.model, { selection: 'exact' })
   place(c, 12, 0)
   equip(g, b, 'laser')
   g.goals.assign(g.frame.banners[1], a)

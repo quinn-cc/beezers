@@ -110,7 +110,7 @@ export class WindowViews {
   private projection = new THREE.Matrix4()
   private last?: Surface
   register(center: THREE.Vector3, front: THREE.Vector3, w: number) {
-    const plane = center.dot(front) + 0.022 * Math.min(3.6, w)
+    const plane = center.dot(front)
     let face = this.faces.find((q) => q.normal.dot(front) > 0.99999 && Math.abs(q.plane - plane) < 0.14)
     if (!face) {
       face = {
@@ -136,9 +136,8 @@ export class WindowViews {
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
-      mat4 paneTransform=modelMatrix*instanceMatrix;
-      paneWorld=(paneTransform*vec4(position,1.)).xyz;
-      paneFront=normalize(paneTransform[2].xyz);
+      paneWorld=(modelMatrix*vec4(position,1.)).xyz;
+      paneFront=normalize(mat3(modelMatrix)*normal);
     `,
       )
     shader.fragmentShader = windowShader + shader.fragmentShader

@@ -16,8 +16,8 @@
   "appearance": {
     "treads": {
       "roll": 90,
-      "spread": 0.682,
-      "lift": 0.321
+      "spread": 0.672,
+      "lift": 0.348
     },
     "flightOnly": true,
     "transition": 0.235,

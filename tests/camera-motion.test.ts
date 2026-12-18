@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { fieldCamera } from '../src/client/render/camera.js'
 import { CameraShutter } from '../src/client/render/gpu/camera-motion.js'
 import { game } from './fixture.js'
 
@@ -8,7 +9,7 @@ test('depth reprojection returns the real previous screen coordinate on a banked
   const { a } = game()
   const shutter = new CameraShutter()
   a.vz = -25
-  const camera = new THREE.PerspectiveCamera(41, 16 / 9, 0.065, 1800)
+  const camera = fieldCamera(16 / 9, 41)
   camera.position.set(-110, 3, 52)
   camera.rotation.set(0.06, 0.23, 0.17, 'YXZ')
   camera.updateMatrixWorld()

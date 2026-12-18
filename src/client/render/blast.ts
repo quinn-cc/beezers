@@ -1,4 +1,5 @@
 import { debrisScale } from './debris.js'
+import type { EffectPlan } from './gpu/profile.js'
 import { smokeMap } from './gpu/soot.js'
 import { Embers } from './gpu/embers.js'
 import * as THREE from 'three'
@@ -121,11 +122,17 @@ export class Blasts {
     }
     this.fragments.setColorAt(0, incandescent)
     this.fragments.instanceColor!.setUsage(THREE.DynamicDrawUsage)
+    this.fragments.name = 'Blast fragments'
     this.flames.name = 'Fire sheets'
     this.flames.renderOrder = 1
     root.add(this.embers.mesh)
   }
-  burst(p: Position, color: string, reduced: boolean, volumes = true, mushroom = false) {
+  burst(
+    p: Position,
+    color: string,
+    { low, sparseParticles: reduced, volumes, softFlash }: EffectPlan,
+    mushroom = false,
+  ) {
     this.embers.burst(p, reduced, Math.random, mushroom)
     // The lighter renderer owns all fire sheets. Both paths keep physical
     // debris, ricocheting sparks, pressure waves and lighting.
@@ -143,7 +150,7 @@ export class Blasts {
           vy: mushroom ? 4 + Math.random() * 4 : 0.65 + Math.random() * 0.93,
           vz: Math.sin(a) * r,
           angle: Math.random() * 100,
-          strength: reduced ? 0.4 : 0.91,
+          strength: softFlash ? 0.4 : 0.91,
         })
       }
     for (let i = 0; i < (reduced ? 6 : 56); i++) {
@@ -154,15 +161,17 @@ export class Blasts {
         y: p.y + 0.9,
         velocity: new THREE.Vector3(v * Math.cos(a), 5 + Math.random() * 12, v * Math.sin(a)),
         spin: new THREE.Vector3(Math.random() * 13, Math.random() * 19, Math.random() * 11),
-        width: 0.065 + Math.random() * 0.166,
+        width: low ? 0.22 + Math.random() * 0.35 : 0.065 + Math.random() * 0.166,
         color: new THREE.Color([color, '#242327', '#69574b', '#414443'][i % 4]),
         age: 0,
         life: 1.55 + Math.random() * 0.91,
         bounces: 0,
       })
     }
-    if (this.blooms.length > 180) this.blooms.splice(0, this.blooms.length - 180)
-    if (this.debris.length > 620) this.debris.splice(0, this.debris.length - 620)
+    const extraFlames = this.blooms.length - this.flames.instanceMatrix.count
+    const extraDebris = this.debris.length - this.fragments.instanceMatrix.count
+    if (extraFlames > 0) this.blooms.splice(0, extraFlames)
+    if (extraDebris > 0) this.debris.splice(0, extraDebris)
   }
   update(dt: number, eye?: Position, volumes = true) {
     this.embers.update(dt)

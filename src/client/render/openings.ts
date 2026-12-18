@@ -8,6 +8,12 @@ import { panoramaShader, type Sky } from './sky.js'
 const spring = 0.453,
   inside = 0.356,
   foot = -0.869
+const halfPane = 0.3145
+const fan = Array.from({ length: 9 }, (_, i) => {
+  const a = (Math.PI * i) / 8
+  return new THREE.Vector2(halfPane * Math.cos(a), spring + halfPane * Math.sin(a))
+})
+const aperture = [new THREE.Vector2(-halfPane, foot), new THREE.Vector2(halfPane, foot), ...fan]
 const brass = '#bd9357',
   iron = '#443c38'
 function profile(points: [number, number][], depth: number) {
@@ -128,21 +134,11 @@ function frame(low: boolean, door: boolean) {
       metal.cylinder(brass, [d * 0.053, -0.187, 0.054], [0.029, 0.067, 0.029], 8, [Math.PI / 2, 0, 0])
     }
   } else {
-    // Individual panes sit at slightly different angles in the frame.
     const rows = 4,
       cols = low ? 2 : 3,
-      w = 0.629 / cols,
+      w = (2 * halfPane) / cols,
       h = (spring - foot) / rows
-    const panes = ['#376377', '#2b516b', '#48818a', '#447087', '#487480', '#2f596a']
     for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        surface.box(
-          panes[(y + x * 2) % 6],
-          [(x + 0.5 - cols / 2) * w, foot + (y + 0.5) * h, 0.022],
-          [w, h, 0.008],
-          [0.014 * Math.sin(x * 13 + y * 2.47), 0.011 * Math.cos(x * 1.39 + y * 14), 0],
-        )
-      }
       const height = foot + (y + 1) * h
       metal.box(iron, [0, height, 0.038], [0.656, y === rows - 1 ? 0.033 : 0.015, 0.045])
       if (!low) metal.box('#c89c64', [0, height + 0.006, 0.063], [0.651, 0.004, 0.007])
@@ -152,16 +148,9 @@ function frame(low: boolean, door: boolean) {
       metal.box('#554839', [px, (spring + foot) * 0.5, 0.042], [0.023, h * 4, 0.052])
       metal.box('#bd9c66', [px - 0.007, (spring + foot) * 0.5, 0.069], [0.005, h * 4, 0.009])
     }
-    const rays = low ? 4 : 7
-    for (let j = 0; j < rays; j++) {
-      const a = (Math.PI * j) / rays,
-        b = (Math.PI * (j + 1)) / rays
-      surface.add(
-        profile([[0, spring], corner(0.319, a), corner(0.319, b)], 0.009),
-        panes[(j + 2) % 6],
-        transform([0, 0, 0.017]),
-      )
-      if (j > 0)
+    for (let j = 0; j + 1 < fan.length; j++) {
+      const a = (Math.PI * j) / (fan.length - 1)
+      if (j > 0 && (!low || j % 2 === 0))
         metal.box(
           brass,
           [0.159 * Math.cos(a), spring + 0.159 * Math.sin(a), 0.042],
@@ -172,6 +161,37 @@ function frame(low: boolean, door: boolean) {
     metal.cylinder('#d2ae6c', [0, spring, 0.048], [0.102, 0.059, 0.102], 12, [Math.PI / 2, 0, 0])
   }
   return { stone, metal, surface, lights }
+}
+
+// The frame hardware is instanced. Bake the much simpler glass directly in
+// world space like the surrounding stone. The shared edges then undergo the
+// same projection in both renderers, including the reflection / portal views.
+function panes(fixtures: Fixture[]) {
+  const positions: number[] = [],
+    normals: number[] = [],
+    uv: number[] = [],
+    colors: number[] = []
+  const tint = new THREE.Color('#3a6376')
+  const triangles = THREE.ShapeUtils.triangulateShape(aperture, [])
+  const v = new THREE.Vector3()
+  for (const { pose, front } of fixtures) {
+    for (const triangle of triangles) {
+      for (const index of triangle) {
+        const { x, y } = aperture[index]
+        v.set(x, y, 0).applyMatrix4(pose)
+        positions.push(v.x, v.y, v.z)
+        normals.push(front.x, front.y, front.z)
+        uv.push(x / 0.8, y / 0.8)
+        colors.push(tint.r, tint.g, tint.b)
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  return g
 }
 
 function glazing(sky: Sky, low: boolean, views: WindowViews) {
@@ -198,7 +218,10 @@ function glazing(sky: Sky, low: boolean, views: WindowViews) {
     sky.inject(shader.uniforms)
     shader.vertexShader =
       'varying vec3 panePoint;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\npanePoint=position;')
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\npanePoint=vec3(uv*.8,0.);',
+      )
     shader.fragmentShader =
       `${panoramaShader}
        varying vec3 panePoint;
@@ -211,7 +234,11 @@ function glazing(sky: Sky, low: boolean, views: WindowViews) {
        vec3 image=landscapeColor(skyRay,2.33);
        // Rolled panes vary slightly in pitch, roughness and refraction.
        vec3 n=inverseTransformDirection(normal,viewMatrix);
-       vec2 ripple=vec2(dot(n,cross(paneFront,vec3(0.,1.,0.))),n.y)*vec2(.085,.25);
+       vec2 grid=(panePoint.xy-vec2(-.3145,-.869))*vec2(${low ? '3.18' : '4.77'},3.0257);
+       vec2 tile=floor(grid), pixel=fwidth(grid);
+       float detail=1.-smoothstep(.15,.63,max(pixel.x,pixel.y));
+       vec2 tilt=vec2(.011*cos(dot(tile,vec2(1.39,14.))),-.014*sin(dot(tile,vec2(13.,2.47))));
+       vec2 ripple=(vec2(dot(n,cross(paneFront,vec3(0.,1.,0.))),n.y)+detail*tilt)*vec2(.085,.25);
        float soften=clamp((roughnessFactor-.078)*14.,.36,3.);
        vec4 live=localReflection(glassView0,glassLens0,glassPlane0,glassFade0,ripple,soften);
        if(live.a==0.)live=localReflection(glassView1,glassLens1,glassPlane1,glassFade1,ripple,soften);
@@ -222,14 +249,14 @@ function glazing(sky: Sky, low: boolean, views: WindowViews) {
        float border=smoothstep(.012,.121,.321-abs(panePoint.x))*smoothstep(-.875,-.711,panePoint.y);
        vec3 back=vec3(.002,.008,.017)+.119*diffuseColor.rgb;
        vec3 silver=mix(image,vec3(dot(image,vec3(.34,.52,.14))),.19)*vec3(.76,.97,1.04)*(.79+diffuseColor.rgb*.73);
-       vec2 cell=fract((panePoint.xy-vec2(-.3145,-.869))*vec2(${low ? '3.18' : '4.77'},3.0257));
+       vec2 cell=fract(grid);
        vec2 margin=min(cell,1.-cell);
        float joint=min(margin.x,margin.y);
        float lead=smoothstep(.025,.153,joint);
        if(panePoint.y<.46){
-          silver*=.58+.42*lead;
+          silver*=mix(.88,.58+.42*lead,detail);
           float bevel=(1.-smoothstep(.0,.015,abs(joint-.055)));
-          silver+=vec3(.39,.48,.51)*bevel*smoothstep(.22,.82,cell.x+.43*cell.y);
+          silver+=vec3(.39,.48,.51)*bevel*detail*smoothstep(.22,.82,cell.x+.43*cell.y);
        }
        // The high fanlight catches grazing light above the divide.
        silver*=.93+.26*smoothstep(-.83,.81,panePoint.y);
@@ -265,7 +292,14 @@ export class Openings {
   private frustum = new THREE.Frustum()
   private projection = new THREE.Matrix4()
   private eye = new THREE.Vector3()
-  place(base: THREE.Matrix4, at: V3, w: number, door = false) {
+  window(base: THREE.Matrix4, at: V3, w: number) {
+    this.place(base, at, w, false)
+    return aperture.map(({ x, y }) => new THREE.Vector2(at[0] + x * w, at[1] + y * w))
+  }
+  door(base: THREE.Matrix4, at: V3, w: number) {
+    this.place(base, at, w, true)
+  }
+  private place(base: THREE.Matrix4, at: V3, w: number, door: boolean) {
     const pose = base.clone().multiply(transform(at, [w, door ? 0.722 * w : w, Math.min(3.6, w)]))
     const center = new THREE.Vector3().setFromMatrixPosition(pose)
     const front = new THREE.Vector3(0, 0, 1).transformDirection(pose)
@@ -280,12 +314,7 @@ export class Openings {
       const door = row === this.doors
       const { stone, metal, surface, lights } = frame(low, door)
       const add = (batch: Batch, type: Finish) => {
-        const mat =
-          type === 'pane'
-            ? glazing(sky, low, this.views)
-            : low
-              ? new THREE.MeshLambertMaterial({ vertexColors: true })
-              : material(type)
+        const mat = low ? new THREE.MeshLambertMaterial({ vertexColors: true }) : material(type)
         if (
           batch === lights &&
           (mat instanceof THREE.MeshStandardMaterial || mat instanceof THREE.MeshLambertMaterial)
@@ -305,7 +334,14 @@ export class Openings {
       }
       add(stone, 'sandstone')
       add(metal, 'bronze')
-      add(surface, door ? 'oak' : 'pane')
+      if (door) add(surface, 'oak')
+      else {
+        const mesh = new THREE.Mesh(panes(row.fixtures), glazing(sky, low, this.views))
+        mesh.name = 'Arched window · pane'
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.userData.trace = 'glass'
+        root.add(mesh)
+      }
       if (lights.count) add(lights, 'bronze')
     }
   }

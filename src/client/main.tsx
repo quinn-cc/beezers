@@ -1,5 +1,5 @@
 import { prepareTransport, arenaData } from './transport.js'
-import { gameTitle } from './version.js'
+import { gameTitle } from '../shared/version.mjs'
 import { render } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../shared/content.js'

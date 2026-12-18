@@ -50,7 +50,23 @@ try {
     .locator('.command-items button')
     .first()
     .evaluate((node) => getComputedStyle(node).fontSize)
-  assert.equal(await page.locator('.command-items button').count(), 84)
+  const options = page.locator('.command-items button')
+  assert.equal(await options.first().getAttribute('aria-setsize'), '84')
+  assert.ok((await options.count()) < 20, 'Opening the console rendered all offscreen commands')
+  const list = page.locator('.command-items')
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await options.nth(83).waitFor({ state: 'attached' })
+  assert.ok(await list.evaluate((el) => el.scrollTop > 0))
+  await list.evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await page.keyboard.press('ArrowUp')
+  await page.locator('.command-items [aria-posinset="84"][aria-selected="true"]').waitFor()
+  assert.equal(await options.count(), 84)
+  await page.keyboard.press('ArrowDown')
+  await page.locator('.command-items [aria-posinset="1"][aria-selected="true"]').waitFor()
   await page.keyboard.press('ArrowDown')
   await snap('commands')
   await input.fill('/lag')

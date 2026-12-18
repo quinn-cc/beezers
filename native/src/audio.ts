@@ -1,11 +1,11 @@
 import { earLag, type Arrival } from '../../src/client/propagation.js'
 import { CoverAudio } from '../../src/client/cover-audio.js'
 import { listeningSpace } from '../../src/client/acoustics.js'
-import { guidedThreat, worldCue } from '../../src/client/cues.js'
+import type { Playback } from '../../src/client/cues.js'
 import { FlagSounds } from '../../src/client/flag-sounds.js'
 import { cueIds, type Cue } from '../../src/shared/samples.js'
 import { clamp } from '../../src/shared/geometry.js'
-import { type Frame, type Pilot, type GameEvent } from '../../src/shared/types.js'
+import { type Frame, type Pilot } from '../../src/shared/types.js'
 import type { Prefs } from '../../src/client/profile.js'
 import type { Room } from './network.js'
 import { gpu } from './gpu.js'
@@ -41,7 +41,6 @@ export class Audio {
   private lastRoom = -1
   private gain = -1
   private last = new Map<string | number, number>()
-  private warning = -Infinity
   private muted = false
   constructor(
     private prefs: Prefs,
@@ -98,7 +97,7 @@ export class Audio {
         )
       }
   }
-  update(f: Frame, me: Pilot, now: number) {
+  update(f: Frame, me: Pilot) {
     const { arena } = this.room
     const space = listeningSpace(me, arena)
     this.listen(space)
@@ -107,21 +106,8 @@ export class Audio {
         ? arena.catalog.flags[me.flag]?.audio
         : undefined
     this.cover.update(ambience?.cover, space, me.zoned ? ambience?.zoneHum : undefined)
-    if (this.room.hello.watch || now - this.warning < 800) return
-    const signal = guidedThreat(me, f, arena)
-    if (signal) {
-      this.warning = now
-      this.play(
-        'lock',
-        0.94,
-        ((signal.x - me.x) * Math.cos(me.yaw) + (signal.z - me.z) * Math.sin(me.yaw)) / 36,
-      )
-    }
   }
-  event(e: GameEvent, f: Frame, me: Pilot) {
-    const actor = f.pilots.find((p) => p.id === e.who)
-    const sound = worldCue(e, me, actor, this.room.arena, this.prefs.reflections)
-    if (sound)
-      this.play(sound.cue, sound.volume, sound.pan, sound.space, sound.rate, sound.rays, sound.sample)
+  event(sound: Playback) {
+    this.play(sound.cue, sound.volume, sound.pan, sound.space, sound.rate, sound.rays, sound.sample)
   }
 }

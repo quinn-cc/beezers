@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=@LABEL@
+Name=@TITLE@
 Comment=Multiplayer arcade tank battles
 Icon=@COMMAND@
 Exec=/usr/bin/@COMMAND@

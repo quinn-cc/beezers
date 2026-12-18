@@ -101,6 +101,8 @@ The host attaches a [practice session](../src/server/practice.ts) only to a priv
 
 Each match has a [command registry](../src/shared/commands.ts). The [host](../src/server/commands/console.ts) creates a registry for each room and sends the menu and effective role on entry or a permission change. It authorizes each room command again on receipt. [Local handlers](../src/client/commands.ts) handle view, binding and download operations. The command definitions, policy, server extension points and browser adaptations are documented in the [API guide](COMMANDS.md).
 
+The [match console](../src/client/match-console.ts) handles chat, whispers, combat reports, notices, sound cues and effect visibility for both clients. The browser session and desktop console supply network transport, clocks, audio playback and redraws. The command picker renders the first 12 options on entry. Scrolling or navigating past that page exposes the rest.
+
 ## Latency and network representation
 
 [Prediction](../src/client/prediction.ts) runs shared movement at 60 Hz and interpolates the last local step. The browser and Vulkan clients opt into the host’s `driverPoses` capability when available. Regular snapshots update health, powers, scores and reloads without rewinding the driver’s motion. Spawns and scripted displacements use `relocate` in [motion](../src/shared/motion.ts). It advances the placement number so an old position cannot undo a new placement. An action already sent in this life can still land just after a warp.
@@ -122,6 +124,10 @@ Control messages are text JSON. For frequent frames, [the wire codec](../src/sha
 All viewers currently receive the same room snapshot. The renderer hides concealed opponents and the host respects visibility when identifying targets. A modified viewer can read more than the HUD shows. This design is intended for friendly matches. Read the [hosting guide](HOSTING.md) before sharing a host beyond a trusted group.
 
 ## Graphics and the model pipeline
+
+Both clients use the same [camera planes](../src/client/render/camera.ts), [vehicle selection](../src/shared/garage.ts) and [graphics budget](../src/client/render/gpu/profile.ts). The active plan governs both event creation and frame drawing. WebGL and Vulkan translate it into their own passes. Vulkan uses reversed floating-point depth for the main view and gates. Shadow maps keep forward depth.
+
+The [Sentry blueprint](../src/shared/models/sentry.json) is reserved for bots. The host assigns it at admission. Player and mod catalogs cannot grant it. Renderers use the bot marker to resolve the visible hull even when a flag would normally replace a model. The [version module](../src/shared/version.mjs) combines the package version and channel stamp for window titles, installers and menu labels.
 
 The arenas combine painted mountain horizons with modeled stone buildings, glass, fabric and sunlit metal. Each model uses an independently selected livery. See the [art notes](ART.md) for image sources and the [rendering guide](GRAPHICS.md) for shadow coverage, GPU ray queries, lighting and fallbacks.
 

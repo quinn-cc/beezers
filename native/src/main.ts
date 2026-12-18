@@ -12,10 +12,11 @@ import { Audio } from './audio.js'
 import { Controls } from './controls.js'
 import { Hud } from './hud.js'
 import { Profile, profileSnapshot, launchFullscreen } from './preferences.js'
+import { FrameBudget } from '../../src/client/render/gpu/profile.js'
 import { frameCaps, qualities } from '../../src/client/profile.js'
 import { botLevels, modeInfo } from '../../src/shared/types.js'
 import { clamp } from '../../src/shared/geometry.js'
-import { gameTitle } from '../../src/client/version.js'
+import { gameTitle } from '../../src/shared/version.mjs'
 
 const str = { type: 'string' } as const,
   yes = { type: 'boolean' } as const
@@ -225,14 +226,14 @@ async function run() {
         rendered = 0,
         minimized = false
       const pacer = new DisplayPacer()
+      const budget = new FrameBudget()
       let monitorAt = 0
       const pace = !o.offscreen && !o.benchmark && !o['no-vsync']
       const timing: number[] = [],
         frames: Stats[] = []
       let drawn = false,
         checkpoint = last
-      while (!closing && !room.ended) {
-        const time = performance.now()
+      const input = () => {
         ui.poll()
         for (const ev of gpu.poll()) {
           if (ev.type === 'quit') {
@@ -254,6 +255,10 @@ async function run() {
           if (!key) continue
           ui.action(key)
         }
+      }
+      while (!closing && !room.ended) {
+        const time = performance.now()
+        input()
         if (desktop.quit || closing || ui.leave) break
         if (time >= monitorAt) {
           info.hz = gpu.info().hz
@@ -273,16 +278,17 @@ async function run() {
           await sleep(30)
           continue
         }
-        audio.update(f, viewer, time)
+        audio.update(f, viewer)
         for (const pack of room.notices.splice(0)) {
           const cue = port.receive(pack)
           if (cue) audio.play(cue, 0.8)
         }
         for (const event of room.events.splice(0)) {
-          scene.field.event(event, viewer, p)
-          hud.event(event, f, viewer)
-          audio.event(event, f, viewer)
+          const cue = port.present(event, f, viewer, time)
+          if (cue) audio.event(cue)
         }
+        const warning = port.warning(f, viewer, time)
+        if (warning !== undefined) audio.play('lock', 0.94, warning)
         scene.field.headlights.configure(port.watching ? undefined : p.headlights, sendLights)
         const batch = scene.advance(f, viewer, dt, height)
         const click = scene.field.headlights.takeClick()
@@ -291,14 +297,12 @@ async function run() {
         const waitForUi = o.capture && target && rendered === target - 1 && !ui.settled(time)
         const shot = ui.snapshot || (!waitForUi && rendered === target - 1 ? o.capture : '')
         const overlay = await hud.draw(time, f, viewer, width, height, !!shot)
+        // Drain completed panel paints that arrived during simulation and
+        // scene setup before committing the overlay for this frame.
+        if (desktop.panel.ready) await nextFrame()
         const prepared = performance.now() - time
-        const result = scene.draw(
-          batch,
-          overlay,
-          !!shot,
-          desktop.panel.frame(),
-          port.panel === 'race' && f.stage !== 'over' && !p.showConsole && !port.watching,
-        )
+        const panel = desktop.panel.frame()
+        const result = scene.draw(batch, overlay, !!shot, panel, desktop.panel.showingField && !p.showConsole)
         if (o.benchmark && time - checkpoint >= 1000) {
           checkpoint = time
           console.log(
@@ -335,7 +339,7 @@ async function run() {
           if (shot) {
             await saveScreen(shot, width, height)
             ui.snapshot = ''
-            hud.note('Screenshot saved')
+            port.note('Screenshot saved')
           }
           const submit = submissionMs(performance.now() - time, result)
           // Initial pipeline compilation is loading time, not network delay.
@@ -347,6 +351,8 @@ async function run() {
             await sleep(10)
             continue
           }
+          const workMs = Math.max(submit, result.total)
+          if (!target) budget.sample(elapsed, scene.adapter, p, workMs)
           rendered++
           if (rendered > Math.min(60, target ? target * 0.25 : 60)) {
             if (frames.length >= 2048 && !target) {
@@ -358,16 +364,20 @@ async function run() {
           }
           if (target && rendered >= target) break
           if (pace) {
-            const deadline = pacer.deadline(
-              time,
-              Math.max(submit, result.total),
-              info.hz ?? 0,
-              p.pacing,
-              p.frameCap,
-            )
+            const deadline = pacer.deadline(time, workMs, info.hz ?? 0, p.pacing, p.frameCap)
             port.engine.pacing.divisor = pacer.divisor
             port.engine.pacing.budget = pacer.budget
-            const left = deadline - performance.now()
+            // SDL events and the offscreen browser run on separate clocks.
+            // Hand input to the UI while the capped renderer waits, giving
+            // it a chance to paint in time for the next game frame.
+            let left = deadline - performance.now()
+            while (left > 5) {
+              await sleep(4)
+              input()
+              if (closing || ui.leave || desktop.quit) break
+              left = deadline - performance.now()
+            }
+            if (desktop.quit || closing || ui.leave) break
             if (left > 1.65) await sleep(Math.floor(left - 0.6))
             const tail = deadline - performance.now()
             if (tail > 0.06) gpu.waitRemaining(tail - 0.052)

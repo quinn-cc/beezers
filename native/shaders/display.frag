@@ -159,6 +159,14 @@ void main(){
   if(all(greaterThanEqual(menuPoint,fold.xy))&&all(lessThan(menuPoint,fold.zw)))panel=vec4(0.);
   if(phaseLens.x+phaseLens.w>0.)c=phaseDisplay(c,coord,fringe);
   vec3 cockpit=c*(1.-ui.a)+ui.rgb;
+  // Match the browser HUD's top and bottom tint without repainting a
+  // fullscreen gradient in the software panel on every dialog change.
+  vec4 edge=g.hudStops;
+  if(edge.z>0. && textureSize(menus,0).x>1){
+    float top=(1.-menuPoint.y/edge.z)*edge.x;
+    float bottom=((menuPoint.y-edge.w)/(1.-edge.w))*edge.y;
+    cockpit=mix(cockpit,g.hudTint.rgb,max(0.,max(top,bottom)));
+  }
   target=vec4(cockpit*(1.-panel.a)+panel.rgb,1.);
 }
 

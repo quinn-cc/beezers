@@ -50,8 +50,7 @@ export function failure(reason: unknown) {
     !process.argv.some((arg) =>
       ['--info', '--hidden', '--offscreen', '--frames', '--benchmark', '--capture'].includes(arg),
     ) &&
-    !process.env.BEEZERS_NO_DIALOG &&
-    !process.env.SKYTREADS_NO_DIALOG
+    !process.env.BEEZERS_NO_DIALOG
   ) {
     const dialog = spawn(
       'zenity',

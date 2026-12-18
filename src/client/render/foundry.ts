@@ -170,8 +170,10 @@ function sign(c: Draw, w: number, h: number) {
   c.fillRect(82, 413, w - 164, 13)
 }
 
-export function foundryMaterial(kind: Finish, low: boolean) {
-  const params = { vertexColors: true, side: T.DoubleSide }
+export function foundryMaterial(kind: Finish, low: boolean, bothSides = false) {
+  // An exported solid can abut another with a different paint on the
+  // shared plane. Respect winding so only the visible finish is rasterized.
+  const params = { vertexColors: true, side: bothSides || kind === 'sign' ? T.DoubleSide : T.FrontSide }
   if (kind === 'neon') return new T.MeshBasicMaterial(params)
   const map = tile(kind)
   if (kind === 'sign') return new T.MeshBasicMaterial({ ...params, map })

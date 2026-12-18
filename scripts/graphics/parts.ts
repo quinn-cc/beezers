@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import type { Catalog } from '../../src/shared/content.js'
+import { fleetModels } from '../../src/shared/garage.js'
 import { Tank } from '../../src/client/render/tank.js'
+import { verifyTankDepth } from './tank-depth.js'
 import { Wreckage } from '../../src/client/render/wreckage.js'
 import { DT } from '../../src/shared/types.js'
 import { randomSeed } from '../../src/shared/geometry.js'
@@ -16,10 +18,11 @@ export function verifyParts(catalog: Catalog) {
   const saved = Math.random
   Math.random = randomSeed(5115)
   try {
-    for (const [index, model] of Object.values(catalog.models).entries())
+    for (const [index, model] of fleetModels(catalog).entries())
       for (const hero of [false, true]) {
         const team = catalog.teams[catalog.defaults.teams[index % catalog.defaults.teams.length]]
         const tank = new Tank(model, team, catalog, hero, false)
+        verifyTankDepth(tank)
         tank.root.position.set(1, 4, 7)
         tank.root.rotation.set(0.14, 0.38, -0.09, 'YXZ')
         tank.animate(0.16, 22, 0.43, 4)
@@ -28,7 +31,7 @@ export function verifyParts(catalog: Catalog) {
         const at = { x: 0.89, y: 4, z: 6.8 }
         const event = { kind: 'blast' as const, ...at, who: 'pilot' }
         try {
-          wreckage.burst(event, tank, !hero, false)
+          wreckage.burst(event, tank, false, false)
           check(wreckage.hide(event.who), 'live vehicle overlaps its own breakup')
           const [wreck] = group.children
           const [body, ...belts] = wreck.children
@@ -109,7 +112,15 @@ export function verifyParts(catalog: Catalog) {
             links: tank.belts.reduce((n, b) => n + b.links.count, 0),
             joints: joints.length,
           })
-          wreckage.burst(event, tank, true, true)
+          wreckage.burst(event, tank, true, false)
+          check(
+            wreckage.hide(event.who) && !group.children.length,
+            'Low built a second wreck for sprite fire',
+          )
+          wreckage.burst({ ...event, defeat: 'fracture' }, tank, true, false)
+          check(group.children.length > 0, 'A crush on Low lost the falling hull')
+          for (let n = 0; n < 245; n++) tick()
+          wreckage.burst(event, tank, false, true)
           smoke = 0
           for (let n = 0; n < 120; n++) tick()
           check(!group.children.length && !smoke, 'reduced motion trail or lifetime')
@@ -209,7 +220,7 @@ export function verifyParts(catalog: Catalog) {
             )
             move(flag.id, 9, true, true)
             check(tank.attachments.deployment === 1, 'Reduced motion did not snap to a safe pose')
-            wreckage.burst(event, tank, !hero, false)
+            wreckage.burst(event, tank, false, false)
             const wreck = group.children[0]?.children[0]
             check(
               wreck instanceof THREE.SkinnedMesh &&

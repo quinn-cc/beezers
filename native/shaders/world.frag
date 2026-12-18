@@ -37,6 +37,7 @@ float sampleSun(sampler2DShadow map,vec3 p){
               texture(map,p+vec3(b,0.))+texture(map,p-vec3(b,0.)));
 }
 float sunExposure(vec3 n){
+  if(g.wind.z>.5)return 1.;
   vec3 near=(g.light[0]*vec4(world+n*.026,1.)).xyz*vec3(.5,-.5,.5)+.5;
   vec3 far=(g.light[1]*vec4(world+n*.13,1.)).xyz*vec3(.5,-.5,.5)+.5;
   near.z-=.000042;

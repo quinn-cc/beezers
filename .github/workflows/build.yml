@@ -242,9 +242,7 @@ jobs:
           brew install sdl2 sdl3 vulkan-loader vulkan-headers molten-vk
           npm run native:portable
           sudo installer -pkg artifacts/releases/Beezers-macOS-*.pkg -target /
-          app="Beezers"
-          if [[ "$NIGHTLY" == 'true' ]]; then app="Beezers Nightly"; fi
-          node native/installers/test-mac.mjs "/Applications/$app.app/Contents/MacOS/Beezers"
+          node native/installers/test-mac.mjs
       - name: Stage verified installer
         id: asset
         if: needs.verify.outputs.draft

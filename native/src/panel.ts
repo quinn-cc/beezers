@@ -9,13 +9,14 @@ import { openGarageSite, signIn } from './signin.js'
 import { portablePanel } from './portable-panel.js'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
-import { closeSync, openSync, ftruncateSync, unlinkSync, readSync } from 'node:fs'
+import { closeSync, openSync, ftruncateSync, unlinkSync } from 'node:fs'
+import { readPanel, type PanelImage, type Surface } from './panel-surface.js'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { assets, home } from './platform.js'
 import { codeOf, type InputEvent } from './controls.js'
-import { gpu, emptySurface, type Surface, type GraphicsInfo } from './gpu.js'
+import { gpu, emptySurface, type GraphicsInfo } from './gpu.js'
 import type { FromView, ToView, Bounds } from './ipc.js'
 import { serveMods, limitedData } from './mods.js'
 import type { Endpoint } from './network.js'
@@ -169,9 +170,10 @@ export class PanelHost {
   private closed = false
   private w = 0
   private h = 0
-  private pixels = new Uint8Array()
-  private pending?: { width: number; height: number }
-  private surface: Surface = emptySurface
+  private pending?: PanelImage & { field: boolean }
+  private surface?: Surface
+  private field = false
+  showingField = false
   private input: Bounds[] = []
   private over = false
   private grabbed = false
@@ -231,7 +233,9 @@ export class PanelHost {
         const message = JSON.parse(s)
         switch (message.type) {
           case 'surface':
-            this.pending = message
+            // Associate the layout with its painted image. The game can
+            // enter a menu several frames before that image arrives.
+            this.pending = { ...message, field: this.field }
             return
           case 'ready':
             this.ready = true
@@ -241,6 +245,7 @@ export class PanelHost {
             return
           case 'layout':
             this.input = message.boxes
+            this.field = message.field
             return
           case 'terminated':
             this.failure = 'The interface process exited.'
@@ -272,25 +277,9 @@ export class PanelHost {
   }
   frame() {
     if (this.failure) throw Error(this.failure)
-    if (!this.pending) return this.surface
-    const { width, height } = this.pending
-    const n = width * height * 4
-    if (
-      !Number.isInteger(width) ||
-      !Number.isInteger(height) ||
-      width < 1 ||
-      height < 1 ||
-      width > 8192 ||
-      height > 8192
-    )
-      throw Error('Invalid UI frame dimensions')
-    if (this.pixels.length !== n) this.pixels = new Uint8Array(n)
-    for (let i = 0; i < n;) {
-      const used = readSync(this.fd, this.pixels, i, n - i, i)
-      if (!used) throw Error('UI surface incomplete')
-      i += used
-    }
-    this.surface = { width, height, pixels: this.pixels, serial: ++version }
+    if (!this.pending) return this.surface ?? emptySurface
+    this.surface = readPanel(this.fd, this.pending, this.surface, ++version)
+    this.showingField = this.pending.field
     this.pending = undefined
     this.write('A')
     return this.surface

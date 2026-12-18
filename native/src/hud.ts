@@ -1,12 +1,12 @@
-import { combatReport } from '../../src/client/combat-report.js'
 import { readFileSync } from 'node:fs'
 import { Worker } from 'node:worker_threads'
 import { join } from 'node:path'
 import { Matrix4 } from 'three'
 import { driveKeys, keyName } from '../../src/client/bindings.js'
-import { paletteFor, type Frame, type Pilot, type GameEvent } from '../../src/shared/types.js'
+import type { Frame, Pilot } from '../../src/shared/types.js'
 import { home } from './platform.js'
-import type { Surface, GraphicsInfo } from './gpu.js'
+import type { GraphicsInfo } from './gpu.js'
+import type { Surface } from './panel-surface.js'
 import type { PaintRequest } from './painter.js'
 import type { Room } from './network.js'
 import type { Scene } from './scene.js'
@@ -25,15 +25,6 @@ export class Hud {
   private pending?: Promise<void>
   private done?: () => void
   private failure?: Error
-  serial = 0
-  lastKnockout = ''
-  getNotice(now: number) {
-    if (now >= this.expiry) return
-    return { text: this.notice, color: '#ffe599', time: this.expiry - now, id: this.serial }
-  }
-  private notice = ''
-  private expiry = 0
-
   constructor(
     readonly room: Room,
     readonly scene: Scene,
@@ -78,34 +69,6 @@ export class Hud {
   invalidate() {
     this.next = 0
   }
-  note(text: string) {
-    this.notice = text
-    this.serial++
-    this.expiry = performance.now() + 1750
-    this.invalidate()
-  }
-  event(e: GameEvent, f: Frame, me: Pilot) {
-    const mine = e.who === me.id,
-      other = f.pilots.find((p) => p.id === e.other),
-      actor = f.pilots.find((p) => p.id === e.who)
-    const catalog = this.room.arena.catalog
-    const color = paletteFor(catalog, e.team ?? me.team).hud
-    if (mine && e.kind === 'spawn') this.lastKnockout = ''
-    if (mine && e.kind === 'door' && e.info === 'blocked') this.note('Portal blocked')
-    if (mine && (e.kind === 'identify' || (e.kind === 'hit' && me.hp > 0))) {
-      const text = combatReport(e, this.room.arena, other)
-      this.log(text, e.kind === 'hit' ? '#ffca8b' : '#e4f5ee')
-      this.note(text)
-    }
-    if (mine && e.kind === 'blast') {
-      this.console.nemesis = e.other ?? ''
-      this.lastKnockout = combatReport(e, this.room.arena, other)
-    } else if (e.kind === 'blast' && actor && e.other === me.id) this.note('Defeated ' + actor.name)
-    if (e.kind === 'score' && actor) this.log(actor.name + ' scored', color)
-    if (e.kind === 'join' || e.kind === 'leave')
-      this.log((actor?.name ?? e.info ?? 'Pilot') + (e.kind === 'join' ? ' joined' : ' left'), color)
-  }
-
   // The painter never writes to the current front buffer. Only wait for
   // the first frame, resizes and explicit screenshots. Skip stale HUD work
   // if a slower host is still drawing the last update.

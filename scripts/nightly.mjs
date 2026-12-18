@@ -30,7 +30,7 @@ const buildId = nightly + '.' + attempt
 const mode = process.argv[2]
 if (mode === 'stamp') {
   // Only modify a fresh CI checkout. Release builds keep their zero stamp.
-  await writeFile('src/shared/build.json', JSON.stringify(build) + '\n')
+  await writeFile('src/shared/build.json', JSON.stringify({ appName: 'Beezers Nightly', ...build }) + '\n')
   console.log('Building Beezers Nightly', buildId, revision)
 } else if (mode === 'publish') {
   const { version, files } = JSON.parse(await readFile(join(folder, 'manifest.json'), 'utf8'))

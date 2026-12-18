@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { fleetModels } from '../../../shared/garage.js'
 import { clamp, dist, mix, rampContact, support, wrap } from '../../../shared/geometry.js'
 import { bedAt } from '../../../shared/wetlands.js'
 import { RingUpload } from './ring-upload.js'
@@ -106,7 +107,7 @@ export class TrackPrints {
   private corners = new Float32Array(16)
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>
   constructor(private arena: Arena) {
-    for (const model of Object.values(arena.catalog.models)) this.shoes.set(model.id, contactShoes(model))
+    for (const model of fleetModels(arena.catalog)) this.shoes.set(model.id, contactShoes(model))
     const color = { coast: 0x332515, blossom: 0x392d24, mesa: 0x542c14, alpine: 0x56657c }[
       arena.map.style.biome
     ]

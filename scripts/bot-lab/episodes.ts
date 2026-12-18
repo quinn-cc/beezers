@@ -114,7 +114,7 @@ export function crossing(seed: number, kind: Approach, miss: 'high' | 'short' | 
   const b = g.add('partner', 'Partner', teams[1], model)
   // Style and hesitation use the normal callsign seed. Keep it identical
   // for matched trials, and vary the style over the whole drill set.
-  const a = g.add('driver', 'Driver' + seed.toString(36), teams[0], model, true)
+  const a = g.addBot('driver', 'Driver' + seed.toString(36), teams[0])
   const near = { x: 0, y: 0, z: 0 },
     far = { x: (rnd() < 0.5 ? -1 : 1) * (7 + rnd() * 5), y: 0, z: -47 - rnd() * 14 }
   Object.assign(a, initialMotion(near, angleTo(near, far) + (rnd() - 0.5) * 0.42))

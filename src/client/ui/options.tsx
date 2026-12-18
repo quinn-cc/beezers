@@ -28,6 +28,8 @@ import {
   defaultRadarSize,
   maxRadarSize,
   frameCaps,
+  qualityChoices,
+  preferenceRanges,
   type Prefs,
   type Update,
 } from '../profile.js'
@@ -55,16 +57,14 @@ export function Row({
 function Slider({
   label,
   value,
-  max,
-  min = 0,
+  range: [min, max],
   whole = false,
   change,
 }: {
   label: string
   whole?: boolean
   value: number
-  max: number
-  min?: number
+  range: readonly [number, number]
   change: (v: number) => void
 }) {
   return (
@@ -510,7 +510,7 @@ export function Settings({
       ? 'Auto adjusted for frame rate. ' +
         (plan.low ? 'Basic lighting.' : Math.round(plan.scale * 100) + '% render scale.')
       : plan.low
-        ? 'Low keeps the field clear and reduces GPU load.'
+        ? 'Low uses static flags, fewer particles and sprite explosions.'
         : plan.ultra
           ? plan.volumes
             ? 'Raymarched explosions with thermal lighting and supersampled edges.'
@@ -581,8 +581,7 @@ export function Settings({
                 <Slider
                   label="Sensitivity"
                   value={p.sensitivity}
-                  min={0.25}
-                  max={2}
+                  range={preferenceRanges.sensitivity}
                   change={(sensitivity) => update({ sensitivity })}
                 />
               </Row>
@@ -666,13 +665,7 @@ export function Settings({
             <Row title="Quality" description={power}>
               <Picker
                 label="Quality"
-                options={[
-                  ['auto', 'Auto'],
-                  ['low', 'Low'],
-                  ['medium', 'Medium'],
-                  ['high', 'High'],
-                  ['ultra', 'Ultra'],
-                ]}
+                options={qualityChoices}
                 value={p.quality}
                 change={(quality) => update({ quality })}
               />
@@ -745,13 +738,21 @@ export function Settings({
                 </Row>
                 <Row
                   title="Raymarched explosions"
-                  description="Render fire and smoke in 3D. Turn off for lighter particle effects."
+                  description={
+                    plan.low
+                      ? 'Choose Medium or higher for 3D fire and smoke.'
+                      : 'Render fire and smoke in 3D. Turn off to use sprites.'
+                  }
                 >
-                  <Switch
-                    label="Raymarched explosions"
-                    on={p.raymarchedFire}
-                    toggle={(raymarchedFire) => update({ raymarchedFire })}
-                  />
+                  {plan.low ? (
+                    <span>Sprites</span>
+                  ) : (
+                    <Switch
+                      label="Raymarched explosions"
+                      on={p.raymarchedFire}
+                      toggle={(raymarchedFire) => update({ raymarchedFire })}
+                    />
+                  )}
                 </Row>
                 {gpu.tracing && !plan.low && (
                   <Row
@@ -803,8 +804,7 @@ export function Settings({
                     <Row title="Sharpness" description="Restore fine surface detail after lighting.">
                       <Slider
                         label="Sharpness"
-                        min={0}
-                        max={1}
+                        range={preferenceRanges.clarity}
                         value={p.clarity}
                         change={(clarity) => update({ clarity })}
                       />
@@ -819,16 +819,14 @@ export function Settings({
                     >
                       <Slider
                         label="Motion blur"
-                        min={0}
-                        max={1}
+                        range={preferenceRanges.motionBlur}
                         value={p.motionBlur}
                         change={(motionBlur) => update({ motionBlur })}
                       />
                     </Row>
                     <Row title="Exposure">
                       <Slider
-                        min={0.7}
-                        max={1.35}
+                        range={preferenceRanges.exposure}
                         label="Exposure"
                         value={p.exposure}
                         change={(exposure) => update({ exposure })}
@@ -857,15 +855,14 @@ export function Settings({
               <Slider
                 label="Radar size"
                 whole
-                max={maxRadarSize}
+                range={preferenceRanges.radarSize}
                 value={p.radarSize}
                 change={(radarSize) => update({ radarSize })}
               />
             </Row>
             <Row title="Console size">
               <Slider
-                min={0.6}
-                max={1.35}
+                range={preferenceRanges.panelScale}
                 label="Console size"
                 value={p.panelScale}
                 change={(panelScale) => update({ panelScale })}
@@ -873,8 +870,7 @@ export function Settings({
             </Row>
             <Row title="Panel opacity">
               <Slider
-                min={0.15}
-                max={1}
+                range={preferenceRanges.opacity}
                 label="Panel opacity"
                 value={p.opacity}
                 change={(opacity) => update({ opacity })}
@@ -882,8 +878,7 @@ export function Settings({
             </Row>
             <Row title="HUD text size">
               <Slider
-                min={0.75}
-                max={1.35}
+                range={preferenceRanges.hudScale}
                 label="HUD text size"
                 value={p.hudScale}
                 change={(hudScale) => update({ hudScale })}
@@ -940,7 +935,7 @@ export function Settings({
               <Slider
                 label="Master volume"
                 value={p.volume}
-                max={1}
+                range={preferenceRanges.volume}
                 change={(volume) => update({ volume, muted: false })}
               />
             </Row>

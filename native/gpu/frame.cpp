@@ -197,7 +197,8 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
     info.renderArea.extent = extent;
     VkClearValue clear[2]{};
     const bool scene = pass == worldPass || pass == gatePass;
-    clear[scene ? 1 : 0].depthStencil.depth = 1;
+    // World and gate views use reversed depth. The sun maps keep forward depth.
+    if (pass == sunPass) clear[0].depthStencil.depth = 1;
     info.clearValueCount = scene ? 2 : pass == sunPass ? 1 : 0;
     info.pClearValues = clear;
     vkCmdBeginRenderPass(cmd, &info, VK_SUBPASS_CONTENTS_INLINE);
@@ -205,12 +206,15 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &info.renderArea);
   };
-  if (!cached) {
+  const bool sunEnabled = data.uniforms[174] < 0.5f;
+  if (!cached && (sunEnabled || clearShadows)) {
+    // A cold Low frame still needs valid descriptor layouts for both images.
     for (int i = 0; i < 2; i++) {
       begin(sunPass, shadowFb[i], shadows[i].extent);
-      drawList(cmd, f, data, stats, i);
+      if (sunEnabled) drawList(cmd, f, data, stats, i);
       vkCmdEndRenderPass(cmd);
     }
+    clearShadows = false;
   }
   stamp(1);
   auto fullscreen = [&](VkPipeline pipeline, int stage = 2) {

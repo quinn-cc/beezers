@@ -1,6 +1,7 @@
 import { home, loadLocal } from './platform.js'
-import { gameTitle } from '../../src/client/version.js'
+import { gameTitle } from '../../src/shared/version.mjs'
 import { join } from 'node:path'
+import type { Surface } from './panel-surface.js'
 import type { SubmissionTimes } from './cadence.js'
 import type { InputEvent } from './controls.js'
 
@@ -45,12 +46,6 @@ export interface Stats extends SubmissionTimes {
   shadow: number
   post: number
   submit: number
-}
-export interface Surface {
-  pixels: Uint8Array | Uint8ClampedArray
-  width: number
-  height: number
-  serial: number
 }
 interface Graphics {
   open(o: GraphicsOptions & { shaders: string; title: string }): GraphicsInfo

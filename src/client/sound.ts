@@ -3,7 +3,7 @@ import { CoverAudio, type Layer, type Direction } from './cover-audio.js'
 import type { Flag } from '../shared/content.js'
 import { BuildingBus } from './acoustics.js'
 import { clamp } from '../shared/geometry.js'
-import type { Prefs } from './profile.js'
+import { defaultVolume, type Prefs } from './profile.js'
 import { type Cue, type Playback } from './cues.js'
 import { Clips } from './clips.js'
 import { flagBuffer, FlagSounds } from './flag-sounds.js'
@@ -95,7 +95,7 @@ export class Sound {
   private enabled = true
   private voices = new Map<AudioBufferSourceNode, () => void>()
   private last = new Map<Cue | 'burn' | AudioBuffer, number>()
-  private master = 0.62
+  private master = defaultVolume
   get state() {
     if (!this.enabled || this.master === 0) return 'Muted'
     if (!this.ctx) return 'Waiting for audio'
@@ -335,8 +335,8 @@ export class Sound {
         .catch(() => {})
     else this.play(key)
   }
-  message(direct = false, team = false) {
-    this.play(direct ? 'privatechat' : team ? 'teamchat' : 'chat', 0.8)
+  message(cue: 'privatechat' | 'teamchat' | 'chat') {
+    this.play(cue, 0.8)
   }
   event({ cue, volume, pan, space, rate, rays, sample }: Playback) {
     this.play(cue, volume, pan, true, space, rate, rays, sample)

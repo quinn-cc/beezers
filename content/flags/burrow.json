@@ -65,8 +65,8 @@
             "name": "Cooling vanes",
             "shape": "vent",
             "paint": "ink",
-            "at": [0, 0.486, 2.045],
-            "size": [1.141, 0.052, 0.572]
+            "at": [0, 0.486, 2.123],
+            "size": [1.141, 0.052, 0.388]
           },
           {
             "name": "Mast boot",

@@ -6,12 +6,17 @@ import { TabCycle, quoteName } from '../completion.js'
 import { suggestions } from '../commands.js'
 import type { MatchView as Session } from './contract.js'
 
+// The list is at most 245 px high. Mount a screenful with overscan on
+// first paint, keeping the full list for Tab completion and arrow keys.
+const firstPage = 12
+
 export function Chat({ session: s }: { session: Session }) {
   return s.panel === 'chat' ? <Composer s={s} /> : null
 }
 function Composer({ s }: { s: Session }) {
   const [text, setText] = useState(s.chatStart)
   const [index, select] = useState(0)
+  const [expanded, expand] = useState(false)
   const [target, setTarget] = useState(-1)
   const [history, recall] = useState(s.commands.history.length)
   const [browsing, browse] = useState(s.menuCommands)
@@ -24,6 +29,7 @@ function Composer({ s }: { s: Session }) {
   const commands = slash && !/\s/.test(line) ? s.commands.visible() : undefined
   const entries = useMemo(() => (commands ? suggestions(commands, line) : []), [commands, line])
   const selected = entries[index] ?? entries[0]
+  const count = expanded || index >= firstPage - 1 ? entries.length : Math.min(firstPage, entries.length)
   const canTeamChat = !!s.viewer && !s.watching && hasTeam(s.viewer.team, s.arena.rules.mode)
   const team = !s.to && canTeamChat && s.teamChat
   const people = s.frame.pilots
@@ -68,11 +74,13 @@ function Composer({ s }: { s: Session }) {
   // the command list intact until the selection, query or roster changes.
   const options = useMemo(
     () =>
-      entries.map((d) => (
+      entries.slice(0, count).map((d, i) => (
         <button
           role="option"
           type="button"
           key={d.name}
+          aria-setsize={entries.length}
+          aria-posinset={i + 1}
           aria-selected={selected === d}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => fill(d)}
@@ -81,7 +89,7 @@ function Composer({ s }: { s: Session }) {
           <span>{d.summary}</span>
         </button>
       )),
-    [entries, selected, targetName],
+    [entries, selected, targetName, count],
   )
   const submit = () => {
     if (slash) {
@@ -110,8 +118,28 @@ function Composer({ s }: { s: Session }) {
             </span>
           </header>
           {entries.length > 0 ? (
-            <div data-ui-sound="none" role="listbox" ref={list} aria-label="Commands" class="command-items">
+            <div
+              data-ui-sound="none"
+              role="listbox"
+              ref={list}
+              aria-label="Commands"
+              class="command-items"
+              onScroll={
+                expanded
+                  ? undefined
+                  : (e) => {
+                      if (e.currentTarget.scrollTop > 0) expand(true)
+                    }
+              }
+            >
               {options}
+              {count < entries.length && (
+                <div
+                  aria-hidden="true"
+                  class="command-placeholder"
+                  style={{ '--rows': String(entries.length - count) }}
+                />
+              )}
             </div>
           ) : null}
           <div class="command-description">

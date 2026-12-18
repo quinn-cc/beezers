@@ -12,11 +12,11 @@ import {
   rmSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { version } from '../src/shared/version.mjs'
 const release = resolve(process.env.BEEZERS_RELEASES_DIR || 'artifacts/releases')
 const website = resolve('artifacts/download-site/downloads')
 const all = process.argv.includes('--all')
 const standalone = process.argv.includes('--site')
-const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 const builds = [
   ['Windows-x64.exe', 'windows', 'Windows', 'Windows', 'Windows 10 or 11 · 64-bit · EXE'],
   ['macOS-arm64.pkg', 'mac', 'macOS', 'macOS', 'macOS 14 or later · Apple silicon · PKG'],

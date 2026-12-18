@@ -1,3 +1,4 @@
+import { desktopDirectory as out } from './desktop-build.mjs'
 import { pack } from './pack-assets.mjs'
 import { bundleGame } from './bundle.mjs'
 import { execFileSync } from 'node:child_process'
@@ -10,7 +11,6 @@ if (process.platform !== 'linux' || process.arch !== 'x64')
   throw Error('Build the Linux x64 package on Linux x64')
 const tmp = resolve('artifacts/.native'),
   sdk = join(tmp, 'sdk/usr')
-const out = resolve(process.env.VULKAN_OUT || 'artifacts/Beezers-Vulkan')
 const run = (file, args) => execFileSync(file, args, { stdio: 'inherit' })
 const local = (name) => resolve('node_modules/.bin', name)
 mkdirSync(tmp, { recursive: true })

@@ -12,6 +12,7 @@ import { lineupFor } from '../src/shared/layout.js'
 import { initialMotion } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 import { flagPortalView } from '../scripts/graphics/flag-portal.js'
+import { effectCounts } from '../scripts/graphics/effect-counts.js'
 import { flagPrintView, printedCatalog, printedFlag } from '../scripts/graphics/flag-print.js'
 
 const env = process.env
@@ -51,9 +52,38 @@ const info = open(opts)
 console.log('Vulkan', JSON.stringify(info))
 try {
   if (env.RAYS === '1') assert.ok(info.rayQuery, 'Run hardware tests on a GPU with ray query support')
+  const blank = { width: 1, height: 1, pixels: new Uint8Array(4), serial: 1 }
+  // Start cold. A high-quality frame first would hide missing atlas bindings.
+  const basic = { ...prefs, quality: 'low' as const, raymarchedFire: true }
+  const low = new Scene(g, info, basic, opts.shadow)
+  await low.ready()
+  flagPrintView(g.frame, g.map)
+  const blast = { x: pilot.x + 3, z: pilot.z - 14, y: 0, who: 'test', kind: 'blast' as const }
+  g.frame.pickups = [{ id: 1, x: pilot.x - 3, y: 0, z: pilot.z - 12, cooldown: 0, flag: 'wings' }]
+  assert.ok(low.draw(low.advance(g.frame, pilot, 0.01, height), blank, false).drawn)
+  low.field.event({ ...blast, who: pal.id }, pilot, basic)
+  assert.ok(low.field.fx.wreckage.hide(pal.id))
+  const sample = low.advance(g.frame, pilot, 0.15, height)
+  assert.ok(low.draw(sample, blank, true).drawn)
+  await saveScreen(join(out, 'low.png'), width, height)
+  const counts = effectCounts(low.field.scene)
+  assert.equal(counts.simulatedCloth, 0)
+  assert.ok(counts.fixedFlags > g.frame.pilots.length)
+  assert.ok(counts.fireSheets >= 3 && counts.fireSheets <= 4)
+  assert.ok(counts.sparks > 0 && counts.sparks <= 14)
+  assert.equal(counts.wrecks, 0)
+  assert.ok(counts.fragments > 0 && counts.fragments <= 6)
+  assert.equal(low.volumeCount, 0)
+  assert.equal(low.marchSteps, 0)
+  assert.equal(
+    low.field.tanks.get(target.id)?.pennants[0].mesh.material.map,
+    low.field.flagPrints.get(printedFlag),
+  )
+  console.log('Low', counts)
+  low.dispose()
+  target.flag = ''
   const scene = new Scene(g, info, prefs, opts.shadow)
   await scene.ready()
-  const blank = { width: 1, height: 1, pixels: new Uint8Array(4), serial: 1 }
   const timings: number[] = [],
     prepare: number[] = [],
     transfer: number[] = []
@@ -101,6 +131,7 @@ try {
   flagPrintView(g.frame, g.map)
   await settle()
   await draw(0, 'flag-print')
+  assert.ok(effectCounts(scene.field.scene).simulatedCloth > 0)
   const print = scene.field.flagPrints.get(printedFlag)
   assert.ok(print)
   const cloth = () => scene.field.tanks.get(target.id)?.pennants[0]?.mesh.material.map
@@ -517,6 +548,19 @@ try {
   await draw(0.05, 'volume-only')
   assert.ok(!sheets.visible && sheets.count === 0)
   assert.ok(scene.volumeCount > 0)
+  prefs.quality = 'low'
+  scene.field.event({ ...blast, who: 'quality-switch' }, pilot, prefs)
+  await draw(0.02, 'switch-low')
+  const cheaper = effectCounts(scene.field.scene)
+  assert.equal(cheaper.simulatedCloth, 0)
+  assert.ok(cheaper.fixedFlags && cheaper.fireSheets)
+  assert.equal(scene.volumeCount, 0)
+  assert.equal(scene.marchSteps, 0)
+  assert.equal(gpu.info().rayInstances, 0)
+  prefs.quality = 'ultra'
+  await draw(0.02, 'switch-ultra')
+  assert.ok(effectCounts(scene.field.scene).simulatedCloth > 0)
+  assert.ok(scene.volumeCount > 0 && scene.marchSteps >= 48)
   prefs.tracing = 'off'
   await draw(0.02)
   assert.equal(gpu.info().rayInstances, 0)

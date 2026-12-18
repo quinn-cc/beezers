@@ -90,7 +90,7 @@ In host-managed checkout, guests can choose $5, $10, $25 or an amount from $1 to
 
 ## Supporter tanks
 
-Comet is free. The [Beezers.io Garage](https://beezers.io/community/#garage) shows the four optional tank appearances. Osprey costs $5, Badger $10, Bumble $20 and Monarch $100. Each is a one-time purchase in USD. All five share the same hitbox and movement, damage and reload rules. All Mod Bank downloads are free.
+Comet is free. The [Beezers.io Garage](https://beezers.io/community/#garage) shows the four optional tank appearances. Osprey costs $5, Badger $10, Bumble $20 and Monarch $100. Each is a one-time purchase in USD. All five share the same hitbox and movement, damage and reload rules.
 
 From the game’s **Garage**, choose a locked model and select **Buy on Beezers.io**. The desktop client opens your system browser. Only the model ID appears in the link. The game never passes credentials to the website or starts a Stripe session. The packaged phone apps support guest previews only.
 

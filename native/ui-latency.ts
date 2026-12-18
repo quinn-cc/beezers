@@ -1,3 +1,4 @@
+import { desktopExecutable } from './desktop-build.mjs'
 // End-to-end measurement includes the UI engine, event transport, renderer,
 // compositor and presentation. Run using the same Xvfb setup before and after.
 import { spawn } from 'node:child_process'
@@ -11,7 +12,10 @@ import { createInterface } from 'node:readline'
 import { createHost } from '../src/server/host.js'
 
 const sdk = resolve('artifacts/.native/sdk/usr')
-const binary = resolve(process.env.BIN ?? 'artifacts/Beezers-Vulkan/Beezers')
+const binary = resolve(process.env.BIN ?? desktopExecutable)
+const modes = ['console', 'escape', 'commands', 'guide', 'settings']
+if (process.env.MODE && !modes.includes(process.env.MODE))
+  throw Error('Expected MODE to be one of ' + modes.join(', '))
 const host = await createHost({ root: resolve('dist/web') })
 const url = 'http://127.0.0.1:' + (await host.listen(0))
 const temp = await mkdtemp(join(tmpdir(), 'beezers-timing-'))
@@ -34,8 +38,9 @@ try {
   const n = (await once(display.stdout, 'data'))[0].toString().trim()
   if (!/^\d+$/.test(n)) throw Error('Invalid test display')
   const env = { ...base, DISPLAY: ':' + n, BEEZERS_TEST_DISPLAY: n }
-  for (const mode of ['console', 'guide']) {
+  for (const mode of modes) {
     if (process.env.MODE && process.env.MODE !== mode) continue
+    const lobby = mode === 'guide' || mode === 'settings'
     const proc = spawn(
       binary,
       [
@@ -50,7 +55,7 @@ try {
         '--quality',
         process.env.QUALITY ?? 'ultra',
         ...(process.env.NO_VSYNC === '1' ? ['--no-vsync'] : []),
-        ...(mode === 'console' ? ['--create', '--bots', '0'] : []),
+        ...(lobby ? [] : ['--create', '--bots', '0']),
         ...(process.env.DEVICE ? ['--gpu', process.env.DEVICE] : []),
       ],
       { cwd: temp, env, stdio: ['ignore', 'pipe', 'inherit'] },
@@ -60,7 +65,7 @@ try {
       let ready = false
       const log = createInterface({ input: proc.stdout })
       log.on('line', (line) => {
-        if (line.startsWith(mode === 'guide' ? 'LOBBY ' : 'READY ')) ready = true
+        if (line.startsWith(lobby ? 'LOBBY ' : 'READY ')) ready = true
         if (line.startsWith('RESULT ') || line.startsWith('VULKAN ')) console.log(line)
       })
       const end = performance.now() + 30000

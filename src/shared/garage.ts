@@ -1,5 +1,16 @@
-import type { Model } from './content.js'
+import { modelSchema, type Catalog, type Model } from './content.js'
+import sentry from './models/sentry.json' with { type: 'json' }
 import { localHost, publicArena } from './lan.js'
+import type { Pilot } from './types.js'
+
+// Player choices live in catalog.models. Sentry belongs only to the bot
+// driver, even in worlds with custom vehicles and replacement flag models.
+export const botTank = modelSchema.parse(sentry)
+export const fleetModels = (catalog: Catalog) => [...Object.values(catalog.models), botTank]
+export function pilotModel(catalog: Catalog, pilot: Pick<Pilot, 'bot' | 'model'>, style: string) {
+  if (pilot.bot) return botTank
+  return catalog.models[catalog.flags[style]?.appearance?.model ?? pilot.model]
+}
 
 // Prices are one-time USD amounts in cents. An arbitrary mod blueprint cannot
 // set a price, change a purchase, or affect the simulation.
@@ -27,7 +38,7 @@ export function checkoutSite(origin: string, test = false) {
   }
 }
 export const canDrive = (model: string, owned: readonly string[] = []) =>
-  !tankOffer(model) || owned.includes(model)
+  model !== botTank.id && (!tankOffer(model) || owned.includes(model))
 
 export function starterModel(models: Record<string, Model>) {
   const first = Object.values(models)

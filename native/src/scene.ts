@@ -8,12 +8,13 @@ import { PlumeFrame } from '../../src/client/render/gpu/fire.js'
 import { combustion } from '../../src/client/render/gpu/soot.js'
 import { Field } from '../../src/client/render/arena.js'
 import { renderPlan, type Adapter } from '../../src/client/render/gpu/profile.js'
-import { panelLayout } from '../../src/client/render/instruments.js'
+import { hudEdges, panelLayout } from '../../src/client/render/instruments.js'
 import { WaveOptics } from '../../src/client/render/gpu/waves.js'
 import { sunVector } from '../../src/client/render/gpu/environment.js'
 import type { Frame, Arena, Pilot } from '../../src/shared/types.js'
 import type { Prefs } from '../../src/client/profile.js'
-import { gpu, emptySurface, type GraphicsInfo, type Surface } from './gpu.js'
+import { gpu, emptySurface, type GraphicsInfo } from './gpu.js'
+import type { Surface } from './panel-surface.js'
 import { Materials } from './materials.js'
 import { maxBursts } from '../../src/client/render/gpu/lamps.js'
 import { frameFloats, gasOffset, tubeOffset, wakeOffset, lightOffset, gateOffset, RayScene } from './rays.js'
@@ -21,10 +22,15 @@ import { Meshes } from './meshes.js'
 import { assetsReady, assets, canvas } from './platform.js'
 
 let plumeReady: Promise<void> | undefined
-export function loadPlume() {
+let plumeLoaded = false
+function loadPlume() {
   return (plumeReady ??= readFile(join(assets, 'art/plume.bin'))
     .then((data) => promisify(gunzip)(data))
-    .then((field) => gpu.plume(field, combustion().image.data as Uint8Array)))
+    .then((field) => {
+      gpu.plume(field, combustion().image.data as Uint8Array)
+      plumeLoaded = true
+    })
+    .catch((error) => console.warn('Using sprite explosions because the fire atlas could not load.', error)))
 }
 
 export function nativeAdapter(info: GraphicsInfo): Adapter {
@@ -45,7 +51,7 @@ export function nativeAdapter(info: GraphicsInfo): Adapter {
 }
 export class Scene {
   readonly field: Field
-  private adapter: Adapter
+  readonly adapter: Adapter
   private msaa?: boolean
   private meshes: Meshes
   private rays = new RayScene()
@@ -75,8 +81,8 @@ export class Scene {
     this.adapter = nativeAdapter(info)
     this.field = new Field(
       arena,
-      renderPlan(this.adapter, prefs).low,
-      this.adapter.maxTexture,
+      this.adapter,
+      prefs,
       async (image) => (await canvas.loadImage(Buffer.from(image, 'base64'))) as unknown as HTMLImageElement,
     )
     this.field.resize(info.width, info.height)
@@ -84,6 +90,13 @@ export class Scene {
     const { map } = arena,
       { style } = map
     const w = this.u
+    // HUD edge color and alpha stops are constant for the scene. The garage
+    // leaves these uniforms at zero, and headless frames have no text panel.
+    w.set(
+      hudEdges.color.map((value) => value / 255),
+      1028,
+    )
+    w.set([hudEdges.top, hudEdges.bottom, hudEdges.topEnd, hudEdges.bottomStart], 1032)
     this.plumes = new PlumeFrame(sunVector(map))
     sunVector(map).toArray(w, 29 * 4)
     w[29 * 4 + 3] = style.sunIntensity
@@ -97,8 +110,13 @@ export class Scene {
     turfTint(style).toArray(w, 39 * 4)
     new T.Color(style.lane).lerp(new T.Color('#fffae8'), 0.55).toArray(w, 40 * 4)
   }
+  private async prepareFire() {
+    this.adapter.volumeReady = false
+    await loadPlume()
+    this.adapter.volumeReady = plumeLoaded
+  }
   async ready() {
-    await Promise.all([assetsReady(), loadPlume(), this.field.flagPrints.ready])
+    await Promise.all([assetsReady(), this.plan.volumes && this.prepareFire(), this.field.flagPrints.ready])
     this.sky = this.meshes.materials.texture(this.field.lighting.sky.material.uniforms.sky.value)
   }
   private light(at: T.Vector3, range: number, r: number, g: number, b: number, energy: number) {
@@ -114,7 +132,12 @@ export class Scene {
   advance(frame: Frame, viewer: Pilot, dt: number, height: number) {
     const { prefs, field, u: w, pv } = this
     const { scene, camera } = field,
-      plan = renderPlan(this.adapter, prefs)
+      plan = this.plan
+    // Switching presets during play must not block a frame on disk I/O.
+    if (plan.volumes && !plumeLoaded) {
+      void this.prepareFire()
+      plan.volumes = plan.prelight = false
+    }
     const multi = !!(plan.samples || plan.colorSamples)
     if (multi !== this.msaa) {
       gpu.multisample(multi)
@@ -142,14 +165,7 @@ export class Scene {
         steps,
         width,
         height: h,
-      } = this.plumes.layout(
-        camera,
-        lamps.bursts,
-        prefs.quality === 'ultra',
-        screen,
-        plan.low || prefs.reduced,
-        plan.prelight,
-      )
+      } = this.plumes.layout(camera, lamps.bursts, plan.ultra, screen, plan.sparseParticles, plan.prelight)
       w.set([lit, Number(prefs.reduced)], 1024)
       for (let i = 0; i < lit; i++) this.plumes.litPhases[i].toArray(w, 1040 + 4 * i)
       for (let i = 0; i < used; i++) {
@@ -166,7 +182,7 @@ export class Scene {
     this.lamps = 0
     let count = 0
     for (const o of scene.children) {
-      if (o instanceof T.DirectionalLight && count < 2) {
+      if (!plan.low && o instanceof T.DirectionalLight && count < 2) {
         o.shadow.updateMatrices(o)
         const cam = o.shadow.camera
         pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).toArray(w, 48 + count++ * 16)
@@ -200,6 +216,7 @@ export class Scene {
     w[165] = camera.far
     w[166] = plan.shafts && !field.arena.map.style.night ? (plan.ultra ? 24 : plan.high ? 16 : 10) : 0
     w[167] = plan.ambient && !plan.tracing ? 1 : 0
+    w[174] = Number(plan.low)
     this.optics.bind(waves, camera, prefs.reduced, field.fx.beams, field.fx.bolts)
     const optics = this.optics.uniforms
     w[168] = optics.frontCount.value

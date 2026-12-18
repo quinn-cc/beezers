@@ -179,6 +179,7 @@ class Renderer {
   Image offscreen, skyColor, msColor, zbuffer;
   Image gateColor, gateDepth;
   bool clearGates = true;
+  bool clearShadows = true;
   Image flowAtlas, noiseAtlas, illuminated, gas;
   VkPipeline prelight{}, march{};
   bool needsGasLayout = true;

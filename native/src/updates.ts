@@ -3,9 +3,8 @@ import { spawn } from 'node:child_process'
 import { chmod, mkdir, mkdtemp, open, readdir, rename, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { homedir } from 'node:os'
-import app from '../../package.json' with { type: 'json' }
+import { nightly, version as installedVersion } from '../../src/shared/version.mjs'
 import trust from '../update-public.json' with { type: 'json' }
-import build from '../../src/shared/build.json' with { type: 'json' }
 
 // The update channel never follows a match server, a LAN address, a mod,
 // a web view URL or a URL supplied in a manifest.
@@ -108,7 +107,7 @@ class VerificationError extends Error {}
 const request = (file: string, signal: AbortSignal) =>
   fetch(origin + file, { redirect: 'error', credentials: 'omit', cache: 'no-store', signal })
 
-export async function checkUpdate(target: Target, signal: AbortSignal, current = app.version) {
+export async function checkUpdate(target: Target, signal: AbortSignal, current = installedVersion) {
   const response = await request('manifest.json', AbortSignal.any([signal, AbortSignal.timeout(5500)]))
   const chunks: Uint8Array[] = []
   await readBounded(response, 32768, async (chunk) => {
@@ -220,7 +219,7 @@ export class DesktopUpdates {
   ) {}
   async check() {
     // Nightly is a separate installation. It must never invoke the stable installer.
-    if (build.nightly) return
+    if (nightly) return
     const target = updateTarget(process.platform, process.arch, process.execPath)
     if (!target || this.controller) return
     const ctrl = (this.controller = new AbortController())
@@ -237,7 +236,7 @@ export class DesktopUpdates {
   private report(stage: UpgradeState['stage'], percent = 0, problem?: UpgradeState['problem']) {
     if (!this.candidate) return
     const { target, version, bytes } = this.candidate
-    this.notify({ stage, current: app.version, version, target, bytes, percent, problem })
+    this.notify({ stage, current: installedVersion, version, target, bytes, percent, problem })
   }
   start() {
     if (!this.candidate || this.job) return

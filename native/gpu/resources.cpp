@@ -387,11 +387,14 @@ void Renderer::bindFrame(Frame& frame, const FrameData& data) {
   const Image* inputs[]{&shadows[0],        &shadows[1],  &skyColor,  &textures.at(data.sky),
                         &frame.radar.image, &gas,         &flowAtlas, &noiseAtlas,
                         &illuminated,       &illuminated, &gas};
-  require(flowAtlas.handle && noiseAtlas.handle, "Missing 3D samples");
+  // Low and the garage never dispatch the fire kernels. Keep the 3D
+  // descriptors valid without loading the animation or noise atlases.
+  const bool havePlume = flowAtlas.handle && noiseAtlas.handle;
   for (unsigned i = 0; i < info.size(); i++) {
-    const auto& tex = *inputs[i];
+    const bool fallback = !havePlume && (i == 6 || i == 7);
+    const auto& tex = fallback ? illuminated : *inputs[i];
     auto layout = i < 2              ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL
-                  : i == 5 || i >= 8 ? VK_IMAGE_LAYOUT_GENERAL
+                  : fallback || i == 5 || i >= 8 ? VK_IMAGE_LAYOUT_GENERAL
                                      : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     info[i] = {i < 9 ? tex.sampler : VK_NULL_HANDLE, tex.view, layout};
     auto& b = writes[i + 1];

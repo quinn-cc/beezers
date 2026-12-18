@@ -244,7 +244,7 @@ VkPipeline Renderer::pipeline(const char* vert, const char* frag, VkRenderPass p
   VkPipelineDepthStencilStateCreateInfo z{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
   z.depthTestEnable = pass != finalPass;
   z.depthWriteEnable = !blend && !screen;
-  z.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+  z.depthCompareOp = shadow ? VK_COMPARE_OP_LESS_OR_EQUAL : VK_COMPARE_OP_GREATER_OR_EQUAL;
   VkPipelineColorBlendAttachmentState state{};
   state.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
   if (!blend)

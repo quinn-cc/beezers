@@ -1,3 +1,5 @@
+import { desktopDirectory as build } from '../desktop-build.mjs'
+import { version, nightly, attempt, appName as label, gameTitle } from '../../src/shared/version.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
@@ -15,11 +17,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '../..'))
 const release = resolve(process.env.BEEZERS_RELEASES_DIR || 'artifacts/releases')
-const build = resolve(process.env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan')
-const version = JSON.parse(readFileSync('package.json', 'utf8')).version
-const { nightly, attempt } = JSON.parse(readFileSync('src/shared/build.json', 'utf8'))
 const command = nightly ? 'beezers-nightly' : 'beezers'
-const label = nightly ? 'Beezers Nightly' : 'Beezers'
 const entry = nightly ? 'io.github.quinn_cc.BeezersNightly.desktop' : 'io.github.quinn_cc.Beezers.desktop'
 const revision = version + (nightly ? '+nightly.' + nightly + '.' + attempt : '')
 const pkg = 'native/installers'
@@ -29,6 +27,7 @@ function render(name) {
     .replaceAll('@COMMAND@', command)
     .replaceAll('@ENTRY@', entry)
     .replaceAll('@LABEL@', label)
+    .replaceAll('@TITLE@', gameTitle)
 }
 mkdirSync(release, { recursive: true })
 const temp = mkdtempSync(resolve('artifacts/.installer-'))

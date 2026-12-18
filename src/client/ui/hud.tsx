@@ -26,14 +26,19 @@ import {
 } from '../../shared/types.js'
 import { angleTo, dist, wrap } from '../../shared/geometry.js'
 import { captureRecord, nearestFlag, standings } from '../../shared/vision.js'
-import type { Group } from '../session.js'
+import type { Group } from '../match-console.js'
 import type { MatchView as Session } from './contract.js'
 import { wantsTouch, silenced, toggleAudio } from '../profile.js'
-import { panelLayout, scoreLayout } from '../render/instruments.js'
+import { hudEdges, panelLayout, scoreLayout } from '../render/instruments.js'
 import { clock, PilotMark } from './common.js'
 import { Chat, MatchPanels, type MatchProps } from './match-panels.js'
 import { Touch } from './touch.js'
 import { FlagArt } from './flag-art.js'
+
+const edgeColor = hudEdges.color.join(', ')
+const shading = `linear-gradient(180deg, rgba(${edgeColor}, ${hudEdges.top}),
+  transparent ${hudEdges.topEnd * 100}%, transparent ${hudEdges.bottomStart * 100}%,
+  rgba(${edgeColor}, ${hudEdges.bottom}))`
 
 type Props = { s: Session }
 function held(s: Session, p: Pilot) {
@@ -649,6 +654,7 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
   const retained = !!(props.keepConsole && racing && !watch && !compact && !showLog)
   const me = s.viewer
   const style = {
+    '--edge-shade': shading,
     '--gap': gap + 'px',
     '--log-left': x + 'px',
     '--size': side + 'px',

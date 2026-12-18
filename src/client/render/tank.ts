@@ -5,12 +5,12 @@ import type { Catalog, Model, Palette, Part, Team } from '../../shared/content.j
 import { DEG } from '../../shared/geometry.js'
 import { paletteFor } from '../../shared/types.js'
 import { windHeading } from './gpu/flag-cloth.js'
-import { decal, Pennant, plateArt } from './pennant.js'
+import { decal, Pennant, plateArt, type ClothMode } from './pennant.js'
 import { Batch, box, drum, groundShade, hoop, orb, release, soft, transform, type V3 } from './shapes.js'
 
 import { fittedHull } from './gpu/fitted-hull.js'
 import { Attachments } from './attachments.js'
-import { beltPath } from './gear.js'
+import { beltPath, trackCore } from './gear.js'
 import { enamel, coatGeometry } from './gpu/enamel.js'
 
 function painted(batch: Batch, link = false, shadows = true) {
@@ -164,7 +164,7 @@ export class Tank {
     readonly catalog: Catalog,
     readonly hero = false,
     readonly showroom = hero,
-    private readonly bakeCloth = showroom,
+    readonly cloth: ClothMode = showroom ? 'bake' : 'wave',
   ) {
     this.rayVariant = model.id
     this.palette = paletteFor(catalog, team.id)
@@ -229,8 +229,17 @@ export class Tank {
           }
           mark(batch, start)
           mark(glow, lightStart)
-          for (const obj of mount.children.slice(childStart))
+          for (const obj of mount.children.slice(childStart)) {
             obj.name = (obj.name || name) + (obj.name && p.mirror ? (p.at[0] * sign < 0 ? ' L' : ' R') : '')
+            // In play the print closes the plate, so keep its triangles
+            // with the rim when the tank breaks into untextured pieces.
+            if (!showroom && p.shape === 'flag-plate' && obj instanceof THREE.Mesh) {
+              obj.userData.trace = true
+              this.pieces.set(obj, [
+                { name, assembly, start: 0, end: obj.geometry.attributes.position.count },
+              ])
+            }
+          }
         }
         if (separate) paintBatch(batch, mount)
       }
@@ -272,6 +281,8 @@ export class Tank {
       }
       if (lit[k].count) {
         const mesh = lit[k].mesh(new THREE.MeshBasicMaterial({ vertexColors: true }), false)
+        mesh.name = 'Running lights'
+        nodes[k].add(mesh)
         if (hero) this.pieces.set(mesh, sections.get(lit[k])!)
       }
     }
@@ -382,9 +393,8 @@ export class Tank {
         b.cylinder(paint.steel, [x, y + 0.22, z], [0.13, 0.51, 0.13], 12, [0.095, 0, 0])
         b.cylinder(paint.gold, [x, y + 0.47, z + 0.025], [0.15, 0.12, 0.15], 12, [0.095, 0, 0])
         b.sphere(paint.gold, [x, y + h, z + h * 0.048], [0.112, 0.112, 0.112])
-        const pennant = new Pennant(w, d, color, this.bakeCloth)
+        const pennant = new Pennant(w, d, color, this.cloth)
         pennant.root.name = 'Pennant'
-        pennant.mesh.name = 'Silk'
         pennant.root.position.set(x, y + h - 0.072, z + h * 0.048)
         pennant.root.rotation.y = -0.32
         this.pennants.push(pennant)
@@ -414,7 +424,8 @@ export class Tank {
         break
       }
       case 'vent': {
-        for (let i = -3; i <= 3; i++) add(box(), color, [0.057, h, d], [(i * w) / 7, 0, 0])
+        const bar = Math.min(0.057, w / 11)
+        for (let i = -3; i <= 3; i++) add(box(), color, [bar, h, d], [(i * w) / 7, 0, 0])
         break
       }
       case 'flag-plate': {
@@ -433,22 +444,38 @@ export class Tank {
               metalnessMap: print.orm,
               normalMap: print.normal,
               normalScale: new THREE.Vector2(0.09, 0.09),
-              polygonOffset: true,
-              polygonOffsetFactor: -1,
-              polygonOffsetUnits: -1,
             }),
           )
           surface.name = 'Team flag enamel'
           this.platePaint.set(numbered, surface)
         }
-        add(soft(size, Math.min(d * 0.44, 0.024), finish), color, [1, 1, 1])
-        const sticker = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.933, h * 0.884), surface)
+        // The printed face replaces the flat front of the rounded plate.
+        // A second face just behind the enamel wins some distant depth
+        // tests, especially on renderers without polygon offset.
+        const radius = Math.min(w * 0.044, h * 0.075, d * 0.44, 0.024)
+        const frame = soft(size, radius, finish)
+        const n = frame.attributes.normal,
+          rim: number[] = []
+        for (let i = 0; i < n.count; i += 3) {
+          if (n.getZ(i) === -1 && n.getZ(i + 1) === -1 && n.getZ(i + 2) === -1) continue
+          rim.push(i, i + 1, i + 2)
+        }
+        add(frame.setIndex(rim), color, [1, 1, 1])
+        const face = new THREE.PlaneGeometry(w - 2 * radius, h - 2 * radius).toNonIndexed()
+        if (!this.showroom) {
+          const backing = new THREE.Color(color).toArray()
+          face.setAttribute(
+            'color',
+            new THREE.Float32BufferAttribute(Array(face.attributes.position.count).fill(backing).flat(), 3),
+          )
+        }
+        const sticker = new THREE.Mesh(face, surface)
         sticker.name = p.name ?? 'Team flag'
         sticker.position.set(...at)
         sticker.rotation.set(rotation[0], rotation[1] * sign, rotation[2] * sign, 'YXZ')
         sticker.rotateY(Math.PI)
-        sticker.translateZ(d * 0.5 + 0.0035)
-        sticker.receiveShadow = true
+        sticker.translateZ(d * 0.5)
+        sticker.castShadow = sticker.receiveShadow = true
         node.add(sticker)
         break
       }
@@ -489,15 +516,11 @@ export class Tank {
       [w, h] = size
     const side = Math.sign(x) || 1,
       { r, straight, length, links: detail } = beltPath(size)
-    b.box(p.rubber, at, [w - 0.068, h - 0.145, straight])
-    for (const sign of [-1, 1])
-      b.cylinder(
-        p.rubber,
-        [x, y, z + (sign * straight) / 2],
-        [h - 0.145, w - 0.068, h - 0.145],
-        this.hero ? 28 : 12,
-        axis,
-      )
+    b.add(
+      trackCore(Math.max(w - 0.17, w * 0.6), h - 0.145, straight, this.hero ? 7 : 3),
+      p.rubber,
+      transform(at),
+    )
     const wheels = Math.max(4, Math.min(8, Math.round(straight / (h * 0.75)) + 1))
     for (let i = 0; i < wheels; i++) {
       const start = b.count
@@ -669,11 +692,11 @@ export class Tank {
       const f = this.catalog.flags[flag],
         team = this.catalog.teams[banner]
       if (!this.showroom) {
-        const color = banner ? paletteFor(this.catalog, banner).body : f ? '#ffffff' : this.palette.body
-        pennant.paint(color, f && !banner ? print : undefined)
         pennant.root.visible = !!(team || f)
-      }
-      if (!this.showroom) {
+        if (!pennant.root.visible) continue
+        const color = banner ? paletteFor(this.catalog, banner).body : '#ffffff'
+        pennant.paint(color, f && !banner ? print : undefined)
+        if (this.cloth === 'fixed') continue
         const wind = windHeading(this.root.position, reduced ? 0 : t) - this.root.rotation.y
         const heading = Math.atan2(5.4 * Math.sin(wind), 5.4 * Math.cos(wind) + speed)
         const delta = heading - pennant.root.rotation.y

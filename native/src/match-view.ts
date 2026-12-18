@@ -1,7 +1,7 @@
 import type { Frame, Pilot } from '../../src/shared/types.js'
 import { executeShortcut } from '../../src/client/shortcuts.js'
 import type { Shortcut } from '../../src/client/input.js'
-import type { Panel } from '../../src/client/session.js'
+import type { Panel } from '../../src/client/match-console.js'
 import type { Live } from './ipc.js'
 import type { InputEvent } from './controls.js'
 import type { Hud } from './hud.js'
@@ -134,9 +134,10 @@ export class MatchView {
       followingLeader: room.observer.followingLeader,
       ping: s.ping,
       group: s.group,
-      notice: hud.getNotice(now),
-      lastKnockout: hud.lastKnockout,
+      notice: s.notice && now < s.notice.time ? { ...s.notice, time: s.notice.time - now } : undefined,
+      lastKnockout: s.lastKnockout,
       delayed: now - room.lastFrame > 1600,
+      pressure: s.scene.adapter.pressure,
       fps: counter.fps,
       peak: counter.peak,
       p95: counter.p95,

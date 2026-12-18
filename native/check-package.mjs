@@ -1,3 +1,4 @@
+import { desktopDirectory as install } from './desktop-build.mjs'
 import { verifySounds } from '../scripts/verify-sounds.mjs'
 import {
   mkdtempSync,
@@ -14,20 +15,12 @@ import {
   rmSync,
   existsSync,
 } from 'node:fs'
-import { join, resolve, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 
-const install = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  process.env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan',
-)
-const tmp = mkdtempSync(
-  join(process.env.BEEZERS_TEST_HOME || process.env.SKY_TEST_HOME || tmpdir(), 'Beezers standalone '),
-)
+const tmp = mkdtempSync(join(process.env.BEEZERS_TEST_HOME || tmpdir(), 'Beezers standalone '))
 const folder = join(tmp, 'Game copy')
 const exe = join(folder, 'Beezers')
 const env = {

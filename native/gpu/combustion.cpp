@@ -63,6 +63,7 @@ void Renderer::combustion(VkCommandBuffer cmd, const Frame& f, const FrameData& 
           VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT, needsGasLayout);
   needsGasLayout = false;
   if (!count) return;
+  require(flowAtlas.handle && noiseAtlas.handle, "Missing 3D samples");
   const unsigned w = std::min(size.width, unsigned(params[2])),
                  h = std::min(size.height, unsigned(params[3]));
   const unsigned layers = static_cast<unsigned>(data.uniforms[1024]);

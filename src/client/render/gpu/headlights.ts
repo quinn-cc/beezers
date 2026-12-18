@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fleetModels } from '../../../shared/garage.js'
 import type { Layout, Model } from '../../../shared/content.js'
 import { DEG, signPose } from '../../../shared/geometry.js'
 import {
@@ -274,7 +275,7 @@ export class Headlights {
       uRoofAxes: { value: this.cover.axes },
       uBeamProfile: { value: this.shadows.texture },
     }
-    for (const model of Object.values(arena.catalog.models)) this.offsets.set(model.id, mount(model))
+    for (const model of fleetModels(arena.catalog)) this.offsets.set(model.id, mount(model))
   }
   get driverActive() {
     return this.candidates[0]?.rank === -1

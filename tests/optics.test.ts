@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera } from 'three'
+import { fieldCamera } from '../src/client/render/camera.js'
 import { DEG } from '../src/shared/geometry.js'
-import { cockpitFov, cockpitZoom } from '../src/shared/vision.js'
+import { cockpitZoom } from '../src/shared/vision.js'
 
 function lens(aspect: number, zoom = 1) {
-  const cam = new PerspectiveCamera(cockpitFov(aspect), aspect, 0.065, 1800)
+  const cam = fieldCamera(aspect)
   cam.zoom = zoom
   cam.updateProjectionMatrix()
   const [x, , , , , y] = cam.projectionMatrix.elements

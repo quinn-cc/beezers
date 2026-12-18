@@ -1,7 +1,7 @@
 import { allowsRogues, matchSides, reservedTeamName, rogue, roomCatalog } from './teams.js'
 import { resolveTriggers } from './mod-effects.js'
 import { roomFlags } from './flag-settings.js'
-import { starterModel } from './garage.js'
+import { botTank, starterModel } from './garage.js'
 import { rulesSchema, type Catalog, type Layout } from './content.js'
 import { basePosition, gateSide, halfGate } from './layout.js'
 import { clear, distanceTo, inside, support, signPose, world } from './geometry.js'
@@ -107,6 +107,7 @@ export function checkLayout(map: Layout, flags: Catalog['flags']) {
   if (errors.length) throw new Error(map.id + '\n' + errors.join('\n'))
 }
 export function validateDefinitions(catalog: Catalog) {
+  if (Object.hasOwn(catalog.models, botTank.id)) throw Error(botTank.name + ' is reserved for bots.')
   starterModel(catalog.models)
   if (
     catalog.teams[rogue] ||

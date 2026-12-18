@@ -383,97 +383,30 @@ test('extra server idle ticks cannot consume a pending move or undo a release', 
   for (let i = 0; i < 10; i++) assert.equal(step(0).z, stop.z)
 })
 
-test('Migrate former D/E and radar defaults once, preserving explicit key choices', () => {
-  let raw = ''
-  const prior = ['window', 'localStorage'].map((k) => Object.getOwnPropertyDescriptor(globalThis, k))
-  try {
-    Object.defineProperties(globalThis, {
-      window: { value: { matchMedia: () => ({ matches: false }) }, configurable: true },
-      localStorage: {
-        value: {
-          getItem: () => raw || null,
-          setItem: (_: string, v: string) => {
-            raw = v
-          },
-        },
-        configurable: true,
-      },
-    })
-    const check = (identify: string, help: string) => {
-      const p = readPrefs(catalog)
-      assert.equal(p.bindings.identify[0], identify)
-      assert.equal(p.bindings.flagHelp[0], help)
-      return p
-    }
-    const fresh = check('KeyR', 'Shift+KeyE')
-    assert.equal(actionFor(fresh.bindings, 'KeyD'), 'use')
-    assert.equal(actionFor(fresh.bindings, 'KeyR'), 'identify')
-    assert.equal(actionFor(fresh.bindings, 'KeyR', true), 'radar')
-    assert.deepEqual(fresh.bindings.fire, ['KeyF', 'KeyE'])
-    assert.equal(actionFor(fresh.bindings, 'KeyE'), 'fire')
-    assert.equal(actionFor(fresh.bindings, 'KeyE', true), 'flagHelp')
-    assert.equal(actionFor(fresh.bindings, 'KeyH'), 'radarFlags')
-    assert.equal(fresh.headlights, 'auto')
-    assert.equal(actionFor(fresh.bindings, 'KeyZ'), 'headlights')
-    assert.equal(actionFor(fresh.bindings, 'KeyZ', true), 'mute')
-    const { headlights: _headlights, ...withoutLights } = defaultBindings()
-    withoutLights.mute = ['KeyZ', '']
-    raw = JSON.stringify({ bindings: withoutLights, keysRevision: 3 })
-    assert.deepEqual(readPrefs(catalog).bindings, defaultBindings())
-    raw = JSON.stringify({ bindings: withoutLights, keysRevision: 3, keyEdges: { KeyZ: 'up' } })
-    const savedZ = readPrefs(catalog)
-    assert.equal(savedZ.bindings.mute[0], 'KeyZ')
-    assert.equal(savedZ.bindings.headlights[0], 'Shift+KeyZ')
-    const bindings = defaultBindings()
-    const legacy = () => {
-      const { use: _, ...old } = bindings
-      return old
-    }
-    bindings.identify[0] = 'KeyD'
-    bindings.radar[0] = 'KeyR'
-    raw = JSON.stringify({ bindings: legacy(), keysRevision: 2 })
-    assert.deepEqual(check('KeyR', 'Shift+KeyE').bindings, defaultBindings())
-    bindings.fire[1] = 'Enter'
-    bindings.radarFlags[0] = 'Shift+KeyH'
-    bindings.flagHelp[0] = 'KeyE'
-    raw = JSON.stringify({ bindings: legacy(), keysRevision: 1 })
-    assert.deepEqual(check('KeyR', 'Shift+KeyE').bindings, defaultBindings())
-    bindings.labels[0] = 'KeyH'
-    bindings.next[1] = 'Shift+KeyE'
-    raw = JSON.stringify({ bindings: legacy(), keysRevision: 1 })
-    assert.deepEqual(check('KeyR', 'KeyE').bindings, {
-      ...bindings,
-      radar: ['Shift+KeyR', ''],
-      identify: ['KeyR', ''],
-    })
-    bindings.labels[0] = 'KeyY'
-    bindings.next[1] = ''
-    raw = JSON.stringify({
-      bindings: legacy(),
-      keysRevision: 1,
-      keyEdges: { KeyE: 'up', 'Shift+KeyH': 'both' },
-    })
-    assert.deepEqual(check('KeyR', 'KeyE').bindings, {
-      ...bindings,
-      radar: ['Shift+KeyR', ''],
-      identify: ['KeyR', ''],
-    })
-    bindings.identify[0] = 'KeyE'
-    bindings.flagHelp[0] = 'KeyD'
-    raw = JSON.stringify({ bindings: legacy() })
-    const p = check('KeyR', 'Shift+KeyE')
-    assert.deepEqual(p.bindings, defaultBindings())
-    bindings.use[0] = 'Shift+KeyD'
-    p.bindings = bindings
-    save(p)
-    assert.deepEqual(check('KeyE', 'KeyD').bindings, bindings)
-    bindings.identify[0] = 'Digit8'
-    raw = JSON.stringify({ bindings })
-    check('Digit8', 'KeyD')
-  } finally {
-    for (const [i, k] of ['window', 'localStorage'].entries()) {
-      if (prior[i]) Object.defineProperty(globalThis, k, prior[i]!)
-      else Reflect.deleteProperty(globalThis, k)
-    }
+test('Current keys and custom actions survive a full settings round trip', () => {
+  let raw: string | null = null
+  const storage = {
+    getItem: () => raw,
+    setItem: (_: string, value: string) => {
+      raw = value
+    },
   }
+  const fresh = readPrefs(catalog, storage)
+  assert.equal(actionFor(fresh.bindings, 'KeyD'), 'use')
+  assert.equal(actionFor(fresh.bindings, 'KeyR'), 'identify')
+  assert.equal(actionFor(fresh.bindings, 'KeyR', true), 'radar')
+  assert.deepEqual(fresh.bindings.fire, ['KeyF', 'KeyE'])
+  assert.equal(actionFor(fresh.bindings, 'KeyE'), 'fire')
+  assert.equal(actionFor(fresh.bindings, 'KeyE', true), 'flagHelp')
+  assert.equal(actionFor(fresh.bindings, 'KeyH'), 'radarFlags')
+  assert.equal(fresh.headlights, 'auto')
+  assert.equal(actionFor(fresh.bindings, 'KeyZ'), 'headlights')
+  assert.equal(actionFor(fresh.bindings, 'KeyZ', true), 'mute')
+  fresh.bindings.fire = ['KeyF', 'Enter']
+  fresh.bindings.identify = ['KeyE', '']
+  fresh.bindings.use = ['Shift+KeyD', '']
+  fresh.bindings.flagHelp = ['KeyD', '']
+  fresh.keyEdges.KeyD = 'up'
+  save(fresh, storage)
+  assert.deepEqual(readPrefs(catalog, storage), fresh)
 })

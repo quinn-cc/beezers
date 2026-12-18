@@ -7,7 +7,7 @@ import type { Cue } from '../../src/shared/samples.js'
 import type { Adapter } from '../../src/client/render/gpu/profile.js'
 import type { FrameHistory } from '../../src/client/frame-rate.js'
 import type { Prefs } from '../../src/client/profile.js'
-import type { Message, Feed, Group, Panel } from '../../src/client/session.js'
+import type { Message, Feed, Group, Panel } from '../../src/client/match-console.js'
 import type { Shortcut } from '../../src/client/input.js'
 import type { Screen } from '../../src/client/ui/home.js'
 import type { Welcome } from './network.js'
@@ -31,6 +31,7 @@ export interface Live {
   notice?: Feed
   lastKnockout: string
   delayed: boolean
+  pressure: number
   fps: number
   peak: number
   p95: number
@@ -57,7 +58,7 @@ export type ToView =
     }
   | { type: 'loading'; map: string }
   | { type: 'begin'; welcome: Welcome; rules: Rules; practice: string; live: Live }
-  | { type: 'options'; prefs: Prefs; gpu: Adapter }
+  | { type: 'options'; prefs: Prefs }
   | { type: 'commands'; list: CommandInfo[]; rank: Rank; history: string[] }
   | { type: 'full'; value: boolean }
   | { type: 'audio'; status: Library; id?: number; error?: string }
@@ -77,7 +78,7 @@ export type FromView =
   | { type: 'join'; request: JoinRequest }
   | { type: 'server'; url: string; code: string }
   | { type: 'options'; patch: Partial<Prefs> }
-  | { type: 'layout'; boxes: Bounds[]; cursor: string }
+  | { type: 'layout'; boxes: Bounds[]; cursor: string; field: boolean }
   | { type: 'panel'; panel: Panel }
   | { type: 'tab'; group: Group }
   | { type: 'client'; packet: ClientPacket }

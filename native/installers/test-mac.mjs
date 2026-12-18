@@ -5,9 +5,10 @@ import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
-const bin = process.argv[2]
-if (process.platform !== 'darwin' || !bin)
-  throw Error('Pass the path of the installed Beezers launcher on macOS.')
+import { appName } from '../../src/shared/version.mjs'
+
+if (process.platform !== 'darwin') throw Error('Run this installer check on macOS.')
+const bin = join('/Applications', appName + '.app', 'Contents', 'MacOS', 'Beezers')
 const engine = join(dirname(bin), 'bee-engine')
 console.log('Checking the bundled node runtime')
 const version = spawnSync(engine, ['--version'], { encoding: 'utf8', timeout: 15000, killSignal: 'SIGKILL' })

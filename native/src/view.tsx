@@ -9,7 +9,7 @@ import { afterPaint, Loading } from '../../src/client/ui/loading.js'
 import { Hud } from '../../src/client/ui/hud.js'
 import type { Screen, ServerView } from '../../src/client/ui/home.js'
 import type { MatchView } from '../../src/client/ui/contract.js'
-import type { Group } from '../../src/client/session.js'
+import type { Group } from '../../src/client/match-console.js'
 import type { Live, ToView, Bounds } from './ipc.js'
 import { commandName, type CommandInfo } from '../../src/shared/commands.js'
 import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
@@ -93,6 +93,7 @@ function leave() {
 }
 
 function live(data: Live) {
+  app.gpu.pressure = data.pressure
   const me = data.frame.pilots.find((v) => v.id === data.selected) ?? data.frame.pilots[0]
   return {
     frame: data.frame,
@@ -249,10 +250,11 @@ function scheduleLayout() {
           boxes.push([Math.floor(b.left), Math.floor(b.top), Math.ceil(b.right), Math.ceil(b.bottom)])
       }
     }
-    const next = JSON.stringify(boxes)
+    const field = !!session && session.panel === 'race' && session.frame.stage !== 'over' && !session.watching
+    const next = JSON.stringify([field, boxes])
     if (next !== lastLayout) {
       lastLayout = next
-      tell({ type: 'layout', boxes, cursor: 'default' })
+      tell({ type: 'layout', boxes, cursor: 'default', field })
     }
   })
 }
@@ -299,7 +301,6 @@ window.onNativePacket = (msg) => {
       break
     case 'options':
       app.prefs = msg.prefs
-      app.gpu = msg.gpu
       sound.prefs = msg.prefs
       refresh()
       break
@@ -332,6 +333,7 @@ window.onNativePacket = (msg) => {
       refresh()
       break
     case 'lobby':
+      app.gpu.pressure = 0
       // Leaving clears all SDL voices. Play the dismissal once the lobby
       // is back, so the reset doesn't cut it off before its first sample.
       if (leaving) sound.preview('drop')
@@ -354,7 +356,11 @@ window.onNativePacket = (msg) => {
         session.menuCommands = !!msg.commands
         session.teamChat = !!msg.team
         session.to = msg.to ?? ''
-        session.show(msg.panel)
+        // This transition came from the game. Don't echo it back and
+        // invalidate the HUD again or overwrite a more recent input.
+        session.panel = msg.panel
+        session.change()
+        scheduleLayout()
       }
       break
     case 'offline':

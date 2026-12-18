@@ -1,12 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { receiver, signedBytes, validate } from '../deploy/lightsail/nightly.mjs'
+
+test('nightly naming is shared by the installed app, host and title without changing the release version', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'beezers-stamp-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const shared = join(dir, 'src/shared')
+  await mkdir(shared, { recursive: true })
+  await copyFile('package.json', join(dir, 'package.json'))
+  await copyFile('src/shared/version.mjs', join(shared, 'version.mjs'))
+  execFileSync(process.execPath, [resolve('scripts/nightly.mjs'), 'stamp'], {
+    cwd: dir,
+    env: {
+      NIGHTLY: 'true',
+      GITHUB_REF: 'refs/heads/main',
+      GITHUB_REPOSITORY: 'quinn-cc/bzflag3',
+      GITHUB_EVENT_NAME: 'schedule',
+      GITHUB_SHA: 'a'.repeat(40),
+      GITHUB_RUN_NUMBER: '523',
+      GITHUB_RUN_ATTEMPT: '2',
+    },
+  })
+  const stamp = JSON.parse(await readFile(join(shared, 'build.json'), 'utf8'))
+  const { appName, gameTitle, version } = await import(pathToFileURL(join(shared, 'version.mjs')).href)
+  assert.equal(stamp.appName, 'Beezers Nightly')
+  assert.equal(appName, stamp.appName)
+  assert.equal(version, JSON.parse(await readFile('package.json', 'utf8')).version)
+  assert.equal(gameTitle, 'Beezers - ' + version + ' · Nightly #523.2')
+})
 
 const source = [
   ['Windows-x64.exe', 'windows'],

@@ -319,6 +319,7 @@ bool Renderer::createScreen() {
   illuminated = image({64, 64}, hdr, VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
                       VK_SAMPLE_COUNT_1_BIT, 1, 0, 256);
   needsGasLayout = true;
+  clearShadows = true;
   skyColor = image(size, hdr, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
   bool multi = sampleCount != 1;
   if (multi) msColor = image(size, hdr, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, sampleCount);

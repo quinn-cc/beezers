@@ -300,7 +300,8 @@ export class Pipeline {
   ) {
     this.phaseLens.value.copy(phase)
     const data = renderer.domElement.dataset
-    if ((!plan.volumes || !inputs.bursts.length) && data.plumes !== '0') data.plumes = '0'
+    const burning = plan.volumes && inputs.bursts.length > 0
+    if (!burning && data.plumes !== '0') data.plumes = '0'
     if (!plan.volumes && data.fireMarch !== 'off') data.fireMarch = 'off'
     if (data.antialias !== plan.aaLabel) data.antialias = plan.aaLabel
     const active = this.optics.bind(waves, camera, prefs.reduced, beams, bolts)
@@ -320,7 +321,7 @@ export class Pipeline {
         this.simple = undefined
       }
       if (
-        !inputs.bursts.length &&
+        !burning &&
         !active &&
         !this.visor.state.x &&
         !this.phaseLens.value.x &&
@@ -340,7 +341,7 @@ export class Pipeline {
       this.renderScene(renderer, camera, scene, plan, inputs, wreckage)
       const bindings = this.fallback.material.uniforms
       renderer.setRenderTarget(null)
-      const plume = inputs.bursts.length
+      const plume = burning
         ? this.clouds.draw(renderer, this.simple, camera, inputs.bursts, false, prefs.reduced, false)
         : null
       bindings.fire.value = plume
@@ -377,10 +378,9 @@ export class Pipeline {
       this.clouds.draw(renderer, frame, camera, [], plan.ultra, prefs.reduced, plan.prelight)
       this.warm = true
     }
-    const fire =
-      plan.volumes && inputs.bursts.length
-        ? this.clouds.draw(renderer, frame, camera, inputs.bursts, plan.ultra, prefs.reduced, plan.prelight)
-        : null
+    const fire = burning
+      ? this.clouds.draw(renderer, frame, camera, inputs.bursts, plan.ultra, prefs.reduced, plan.prelight)
+      : null
     for (const pass of [this.down, this.final]) {
       pass.material.uniforms.burning.value = !!fire
       pass.material.uniforms.fire.value = fire

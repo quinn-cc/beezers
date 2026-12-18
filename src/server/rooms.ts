@@ -539,15 +539,10 @@ export class Rooms {
       )
       for (let i = 2; names.has(c.name.toLowerCase()); i++) c.name = name.slice(0, 12) + '-' + i
     } else {
-      const p = room.match.add(
-        c.id,
-        c.name,
-        team,
-        model,
-        false,
-        room.selecting.has(c) ? 'exact' : 'balance',
-        room.practice ? 'spawn' : 'wait',
-      )
+      const p = room.match.add(c.id, c.name, team, model, {
+        selection: room.selecting.has(c) ? 'exact' : 'balance',
+        start: room.practice ? 'spawn' : 'wait',
+      })
       p.badge = room.control.badge(c)
       c.name = p.name
       if (!room.waiting) room.match.fill()

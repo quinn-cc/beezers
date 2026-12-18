@@ -21,6 +21,7 @@ WebKitWebView* view{};
 unsigned char* target{};
 bool changed = false, busy = false, scheduled = false;
 unsigned sequence = 0;
+int lastWidth{}, lastHeight{}, firstRow = side, endRow{};
 guint buttons = 0;
 
 void send(const char* text) {
@@ -38,18 +39,57 @@ gboolean publish(gpointer) {
   int width = gtk_widget_get_allocated_width(window);
   int height = gtk_widget_get_allocated_height(window);
   if (width < 2 || height < 2 || width > side || height > side) return G_SOURCE_REMOVE;
-  auto* buffer = cairo_image_surface_create_for_data(target, CAIRO_FORMAT_ARGB32, width, height, width * 4);
-  cairo_t* ctx = cairo_create(buffer);
-  cairo_set_operator(ctx, CAIRO_OPERATOR_SOURCE);
-  cairo_set_source_surface(ctx, surface, 0, 0);
-  cairo_paint(ctx);
-  cairo_destroy(ctx);
-  cairo_surface_flush(buffer);
-  cairo_surface_destroy(buffer);
+  // Keep the previous image in the shared file. Most HUD damage is just
+  // a few lines of text. Copy a contiguous band so Node can pick it up
+  // with one read even if several controls changed on the same frame.
+  const bool same = width == lastWidth && height == lastHeight;
+  if (!same || firstRow >= endRow || endRow > height) {
+    firstRow = 0;
+    endRow = height;
+  }
+  const int stride = width * 4;
+  if (cairo_surface_get_type(surface) == CAIRO_SURFACE_TYPE_IMAGE &&
+      cairo_image_surface_get_format(surface) == CAIRO_FORMAT_ARGB32 &&
+      cairo_image_surface_get_width(surface) == width && cairo_image_surface_get_height(surface) == height &&
+      cairo_image_surface_get_stride(surface) == stride) {
+    cairo_surface_flush(surface);
+    const auto* src = cairo_image_surface_get_data(surface);
+    // An accelerated WebKit compositor may invalidate the whole viewport
+    // for one updated label. Skip unmodified rows at both ends.
+    if (same) {
+      auto clean = [&](int row) {
+        return !std::memcmp(src + row * stride, target + row * stride, stride);
+      };
+      while (firstRow < endRow && clean(firstRow)) ++firstRow;
+      while (firstRow < endRow && clean(endRow - 1)) --endRow;
+      if (firstRow == endRow) {
+        firstRow = side;
+        endRow = 0;
+        changed = false;
+        return G_SOURCE_REMOVE;
+      }
+    }
+    std::memcpy(target + firstRow * stride, src + firstRow * stride, (endRow - firstRow) * stride);
+  } else {
+    auto* buffer = cairo_image_surface_create_for_data(target, CAIRO_FORMAT_ARGB32, width, height, stride);
+    cairo_t* ctx = cairo_create(buffer);
+    cairo_set_operator(ctx, CAIRO_OPERATOR_SOURCE);
+    cairo_set_source_surface(ctx, surface, 0, 0);
+    cairo_rectangle(ctx, 0, firstRow, width, endRow - firstRow);
+    cairo_fill(ctx);
+    cairo_destroy(ctx);
+    cairo_surface_flush(buffer);
+    cairo_surface_destroy(buffer);
+  }
   changed = false;
   busy = true;
-  std::printf("{\"type\":\"surface\",\"width\":%d,\"height\":%d,\"serial\":%u}\n", width, height,
-              ++sequence);
+  std::printf("{\"type\":\"surface\",\"width\":%d,\"height\":%d,\"serial\":%u,"
+              "\"firstRow\":%d,\"endRow\":%d}\n",
+              width, height, ++sequence, firstRow, endRow);
+  lastWidth = width;
+  lastHeight = height;
+  firstRow = side;
+  endRow = 0;
   std::fflush(stdout);
   return G_SOURCE_REMOVE;
 }
@@ -65,7 +105,10 @@ void schedule() {
     g_idle_add_full(G_PRIORITY_HIGH_IDLE + 42, publish, nullptr, nullptr);
   }
 }
-gboolean damage(GtkWidget*, GdkEvent*, gpointer) {
+gboolean damage(GtkWidget*, GdkEventExpose* event, gpointer) {
+  const auto& area = event->area;
+  firstRow = std::min(firstRow, std::max(area.y, 0));
+  endRow = std::max(endRow, area.y + area.height);
   changed = true;
   schedule();
   return FALSE;
@@ -186,6 +229,7 @@ void dispatch(char* line) {
       break;
     case 'V':
       if (std::sscanf(line + 1, "%d %d", &a, &b) == 2 && a > 0 && b > 0 && a <= side && b <= side) {
+        lastWidth = lastHeight = 0;
         gtk_widget_set_size_request(GTK_WIDGET(view), a, b);
         gtk_window_resize(GTK_WINDOW(window), a, b);
       }
@@ -232,7 +276,13 @@ int main(int argc, char** argv) {
   view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(context));
   g_object_unref(context);
   auto* options = webkit_web_view_get_settings(view);
-  webkit_settings_set_hardware_acceleration_policy(options, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
+  // On small surfaces, repainting text directly beats compositor readback.
+  // Choose once at startup so a resize cannot recreate the graphics context.
+  const char* overrideMode = g_getenv("BEEZERS_SOFTWARE_UI");
+  const bool software = overrideMode ? g_strcmp0(overrideMode, "1") == 0 : width * height < 1600 * 900;
+  auto policy = software ? WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER
+                         : WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND;
+  webkit_settings_set_hardware_acceleration_policy(options, policy);
   webkit_settings_set_enable_webgl(options, FALSE);
   webkit_settings_set_enable_page_cache(options, FALSE);
   webkit_settings_set_enable_write_console_messages_to_stdout(options, FALSE);

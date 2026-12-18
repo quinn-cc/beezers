@@ -1,4 +1,4 @@
-// Repeated camera regression for depth interference on Ashfall Abbey.
+// Repeated camera regression for depth interference on Ashfall Abbey and Windward.
 // GPU=1 node --import tsx scripts/abbey-glass.ts
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -21,15 +21,17 @@ try {
   await page.addScriptTag({ content: outputFiles[0].text })
   const results = await page.evaluate(() => {
     const scope = window as unknown as { abbey: typeof import('./graphics/abbey-glass.js') }
-    return scope.abbey.measure()
+    const abbey = scope.abbey.measure('ashfall')
+    const hangar = scope.abbey.measure('windward')
+    return { device: abbey.device, tests: [...abbey.tests, ...hangar.tests] }
   })
   console.log(results.device)
   console.table(results.tests)
   assert.deepEqual(errors, [])
-  for (const { distance, missing, samples, gaps } of results.tests) {
-    assert.ok(samples > 200, 'No glass measured at distance ' + distance)
-    assert.ok(missing < 0.01, 'Glazing covered by its own wall at distance ' + distance)
-    assert.equal(gaps, 0, 'Sky visible through the facade at distance ' + distance)
+  for (const { level, distance, missing, samples, gaps } of results.tests) {
+    assert.ok(samples > 200, level + ' has no glass samples at ' + distance)
+    assert.ok(missing < 0.01, level + ' glazing covered by its wall at ' + distance)
+    assert.equal(gaps, 0, level + ' sky visible through the facade at ' + distance)
   }
 } finally {
   await browser.close()

@@ -11,19 +11,16 @@ import { dist } from '../shared/geometry.js'
 import { identifyTarget } from '../shared/vision.js'
 import {
   OFFLINE_VIEW_TIMEOUT_MS,
-  paletteFor,
   type Arena,
   type ClientPacket,
   type Frame,
   type GameEvent,
   type JoinRequest,
-  type Pilot,
   type Observer,
   type ServerPacket,
   type WaitingRoom,
 } from '../shared/types.js'
-import { guidedThreat, worldCue } from './cues.js'
-import { combatReport } from './combat-report.js'
+import { MatchConsole, type Panel } from './match-console.js'
 import { decode } from '../shared/wire.js'
 import type { ActiveView, Engine } from './engine.js'
 import { Controls, type Shortcut } from './input.js'
@@ -35,25 +32,6 @@ import { Field } from './render/arena.js'
 import { Instruments } from './render/instruments.js'
 
 type Welcome = Extract<ServerPacket, { op: 'welcome' }>
-export type Panel = 'race' | 'scores' | 'menu' | 'controls' | 'settings' | 'chat'
-export interface Message {
-  text: string
-  name: string
-  team: boolean
-  time: number
-  id: string
-  to?: string
-}
-export type Group = 'all' | 'chat' | 'server' | 'game'
-export interface Feed {
-  group?: Group
-  prefix?: string
-  text: string
-  color: string
-  time: number
-  id: number
-}
-
 // Admission refusals are shown in the lobby and can be resolved there.
 export class JoinDenied extends Error {}
 export function connect(
@@ -115,7 +93,7 @@ export function connect(
   })
 }
 
-export class Session implements ActiveView {
+export class Session extends MatchConsole implements ActiveView {
   readonly arena: Arena
   readonly commands: ClientCommands
   private readonly live: Prediction
@@ -133,8 +111,6 @@ export class Session implements ActiveView {
   }
   private playback?: Prediction
   review?: Extract<ServerPacket, { op: 'review' }>
-  chatStart = ''
-  menuCommands = false
   left: () => void = () => {}
   get watching() {
     return !!this.review || this.welcome.watch
@@ -145,10 +121,6 @@ export class Session implements ActiveView {
   readonly controls: Controls
   readonly field: Field
   readonly instruments: Instruments
-  panel: Panel = 'race'
-  chat: Message[] = []
-  feed: Feed[] = []
-  notice?: Feed
   private readonly observer = new ObserverCamera()
   observers: Observer[]
   get followingLeader() {
@@ -163,24 +135,14 @@ export class Session implements ActiveView {
   get selected() {
     return this.watching ? (this.observer.target(this.frame.pilots)?.id ?? '') : this.welcome.id
   }
-  group: Group = 'all'
-  teamChat = false
-  to = ''
-  nemesis = ''
-  lastTo = ''
   zoom = 1
   private snapshot = false
   scroll: (n: number) => void = () => {}
   ping = 0
   error = ''
-  lastKnockout = ''
-  change: () => void = () => {}
   private events: GameEvent[] = []
   private heartbeat: number
-  private serial = 0
   private closed = false
-  private warningAt = -Infinity
-  private incoming = false
   private lastUpdate = 0
   private lastFrame = performance.now()
   private matchTime = 0
@@ -192,11 +154,12 @@ export class Session implements ActiveView {
     readonly update: Update,
     gameCatalog = engine.catalog,
   ) {
+    super(welcome.frame.round)
     const { id, frame, rules, settings } = welcome
     const catalog = activeCatalog(gameCatalog, rules, settings)
     this.arena = { rules: { ...rules }, catalog, map: catalog.maps[rules.map] }
     this.commands = new ClientCommands(this, welcome.console)
-    this.field = new Field(this.arena, !engine.renderer.shadowMap.enabled, engine.gpu.maxTexture)
+    this.field = new Field(this.arena, engine.gpu, engine.prefs)
     this.instruments = new Instruments(this.field)
     this.live = new Prediction(this.arena, id, frame, (p) => this.send(p), welcome.paced, welcome.driverPoses)
     this.live.onPreview = (e) => this.events.push(e)
@@ -290,11 +253,6 @@ export class Session implements ActiveView {
       }
     }
   }
-  log(text: string, color = '#f2eddd', group: Group = 'game', prefix?: string) {
-    if (this.commands.matches((prefix ?? '') + ' ' + text)) color = '#ffe06b'
-    this.feed.push({ text, color, group, prefix, time: performance.now(), id: ++this.serial })
-    if (this.feed.length > 300) this.feed.splice(0, 50)
-  }
   get frame() {
     return this.prediction.latest
   }
@@ -338,9 +296,9 @@ export class Session implements ActiveView {
       this.change()
       return
     }
-    if (p.op === 'notice') {
-      if (p.sender && (!this.engine.prefs.chat || this.commands.blocked.has(p.sender.toLowerCase()))) return
-      this.commands.print(p.lines, p.kind === 'error')
+    if (p.op === 'notice' || p.op === 'chat') {
+      const cue = this.message(p, now)
+      if (cue) this.engine.sound.message(cue)
       return
     }
     if (p.op === 'settings') {
@@ -378,18 +336,10 @@ export class Session implements ActiveView {
     }
     if (p.op === 'frame') {
       this.lastFrame = now
-      if (p.frame.round !== this.frame.round) {
+      if (this.acceptReports(p.frame.round, p.frame.reports)) {
         this.matchTime = 0
-        this.incoming = false
-        this.warningAt = -Infinity
-        this.notice = undefined
-        this.log('Round ' + p.frame.round, '#f7df9a', 'server')
-        this.zoom = 1
         if (this.panel === 'scores') this.show('race')
       }
-      // Consume once on arrival, even if this frame's effects are culled.
-      for (const line of p.frame.reports ?? [])
-        this.log(line.text, paletteFor(this.arena.catalog, line.team).hud)
       if (this.review && (!this.playback || p.frame.tick < this.playback.latest.tick)) {
         this.playback = new Prediction(this.arena, '', p.frame, () => {})
         this.events.push(...p.frame.events)
@@ -399,110 +349,7 @@ export class Session implements ActiveView {
     else if (p.op === 'error') {
       this.error = p.message
       this.show('menu')
-    } else if (
-      p.op === 'chat' &&
-      this.engine.prefs.chat &&
-      !this.commands.blocked.has(p.name.toLowerCase())
-    ) {
-      this.chat = [...this.chat.slice(-50), { ...p, time: now }]
-      const actor = this.frame.pilots.find((q) => q.id === p.id)
-      const recipient = p.to ? this.frame.pilots.find((q) => q.id === p.to) : undefined
-      // Only the server echo confirms delivery. Browsing recipients,
-      // cancelling a draft and incoming chats leave the shortcut alone.
-      if (p.id === this.welcome.id && p.to) this.lastTo = p.to
-      if (p.id !== this.welcome.id) this.engine.sound.message(!!p.to, p.team)
-      const sender = p.name
-      const prefix = recipient
-        ? p.id === this.welcome.id
-          ? 'To ' + recipient.name
-          : 'From ' + sender
-        : p.team
-          ? '[Team] ' + sender
-          : sender
-      this.log(
-        p.action ? '* ' + prefix + ' ' + p.text : p.text,
-        actor ? paletteFor(this.arena.catalog, actor.team).hud : '#ffffff',
-        'chat',
-        p.action ? undefined : prefix,
-      )
-      this.change()
     }
-  }
-  private event(e: GameEvent, self: Pilot, now: number) {
-    const { catalog } = this.arena
-    const actor = this.frame.pilots.find((p) => p.id === e.who)
-    const other = this.frame.pilots.find((p) => p.id === e.other)
-    const mine = e.who === self.id
-    const global = e.kind === 'take' || e.kind === 'score' || e.kind === 'charge'
-    const distance = dist(e, self)
-    if (distance < 240 || global || e.kind === 'beam' || e.kind === 'blast' || e.kind === 'wave') {
-      const cue = worldCue(e, self, actor, this.arena, this.engine.prefs.reflections)
-      if (cue) this.engine.sound.event(cue)
-      this.field.event(e, self, this.engine.prefs)
-    }
-    const color = paletteFor(catalog, e.team ?? self.team).hud
-    const notice = (text: string, hue = color, duration = 2150) => {
-      this.notice = { text, color: hue, time: now + duration, id: ++this.serial }
-    }
-    const announce = (text: string, hue = color, duration = 2150) => {
-      this.log(text, hue)
-      notice(text, hue, duration)
-    }
-    if (mine && e.kind === 'hit' && self.hp > 0) announce(combatReport(e, this.arena, other), '#ffca8b')
-    if (mine && e.kind === 'blast') {
-      this.nemesis = e.other ?? ''
-      this.lastKnockout = combatReport(e, this.arena, other)
-    } else if (e.kind === 'blast' && actor && e.other === self.id) {
-      notice('Defeated ' + actor.name, '#ffde47', 1240)
-    }
-    if (mine && e.kind === 'spawn') {
-      this.lastKnockout = ''
-      this.zoom = 1
-    }
-    if (mine && e.kind === 'door' && e.info === 'blocked') announce('Portal blocked', '#ffca8b', 1150)
-    if (mine && e.kind === 'identify') {
-      const team = e.source?.team ?? other?.team
-      announce(combatReport(e, this.arena, other), team ? paletteFor(catalog, team).hud : '#e4f5ee')
-    }
-    if (mine && e.kind === 'drop') notice('Flag dropped', '#e0f2ff', 1250)
-    if (mine && e.kind === 'clean' && e.info && catalog.flags[e.info].sticky)
-      announce('Sticky flag cleared', '#7bf9ca')
-    if (e.kind === 'score' && actor) announce(catalog.teams[actor.team].name + ' scored!', color, 2650)
-    if (e.kind === 'take' && actor) {
-      if (mine)
-        notice(
-          e.team === '*'
-            ? this.arena.rules.mode === 'relay'
-              ? 'Baton secured'
-              : 'Crown secured'
-            : 'Banner secured',
-          '#ffdb44',
-        )
-      else if (e.team === self.team && actor.team !== self.team)
-        notice(actor.name + ' took your banner', '#ff895e')
-    }
-    if (e.kind === 'charge' && actor) announce(actor.name + ' charged the baton!', '#ffdd57')
-    if (e.kind === 'return' && e.team === self.team) this.log('Your banner is back home', color)
-    if ((e.kind === 'join' || e.kind === 'leave') && e.info && !mine && !actor?.bot && !e.who.startsWith('b'))
-      this.log(e.info + (e.kind === 'join' ? ' joined' : ' left'), color)
-  }
-  // An ID request alone is silent for a rival. Play the warning only while
-  // a guided shot is in flight against the local pilot. Rate-limit volleys.
-  private warning(viewer: Pilot, now: number) {
-    const f = this.frame
-    if (this.watching || !viewer.hp) {
-      this.incoming = false
-      return
-    }
-    const threat = guidedThreat(viewer, f, this.arena)
-    if (threat && now - this.warningAt >= 800) {
-      this.warningAt = now
-      const pan =
-        ((threat.x - viewer.x) * Math.cos(viewer.yaw) + (threat.z - viewer.z) * Math.sin(viewer.yaw)) / 36
-      this.engine.sound.warning(pan)
-      if (!this.incoming) this.log('Guided shot locked on you', '#ffb268')
-    }
-    this.incoming = !!threat
   }
   context(lost: boolean) {
     this.controls.suspend(lost || this.panel !== 'race')
@@ -551,9 +398,13 @@ export class Session implements ActiveView {
         ? this.arena.catalog.flags[viewer.flag]?.audio
         : undefined
     this.engine.sound.cover(ambience?.cover, space, viewer.zoned ? ambience?.zoneHum : undefined)
-    for (const e of this.events) this.event(e, viewer, now)
+    for (const e of this.events) {
+      const cue = this.present(e, f, viewer, now)
+      if (cue) this.engine.sound.event(cue)
+    }
     this.events.length = 0
-    this.warning(viewer, now)
+    const warning = this.warning(f, viewer, now)
+    if (warning !== undefined) this.engine.sound.warning(warning)
     const prefs = this.engine.prefs
     this.sceneTime = Math.min(0.3, this.sceneTime + dt)
     if (drawScene) {

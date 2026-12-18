@@ -40,7 +40,7 @@ export function portalOptions(bind: string): PortalOptions | undefined {
       : process.platform === 'darwin'
         ? join(homedir(), 'Library', 'Application Support')
         : env.XDG_DATA_HOME || join(homedir(), '.local', 'share')
-  const data = env.BEEZERS_DATA_DIR || join(platformRoot, build.nightly ? 'Beezers Nightly' : 'Beezers')
+  const data = env.BEEZERS_DATA_DIR || join(platformRoot, build.appName)
   if (env.BEEZERS_SES_URL && env.BEEZERS_SMTP_HOST) throw Error('Select one email service.')
   const delivery =
     env.BEEZERS_SES_URL || env.BEEZERS_SES_PRIVATE_KEY

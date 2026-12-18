@@ -78,7 +78,7 @@ test('native metadata is local and bounded, and only selected files are verified
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous
   })
-  const user = join(dir, build.nightly ? 'Beezers Nightly' : 'Beezers')
+  const user = join(dir, build.appName)
   assert.equal((await import('../native/src/preferences.js')).profileDirectory, user)
   const folder = join(user, 'mods')
   mkdirSync(folder, { recursive: true })

@@ -8,14 +8,17 @@ import { test, type TestContext } from 'node:test'
 import { openGarageSite, signIn, type AccountEndpoint } from '../native/src/signin.js'
 import { sessionEnded } from '../src/shared/community.js'
 import {
+  botTank,
   canDrive,
   checkoutSite,
+  pilotModel,
   starterModel,
   supporterTanks,
   tankPrice,
   tankSite,
   type GarageState,
 } from '../src/shared/garage.js'
+import { applyMods, compileMod } from '../src/shared/mods.js'
 import { accountFixture, password } from './account-fixture.js'
 import { catalog, game, place, step } from './fixture.js'
 import { pilot } from './network-fixture.js'
@@ -42,6 +45,38 @@ async function garage(t: TestContext) {
   }
   return { ...f, buyer, stripe, state, buy }
 }
+
+test('every bot gets Sentry and neither players nor mods can claim it', () => {
+  const { g, a } = game({ capacity: 8, fill: 6 })
+  g.fill()
+  const bots = g.frame.pilots.filter((p) => p.bot)
+  assert.ok(bots.length >= 4)
+  assert.ok(bots.every((p) => p.model === botTank.id && pilotModel(g.catalog, p, '') === botTank))
+  const bot = g.addBot('auto', 'Auto')
+  assert.equal(bot.model, botTank.id)
+  assert.equal(Object.hasOwn(catalog.models, botTank.id), false)
+  assert.equal(canDrive(botTank.id, [botTank.id]), false)
+  assert.throws(() => g.add('human', 'Human', '', botTank.id), /valid model/)
+  const { pack } = compileMod({
+    api: 1,
+    id: 'testbot',
+    name: 'Test',
+    author: 'Test',
+    version: '1.0.0',
+    description: 'Test',
+    models: [botTank],
+  })
+  assert.throws(() => applyMods(catalog, [pack]), /reserved for bots/)
+  const styled = {
+    ...catalog,
+    flags: {
+      ...catalog.flags,
+      style: { ...catalog.flags.wings, appearance: { ...catalog.flags.wings.appearance!, model: 'badger' } },
+    },
+  }
+  assert.equal(pilotModel(styled, bot, 'style'), botTank)
+  assert.equal(pilotModel(styled, a, 'style'), catalog.models.badger)
+})
 
 test('exactly one free chassis and four cosmetic offers share movement, shot origins and hit boundaries', () => {
   assert.equal(starter, 'comet')
@@ -70,6 +105,8 @@ test('exactly one free chassis and four cosmetic offers share movement, shot ori
   }
   const free = drive(starter)
   const target = hits(starter)
+  assert.deepEqual(drive(botTank.id), free)
+  assert.deepEqual(hits(botTank.id), target)
   assert.ok(target.includes(true) && target.includes(false))
   for (const offer of supporterTanks) {
     assert.equal(catalog.models[offer.model].name, offer.name)

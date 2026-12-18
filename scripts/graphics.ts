@@ -3,6 +3,7 @@ import { flagPortalView } from './graphics/flag-portal.js'
 import { flagPrintView, printPack } from './graphics/flag-print.js'
 import { modScene, modScenes, poseMod } from './graphics/mods.js'
 import { applyMods } from '../src/shared/mods.js'
+import { botTank } from '../src/shared/garage.js'
 import { lineupFor } from '../src/shared/layout.js'
 import { build } from 'esbuild'
 import { cp, mkdir, writeFile } from 'node:fs/promises'
@@ -128,7 +129,9 @@ try {
       253,
     )
     const me = g.add('me', 'Test', 'kites', 'comet')
-    const rival = g.add('rival', 'Rival', g.rules.teams[1], 'osprey')
+    const rival = scene.startsWith('plate-' + botTank.id)
+      ? g.addBot('rival', 'Rival', g.rules.teams[1])
+      : g.add('rival', 'Rival', g.rules.teams[1], 'osprey')
     const pal = g.add('friend', 'Friend', 'kites', 'badger')
     const far = g.add('other', 'Rook', 'finches', 'bubble')
     const [, base] = g.map.bases[0]
@@ -154,8 +157,10 @@ try {
         rival.team = 'rays'
         const air = view === 'air'
         const compact = view === 'tiny' || view === 'thief'
-        const angle = view === 'front' ? Math.PI - 0.27 : view === 'left' ? -1.89 : 2.08
-        const distance = compact ? 4.85 : view === 'front' ? 5.91 : air ? 7.8 : 6.78
+        const angle =
+          view === 'showcase' ? 2.31 : view === 'front' ? Math.PI - 0.27 : view === 'left' ? -1.89 : 2.08
+        const distance =
+          view === 'showcase' ? 9.4 : compact ? 4.85 : view === 'front' ? 5.91 : air ? 7.8 : 6.78
         Object.assign(rival, initialMotion(pos(0, base - distance, air ? 2.42 : 0), angle), {
           grounded: !air,
           vy: air ? 14 : 0,

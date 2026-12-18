@@ -4,11 +4,12 @@ import { game, place, equip } from './fixture.js'
 import { blockSchema } from '../src/shared/content.js'
 import { TrackPrints } from '../src/client/render/gpu/prints.js'
 import { contactShoes } from '../src/client/render/gear.js'
+import { fleetModels } from '../src/shared/garage.js'
 import { blockTop, local, world } from '../src/shared/geometry.js'
 
 test('track pitch and separation come from the model at every display rate', () => {
   const { g, a } = game()
-  for (const model of Object.values(g.catalog.models)) {
+  for (const model of fleetModels(g.catalog)) {
     a.model = model.id
     const [l, r] = contactShoes(model)
     assert.ok(l.x < 0 && r.x > 0)

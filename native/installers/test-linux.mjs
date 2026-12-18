@@ -1,3 +1,4 @@
+import { appName, gameTitle, nightly } from '../../src/shared/version.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
   mkdtempSync,
@@ -33,7 +34,6 @@ const env = {
   SDL_AUDIODRIVER: 'dummy',
   BEEZERS_NO_DIALOG: '1',
 }
-const { nightly } = JSON.parse(readFileSync('src/shared/build.json', 'utf8'))
 const id = nightly ? 'beezers-nightly' : 'beezers'
 const entry = nightly ? 'io.github.quinn_cc.BeezersNightly.desktop' : 'io.github.quinn_cc.Beezers.desktop'
 const bin = join(data, id, 'Beezers')
@@ -42,7 +42,7 @@ const command = (tool, args) =>
 const host = await createHost({ root: resolve('dist/web') })
 try {
   const url = 'http://127.0.0.1:' + (await host.listen(0))
-  const prefs = join(env.XDG_CONFIG_HOME, nightly ? 'Beezers Nightly' : 'Beezers')
+  const prefs = join(env.XDG_CONFIG_HOME, appName)
   mkdirSync(prefs, { recursive: true })
   writeFileSync(join(prefs, 'profile.json'), '{"name":"Moon Pilot"}')
   if (nightly) {
@@ -54,6 +54,11 @@ try {
   assert.match(command(bin, ['--help']), /Quick Play/)
   const desktop = join(data, 'applications', entry)
   command('desktop-file-validate', [desktop])
+  assert(
+    readFileSync(desktop, 'utf8')
+      .split('\n')
+      .includes('Name=' + gameTitle),
+  )
   assert(readFileSync(desktop, 'utf8').includes('Exec="' + bin + '"'))
   assert(statSync(join(data, 'icons/hicolor/256x256/apps', id + '.png')).size > 2048)
   const frame = join(folder, 'game.png')
@@ -91,7 +96,7 @@ try {
   if (process.env.MENU_CHECK === '1')
     execFileSync(process.execPath, ['--import', 'tsx', 'native/test.ts'], {
       stdio: 'inherit',
-      env: { ...env, VULKAN_OUT: join(data, id), MENU: '1' },
+      env: { ...env, BEEZERS_DESKTOP_DIR: join(data, id), MENU: '1' },
     })
   const before = statSync(bin).ino
   command(run, ['--quiet'])

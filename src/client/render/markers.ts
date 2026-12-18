@@ -124,14 +124,14 @@ class Marker {
   readonly root = new THREE.Group()
   private readonly flag: Pennant
   private readonly surfaces: THREE.Material[]
-  constructor(color = '#ffffff') {
+  constructor(low: boolean, color = '#ffffff') {
     const clothHeight = 0.8
     const top = 0.8 + clothHeight
     const b = new Batch()
     b.cylinder('#2b3640', [0, top / 2, 0], [0.038, top, 0.038], 8)
     b.sphere('#e8bc63', [0, top, 0], [0.072, 0.072, 0.072], 8)
     b.cylinder('#273954', [0, 0.034, 0], [0.28, 0.068, 0.28], 8)
-    this.flag = new Pennant(1.2, clothHeight, color)
+    this.flag = new Pennant(1.2, clothHeight, color, low ? 'fixed' : 'wave')
     this.flag.root.position.y = top
     const pole = hardware(b, 'bronze')
     this.surfaces = [pole.material, this.flag.mesh.material]
@@ -150,6 +150,10 @@ class Marker {
     for (const surface of this.surfaces) {
       surface.opacity = opacity
       surface.depthWrite = opacity === 1
+    }
+    if (this.flag.mode === 'fixed') {
+      this.flag.root.rotation.y = camera.rotation.y + Math.PI / 2
+      return
     }
     this.flag.root.rotation.y = windHeading(item, t)
     // Distant sheets have a shared wind direction and distinct local gusts.
@@ -245,7 +249,23 @@ export class Markers {
       )
   }
 
-  update(frame: Frame, camera: THREE.Camera, t: number, viewer: Pilot, showFlags: boolean, reduced = false) {
+  private low = false
+  update(
+    frame: Frame,
+    camera: THREE.Camera,
+    t: number,
+    viewer: Pilot,
+    showFlags: boolean,
+    reduced = false,
+    low = false,
+  ) {
+    if (this.low !== low) {
+      for (const mark of [...this.items.values(), ...this.banners.values(), ...this.spare]) release(mark.root)
+      this.items.clear()
+      this.banners.clear()
+      this.spare.length = 0
+      this.low = low
+    }
     this.portals.begin()
     const tick = frame.presentationTick ?? frame.tick
     const gravity = this.arena.map.gravity
@@ -260,11 +280,11 @@ export class Markers {
         continue
       }
       if (!mark) {
-        mark = this.spare.pop() ?? new Marker()
+        mark = this.spare.pop() ?? new Marker(low)
         this.root.add(mark.root)
         this.items.set(item.id, mark)
       }
-      if (air?.portal) this.portals.add(item, air, tick, camera.position, reduced)
+      if (air?.portal) this.portals.add(item, air, tick, camera.position, reduced || low)
       mark.update(
         camera,
         reduced ? 0 : t,
@@ -293,7 +313,7 @@ export class Markers {
       }
       let mark = this.banners.get(item.team)
       if (!mark) {
-        mark = new Marker(paletteFor(this.arena.catalog, item.team).body)
+        mark = new Marker(low, paletteFor(this.arena.catalog, item.team).body)
         this.root.add(mark.root)
         this.banners.set(item.team, mark)
       }

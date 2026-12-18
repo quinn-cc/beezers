@@ -15,7 +15,7 @@ npm run test:deployment
 
 This test builds the real image, uses temporary loopback ports, verifies the gateway certificate with the temporary Caddy CA and delivers a registration code over STARTTLS to a disposable test mailbox. It checks the authenticated website, restarts the game service, checks that the session, group and topic survived, then joins two clients over WSS. Its project name, test volumes and issuer are unique to the run. It removes them on exit.
 
-To include the installed browser and Vulkan clients, use a Linux machine with Docker, a [desktop build](../native/README.md), Playwright Chromium and Xvfb. Run from the checkout with the same game version. The default executable is `artifacts/Beezers-Vulkan/Beezers`. Set `VULKAN_OUT` to a folder containing another build to test it.
+To include the installed browser and Vulkan clients, use a Linux machine with Docker, a [desktop build](../native/README.md), Playwright Chromium and Xvfb. Run from the checkout with the same game version. The default executable is `artifacts/Beezers-Desktop/Beezers`. Set `BEEZERS_DESKTOP_DIR` to a folder containing another build to test it.
 
 ```sh
 npm run test:deployment:desktop

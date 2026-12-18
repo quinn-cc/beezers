@@ -3,10 +3,10 @@ import { mkdir, writeFile, rename, unlink } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, basename } from 'node:path'
-import { keysRevision, readPrefs, type Prefs } from '../../src/client/profile.js'
+import { decodePrefs, type Prefs } from '../../src/client/profile.js'
 import type { Catalog } from '../../src/shared/content.js'
 import { CommandError } from '../../src/shared/commands.js'
-import build from '../../src/shared/build.json' with { type: 'json' }
+import { appName } from '../../src/shared/version.mjs'
 
 export const profileDirectory = join(
   process.env.XDG_CONFIG_HOME ||
@@ -16,18 +16,14 @@ export const profileDirectory = join(
         ? join(homedir(), 'Library', 'Application Support')
         : undefined) ||
     join(homedir(), '.config'),
-  build.nightly ? 'Beezers Nightly' : 'Beezers',
+  appName,
 )
 const profilePath = join(profileDirectory, 'profile.json')
 // SDL needs the saved mode before the server supplies a catalog. Keep one
 // snapshot so opening a window and validating preferences agree on startup.
 export function profileSnapshot() {
-  const source =
-    build.nightly || existsSync(profilePath)
-      ? profilePath
-      : join(profileDirectory, '..', 'SkyTreads', 'profile.json')
   try {
-    return readFileSync(source, 'utf8')
+    return readFileSync(profilePath, 'utf8')
   } catch {
     return '{}'
   }
@@ -60,7 +56,7 @@ export class Profile {
   private stored: Prefs
   readonly prefs: Prefs
   constructor(c: Catalog, snapshot = profileSnapshot()) {
-    this.stored = readPrefs(c, { getItem: () => snapshot })
+    this.stored = decodePrefs(c, snapshot)
     this.prefs = structuredClone(this.stored)
   }
   // Command-line overrides and private match invites are session-only.
@@ -79,7 +75,7 @@ export class Profile {
     if (!this.saveTimer) return this.saving
     clearTimeout(this.saveTimer)
     this.saveTimer = undefined
-    const contents = JSON.stringify({ ...this.stored, keysRevision }, null, 2) + '\n'
+    const contents = JSON.stringify(this.stored, null, 2) + '\n'
     const failed = this.failed
     this.saving = this.saving.then(async () => {
       const tmp = this.path + '.' + randomUUID() + '.tmp'

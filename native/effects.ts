@@ -38,6 +38,7 @@ const smoke = {
 const base = `#version 450
 #extension GL_GOOGLE_include_directive : require
 #include "view.glsl"
+#define PROJECTED_DEPTH(p) (toDevice(p).z/(p).w)
 layout(set=1,binding=0) uniform sampler2D effectImage;
 #define projectionMatrix inverse(g.inverseLens)
 #define viewMatrix inverse(g.cameraWorld)
@@ -130,7 +131,7 @@ export function effectPrograms() {
           text +=
             'gl_Position.xy+=quadVertex.xy*2.*pixelsAcross*gl_Position.w/g.options.zw;spriteUV=vec2(uv.x,1.-uv.y);'
         text += 'gl_Position=toDevice(gl_Position);'
-        if (id === 12) text += 'gl_Position.z-=.000008*gl_Position.w;'
+        if (id === 12) text += 'gl_Position.z*=1.000018;'
       } else {
         if (points) text += 'layout(location=12) in vec2 spriteUV;\n'
         text += 'layout(location=0) out vec4 target;\n' + transformed + '\nvoid main(){'

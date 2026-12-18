@@ -56,7 +56,7 @@ export const fragment = `
     float pixel=clamp(.55*fwidth(r),.035,1.9);
     if(dot(p,ray)<.19 || r>7.95)discard;
     vec4 z=projectionMatrix*vec4(p,1.);
-    gl_FragDepth=z.z/z.w*.5+.5;
+    gl_FragDepth=PROJECTED_DEPTH(z);
     float age=style.y;
     float fade=(1.-smoothstep(.88,1.,age))*smoothstep(.25,2.2,-p.z);
     float pulse=1.-.19*age;
@@ -128,7 +128,7 @@ export class Beams {
     new THREE.BoxGeometry(2, 2, 2),
     new THREE.ShaderMaterial({
       vertexShader: vertex,
-      fragmentShader: fragment,
+      fragmentShader: '#define PROJECTED_DEPTH(p) ((p).z/(p).w*.5+.5)\n' + fragment,
       side: THREE.BackSide,
       transparent: true,
       premultipliedAlpha: true,

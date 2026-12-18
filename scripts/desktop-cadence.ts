@@ -1,3 +1,4 @@
+import { desktopExecutable } from '../native/desktop-build.mjs'
 // Reproduce the application timing comparison in docs/VERIFICATION.md.
 // Each client gets its own local match. No player accounts or scripts run
 // against a public server, and no counters are added to either game build.
@@ -41,7 +42,7 @@ const scenes = {
 const map = process.env.MAP ?? 'windward'
 assert.ok(Object.hasOwn(scenes, map), 'Set MAP to ' + Object.keys(scenes).join(', '))
 const positions = scenes[map as keyof typeof scenes]
-const bin = resolve(process.env.BIN || 'artifacts/Beezers-Vulkan/Beezers')
+const bin = resolve(process.env.BIN || desktopExecutable)
 const out = resolve('artifacts/checks/desktop-cadence' + (map === 'windward' ? '' : '-' + map))
 const software = /swiftshader|llvmpipe|lavapipe|softpipe|software rasterizer|basic render driver/i
 await access(bin)

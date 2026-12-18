@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 $env:BEEZERS_NO_DIALOG = '1'
 $installer=(Resolve-Path 'artifacts/releases/Beezers-Windows-x64.exe').Path
 $stamp=Get-Content -Raw 'src/shared/build.json' | ConvertFrom-Json
-$appName=if ($stamp.nightly) { 'Beezers Nightly' } else { 'Beezers' }
+$appName=$stamp.appName
 $homeDir=Join-Path $env:LOCALAPPDATA "Programs\$appName"
 $game=Join-Path $homeDir 'Beezers.exe'
 if (Test-Path $homeDir) { throw 'Test requires a fresh CI runner.' }

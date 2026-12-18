@@ -1,4 +1,4 @@
-import { setTimeout as wait } from 'node:timers/promises'
+import { setImmediate as yieldIO, setTimeout as wait } from 'node:timers/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Screen } from '../../src/client/ui/home.js'
@@ -11,7 +11,7 @@ import { Recordings } from './library.js'
 import { Terrace } from './garage.js'
 import { nativeAdapter, saveScreen } from './scene.js'
 import { gameAddress } from '../../src/shared/lan.js'
-import { readPrefs } from '../../src/client/profile.js'
+import { validatePrefs } from '../../src/client/profile.js'
 import { connect, endpoint as openServer, type Room, type Endpoint } from './network.js'
 import type { Profile } from './preferences.js'
 import type { FromView } from './ipc.js'
@@ -62,7 +62,7 @@ export class Desktop {
     this.panel.send({ type: 'full', value: fullscreen })
   }
   options = () => {
-    this.panel.send({ type: 'options', prefs: this.profile.prefs, gpu: nativeAdapter(this.info) })
+    this.panel.send({ type: 'options', prefs: this.profile.prefs })
   }
   poll(match: boolean) {
     const { panel, bank, profile, endpoint } = this
@@ -214,6 +214,7 @@ export class Desktop {
         minimized = false,
         snapshot = ''
       const start = last
+      let drawnScreen = this.screen
       while (!stopped() && !this.quit && !joined) {
         const now = performance.now()
         for (const msg of this.poll(false)) {
@@ -241,7 +242,7 @@ export class Desktop {
             const { endpoint, profile } = this
             if (endpoint.url !== url) delete endpoint.auth
             if (endpoint.catalog.revision !== catalog.revision) {
-              const defaults = readPrefs(catalog, { getItem: () => JSON.stringify(profile.prefs) })
+              const defaults = validatePrefs(catalog, profile.prefs)
               Object.assign(profile.prefs, defaults)
               terrace.dispose()
               terrace = new Terrace(catalog, profile.prefs)
@@ -280,9 +281,11 @@ export class Desktop {
           await wait(40)
           continue
         }
-        // Menu controls are the only moving part of these screens.
-        // Home and the model viewer retain their animated turntable.
-        const onDemand = !target && this.screen !== 'home' && this.screen !== 'garage'
+        // Only Home and Garage animate the turntable. On return to either,
+        // wait for the new controls before restarting it. Presenting the
+        // old dialog again can block the update for a whole frame.
+        const onDemand =
+          !target && (drawnScreen !== this.screen || (this.screen !== 'home' && this.screen !== 'garage'))
         // Process input between capped scene submissions. A newly painted
         // dialog can be composited over the retained terrace immediately.
         if (!onDemand && !snapshot && now < nextDraw) {
@@ -307,6 +310,7 @@ export class Desktop {
         )
         last = now
         if (result.drawn) {
+          drawnScreen = this.screen
           lastSurface = ui.serial
           info.width = result.width
           info.height = result.height
@@ -326,7 +330,7 @@ export class Desktop {
         }
         const cap = Math.min(120, this.profile.prefs.frameCap || 120)
         nextDraw = onDemand ? 0 : pacer.deadline(now, 0, info.hz ?? 0, 'native', cap)
-        await wait(0)
+        await yieldIO()
       }
       if (joined) await this.loading(joined.room.arena.map.name, terrace)
       return joined

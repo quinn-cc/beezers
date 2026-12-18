@@ -350,6 +350,10 @@ export class Wreckage {
     this.hidden.set(e.who, 0.21)
     if (e.defeat === 'melt') return this.melt.burst(e, tank, low, reduced)
     if (e.defeat === 'incinerate') return this.ash.burst(e, tank, low, reduced)
+    // Fire sheets already cover this kill. On Low, scatter the six pooled fragments
+    // instead of copying every hull vertex and simulating joints and tread links.
+    // A crushing impact has no fire, so keep its collapsing hull.
+    if (low && e.defeat !== 'fracture') return
     const wreck = disassemble(tank, e, low, reduced)
     if (!wreck) return
     this.root.add(wreck.root)

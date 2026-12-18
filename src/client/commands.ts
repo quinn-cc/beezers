@@ -14,7 +14,12 @@ import {
 import { blockTop, DEG, world } from '../shared/geometry.js'
 import type { CommandIndex } from '../shared/types.js'
 import { actions, allActions, changeBinding, labelKey } from './bindings.js'
-import { defaultPrefs, frameCaps, maxRadarSize, qualities, type Prefs } from './profile.js'
+import {
+  defaultPrefs,
+  preferenceRanges as sliders,
+  preferenceChoices as choices,
+  type Prefs,
+} from './profile.js'
 import type { Session } from './session.js'
 
 export type CommandSurface = Pick<
@@ -68,29 +73,6 @@ const switches = [
   'chat',
   'reduced',
 ] as const
-const sliders = {
-  sensitivity: [0.25, 2],
-  volume: [0, 1],
-  radar: [-2, 2],
-  radarSize: [0, maxRadarSize],
-  opacity: [0.15, 1],
-  hudScale: [0.75, 1.35],
-  panelScale: [0.6, 1.35],
-  exposure: [0.7, 1.35],
-  clarity: [0, 1],
-  motionBlur: [0, 1],
-}
-const choices = {
-  quality: qualities,
-  frameCap: frameCaps.map(String),
-  pacing: ['auto', 'native', 'half'],
-  tracing: ['auto', 'on', 'off'],
-  antialias: ['auto', 'msaa', 'fxaa', 'off'],
-  response: ['smooth', 'direct'],
-  steering: ['classic', 'keys', 'lock'],
-  headlights: ['auto', 'on', 'off'],
-  touch: ['auto', 'always', 'never'],
-}
 const tunable = [...switches, ...Object.keys(sliders), ...Object.keys(choices)] as (keyof Prefs)[]
 function setting(name: keyof Prefs, value: string) {
   if (Object.hasOwn(sliders, name)) {

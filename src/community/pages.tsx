@@ -1,5 +1,5 @@
 import { ArrowUpRight, Download, Flag, MessageSquare, Shield, Users } from 'lucide-preact'
-import { gameVersion } from '../client/version.js'
+import { gameVersion } from '../shared/version.mjs'
 
 export function About() {
   return (

@@ -121,12 +121,30 @@ function stainedGlass() {
   })
 }
 
+// Four long faces of a stone with mitred ends. A shared edge separates
+// the differently coloured fronts at each joint.
+// End caps would only face each other inside the joint.
+type Point = [number, number]
+const bandIndices = [0, 1, 2, 0, 2, 3, 7, 6, 5, 7, 5, 4, 1, 5, 6, 1, 6, 2, 4, 0, 3, 4, 3, 7]
 export class Tracery {
   private positions: number[] = []
   private uv: number[] = []
   private colors: number[] = []
   private v = new THREE.Vector3()
+  private band = new THREE.BufferGeometry().setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(new Float32Array(bandIndices.length * 3), 3),
+  )
   constructor(private stone: Batch) {}
+  private voussoir(face: THREE.Matrix4, paint: Color, corners: Point[], front: number, back: number) {
+    const positions = this.band.attributes.position
+    for (let i = 0; i < bandIndices.length; i++) {
+      const index = bandIndices[i],
+        point = corners[index % 4]
+      positions.setXYZ(i, point[0], point[1], index < 4 ? front : back)
+    }
+    this.stone.add(this.band, paint, face, 0.15, true)
+  }
   place(
     mount: THREE.Matrix4,
     center: number,
@@ -180,12 +198,15 @@ export class Tracery {
         point(-u, v)
       }
       for (const s of [-1, 1]) {
-        const x = s * (u + u0) * (width + rib) * 0.25,
-          y = (v + v0) * 0.5 * height
-        const dx = s * (u - u0) * (width + rib) * 0.5,
-          dy = (v - v0) * height
-        const angle = Math.atan2(dy, dx)
-        stone(x, y, Math.hypot(dx, dy) + 0.042, rib * 1.25, angle, i % 2 ? '#777680' : '#93929a')
+        const section = (x: number, y: number): Point[] => {
+          const rise = Math.max(0, (y - spring) / (1 - spring))
+          return [
+            [s * x * (width * 0.5 - rib * 0.125), y * height - rise * rib * 0.125],
+            [s * x * (width * 0.5 + rib * 1.125), y * height + rise * rib * 1.125],
+          ]
+        }
+        const corners = [...section(u0, v0), ...section(u, v).reverse()]
+        this.voussoir(face, i % 2 ? '#777680' : '#93929a', s > 0 ? corners : corners.reverse(), 0.24, 0.04)
       }
       u0 = u
       v0 = v
@@ -210,26 +231,20 @@ export class Tracery {
       this.uv.push((256 + u * 130) / 512, 1 - (329 - v * 130) / 1024)
       this.colors.push(light, light * 0.8, light * 0.6)
     }
+    const face = mount.clone().multiply(transform([x, y, depth]))
+    const corner = (a: number, scale: number): Point => [r * scale * Math.cos(a), r * scale * Math.sin(a)]
     for (let i = 0; i < n; i++) {
       const a = i * step
       outline.push(new THREE.Vector2(x + r * Math.cos(a), y + r * Math.sin(a)))
       point(0, 0)
       point(Math.cos(a), Math.sin(a))
       point(Math.cos(a + step), Math.sin(a + step))
-      const edge = r * 1.05,
-        mid = a + step * 0.5
-      this.stone.add(
-        box(),
+      this.voussoir(
+        face,
         i % 3 ? '#938d8f' : '#c6b8ac',
-        mount
-          .clone()
-          .multiply(
-            transform(
-              [x + edge * Math.cos(mid), y + edge * Math.sin(mid), depth + 0.16],
-              [r * 0.15, edge * step + 0.014, 0.26],
-              [0, 0, mid],
-            ),
-          ),
+        [corner(a, 0.975), corner(a, 1.125), corner(a + step, 1.125), corner(a + step, 0.975)],
+        0.29,
+        0.03,
       )
     }
     return outline

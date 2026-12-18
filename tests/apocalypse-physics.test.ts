@@ -247,7 +247,7 @@ test('a bot can reach either enemy flag from ground level and deliver it without
       55,
     )
     const team = rules.teams[side === 1 ? 0 : 1]
-    const p = g.add('b1', 'Mochi', team, 'comet', true)
+    const p = g.addBot('b1', 'Mochi', team)
     Object.assign(p, initialMotion(pos(side * 255, side * -170), (side * Math.PI) / 2))
     const decks = new Set<number>()
     let taken = false

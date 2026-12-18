@@ -10,6 +10,7 @@ import { paletteFor } from '../src/shared/types.js'
 import { loadCatalog, quickRules, validateRules } from '../src/server/catalog.js'
 import { designRules, roomCatalog, teamId } from '../src/shared/teams.js'
 import { shotTint } from '../src/shared/shots.js'
+import { fleetModels } from '../src/shared/garage.js'
 const choices: TeamDesign[] = [{ palette: 'coral' }, { palette: 'cobalt', name: 'Pacific' }]
 const room = { ...catalog.defaults, ...designRules(catalog, choices), fill: 0 }
 
@@ -89,7 +90,7 @@ test('the four team colors are unique and no room can add a fifth', () => {
   assert.throws(() => roomCatalog(catalog, designRules(catalog, [...four, four[0]])))
 })
 test('every supplied chassis reserves two side flags with a serial and a smaller front flag', () => {
-  for (const m of Object.values(catalog.models)) {
+  for (const m of fleetModels(catalog)) {
     const plates = m.parts.filter((p) => p.shape === 'flag-plate')
     const marks = plates.find((p) => p.mirror && p.numbered)
     const front = plates.find((p) => !p.mirror && p.at[2] < -2)

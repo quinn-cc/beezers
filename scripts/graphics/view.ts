@@ -5,6 +5,7 @@ import { applyMods, type ModPack } from '../../src/shared/mods.js'
 import { passTimers } from './timers.js'
 import { take } from './take.js'
 import { preparePlume } from '../../src/client/render/gpu/plume.js'
+import { effectCounts } from './effect-counts.js'
 import { verifyParts } from './parts.js'
 import { rayProof } from './proof.js'
 import * as THREE from 'three'
@@ -66,7 +67,8 @@ async function sample({
   const base: Catalog = await (await fetch('/api/catalog')).json()
   const catalog = pack ? applyMods(base, [pack]) : base
   const prefs = { ...readPrefs(catalog), ...settings }
-  const low = prefs.quality === 'low'
+  const initialPlan = renderPlan(device(renderer), prefs)
+  const { low } = initialPlan
   renderer.shadowMap.enabled = !low
   const arena = {
     catalog,
@@ -96,16 +98,16 @@ async function sample({
   const garage = scene === 'garage' ? new Garage(catalog) : null
   garage?.select('comet', 'kites')
   garage?.resize(innerWidth, innerHeight)
-  const field = garage ? null : new Field(arena, low)
+  const field = garage ? null : new Field(arena, device(renderer), prefs)
   field?.resize(innerWidth, innerHeight)
   function draw(dt = 1 / 60) {
     renderer.info.reset()
     if (field) field.draw(renderer, frame, me, prefs, dt)
-    else garage?.render(renderer, 2, dt, true)
+    else garage?.render(renderer, 2, dt, true, initialPlan)
   }
   if (loading) await textures
   if (field) await field.flagPrints.ready
-  if (field && !(await preparePlume())) throw Error('Missing 3D field')
+  if (field && initialPlan.volumes && !(await preparePlume())) throw Error('Missing 3D field')
   draw()
   sync()
   if (field && scene === 'flagPrint') {
@@ -360,9 +362,18 @@ async function sample({
   const trace = tracker?.results()
   if (trace) for (const row of trace) costs.push(Object.values(row).reduce((a, b) => a + b, 0))
   const { dataset } = renderer.domElement
+  const effects = effectCounts((field ?? garage!).scene)
+  if (low && effects.simulatedCloth) throw Error('Cloth simulation active on Low')
+  if (low && field && (dataset.fireMarch !== 'off' || dataset.plumes !== '0'))
+    throw Error('Unexpected volume work on Low')
+  if (low && scene === 'fire' && !frames) {
+    if (!effects.fireSheets) throw Error('Missing sprite explosion on Low')
+    if (effects.wrecks || !effects.fragments || effects.fragments > 6) throw Error('Unexpected debris on Low')
+  }
   const info = {
     scene,
     quality: prefs.quality,
+    effects,
     ...(field && measure ? { shimmer: shimmer(gl, field.camera, draw) } : {}),
     driver: rf ? gl.getParameter(rf.UNMASKED_RENDERER_WEBGL) : 'unknown',
     cold,

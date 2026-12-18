@@ -1,6 +1,6 @@
 {
   "name": "beezers",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "private": true,
   "description": "An original multiplayer arcade driving game in the highlands.",
   "type": "module",
@@ -15,7 +15,7 @@
     "phone:build": "npm run build && node scripts/site/build.mjs --check && node mobile/tools/prepare.mjs",
     "native:setup": "node native/setup.mjs",
     "native:build": "npm run build && node native/build.mjs",
-    "native:run": "./artifacts/Beezers-Vulkan/Beezers",
+    "native:run": "node native/desktop-build.mjs",
     "native:package": "node native/release.mjs",
     "native:installer": "node native/installers/linux.mjs",
     "native:portable": "node native/installers/portable.mjs",

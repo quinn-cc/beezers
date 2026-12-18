@@ -1,4 +1,5 @@
 import { DriverTrack } from './driver.js'
+import { botTank } from '../shared/garage.js'
 import { advanceReload } from '../shared/launch.js'
 import { awaitingSpawn, newPilot } from '../shared/pilots.js'
 import { basePosition } from '../shared/layout.js'
@@ -57,6 +58,8 @@ const names = [
 // A drift guard, not the starting delay. Leave enough room for bursts of
 // earlier-than-usual arrivals without resetting the clock mid-move.
 const maxInputLead = 12
+
+type Admission = { selection?: 'balance' | 'exact'; start?: 'spawn' | 'wait' }
 
 type TimedInput = Commands &
   Partial<Pick<ControlPacket, 'pose' | 'launch' | 'step'>> & {
@@ -215,17 +218,22 @@ export class Match extends State {
     if (preferred && preferred.count <= min) return request
     return counts.find((c) => c.count === min)!.team
   }
-  add(
+  add(id: string, name: string, team: string, model: string, options: Admission = {}) {
+    if (!Object.hasOwn(this.catalog.models, model)) throw new Error('Select a valid model.')
+    return this.admit(id, name, team, model, options)
+  }
+  addBot(id: string, name: string, team = '', selection: Admission['selection'] = 'balance') {
+    return this.admit(id, name, team, null, { selection })
+  }
+  private admit(
     id: string,
     name: string,
     team: string,
-    model: string,
-    bot = false,
-    selection: 'balance' | 'exact' = 'balance',
-    start: 'spawn' | 'wait' = 'spawn',
+    model: string | null,
+    { selection = 'balance', start = 'spawn' }: Admission,
   ) {
     if (this.player(id)) throw new Error('Pilot already exists.')
-    if (!Object.hasOwn(this.catalog.models, model)) throw new Error('Select a valid model.')
+    const bot = model === null
     if (selection === 'exact' && !playableSides(this.rules).includes(team))
       throw Error('Choose a team in this room.')
     const selected = selection === 'exact' ? team : this.selectTeam(team, bot)
@@ -249,10 +257,10 @@ export class Match extends State {
       id,
       unique,
       selected,
-      model,
+      model ?? botTank.id,
       bot,
     )
-    if (bot || start === 'spawn') this.spawn(p)
+    if (start === 'spawn') this.spawn(p)
     else p.placement = 0
     this.frame.pilots.push(p)
     this.emit('join', p, p.id, { info: p.name, team: p.team })
@@ -277,7 +285,7 @@ export class Match extends State {
   fill() {
     while (this.frame.pilots.length < this.rules.fill) {
       const label = names.find((n) => !this.frame.pilots.some((p) => p.name === n)) ?? 'Racer'
-      this.add('b' + ++this.serial, label, '', this.choose(Object.keys(this.catalog.models)), true)
+      this.addBot('b' + ++this.serial, label)
     }
   }
   releaseControls(id: string) {

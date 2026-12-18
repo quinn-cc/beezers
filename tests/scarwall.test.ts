@@ -159,7 +159,7 @@ test('bots starting under or outside the bridge drive up the ramps and complete 
       [210, -5],
     ]) {
       const m = new Match(catalog, rules, 2521)
-      const p = m.add('q', 'Racer', team, 'comet', true)
+      const p = m.addBot('q', 'Racer', team)
       place(p, x, z, Math.atan2(-x, z))
       let climb = 0
       for (let i = 0; i < 42 * HZ && !m.frame.scores[p.team]; i++) {

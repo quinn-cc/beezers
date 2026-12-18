@@ -23,10 +23,8 @@ test('local installation playback is allowlisted, private and absent over LAN', 
     const url = 'http://127.0.0.1:' + (await host.listen(0)) + '/api/sounds'
     const remote = 'http://127.0.0.1:' + (await lan.listen(0, '0.0.0.0')) + '/api/sounds'
     assert.deepEqual(await fetch(url, { headers }).then((r) => r.json()), ['fire'])
-    const legacy = { 'X-SkyTreads': 'audio' }
-    assert.deepEqual(await fetch(url, { headers: legacy }).then((r) => r.json()), ['fire'])
-    assert.equal((await fetch(remote, { headers: legacy })).status, 404)
-    assert.equal((await fetch(url, { headers: { ...legacy, 'X-Beezers': 'lan' } })).status, 404)
+    assert.equal((await fetch(url, { headers: { 'X-Other': 'audio' } })).status, 404)
+    assert.equal((await fetch(url, { headers: { 'X-Beezers': 'lan' } })).status, 404)
     const head = await fetch(url + '/fire', { method: 'HEAD', headers })
     assert.equal(head.status, 200)
     assert.equal(head.headers.get('content-length'), String(data.length))

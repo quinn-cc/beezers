@@ -220,20 +220,40 @@ function animateCloth(material: THREE.Material, state: THREE.Vector4) {
         )
   }
 }
+export type ClothMode = 'fixed' | 'wave' | 'bake'
+
+// A shallow bend keeps a flag readable even when looking along its pole.
+// The four triangles use a regular mesh in both backends, including shadows.
+export function fixedPennant(w: number, h: number) {
+  const geo = new THREE.PlaneGeometry(w, h, 2, 1)
+  const { position, uv } = geo.attributes
+  for (let i = 0; i < position.count; i++) {
+    const u = uv.getX(i)
+    position.setXYZ(i, u === 0.5 ? 0.13 * w : 0, (uv.getY(i) - 1) * h - 0.11 * u * w, 0.96 * u * w)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
 export class Pennant {
   readonly root = new THREE.Group()
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>
   private readonly w: number
   private readonly h: number
   private readonly wave?: THREE.Vector4
-  private response = new FabricResponse()
+  private readonly response?: FabricResponse
   private label = ''
   private print?: THREE.Texture
-  constructor(w: number, h: number, color: string, bake = false) {
+  constructor(
+    w: number,
+    h: number,
+    color: string,
+    readonly mode: ClothMode = 'wave',
+  ) {
     this.w = w
     this.h = h
-    const geo = new THREE.PlaneGeometry(w, h, 24, 8)
-    const cloth = swatch('wool')
+    const geo = mode === 'fixed' ? fixedPennant(w, h) : new THREE.PlaneGeometry(w, h, 24, 8)
+    const cloth = mode === 'fixed' ? undefined : swatch('wool')
     const mat = roughness(
       new THREE.MeshStandardMaterial({
         side: THREE.DoubleSide,
@@ -241,16 +261,18 @@ export class Pennant {
         emissive: 0x151518,
         roughness: 1,
         metalness: 0,
-        metalnessMap: cloth.orm,
-        roughnessMap: cloth.orm,
-        aoMap: cloth.orm,
-        normalMap: cloth.normal,
+        metalnessMap: cloth?.orm ?? null,
+        roughnessMap: cloth?.orm ?? null,
+        aoMap: cloth?.orm ?? null,
+        normalMap: cloth?.normal ?? null,
         normalScale: new THREE.Vector2(0.38, 0.38),
       }),
     )
     this.mesh = new THREE.Mesh(geo, mat)
-    this.mesh.frustumCulled = false
-    if (!bake) {
+    this.mesh.name = 'Silk'
+    this.mesh.frustumCulled = mode === 'fixed'
+    if (mode === 'wave') {
+      this.response = new FabricResponse()
       this.wave = new THREE.Vector4(w, h, 0, 0)
       geo.userData.pennant = this.wave
       animateCloth(mat, this.wave)
@@ -280,8 +302,9 @@ export class Pennant {
     mat.needsUpdate = true
   }
   update(t: number, speed = 0, vertical = 0) {
+    if (this.mode === 'fixed') return
     const goal = clothSlope(t, speed, vertical)
-    if (this.wave) {
+    if (this.wave && this.response) {
       this.wave.z = t
       this.wave.w = this.response.sample(t, goal)
       return

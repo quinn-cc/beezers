@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Part } from '../../../shared/content.js'
 import { DEG } from '../../../shared/geometry.js'
 import { Batch, box, drum, orb, transform, type V3 } from '../shapes.js'
+import { trackCore } from '../gear.js'
 import type { Tank } from '../tank.js'
 
 // Reflections, ambient occlusion and sun queries only need the silhouettes.
@@ -63,15 +64,8 @@ export function fittedHull<T>(
       for (let i = 0; i < (p.mirror ? 2 : 1); i++) {
         const suspension = tank.belts[belt++]
         if (!suspension) break
-        const [w, h, d] = p.size,
-          base = local(suspension.joint)
-        batch.add(box(), paint.rubber, base.clone().multiply(transform([0, 0, 0], [w, h, d - h])))
-        for (const side of [-1, 1])
-          batch.add(
-            drum(8),
-            paint.rubber,
-            base.clone().multiply(transform([0, 0, side * (d - h) * 0.5], [h, w, h], [0, 0, Math.PI / 2])),
-          )
+        const [w, h, d] = p.size
+        batch.add(trackCore(w, h, d - h, 2), paint.rubber, local(suspension.joint))
       }
     } else {
       const mount = p.shape === 'mast' ? tank.mast : nodes[p.mount]

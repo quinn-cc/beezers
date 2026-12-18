@@ -14,6 +14,15 @@ const white = '#fbfff3',
   gold = '#ffe6a0',
   ink = '#0c1e24',
   aqua = '#91eee1'
+// Shared by the browser HUD and the desktop display compositor.
+export const hudEdges = {
+  color: [6, 23, 36],
+  top: 80 / 255,
+  bottom: 37 / 255,
+  topEnd: 0.2,
+  bottomStart: 0.85,
+} as const
+
 // The sight uses a center origin. Keep the stack beside the right rail
 // and leave room for the altitude scale on narrower screens.
 export function reloadLayout(w: number, h: number, r: number, slots: number, scale = 1, compact = false) {

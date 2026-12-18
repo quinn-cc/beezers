@@ -3,11 +3,12 @@ import { Garage } from '../../src/client/render/garage.js'
 import { renderPlan } from '../../src/client/render/gpu/profile.js'
 import type { Catalog } from '../../src/shared/content.js'
 import type { Prefs } from '../../src/client/profile.js'
-import { gpu, emptySurface, type Surface } from './gpu.js'
+import { gpu, emptySurface } from './gpu.js'
+import type { Surface } from './panel-surface.js'
 import { Materials } from './materials.js'
 import { Meshes } from './meshes.js'
 import { assetsReady } from './platform.js'
-import { loadPlume, nativeAdapter } from './scene.js'
+import { nativeAdapter } from './scene.js'
 import { frameFloats } from './rays.js'
 
 export class Terrace {
@@ -30,17 +31,18 @@ export class Terrace {
   ) {
     this.place = new Garage(c, true)
     this.meshes = new Meshes(new Materials(c.maps[c.defaults.map]))
-    this.place.select(p.model, p.team, p.previewFlag)
+    this.place.select(p.model, p.team, p.previewFlag, renderPlan(this.adapter, p).low)
     this.backdrop.colorSpace = T.SRGBColorSpace
   }
   async ready() {
-    await Promise.all([assetsReady(), loadPlume()])
+    await assetsReady()
     this.sky = this.meshes.materials.texture(this.backdrop)
   }
   private compose(width: number, height: number, dt: number, focus: boolean) {
     const { place, p, uniforms: w, matrix: m } = this
     const { camera, mainLight: light, scene } = place
-    place.select(this.displayTank || p.model, p.team, p.previewFlag)
+    const plan = renderPlan(this.adapter, p)
+    place.select(this.displayTank || p.model, p.team, p.previewFlag, plan.low)
     place.setFocus(focus, width, height)
     place.resize(width, height)
     place.advance((this.t += dt), dt, p.reduced)
@@ -74,9 +76,9 @@ export class Terrace {
     }
     w.set([1, 1, 1], 156)
     w.set([camera.near, camera.far], 164)
-    const plan = renderPlan(this.adapter, p)
     gpu.multisample(!!(plan.samples || plan.colorSamples))
     w[142] = Number(plan.fxaa)
+    w[174] = Number(plan.low)
     w[172] = 1
     w[173] = width / height / (this.backdrop.image.width / this.backdrop.image.height)
     return this.meshes.gather(scene, camera)

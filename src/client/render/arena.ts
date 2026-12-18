@@ -1,5 +1,5 @@
 import { bedAt, waterline } from '../../shared/wetlands.js'
-import { cockpitFov, sceneTeam } from '../../shared/vision.js'
+import { fieldCamera } from './camera.js'
 import { plumeTexture, preparePlume } from './gpu/plume.js'
 import { PhaseGlass } from './gpu/phase.js'
 import { Waves } from './gpu/waves.js'
@@ -10,9 +10,9 @@ import { shotTint } from '../../shared/shots.js'
 import { extents } from '../../shared/motion.js'
 import { alive, type Arena, type Frame, type GameEvent, type Pilot } from '../../shared/types.js'
 import { KnockoutView } from './knockout.js'
-import { silhouettes, visible, cloaked } from '../../shared/vision.js'
+import { cockpitFov, sceneTeam, silhouettes, visible, cloaked } from '../../shared/vision.js'
 import type { Prefs } from '../profile.js'
-import { device, renderPlan, type RenderPlan } from './gpu/profile.js'
+import { effectPlan, renderPlan, type Adapter, type RenderPlan } from './gpu/profile.js'
 import { Wind } from './gpu/wind.js'
 import { PlumeSelection } from './gpu/plume-selection.js'
 import { Lamps } from './gpu/lamps.js'
@@ -33,7 +33,7 @@ export class Field {
   zoom = 1
   roam?: { x: number; y: number; z: number; yaw: number; pitch: number; zoom: number }
   readonly scene = new THREE.Scene()
-  readonly camera = new THREE.PerspectiveCamera(63, 1, 0.065, 1800)
+  readonly camera = fieldCamera()
   readonly fx: Effects
   readonly flagPrints: FlagPrints
   private fleet: Fleet
@@ -64,18 +64,19 @@ export class Field {
   private projection = new THREE.Vector3()
   constructor(
     readonly arena: Arena,
-    low = false,
-    maxTexture = 8192,
+    private readonly adapter: Adapter,
+    prefs: Prefs,
     decodeFlag?: FlagDecoder,
   ) {
     const { map } = arena
+    const { low } = effectPlan(adapter, prefs)
     this.flagPrints = new FlagPrints(arena.catalog, decodeFlag)
     this.pipeline = new Pipeline(map)
     const scene = this.scene
     this.fleet = new Fleet(scene, arena.catalog)
     scene.fog = this.fog = new THREE.Fog(map.style.mist, 57, 235)
     scene.background = new THREE.Color(map.style.sky)
-    this.sky = new Sky(map, !low, maxTexture)
+    this.sky = new Sky(map, !low, adapter.maxTexture)
     this.markers = new Markers(arena)
     this.fx = new Effects(arena)
     this.phase = new PhaseGlass(arena)
@@ -97,6 +98,7 @@ export class Field {
     this.camera.updateProjectionMatrix()
   }
   event(e: GameEvent, viewer: Pilot, prefs: Prefs) {
+    const effects = effectPlan(this.adapter, prefs)
     const tank = this.tanks.get(e.who)
     if (e.kind === 'hit' && (!e.defeat || e.defeat === 'blast')) tank?.hit()
     const mod = this.arena.catalog.flags[e.info ?? '']?.shot
@@ -105,7 +107,7 @@ export class Field {
     // the distant vehicle mesh, with a bounded pool of transient shells.
     // Only disassembly and ash particles have a near-field budget.
     if (e.kind === 'blast' && tank && (e.defeat === 'melt' || dist(e, viewer) < 155)) {
-      this.fx.wreckage.burst(e, tank, this.low, prefs.reduced)
+      this.fx.wreckage.burst(e, tank, effects.low, prefs.reduced)
       tank.root.visible = false
     }
     // Use the model's emitter for a visible remote beam when it is near
@@ -131,7 +133,7 @@ export class Field {
         tank?.root.visible && e.who !== viewer.id ? tank.root.quaternion : undefined,
       )
     this.lamps.event(visual)
-    this.fx.event(visual, viewer, prefs.reduced, prefs.raymarchedFire)
+    this.fx.event(visual, viewer, effects)
     this.waves.event(e, prefs.reduced)
   }
 
@@ -158,7 +160,7 @@ export class Field {
   }
   project(p: { x: number; y: number; z: number }, height = 0) {
     const v = this.projection.set(p.x, p.y + height, p.z).project(this.camera)
-    return { x: 0.5 + v.x * 0.5, y: 0.5 - v.y * 0.5, front: v.z < 1 && v.z > 0 }
+    return { x: 0.5 + v.x * 0.5, y: 0.5 - v.y * 0.5, front: v.z >= -1 && v.z <= 1 }
   }
 
   // Scene construction and animation are shared by both renderers.
@@ -236,12 +238,12 @@ export class Field {
       this.flares.exhaust(tank, this.time, prefs.reduced, p.vy)
     }
     this.world.tide?.update(f, viewer, this.camera.position, this.wind, dt, prefs.reduced, plan.low)
-    this.fx.update(f, viewer, this.camera.position, dt, prefs.reduced, prefs.attachments, plan.volumes)
+    this.fx.update(f, viewer, this.camera.position, dt, plan, prefs.attachments)
     if (!prefs.reduced) this.fx.wreckage.glow(this.flares, this.camera.position)
     this.headlights.update(f, viewer, this.tanks, this.camera.position, this.flares, plan.low)
     this.flares.end()
     this.fleet.removeDeparted(active)
-    this.markers.update(f, this.camera, this.time, viewer, prefs.worldFlags, prefs.reduced)
+    this.markers.update(f, this.camera, this.time, viewer, prefs.worldFlags, prefs.reduced, plan.low)
     this.sky.animate(this.camera)
     this.lamps.update(
       f,
@@ -283,12 +285,9 @@ export class Field {
     }
   }
   draw(renderer: THREE.WebGLRenderer, f: Frame, viewer: Pilot, prefs: Prefs, dt: number) {
-    const adapter = device(renderer)
+    const adapter = this.adapter
     const plan = renderPlan(adapter, prefs)
-    this.sky.configure(
-      prefs.quality === 'low' || (prefs.quality === 'auto' && adapter.software),
-      adapter.maxTexture,
-    )
+    this.sky.configure(plan.low, adapter.maxTexture)
     if (plan.volumes && !plumeTexture()) void preparePlume()
     const medium = plan.volumes ? 'volume' : 'particles'
     if (renderer.domElement.dataset.fire !== medium) renderer.domElement.dataset.fire = medium

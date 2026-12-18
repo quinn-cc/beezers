@@ -1,3 +1,4 @@
+import { appName, version, nightly, attempt, gameTitle } from '../../src/shared/version.mjs'
 import { pack } from '../pack-assets.mjs'
 import { bundleGame } from '../bundle.mjs'
 import { execFileSync } from 'node:child_process'
@@ -28,10 +29,7 @@ const copy = (from, to) => {
 const read = (p) => readFileSync(p, 'utf8')
 const tmp = resolve('artifacts/.native'),
   release = resolve('artifacts/releases')
-const version = JSON.parse(read('package.json')).version
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Use a three-part release version.')
-const { nightly, attempt } = JSON.parse(read('src/shared/build.json'))
-const appName = nightly ? 'Beezers Nightly' : 'Beezers'
 const bundleId = 'io.github.quinn-cc.beezers' + (nightly ? '.nightly' : '')
 const name = appName + '.app'
 const dir = join(tmp, win ? 'windows' : 'mac')
@@ -150,7 +148,7 @@ if (win) {
 <key>CFBundleExecutable</key><string>Beezers</string>
 <key>CFBundleIconFile</key><string>Beezers.icns</string>
 <key>CFBundleIdentifier</key><string>${bundleId}</string>
-<key>CFBundleDisplayName</key><string>${appName}</string>
+<key>CFBundleDisplayName</key><string>${gameTitle}</string>
 <key>CFBundleName</key><string>${appName}</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
@@ -187,7 +185,8 @@ if (win) {
   run(existsSync(nsis) ? nsis : 'makensis.exe', [
     '/V2',
     '/DVERSION=' + version,
-    ...(nightly ? ['/DNIGHTLY=' + nightly + '.' + attempt] : []),
+    '/DTITLE=' + gameTitle,
+    '/DAPP=' + appName,
     join(tools, 'windows.nsi'),
   ])
 } else {

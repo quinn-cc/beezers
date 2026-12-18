@@ -1,4 +1,3 @@
-import { preparePlume } from './render/gpu/plume.js'
 import * as THREE from 'three'
 import type { Catalog } from '../shared/content.js'
 import type { Prefs } from './profile.js'
@@ -120,10 +119,9 @@ export class Engine {
       prev.team !== prefs.team ||
       prev.previewFlag !== prefs.previewFlag
     ) {
-      this.garage.select(prefs.model, prefs.team, prefs.previewFlag)
+      this.garage.select(prefs.model, prefs.team, prefs.previewFlag, renderPlan(this.gpu, prefs).low)
       this.backgroundDrawn = false
     }
-    if ((!this.last || !prev.raymarchedFire) && prefs.raymarchedFire) void preparePlume()
     if (change) {
       this.gpu.pressure = 0
       this.budget.reset()

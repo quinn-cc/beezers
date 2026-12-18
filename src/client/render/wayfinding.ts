@@ -110,6 +110,74 @@ function fittings(low: boolean) {
   }
   return hardware(rail, 'bronze', low)
 }
+// Bake the five corners and their atlas coordinates once. Without the
+// animated crest attribute both renderers use the ordinary opaque pass.
+function fixedBanners(sheet: THREE.Texture, transforms: THREE.Matrix4[], attributes: number[]) {
+  const positions: number[] = [],
+    uv: number[] = [],
+    triangles: number[] = []
+  const point = new THREE.Vector3()
+  const corners = [
+    [0, 0],
+    [0, 0.763],
+    [0.5, 1],
+    [1, 0.763],
+    [1, 0],
+  ]
+  for (const [i, matrix] of transforms.entries()) {
+    for (const [u, drop] of corners) {
+      point.set(u - 0.5, 0.68 - 1.46 * drop, 0).applyMatrix4(matrix)
+      positions.push(point.x, point.y, point.z)
+      uv.push((0.018 + 0.964 * u + attributes[3 * i]) / 3, (0.986 - 0.973 * drop + attributes[3 * i + 1]) / 2)
+    }
+    const n = i * corners.length
+    triangles.push(n, n + 1, n + 2, n, n + 2, n + 4, n + 2, n + 3, n + 4)
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  geo.setIndex(triangles)
+  geo.computeVertexNormals()
+  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: sheet, side: THREE.DoubleSide }))
+}
+
+function fabricBanners(
+  sheet: THREE.Texture,
+  transforms: THREE.Matrix4[],
+  attributes: number[],
+  time: THREE.IUniform<number>,
+) {
+  const g = new THREE.PlaneGeometry(1, 1, 40, 15)
+  g.setAttribute('crest', new THREE.InstancedBufferAttribute(new Float32Array(attributes), 3))
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.12)
+  const textile = swatch('wool')
+  const mat = roughness(
+    new THREE.MeshPhysicalMaterial({
+      map: sheet,
+      normalMap: textile.normal,
+      normalScale: new THREE.Vector2(0.48, 0.48),
+      aoMap: textile.orm,
+      roughnessMap: textile.orm,
+      roughness: 1,
+      sheen: 0.38,
+      sheenColor: '#f1d5bf',
+      sheenRoughness: 0.88,
+      side: THREE.DoubleSide,
+      emissive: '#190f0b',
+      emissiveMap: sheet,
+    }),
+  )
+  const mesh = new THREE.InstancedMesh(g, mat, transforms.length)
+  hang(mat, time)
+  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    side: THREE.DoubleSide,
+  })
+  hang(mesh.customDepthMaterial, time)
+  for (const [index, matrix] of transforms.entries()) mesh.setMatrixAt(index, matrix)
+  return mesh
+}
+
 // The layout can move bases and swap playable teams. District colors are
 // derived by proximity to the active bases when the arena is built.
 export function wayfinding({ map, catalog, rules }: Arena, low: boolean, time: THREE.IUniform<number>) {
@@ -202,43 +270,14 @@ export function wayfinding({ map, catalog, rules }: Arena, low: boolean, time: T
       attributes.push(district % 3, 1 - Math.floor(district / 3), transforms.length * 1.17)
     }
   }
-  const g = new THREE.PlaneGeometry(1, 1, low ? 20 : 40, low ? 9 : 15)
-  g.setAttribute('crest', new THREE.InstancedBufferAttribute(new Float32Array(attributes), 3))
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.12)
-  const textile = swatch('wool')
-  const mat = low
-    ? new THREE.MeshLambertMaterial({ map: sheet, side: THREE.DoubleSide })
-    : roughness(
-        new THREE.MeshPhysicalMaterial({
-          map: sheet,
-          normalMap: textile.normal,
-          normalScale: new THREE.Vector2(0.48, 0.48),
-          aoMap: textile.orm,
-          roughnessMap: textile.orm,
-          roughness: 1,
-          sheen: 0.38,
-          sheenColor: '#f1d5bf',
-          sheenRoughness: 0.88,
-          side: THREE.DoubleSide,
-          emissive: '#190f0b',
-          emissiveMap: sheet,
-        }),
-      )
-  const mesh = new THREE.InstancedMesh(g, mat, transforms.length)
+  const mesh = low
+    ? fixedBanners(sheet, transforms, attributes)
+    : fabricBanners(sheet, transforms, attributes, time)
   mesh.name = 'Woven district banners'
-  hang(mat, time)
-  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({
-    depthPacking: THREE.RGBADepthPacking,
-    side: THREE.DoubleSide,
-  })
-  hang(mesh.customDepthMaterial, time)
   const hardwareModel = fittings(low)
   const mounts = new THREE.InstancedMesh(hardwareModel.geometry, hardwareModel.material, transforms.length)
   mounts.name = 'Brass poles, brackets and eyelets'
-  for (const [index, matrix] of transforms.entries()) {
-    mesh.setMatrixAt(index, matrix)
-    mounts.setMatrixAt(index, matrix)
-  }
+  for (const [index, matrix] of transforms.entries()) mounts.setMatrixAt(index, matrix)
   mesh.receiveShadow = mesh.castShadow = true
   mounts.receiveShadow = true
   signs.add(mesh, mounts)

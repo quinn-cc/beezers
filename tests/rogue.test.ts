@@ -17,13 +17,14 @@ import { pilot, setup } from './network-fixture.js'
 
 test('a capture explodes only living defenders and releases flags without combat credit or losses', () => {
   const { g, a, b } = game({ rogues: true, captureWipe: undefined })
-  const defender = (id: string, bot = false) => g.add(id, id, b.team, a.model, bot, 'exact')
+  const defender = (id: string, bot = false) =>
+    bot ? g.addBot(id, id, b.team, 'exact') : g.add(id, id, b.team, a.model, { selection: 'exact' })
   const shield = defender('shield')
   const bot = defender('bot', true)
   const dead = defender('dead')
-  const waiting = g.add('waiting', 'Waiting', b.team, a.model, false, 'exact', 'wait')
-  const outsider = g.add('other', 'Grey', rogue, a.model, false, 'exact')
-  const ally = g.add('friend', 'Friend', a.team, a.model, false, 'exact')
+  const waiting = g.add('waiting', 'Waiting', b.team, a.model, { selection: 'exact', start: 'wait' })
+  const outsider = g.add('other', 'Grey', rogue, a.model, { selection: 'exact' })
+  const ally = g.add('friend', 'Friend', a.team, a.model, { selection: 'exact' })
   g.combat.eliminate(dead)
   dead.respawn = 0.5
   dead.queued = true
@@ -75,7 +76,7 @@ test('a capture explodes only living defenders and releases flags without combat
 test('capture blasts survive a busy effect queue and the room can opt out', () => {
   for (const captureWipe of [true, false]) {
     const { g, a, b } = game({ captureWipe, capacity: 40 })
-    for (let i = 0; i < 38; i++) g.add('p' + i, 'Test' + i, b.team, a.model, false, 'exact')
+    for (let i = 0; i < 38; i++) g.add('p' + i, 'Test' + i, b.team, a.model, { selection: 'exact' })
     g.goals.assign(g.frame.banners[1], a)
     place(a, ...g.base(a))
     for (let i = 0; i < 256; i++) g.emit('spark', a, a.id)
@@ -129,8 +130,8 @@ test('Rogues are rivals even with friendly fire off, and an individual can win F
 test('Rogue in a team world has no shared score, team cascade, privileged radar or teammate AI', () => {
   const { g, a, b } = game({ mode: 'skirmish', rogues: true, maxPerTeam: 1 })
   const one = g.add('one', 'One', rogue, a.model)
-  const two = g.add('two', 'Two', rogue, a.model, true, 'exact')
-  const three = g.add('three', 'Three', rogue, a.model, false, 'exact')
+  const two = g.addBot('two', 'Two', rogue, 'exact')
+  const three = g.add('three', 'Three', rogue, a.model, { selection: 'exact' })
   assert.equal(teamFull(g.rules, g.humans, rogue), false)
   assert.ok(teamFull(g.rules, g.humans, a.team))
   assert.equal(allied(one, two, g.rules.mode), false)
@@ -158,7 +159,7 @@ test('Rogue in a team world has no shared score, team cascade, privileged radar 
 test('Rogues can carry power flags and the crown but cannot take, steal or deliver team objectives', () => {
   for (const mode of ['capture', 'relay', 'crown'] as const) {
     const { g, a } = game({ mode, rogues: true })
-    const guest = g.add('g', 'Guest', rogue, a.model, false, 'exact')
+    const guest = g.add('g', 'Guest', rogue, a.model, { selection: 'exact' })
     const banner = g.frame.banners[0]
     place(guest, ...banner.home)
     g.goals.update()
@@ -199,7 +200,7 @@ test('hosts cannot accidentally create a real Rogue team or lose regular team re
     /reserved/,
   )
   const { g } = game()
-  assert.throws(() => g.add('x', 'X', rogue, 'comet', false, 'exact'), /Choose a team/)
+  assert.throws(() => g.add('x', 'X', rogue, 'comet', { selection: 'exact' }), /Choose a team/)
 })
 
 test('public solo joins skip the team chooser and mixed rooms validate Rogue seats, chat and capture deaths on the wire', async (t) => {

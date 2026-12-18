@@ -1,3 +1,4 @@
+import { garageCamera } from './camera.js'
 import { hardware, material } from './gpu/finishes.js'
 import * as THREE from 'three'
 import type { Catalog } from '../../shared/content.js'
@@ -161,7 +162,7 @@ function deck() {
 }
 export class Garage {
   readonly scene = new THREE.Scene()
-  readonly camera = new THREE.PerspectiveCamera(35, 1, 0.05, 90)
+  readonly camera = garageCamera()
   private tank?: Tank
   private preview = ''
   private base = ''
@@ -197,7 +198,7 @@ export class Garage {
   )
   constructor(
     private readonly catalog: Catalog,
-    private readonly native = false,
+    native = false,
   ) {
     if (!native) {
       this.sky = new Sky(catalog.maps[catalog.defaults.map])
@@ -214,12 +215,16 @@ export class Garage {
     this.camera.lookAt(0, 1.36, 0)
     this.scene.fog = new THREE.Fog(0xc2e4f7, 12.5, 34)
   }
-  select(model: string, team: string, preview = '') {
+  private low = false
+  select(model: string, team: string, preview = '', low = this.low) {
+    this.low = low
     this.base = model
     this.paint = team
     this.preview = preview
     if (this.focus) model = this.catalog.flags[preview]?.appearance?.model ?? model
-    if (this.tank?.model.id === model && this.tank.team.id === team) return
+    const cloth = low ? 'fixed' : 'wave'
+    const sameTank = this.tank?.model.id === model && this.tank.team.id === team
+    if (sameTank && this.tank?.cloth === cloth) return
     this.tank?.dispose()
     this.tank = new Tank(
       this.catalog.models[model],
@@ -227,12 +232,14 @@ export class Garage {
       this.catalog,
       true,
       true,
-      !this.native,
+      cloth,
     )
     this.scene.add(this.tank.root)
-    this.angle = -0.25
-    this.wanted = 0
-    this.enter = 0.21
+    if (!sameTank) {
+      this.angle = -0.25
+      this.wanted = 0
+      this.enter = 0.21
+    }
   }
   resize(w: number, h: number) {
     const aspect = w / h
@@ -300,6 +307,7 @@ export class Garage {
   }
   render(renderer: THREE.WebGLRenderer, t: number, dt: number, reduced: boolean, plan?: RenderPlan) {
     if (!this.tank) return
+    if (plan && this.low !== plan.low) this.select(this.base, this.paint, this.preview, plan.low)
     this.advance(t, dt, reduced)
     this.probe?.prepare(renderer)
     if (renderer.shadowMap.enabled) prepareSurfaces(renderer)

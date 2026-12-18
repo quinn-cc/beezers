@@ -1,5 +1,35 @@
 # Verification record
 
+## Beezers 2.5.1 local checks
+
+### Low graphics
+
+The [WebGL scene test](../scripts/graphics.ts) staged seven nearby explosions on Low. Two runs per version used 150 GPU timer samples each on a GeForce RTX 5080 Laptop GPU, Chromium and a 1440 × 810 viewport. The run order was 2.5.0, 2.5.1, 2.5.1, 2.5.0. Each version used its own game and content. These are GPU times for that scene. The browser animation clock stayed near 60 Hz.
+
+| Version | Median GPU time | 95th percentile | Volume instances |
+| --- | --- | --- | --- |
+| 2.5.0 (`67cc84c`) | 15.43–15.45 ms | 16.30–16.60 ms | 7 |
+| 2.5.1 | 1.08–1.17 ms | 1.84–1.97 ms | 0 |
+
+Run `GPU=1 SKIP_PARTS=1 QUALITY=low WIDTH=1440 SCENES=stressPile FRAMES=150 npm run test:graphics` on each revision. The [Vulkan checks](../native/visuals.ts) start with no fire atlas loaded and then change quality during a pileup. On Low the cold scene contained eight fixed flags and one flat banner. One explosion used three visible fire sheets, 14 sparks and six metal fragments. No skinned wreck was allocated. Returning to Ultra restored cloth animation and the volume pass.
+
+### Desktop input
+
+The [input probe](../native/ui-latency.ts) used Linux, X11 under Xvfb, 1280 × 720, Ultra and the default 60 FPS cap. Each median covers 24 key presses per version in two alternating runs. Timing ends at the first changed pixels, before monitor scanout.
+
+| Action | Installed 2.5.0 | Local 2.5.1 |
+| --- | ---: | ---: |
+| Open slash commands | 67.1 ms | 47.6 ms |
+| Dismiss commands | 64.1 ms | 47.0 ms |
+| Open Escape menu | 67.5 ms | 52.0 ms |
+| Close Escape menu | 61.0 ms | 48.7 ms |
+
+The hidden console flashed on the installed build in both runs. Both updated runs passed the hidden-console check. A separate Low run opened commands in 47.3 ms over nine samples. The [browser test](../scripts/commands.ts) also covered scrolling, wrapping, completion, keyboard isolation and mobile layout.
+
+### Depth and vehicles
+
+The [window test](../scripts/abbey-glass.ts) found zero missing glass samples and zero gaps on the same GPU at 120, 250, 340, 480 and 620 world units on Ashfall Abbey and Windward Isle. The [vehicle checks](../scripts/graphics/parts.ts) exercised all six hulls at two detail levels, including their mounted equipment and breakup. [Garage tests](../tests/garage.test.ts) verify the Sentry is reserved for bots and cannot be unlocked by a player.
+
 ## Beezers 2.5.0
 
 The release uses protocol 15. Local checks used disposable identities and a simulated payment provider. The desktop rendering checks used Linux, Vulkan and an RTX 5080 Laptop GPU.
@@ -260,7 +290,9 @@ A separate comparison isolated the later menu changes. Commit `09ae20a` already 
 | `09ae20a` | `4a2c814` | 30.4 ms | 27.5 ms | 55.1 ms | 35.3 ms |
 | `09ae20a` | `6cb8fc2` | 33.2 ms | 33.9 ms | 66.6 ms | 53.6 ms |
 
-The later menu changes consistently helped guide scrolling. The console difference in that comparison was small and changed direction on the second run. Timing varies with scheduling and load. Run `BIN=/path/to/Beezers SAMPLES=36 npm run test:ui-latency` on an idle machine with a compatible server. Set `MODE=guide` or `MODE=console` to isolate one interaction.
+The later menu changes consistently helped guide scrolling. The console difference in that comparison was small and changed direction on the second run. Timing varies with scheduling and load. Run `BIN=/path/to/Beezers SAMPLES=36 npm run test:ui-latency` on an idle machine with a compatible server. Set `MODE=guide`, `MODE=console`, `MODE=settings`, `MODE=commands` or `MODE=escape` to isolate one interaction.
+
+The Settings, slash command and match menu probes measure opening and dismissal separately. The Escape probe then hides the console, samples the dialog and console areas together, and fails if the old console flashes before the menu appears. On Linux, repeat with `BEEZERS_SOFTWARE_UI=1` to exercise the software compositor. The probe uses a fresh local match and profile for each mode.
 
 [The offscreen test](../native/menu-cache.ts) alternates frame slots and changes the UI, removes the panel and changes the tank paint. Uncovered pixels matched the original exactly. With 120 measured frames at 1920 × 1080, the animated terrace used 0.692 ms of median GPU time per frame and the retained background used 0.041 ms. The latter still composites panel changes. Run `WIDTH=1920 HEIGHT=1080 FRAMES=120 npm run test:vulkan:cache` after a native build. Vulkan validation is enabled by default.
 

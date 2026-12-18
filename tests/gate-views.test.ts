@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Vector3, PerspectiveCamera } from 'three'
+import { Vector3 } from 'three'
+import { fieldCamera } from '../src/client/render/camera.js'
 import { catalog } from './fixture.js'
 import { ExitView, GateViews, gateSlots } from '../src/client/render/gateways.js'
 import { gateHeight, halfGate, gateSide } from '../src/shared/layout.js'
@@ -68,7 +69,7 @@ test('visibility and view slots are bounded and invalidated as the eye turns', (
   const map = { ...catalog.maps.windward, blocks: [] }
   const gates = new GateViews()
   const [a, b] = map.gates[0]
-  const camera = new PerspectiveCamera(60, 2, 0.065, 1800)
+  const camera = fieldCamera(2, 60)
   for (let i = 0; i < gateSlots + 2; i++) gates.add({ ...a, at: [0, -8 - i * 10], yaw: 0 }, b, '#bbbbff')
   camera.position.set(0, 2, 0)
   camera.updateMatrixWorld()

@@ -1,3 +1,4 @@
+import { desktopExecutable as path } from './desktop-build.mjs'
 import { installedPhone } from '../scripts/installed-phone.js'
 import { sharedAdminRoom } from './lobby-fixture.js'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
@@ -31,7 +32,6 @@ if (deployed) {
 }
 const sdk = resolve('artifacts/.native/sdk/usr')
 const root = resolve('dist/web')
-const path = resolve(env.VULKAN_OUT ?? 'artifacts/Beezers-Vulkan', 'Beezers')
 const out = resolve(deployed ? 'artifacts/checks/vulkan-tls' : 'artifacts/checks/vulkan')
 await mkdir(out, { recursive: true })
 const temp = await mkdtemp(join(out, '.home-'))

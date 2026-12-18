@@ -112,7 +112,7 @@ const files = {
       'Use /debug 4 for performance details and /debug 1 to return to the FPS counter.',
       'Change keys in Controls. Check the active GPU in Settings, Graphics.',
       'High and Ultra use volumetric fire up close on capable devices.',
-      'Low uses 4K skies. Other modes request 8K where the graphics adapter supports it.',
+      'Low uses fixed flags, sprite explosions, fewer sparks and 4K skies.',
       '34 sounds are included. See dist/web/sounds/NOTICE.txt for credits and licensing.',
       'On loopback the game looks for a local BZFlag installation.',
       'Use Settings, Audio for optional sound overrides. No local installation is needed.',
@@ -203,7 +203,7 @@ for (const path of [
   'native/shaders',
   'native/gpu',
   ...readdirSync('native')
-    .filter((name) => /\.(ts|mjs|json|py|md|cpp)$/.test(name))
+    .filter((name) => /\.(m?ts|mjs|json|py|md|cpp)$/.test(name))
     .map((name) => 'native/' + name),
   'public',
   'scripts',

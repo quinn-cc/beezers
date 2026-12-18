@@ -15,8 +15,20 @@ Invoke-BeezersProcess $installer '/S'
 Invoke-BeezersProcess $game '--help'
 if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) "$appName.lnk"))) { throw 'Shortcut missing' }
 if (-not (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appName")) { throw 'Uninstaller missing' }
+$assets = Join-Path $homeDir 'resources\web\assets'
+$bundles = Get-ChildItem $assets -File | Where-Object { $_.Extension -in '.js', '.css' }
+if (-not $bundles) { throw 'Missing web bundles' }
+$original = $bundles | Get-FileHash
+$obsolete = 'previous-bUk23_7A.js', 'previous-Kt8mR-1x.css'
+foreach ($file in $obsolete) { Set-Content (Join-Path $assets $file) 'Previous build' }
 Invoke-BeezersProcess $installer '/S'
 Invoke-BeezersProcess $game '--help'
+foreach ($file in $obsolete) {
+  if (Test-Path (Join-Path $assets $file)) { throw "Upgrade left stale bundle $file" }
+}
+foreach ($file in $original) {
+  if ((Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Hash) { throw "Upgrade damaged $($file.Path)" }
+}
 Invoke-BeezersProcess (Join-Path $homeDir 'Uninstall.exe') "/S _?=$homeDir"
 if (Test-Path $game) { throw 'Installed game survived uninstall.' }
 Write-Output 'Verified installed Windows launcher, shortcuts, upgrade and removal.'

@@ -30,6 +30,13 @@ The hidden console flashed on the installed build in both runs. Both updated run
 
 The [window test](../scripts/abbey-glass.ts) found zero missing glass samples and zero gaps on the same GPU at 120, 250, 340, 480 and 620 world units on Ashfall Abbey and Windward Isle. The [vehicle checks](../scripts/graphics/parts.ts) exercised all six hulls at two detail levels, including their mounted equipment and breakup. [Garage tests](../tests/garage.test.ts) verify the Sentry is reserved for bots and cannot be unlocked by a player.
 
+### Package and startup checks
+
+* The Linux installer and Debian package passed local checks. A browser and the packaged Vulkan client joined the same private match with the bundled server. All 579 tests passed from a clean source archive.
+* The Windows upgrade from 2.5.0 used to leave six old JavaScript and CSS bundles totaling 1,800,994 bytes. After the change, all 294 installed payload files matched the new package on upgrade, reinstall and clean install. The test checked both shortcuts, the uninstall entry, profile preservation and removal. The installed launcher rendered 90 frames on Low and 30 on Ultra against the matching local server at 1280 × 720.
+* The Windows check used a local unsigned MinGW build and NSIS 3.10 under Wine 10 on Linux. Native Windows, publisher trust and the MSVC build still need separate verification.
+* The Android debug APK entered Quick Play offline twice on an Android 15 emulator. The test waited for the spawn prompt, spawned and checked that the HUD kept painting. The APK and unsigned app bundle passed the 83-file content checks. Physical phones and store signing remain unverified.
+
 ## Beezers 2.5.0
 
 The release uses protocol 15. Local checks used disposable identities and a simulated payment provider. The desktop rendering checks used Linux, Vulkan and an RTX 5080 Laptop GPU.

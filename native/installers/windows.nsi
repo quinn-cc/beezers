@@ -45,7 +45,12 @@ Section "${APP}" Game
   IfFileExists "$INSTDIR\Uninstall.exe" 0 occupied
   ClearErrors
   Rename "$INSTDIR\Beezers.exe" "$INSTDIR\Beezers.previous"
-  IfErrors occupied ready
+  IfErrors occupied
+  ; Vite names bundles by content. Overwriting alone keeps every older build.
+  ; Only replace generated scripts and styles of an installed copy.
+  Delete "$INSTDIR\resources\web\assets\*-????????.js"
+  Delete "$INSTDIR\resources\web\assets\*-????????.css"
+  Goto ready
   occupied:
     MessageBox MB_OK|MB_ICONSTOP "Close Beezers or move any previous manual copy out of the installation folder before upgrading." /SD IDOK
     Abort

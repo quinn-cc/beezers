@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, mkdirSync, writeFileSync, rmSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { build } from 'esbuild'
-import { zipSync } from 'fflate'
+import { zipSync, type Zippable } from 'fflate'
 import { loadCatalog } from '../src/server/catalog.js'
 
 loadCatalog('content')
@@ -25,8 +25,12 @@ const source = (root: string, match: RegExp = /.*/) => {
   return entries
 }
 const directory = (root: string, files: Record<string, Uint8Array>) => {
-  const out: Record<string, Uint8Array> = {}
-  for (const [name, data] of Object.entries(files)) out[root + '/' + name] = data
+  const out: Zippable = {}
+  for (const [name, data] of Object.entries(files)) {
+    // Keep checkout entry points such as ./gradlew runnable after unzip.
+    const executable = root === 'Beezers-source' && (statSync(name).mode & 0o111) !== 0
+    out[root + '/' + name] = executable ? [data, { os: 3, attrs: 0o100755 << 16 }] : data
+  }
   return out
 }
 function archive(name: string, files: Record<string, Uint8Array>) {
@@ -178,6 +182,7 @@ for (const path of [
   'deploy/lightsail/beezers.service',
   'deploy/lightsail/beezers-nightly.service',
   'deploy/lightsail/nightly.caddy',
+  'deploy/lightsail/site.caddy',
   'deploy/lightsail/nightly.mjs',
   'deploy/lightsail/activate.sh',
   'deploy/lightsail/README.md',

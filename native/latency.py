@@ -1,6 +1,7 @@
 """Measure input to pixels in a private test display. Never inspect a user's desktop."""
 import ctypes as c
 import json
+from math import ceil
 import os
 from statistics import median
 import sys
@@ -27,6 +28,8 @@ class Image(c.Structure):
 x11.XGetImage.restype = c.POINTER(Image)
 mode = sys.argv[1]
 samples = int(os.environ.get("SAMPLES", "20"))
+if samples < 1:
+    raise ValueError("Expected a positive sample count")
 
 
 width, height = map(int, os.environ.get("UI_SIZE", "1280x720").split("x"))
@@ -85,7 +88,7 @@ def response(area, action, threshold, folded=None):
 
 def report(label, items):
     print(json.dumps({"event": label, "medianMs": round(median(items), 2),
-                      "p95Ms": sorted(items)[int(.95 * len(items))], "samples": items}), flush=True)
+                      "p95Ms": sorted(items)[ceil(.95 * len(items)) - 1], "samples": items}), flush=True)
 
 
 def gold(pixels, offset):

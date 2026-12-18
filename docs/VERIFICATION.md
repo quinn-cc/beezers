@@ -17,7 +17,7 @@ Run `GPU=1 SKIP_PARTS=1 QUALITY=low WIDTH=1440 SCENES=stressPile FRAMES=150 npm 
 
 The [input probe](../native/ui-latency.ts) used Linux, X11 under Xvfb, 1280 × 720, Ultra and the default 60 FPS cap. Each median covers 24 key presses per version in two alternating runs. Timing ends at the first changed pixels, before monitor scanout.
 
-| Action | Installed 2.5.0 | Local 2.5.1 |
+| Action | Installed 2.5.0 | Initial 2.5.1 |
 | --- | ---: | ---: |
 | Open slash commands | 67.1 ms | 47.6 ms |
 | Dismiss commands | 64.1 ms | 47.0 ms |
@@ -26,17 +26,56 @@ The [input probe](../native/ui-latency.ts) used Linux, X11 under Xvfb, 1280 × 7
 
 The hidden console flashed on the installed build in both runs. Both updated runs passed the hidden-console check. A separate Low run opened commands in 47.3 ms over nine samples. The [browser test](../scripts/commands.ts) also covered scrolling, wrapping, completion, keyboard isolation and mobile layout.
 
+### High-DPI desktop menus
+
+The second comparison used the previous 2.5.1 build (`f01b623`) and the updated client (`0ccbfe2`). Both ran at 2400 × 1350 on the same GeForce RTX 5080 Laptop GPU with Ultra graphics, the default 60 FPS cap and the software WebKit panel. Each ran with its matching local server. The [probe](../native/latency.py) sent real X11 input to a private Xvfb display and timed the first changed pixels in the affected control. Xvfb presentation and image readback add overhead. These results describe the test display and exclude monitor scanout.
+
+| Action | Previous median | Updated median | Previous p95 | Updated p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Switch tabs during a match | 194.1 ms | 96.6 ms | 259.9 ms | 122.2 ms |
+| Switch tabs on the title screen | 98.5 ms | 45.1 ms | 130.0 ms | 55.1 ms |
+| Open Settings from the title screen | 194.4 ms | 99.4 ms | 231.0 ms | 130.7 ms |
+| Close Settings with Escape | 85.7 ms | 62.0 ms | 118.7 ms | 77.7 ms |
+| Open the match menu with Escape | 152.7 ms | 102.7 ms | 188.4 ms | 148.1 ms |
+| Resume with Escape | 145.9 ms | 101.1 ms | 200.7 ms | 123.1 ms |
+
+The order was previous, updated, updated, previous. Each pass took ten samples per action. The table combines each pair of runs and uses the 19th sorted observation of 20 for p95. Reproduce with the [same probe in both checkouts](PACING.md#vulkan-menus-and-presentation).
+
+```sh
+for mode in tabs settings match-tabs escape
+do
+  BEEZERS_SOFTWARE_UI=1 UI_SIZE=2400x1350 MODE="$mode" SAMPLES=10 npm run test:ui-latency
+done
+```
+
+### Wayland fractional scaling
+
+A private GNOME Mutter session ran the packaged Linux client fullscreen at 2880 × 1800, 240 Hz and 150% scaling. Both builds used the same RTX 5080 Laptop GPU, Ultra, Vulkan Mailbox, 4× MSAA and the 60 FPS cap. A virtual pointer and keyboard triggered each action. A 60 Hz PipeWire crop measured the time to changed pixels, including capture overhead. These runs used a virtual monitor.
+
+| Action | Samples per build | Median before scale fix (`0ccbfe2`) | Median after (`390d672`) |
+| --- | ---: | ---: | ---: |
+| Open Settings from Home | 20 | 112.4 ms | 42.5 ms |
+| Return to Home with Escape | 20 | 78.8 ms | 32.9 ms |
+| Switch Gameplay and Graphics tabs from Home | 40 | 52.7 ms | 39.0 ms |
+| Switch the same tabs during a match | 32 | 64.9 ms | 43.7 ms |
+
+The [scale fix](PACING.md#vulkan-menus-and-presentation) kept the layout at 1600 × 1000. Startup reported `panelPixelRatio: 1` at 125%, 150% and 200%. We checked click alignment at all three scales. The Windward Isle match with no bots had a median frame time of 16.67 ms and p95 of 16.97 ms. The final in-match tab p95 was 64.3 ms.
+
+The title-screen tab capture sometimes missed a single redraw until the one-second idle refresh. This happened twice before and four times after the change. Those samples are included in the medians. The final capture p95 was 1,038 ms. On the same run the first Wayland frame callback arrived in 33.0 ms at the median, 40.5 ms at p95 and 44.3 ms at worst. A callback measures compositor progress and cannot establish physical display latency.
+
+To check whether the game or the capture stalled, a separate run observed 56 tab switches through two simultaneous crops. The first captured every change within 48.3 ms (median 38.7 ms, p95 47.4 ms). The other missed four changes for over 105 ms. In those four cases the first crop showed the correct tab in 29.6–45.6 ms. A fresh third capture confirmed the same pixels before the game submitted another frame.
+
 ### Depth and vehicles
 
 The [window test](../scripts/abbey-glass.ts) found zero missing glass samples and zero gaps on the same GPU at 120, 250, 340, 480 and 620 world units on Ashfall Abbey and Windward Isle. The [vehicle checks](../scripts/graphics/parts.ts) exercised all six hulls at two detail levels, including their mounted equipment and breakup. [Garage tests](../tests/garage.test.ts) verify the Sentry is reserved for bots and cannot be unlocked by a player.
 
 ### Package and startup checks
 
-* The Linux installer and Debian package passed local checks. A browser and the packaged Vulkan client joined the same private match with the bundled server. All 580 tests passed from a clean source archive.
+* The Linux installer and Debian package passed local checks. A browser and the packaged Vulkan client joined the same private match with the bundled server. The repackaged source includes the Caddy site configuration. All 600 tests passed from a clean source archive.
 * With a 2.5.0 server already on the default port, the Linux and Windows clients each rendered a match on a separate 2.5.1 host. Both then joined 2.5.0 by explicit address. The older server stayed online throughout.
-* The Windows upgrade from 2.5.0 used to leave six old JavaScript and CSS bundles totaling 1,800,994 bytes. After the change, all 294 installed payload files matched the new package on upgrade, reinstall and clean install. The test checked both shortcuts, the uninstall entry, profile preservation and removal. The installed launcher rendered 90 frames on Low and 30 on Ultra against the matching local server at 1280 × 720.
+* The Windows upgrade from 2.5.0 used to leave six old JavaScript and CSS bundles totaling 1,800,994 bytes. The original fix passed clean install, reinstall and upgrade checks with 294 files. The refreshed installer passed the 295-file check, including all 35 sound files and 35 SPIR-V shaders. The test also checked shortcuts, the uninstall entry, profile preservation, upgrade and removal. The installed launcher rendered a 1280 × 720 Vulkan scene on Low.
 * The Windows check used a local unsigned MinGW build and NSIS 3.10 under Wine 10 on Linux. Native Windows, publisher trust and the MSVC build still need separate verification.
-* The Android debug APK entered Quick Play offline twice on an Android 15 emulator. The test waited for the spawn prompt, spawned and checked that the HUD kept painting. The APK and unsigned app bundle passed the 83-file content checks. Physical phones and store signing remain unverified.
+* The Android debug APK entered Quick Play with an empty cache and airplane mode enabled on an Android 15 emulator. The test spawned a player, checked the HUD and touch controls, opened Settings and returned to the match menu. The APK and unsigned app bundle passed the 84-file content checks. Physical phones and store signing remain unverified.
 
 ## Beezers 2.5.0
 

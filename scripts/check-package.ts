@@ -23,6 +23,9 @@ try {
     'src/shared/version.mjs',
     'src/shared/version.d.mts',
     'src/shared/build.json',
+    'deploy/lightsail/site.caddy',
+    'mobile/android/gradlew',
+    'mobile/tools/android.sh',
   ])
   const sources = unzipSync(readFileSync('artifacts/Beezers-source.zip'), {
     filter: ({ name }) => expected.has(name.slice('Beezers-source/'.length)),

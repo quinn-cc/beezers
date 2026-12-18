@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { PROTOCOL, type RoomInfo } from '../shared/types.js'
 import { communityOrigin } from '../shared/lan.js'
 import type { Catalog } from '../shared/content.js'
-import { describeWorld, type Rooms } from './rooms.js'
+import { previewRoom, type Rooms } from './rooms.js'
 import type { Partner } from './lobby.js'
 import { codePattern } from './protocol.js'
 
@@ -64,22 +64,7 @@ export class Directory {
   private requests = 0
   constructor(base: Catalog, partners: Map<string, Partner>) {
     for (const [id, { origin, key, slot }] of partners) {
-      const { title, code, rules, mods, catalog } = slot
-      const room: RoomInfo = {
-        remote: origin,
-        code,
-        title,
-        rules,
-        mods,
-        revision: base.revision,
-        private: false,
-        world: describeWorld(base, catalog, rules),
-        stage: 'ready',
-        humans: 0,
-        bots: 0,
-        viewers: 0,
-        remaining: 0,
-      }
+      const room: RoomInfo = { ...previewRoom(base, slot), remote: origin }
       this.entries.set(id, { key, room, time: 0, digest: spec(room) })
     }
   }

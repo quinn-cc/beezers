@@ -65,7 +65,9 @@ async function panel(p: Page, title: string) {
 }
 async function checkFit(p: Page) {
   const overflow = await p
-    .locator('.popup, .pop-body, .guide-list, .garage-list, .hud, .home, .carousel, .tank-caption strong')
+    .locator(
+      '.popup, .pop-body, .popup.options .form-list, .key-editor, .guide-list, .garage-list, .hud, .home, .carousel, .tank-caption strong',
+    )
     .evaluateAll((nodes) =>
       nodes
         .filter(
@@ -100,69 +102,13 @@ async function noRooms() {
   await until(() => !host.rooms.rooms.size, 'empty roster')
 }
 async function audio(p: Page) {
-  // Small single-channel PCM clip assembled in memory. Never fetched by the host.
-  const rate = 24000,
-    samples = rate / 8
-  const wav = Buffer.alloc(44 + 2 * samples)
-  wav.write('RIFF')
-  wav.writeUInt32LE(wav.length - 8, 4)
-  wav.write('WAVEfmt ', 8)
-  wav.writeUInt32LE(16, 16)
-  wav.writeUInt16LE(1, 20)
-  wav.writeUInt16LE(1, 22)
-  wav.writeUInt32LE(rate, 24)
-  wav.writeUInt32LE(rate * 2, 28)
-  wav.writeUInt16LE(2, 32)
-  wav.writeUInt16LE(16, 34)
-  wav.write('data', 36)
-  wav.writeUInt32LE(wav.length - 44, 40)
   await press(p, 'Settings')
   await press(p, 'Audio')
-  const choose = p.getByLabel('Sound event')
-  await choose.selectOption('jump')
-  const file = p.getByLabel('Audio file')
-  await file.setInputFiles({ name: 'local-jump.wav', mimeType: 'audio/wav', buffer: wav })
-  await p.getByText('local-jump.wav', { exact: true }).waitFor()
-  await snap(p, 'audio-clip')
-  await file.setInputFiles({ name: 'invalid.wav', mimeType: 'audio/wav', buffer: Buffer.from('invalid') })
-  await p.getByText(/Unable to read this clip/).waitFor()
-  await p.reload({ waitUntil: 'networkidle' })
-  await press(p, 'Settings')
-  await press(p, 'Audio')
-  await choose.selectOption('jump')
-  await p.getByText('local-jump.wav', { exact: true }).waitFor()
-  const folder = await mkdtemp(join(tmpdir(), 'beezers-clips-'))
-  try {
-    for (const f of ['fire.wav', 'explosion.wav', 'unused.wav']) await writeFile(join(folder, f), wav)
-    await writeFile(join(folder, 'jump.wav'), 'invalid')
-    await p.getByLabel('Sound folder').setInputFiles(folder)
-    await p.getByText('3 matching sounds · Replacing 1').waitFor()
-    await snap(p, 'audio-batch')
-    await press(p, 'Import sounds')
-    await p.getByText(/Imported 2 of 3 sounds/).waitFor()
-    await p.reload({ waitUntil: 'networkidle' })
-    await press(p, 'Settings')
-    await press(p, 'Audio')
-    await p.getByText('fire.wav', { exact: true }).waitFor()
-    await choose.selectOption('blast')
-    await p.getByText('explosion.wav', { exact: true }).waitFor()
-    await choose.selectOption('jump')
-    await p.getByText('local-jump.wav', { exact: true }).waitFor()
-    await press(p, 'Reset all clips')
-    await press(p, 'Cancel')
-    await press(p, 'Reset all clips')
-    await press(p, 'Remove clips')
-    await p.getByText('Local overrides removed.').waitFor()
-    await file.setInputFiles({ name: 'local-jump.wav', mimeType: 'audio/wav', buffer: wav })
-    await p.getByText('local-jump.wav', { exact: true }).waitFor()
-  } finally {
-    await rm(folder, { recursive: true, force: true })
-  }
-  await press(p, 'Listen')
-  await press(p, 'Reset sound')
-  await p.getByText(/jump\.wav · Installed|No WAV loaded/).waitFor()
+  await p.getByRole('meter', { name: 'Output level' }).waitFor()
+  await p.getByRole('group', { name: 'Sound mode' }).waitFor()
+  assert.equal(await p.locator('.custom-sounds, input[type="file"]').count(), 0)
+  assert.equal(await p.getByText('Sound library').count(), 0)
   await press(p, 'Done')
-  console.log('Local sound import, invalid file recovery, persistence and reset passed.')
 }
 async function previewTanks(p: Page) {
   const stored = () => p.evaluate(() => localStorage.getItem('beezers.profile.v3'))
@@ -372,6 +318,28 @@ async function lobby(p: Page) {
   await panel(p, 'Frostfall')
   await press(p, 'Settings')
   await panel(p, 'Settings')
+  const settings = p.locator('.popup.options')
+  const positions = async () =>
+    Promise.all([
+      settings.boundingBox(),
+      button(p, 'Gameplay').boundingBox(),
+      button(p, 'Done').boundingBox(),
+    ])
+  const initial = await positions()
+  assert.ok(initial[0]!.width >= 700 && initial[0]!.height >= 600)
+  for (const name of ['Graphics', 'HUD', 'Audio', 'Gameplay']) {
+    const tab = button(p, name)
+    await tab.click()
+    assert.equal(await tab.getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await positions(), initial, 'Settings shifted on ' + name)
+    await checkFit(p)
+  }
+  await snap(p, 'match-settings')
+  await press(p, 'Customize controls')
+  await panel(p, 'Controls')
+  await checkFit(p)
+  await press(p, 'Close')
+  await panel(p, 'Settings')
   await p.keyboard.press('Escape')
   await panel(p, 'Frostfall')
   await press(p, 'Resume')
@@ -384,7 +352,8 @@ async function multi(p: Page) {
   const directory = p.getByRole('main', { name: 'Multiplayer' })
   await directory.getByText('Public servers · beezers.io').waitFor()
   await directory.getByText('Harbor League').first().waitFor()
-  await button(p, 'Preview Apocalypse').locator('image').waitFor()
+  await press(p, 'Preview Apocalypse')
+  await directory.locator('.room-preview image').waitFor()
   assert.equal(await button(p, 'Play online at beezers.io').count(), 0)
   const area = await directory.boundingBox()
   await press(p, 'Join by code')
@@ -774,7 +743,8 @@ async function phone() {
         await checkFit(p)
       }
       if (name === 'Multiplayer') {
-        await button(p, 'Preview Apocalypse').locator('image').waitFor()
+        await button(p, 'Preview Apocalypse').tap()
+        await p.locator('.room-preview image').waitFor()
         await press(p, 'Private server')
         await checkFit(p)
         await press(p, 'Create team')
@@ -1036,7 +1006,8 @@ try {
   await main.route('https://beezers.io/?room=**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<b>Public lobby</b>' }),
   )
-  await button(main, 'Join').first().click()
+  await main.locator('.server-row').filter({ hasText: 'Harbor League' }).click()
+  await button(main, 'Join').click()
   await main.waitForURL('https://beezers.io/?room=WINDCT&play=join')
   await main.close()
   await rayPractice()

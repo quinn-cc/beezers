@@ -195,6 +195,21 @@ try {
     await p.keyboard.press('c')
     await p.getByRole('button', { name: 'Match menu' }).waitFor()
     await p.screenshot({ path: out + '/minimal' + i + '.png' })
+    const home = game.frame.banners.find((flag) => flag.team === me.team)!
+    const enemy = game.frame.pilots.find((pilot) => pilot.hp && pilot.team !== me.team)!
+    game.goals.assign(home, enemy)
+    const alert = p.getByRole('alert').filter({ hasText: 'Flag alert!' })
+    await alert.waitFor({ timeout: 5000 })
+    assert.ok(
+      await alert.evaluate((el) => {
+        const a = el.getBoundingClientRect()
+        const teams = document.querySelector('.field-teams')!.getBoundingClientRect()
+        return a.right <= teams.left || a.bottom <= teams.top
+      }),
+      'flag alert overlaps the team scores',
+    )
+    await p.screenshot({ path: out + '/flag-alert' + i + '.png' })
+    if (!i) await alert.waitFor({ state: 'hidden', timeout: 5000 })
     await click('Match menu')
     await p.getByRole('button', { name: 'Leave match' }).waitFor()
     await p.close()

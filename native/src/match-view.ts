@@ -3,7 +3,7 @@ import { executeShortcut } from '../../src/client/shortcuts.js'
 import type { Shortcut } from '../../src/client/input.js'
 import type { Panel } from '../../src/client/match-console.js'
 import type { Live } from './ipc.js'
-import type { InputEvent } from './controls.js'
+import { codeOf, type InputEvent } from './controls.js'
 import type { Hud } from './hud.js'
 import { snapshotFile, type Desktop } from './desktop.js'
 
@@ -14,6 +14,8 @@ export class MatchView {
   private started = false
   private index
   private readyAt = Infinity
+  private switchTime = -Infinity
+  private panelTarget: 'field' | 'dialog' | number = 'field'
   leave = false
   snapshot = ''
   constructor(
@@ -44,11 +46,29 @@ export class MatchView {
       })
     }
   }
+  private expectPanel(panel: Panel) {
+    this.switchTime = performance.now()
+    this.panelTarget = panel === 'race' ? 'field' : 'dialog'
+  }
   private enter(panel: Panel) {
     const { controls, console: s } = this.hud
-    if (s.panel !== panel) controls.reset()
+    if (s.panel !== panel) {
+      controls.reset()
+      if (s.panel === 'race' || panel === 'race') this.expectPanel(panel)
+    }
     s.panel = panel
     s.change()
+  }
+  // A slow display can hold up the main loop for longer than a menu takes
+  // to paint. In that case let the pending UI catch up before presenting.
+  // Fast displays and ordinary gameplay continue without waiting.
+  waitingForPanel(present: number) {
+    if (!(present > 1000 / 45 && performance.now() - this.switchTime < Math.min(1000 / 30, present)))
+      return false
+    const { panel } = this.desktop
+    if (typeof this.panelTarget === 'number') return panel.paintId === this.panelTarget
+    const { console: s } = this.hud
+    return panel.showingField !== (this.panelTarget === 'field' && s.frame.stage !== 'over' && !s.watching)
   }
   action(key: Shortcut) {
     executeShortcut(this.hud.console, key)
@@ -57,6 +77,17 @@ export class MatchView {
   event(e: InputEvent) {
     const { console: s } = this.hud
     const menu = s.panel !== 'race'
+    // WebKit handles Escape inside the pause menu. Reserve its next paint
+    // now, while leaving the actual panel and input change to its reply.
+    if (s.panel === 'settings' || s.panel === 'menu' || s.panel === 'controls') {
+      const key = e.type === 'down' && !e.repeat ? codeOf(e.code) : ''
+      if (s.panel === 'menu' && key === 'Escape') this.expectPanel('race')
+      else if (key === 'Escape' || key === 'Enter' || (e.type === 'release' && e.button === 1)) {
+        // A Settings tab changes the contents, but stays on the same panel.
+        this.switchTime = performance.now()
+        this.panelTarget = this.desktop.panel.paintId
+      }
+    }
     const { controls } = this.hud
     if (e.type === 'blur' || e.type === 'minimize') controls.reset()
     if (e.type === 'pad') {
@@ -135,6 +166,7 @@ export class MatchView {
       ping: s.ping,
       group: s.group,
       notice: s.notice && now < s.notice.time ? { ...s.notice, time: s.notice.time - now } : undefined,
+      flagAlertMs: s.flagAlertUntil > now ? s.flagAlertUntil - now : undefined,
       lastKnockout: s.lastKnockout,
       delayed: now - room.lastFrame > 1600,
       pressure: s.scene.adapter.pressure,

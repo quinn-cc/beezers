@@ -29,9 +29,14 @@ mode = sys.argv[1]
 samples = int(os.environ.get("SAMPLES", "20"))
 
 
-# Read the green channel of a small interior patch at 1280x720.
+width, height = map(int, os.environ.get("UI_SIZE", "1280x720").split("x"))
+sx, sy = width / 1280, height / 720
+
+
+# Probe positions are expressed in reference units, then scaled to the test display.
 def capture(area):
     x, y, w, h = area
+    x, y, w, h = round(x * sx), round(y * sy), 4 * round(w * sx / 4), round(h * sy)
     im = x11.XGetImage(conn, root, x, y, w, h, c.c_ulong(-1), 2)
     if not im:
         raise RuntimeError("No image on test display")
@@ -41,7 +46,7 @@ def capture(area):
 
 
 def move(x, y):
-    xtest.XTestFakeMotionEvent(conn, 0, x, y, 0)
+    xtest.XTestFakeMotionEvent(conn, 0, round(x * sx), round(y * sy), 0)
     x11.XSync(conn, False)
 
 
@@ -61,7 +66,7 @@ def response(area, action, threshold, folded=None):
     previous = capture(area)
     # A single X11 read observes both the menu and the folded console on
     # the same displayed frame. Time the top 48 rows of this taller probe.
-    focus = area[2] * 48 // 4 if folded else len(previous)
+    focus = round(area[2] * sx / 4) * round(48 * sy) if folded else len(previous)
     start = monotonic()
     event(conn, key, True, 0)
     event(conn, key, False, 0)
@@ -81,6 +86,60 @@ def response(area, action, threshold, folded=None):
 def report(label, items):
     print(json.dumps({"event": label, "medianMs": round(median(items), 2),
                       "p95Ms": sorted(items)[int(.95 * len(items))], "samples": items}), flush=True)
+
+
+def gold(pixels, offset):
+    b, g, r = pixels[offset:offset+3]
+    return r > 204 and 174 < g and 105 < b < 214 and r - b > 43
+
+
+def match_settings():
+    # Resume is gold. Locate its left side, then press Settings in the
+    # following row. The title may wrap differently at different DPI.
+    response((575, 350, 130, 48), "Escape", 18)
+    sleep(.35)
+    x = round(width * .43)
+    im = x11.XGetImage(conn, root, x, 0, 1, height, c.c_ulong(-1), 2)
+    if not im:
+        raise RuntimeError("Missing match menu image")
+    pixels = c.string_at(im.contents.pixels, height * 4)
+    x11.XDestroyImage(im)
+    top = None
+    for row in range(height // 3, height):
+        if gold(pixels, row * 4):
+            if top is None:
+                top = row
+        elif top is not None:
+            span = row - top
+            if span > height / 30:
+                move(x / sx, (row + span * .73) / sy)
+                sleep(.1)
+                response((x / sx - 12, (top + span * .3) / sy, 24, 10), 1, 50)
+                return
+            top = None
+    raise RuntimeError("Cannot find Resume")
+
+
+def selected_tab():
+    """Find the topmost wide gold tab, even if the previous layout recentered the panel."""
+    x, y, w, h = width // 4, height // 12, width // 2, height // 2
+    im = x11.XGetImage(conn, root, x, y, w, h, c.c_ulong(-1), 2)
+    if not im:
+        raise RuntimeError("Missing settings image")
+    pixels = c.string_at(im.contents.pixels, w * h * 4)
+    x11.XDestroyImage(im)
+    for row in range(0, h, 3):
+        left = None
+        for col in range(0, w, 3):
+            offset = (row*w + col)*4
+            if gold(pixels, offset):
+                if left is None:
+                    left = col
+            else:
+                if left is not None and col - left > 78 and x + col < width * .55:
+                    return (x + left) / sx, (y + row) / sy, (col - left) / sx
+                left = None
+    raise RuntimeError("Cannot find selected tab")
 
 
 def panel(label, action, area):
@@ -114,6 +173,22 @@ elif mode == "commands":
     panel("Commands", "slash", (530, 350, 220, 48))
 elif mode == "settings":
     panel("Settings", 1, (600, 320, 132, 65))
+elif mode in ("tabs", "match-tabs"):
+    if mode == "match-tabs":
+        match_settings()
+    else:
+        move(1225, 44)
+        sleep(.1)
+        response((600, 320, 132, 65), 1, 18)
+    sleep(.38)
+    timings = []
+    for i in range(samples):
+        x, y, span = selected_tab()
+        move(x + span * (1.55 if i % 2 == 0 else -.55), y + 12)
+        sleep(.1)
+        timings.append(response((x + 4, y + 5, span - 10, 14), 1, 34))
+        sleep(.15 + (i * 17 % 65) * .001)
+    report("switchMatchTabs" if mode == "match-tabs" else "switchTabs", timings)
 elif mode in ("console", "guide"):
     if mode == "guide":
         move(204, 535)

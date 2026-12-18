@@ -471,6 +471,7 @@ strong {
   margin-left: 0.37em;
 }
 .network-tools,
+.home .corner-right,
 .connection-actions {
   display: flex;
   gap: 6px;
@@ -1222,11 +1223,6 @@ a.download-client {
   }
   .home .model-nav {
     bottom: calc(var(--safe-bottom) + 33vh);
-  }
-  .home .corner-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
   }
   .home .game-version {
     position: static;

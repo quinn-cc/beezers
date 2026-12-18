@@ -11,7 +11,6 @@ ExecStart=/usr/local/bin/node --max-old-space-size=304 Beezers.mjs
 Environment=HOST=127.0.0.1
 Environment=PORT=4173
 Environment=NODE_ENV=production
-Environment=BEEZERS_SOUND_DIR=off
 Environment=BEEZERS_PROXY_IP=127.0.0.1
 Environment=BEEZERS_RELEASES_DIR=/opt/beezers/downloads
 Environment=BEEZERS_DATA_DIR=/var/lib/beezers

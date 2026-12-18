@@ -1,9 +1,9 @@
 import { samples, cueIds } from '../src/shared/samples.js'
-import { matchClips } from '../src/client/clips.js'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pointerAxes, steeringBox } from '../src/client/input.js'
-import { cueNames, cueFor } from '../src/client/cues.js'
+import { cueFor } from '../src/client/cues.js'
 import { elevationMarker, panelLayout, radarEdge, reloadLayout } from '../src/client/render/instruments.js'
 import type { Prefs } from '../src/client/profile.js'
 
@@ -76,13 +76,11 @@ test('square radar and adjacent console obey panel scaling, visibility and phone
     assert.ok(touch.side < w * 0.36)
   }
 })
-test('one canonical WAV filename per event, no generated defaults', () => {
-  assert.equal(cueIds.length, 34)
-  assert.deepEqual(Object.keys(cueNames).sort(), cueIds.slice().sort())
-  const files = cueIds.map((cue) => ({ name: samples[cue] + '.wav' }))
-  const mapped = matchClips([...files, { name: 'extra.wav' }, { name: 'jump.mp3' }])
-  assert.equal(mapped.size, 34)
-  for (const [i, c] of cueIds.entries()) assert.equal(mapped.get(c), files[i])
+test('every cue has a unique, packaged sound file', () => {
+  const manifest = JSON.parse(readFileSync('scripts/wav-manifest.json', 'utf8'))
+  assert.deepEqual(Object.keys(manifest).sort(), cueIds.slice().sort())
+  assert.equal(new Set(Object.values(samples)).size, cueIds.length)
+  for (const cue of cueIds) assert.equal(manifest[cue].name, samples[cue] + '.wav')
   const event = { kind: 'identify', who: 'p1', x: 0, y: 0, z: 0 } as const
   assert.equal(cueFor(event), 'identify')
   assert.equal(cueFor({ ...event, other: 'p2', info: 'lock' }), 'hunt')

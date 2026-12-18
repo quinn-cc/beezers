@@ -1,6 +1,7 @@
 #include <node_api.h>
 
 #include <chrono>
+#include <cstdlib>
 #include <memory>
 #include <string_view>
 #include <thread>
@@ -10,9 +11,47 @@
 
 namespace sky {
 namespace {
+// A native cursor follows the compositor even when the scene is frame capped.
+// Keep the gold pip and the hotspot fixed as the four arms contract on press.
+SDL_Cursor* crosshair(bool pressed) {
+  constexpr int center = 11, size = center * 2 + 1;
+  constexpr SDL_Color ink{9, 26, 29, 255}, ivory{255, 251, 227, 255}, gold{255, 189, 54, 255};
+  std::array<SDL_Color, size * size> pixels{};
+  const int start = pressed ? 3 : 5;
+  for (int y = -center; y <= center; ++y) {
+    for (int x = -center; x <= center; ++x) {
+      auto& pixel = pixels[(center + y) * size + center + x];
+      const int along = std::max(std::abs(x), std::abs(y));
+      const int across = std::min(std::abs(x), std::abs(y));
+      if (along + across <= 2) pixel = along + across < 2 ? gold : ink;
+      if (along >= start - 1 && along <= start + 6 && across <= 2) {
+        pixel = ink;
+        if (along >= start && along <= start + 5 && across <= 1) pixel = pressed ? gold : ivory;
+      }
+    }
+  }
+  auto* image = SDL_CreateRGBSurfaceWithFormatFrom(pixels.data(), size, size, 32, size * 4,
+                                                   SDL_PIXELFORMAT_RGBA32);
+  if (!image) return nullptr;
+  auto* cursor = SDL_CreateColorCursor(image, center, center);
+  SDL_FreeSurface(image);
+  return cursor;
+}
+
 struct Session {
   std::unique_ptr<Renderer> graphics;
   std::unique_ptr<Mixer> audio;
+  using Cursor = std::unique_ptr<SDL_Cursor, decltype(&SDL_FreeCursor)>;
+  Cursor idle{nullptr, SDL_FreeCursor}, pressed{nullptr, SDL_FreeCursor};
+  void updateCursor() {
+    // SDL hides the pointer while steering in relative mode. No second
+    // cursor is painted into the WebView, HUD or capture.
+    if (!idle || SDL_GetRelativeMouseMode()) return;
+    auto* next = pressed && SDL_GetMouseFocus() == graphics->window && SDL_GetMouseState(nullptr, nullptr)
+                     ? pressed.get()
+                     : idle.get();
+    if (SDL_GetCursor() != next) SDL_SetCursor(next);
+  }
   std::unique_ptr<SDL_GameController, decltype(&SDL_GameControllerClose)> gamepad{nullptr,
                                                                                   SDL_GameControllerClose};
   bool hadPad = false;
@@ -36,6 +75,8 @@ struct Session {
   void close() {
     gamepad.reset();
     audio.reset();
+    pressed.reset();
+    idle.reset();
     graphics.reset();
   }
 };
@@ -221,6 +262,11 @@ napi_value open(Call& c) {
   if (graphics->window && !o.hidden && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0)
     c.session->attachPad();
   c.session->graphics = std::move(graphics);
+  if (c.session->graphics->window && !o.hidden) {
+    c.session->idle.reset(crosshair(false));
+    c.session->pressed.reset(crosshair(true));
+    c.session->updateCursor();
+  }
   return info(c);
 }
 napi_value openGarage(Call& c) {
@@ -317,6 +363,7 @@ napi_value multisample(Call& c) {
 napi_value relative(Call& c) {
   auto& r = c.session->get();
   if (r.window) SDL_SetRelativeMouseMode(c.flag(c.argv[0]) ? SDL_TRUE : SDL_FALSE);
+  c.session->updateCursor();
   return c.boolean(r.window && SDL_GetRelativeMouseMode() == SDL_TRUE);
 }
 napi_value input(Call& c) {
@@ -334,6 +381,16 @@ napi_value poll(Call& c) {
   SDL_Event event;
   uint32_t n = 0;
   SDL_PumpEvents();
+  const auto pointerSize = [&] {
+    // X11 events are in surface pixels. A window manager can defer or
+    // decline fullscreen while SDL already reports the desktop size.
+    if (r.size.width && r.size.height && (SDL_GetWindowFlags(r.window) & SDL_WINDOW_FULLSCREEN) &&
+        std::string_view(SDL_GetCurrentVideoDriver()) == "x11")
+      return r.size;
+    int w = 0, h = 0;
+    SDL_GetWindowSize(r.window, &w, &h);
+    return VkExtent2D{uint32_t(std::max(1, w)), uint32_t(std::max(1, h))};
+  };
   uint32_t now = SDL_GetTicks();
   while (SDL_PollEvent(&event)) {
     auto e = c.object();
@@ -382,15 +439,16 @@ napi_value poll(Call& c) {
       case SDL_MOUSEBUTTONUP: {
         const bool move = event.type == SDL_MOUSEMOTION;
         type = move ? "move" : event.type == SDL_MOUSEBUTTONDOWN ? "press" : "release";
-        int w = 0, h = 0;
-        SDL_GetWindowSize(r.window, &w, &h);
-        c.put(e, "x", (move ? event.motion.x : event.button.x) * double(r.size.width) / std::max(1, w));
-        c.put(e, "y", (move ? event.motion.y : event.button.y) * double(r.size.height) / std::max(1, h));
+        const auto [w, h] = pointerSize();
+        // SDL positions are window coordinates. Send fractions so each consumer
+        // can use its own extent, even while Vulkan and the UI resize separately.
+        c.put(e, "x", double(move ? event.motion.x : event.button.x) / w);
+        c.put(e, "y", double(move ? event.motion.y : event.button.y) / h);
         if (!move)
           c.put(e, "button", event.button.button);
         else {
-          c.put(e, "dx", event.motion.xrel * double(r.size.width) / std::max(1, w));
-          c.put(e, "dy", event.motion.yrel * double(r.size.height) / std::max(1, h));
+          c.put(e, "dx", event.motion.xrel * double(r.size.width) / w);
+          c.put(e, "dy", event.motion.yrel * double(r.size.height) / h);
         }
         break;
       }
@@ -400,8 +458,8 @@ napi_value poll(Call& c) {
         type = "wheel";
         const auto& wheel = event.wheel;
         const int sign = wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1 : 1;
-        int w = 0, h = 0, x = 0, y = 0;
-        SDL_GetWindowSize(r.window, &w, &h);
+        const auto [w, h] = pointerSize();
+        int x = 0, y = 0;
         SDL_version ver{};
         SDL_GetVersion(&ver);
         const int runtime = SDL_VERSIONNUM(ver.major, ver.minor, ver.patch);
@@ -421,8 +479,8 @@ napi_value poll(Call& c) {
           SDL_GetMouseState(&x, &y);
         c.put(e, "mod", SDL_GetModState());
         c.put(e, "delta", sign * wheel.y);
-        c.put(e, "clientX", x * double(r.size.width) / std::max(1, w));
-        c.put(e, "clientY", y * double(r.size.height) / std::max(1, h));
+        c.put(e, "clientX", double(x) / w);
+        c.put(e, "clientY", double(y) / h);
         c.put(e, "scrollX", sign * dx);
         c.put(e, "scrollY", -sign * dy);
         break;
@@ -442,6 +500,7 @@ napi_value poll(Call& c) {
     c.put(e, "age", std::max(0, int32_t(now - event.common.timestamp)));
     ok(napi_set_element(c.env, list, n++, e));
   }
+  if (n) c.session->updateCursor();
   // Match a standard browser gamepad. Poll one complete state per frame,
   // including a neutral sample on focus loss or physical disconnect.
   auto* pad = SDL_GetKeyboardFocus() == r.window ? c.session->gamepad.get() : nullptr;

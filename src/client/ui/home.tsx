@@ -21,6 +21,7 @@ import {
   Minimize,
   Pencil,
   Play,
+  Power,
   Settings,
   Signal,
   SlidersHorizontal,
@@ -58,6 +59,7 @@ export interface MenuProps {
   update: Update
   show: (s: Screen) => void
   launch: Launch
+  quit?: () => void
   switchServer?: (url: string, code: string, view?: ServerView) => void
   inviteCode?: string
   serverView?: ServerView
@@ -348,6 +350,11 @@ export function Home(
         <button class="quiet" aria-label="Controls" title="Controls" onClick={() => show('controls')}>
           <Keyboard size={21} /> <span>Controls</span>
         </button>
+        {props.quit && (
+          <button class="quiet" aria-label="Quit" title="Quit" onClick={props.quit}>
+            <Power size={19} /> <span>Quit</span>
+          </button>
+        )}
       </div>
     </main>
   )

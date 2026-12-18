@@ -322,6 +322,9 @@ export interface RoomInfo {
   /** Directory cards are invitations. Join and watch stay on the host's origin. */
   remote?: string
   title?: string
+  /** Optional public credits and search aliases approved by the directory operator. */
+  author?: string
+  publicIPs?: string[]
   idle?: boolean
   mods: ModRef[]
   world: WorldPreview

@@ -15,6 +15,14 @@ export interface Arrival {
 type Face = { b: Block; n: Position; offset: number; gain: number; cutoff: number }
 const cache = new WeakMap<Layout, { blocks: Block[]; faces: Face[] }>()
 const distance = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+export const audibleGain = 0.009
+
+// Share the direct and reflected sound's spreading loss. Start at a finite
+// pressure near the tank, then approach 1/r and taper out before the map cull.
+export function worldGain(source: Position, ear: Position) {
+  const metres = distance(source, ear)
+  return (0.62 / Math.hypot(1, metres / 14)) * clamp((200 - metres) / 56, 0, 1)
+}
 const dot = (n: Position, p: Position) => n.x * p.x + n.y * p.y + n.z * p.z
 const side = (face: Face, p: Position) => dot(face.n, p) - face.offset
 const move = (p: Position, n: Position, k: number) => ({
@@ -99,12 +107,15 @@ function obstruction(map: Layout, a: Position, b: Position, limit = 1) {
     if (Math.abs(cx - block.at[0]) > hx + r || Math.abs(cz - block.at[1]) > hz + r) continue
     // A millimetre inset avoids counting the reflector at either endpoint.
     const hit = intersectBlock(a, b, block, -0.001)
+    // Two Overthruster tanks in the same solid have no intervening wall.
+    // A ray that starts inside but exits the solid does cross one.
+    if (hit?.t === 0 && intersectBlock(b, a, block, -0.001)?.t === 0) continue
     if (hit && hit.t < 0.999999 && ++count >= limit) break
   }
   return count
 }
 export const earLag = (pan: number) => 0.00063 * Math.abs(pan)
-function panFrom(p: Position, ear: Position, yaw: number) {
+export function panFrom(p: Position, ear: Position, yaw: number) {
   const x = p.x - ear.x,
     z = p.z - ear.z
   return clamp((x * Math.cos(yaw) + z * Math.sin(yaw)) / Math.max(0.6, distance(p, ear)), -0.96, 0.96)

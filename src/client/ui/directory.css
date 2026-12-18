@@ -1,10 +1,8 @@
-/* A fixed navigation column and one scroll region keep every section in
-   the same place, including the empty and loading states. */
 .directory {
-  --rail: clamp(194px, 20vw, 294px);
-  --gutter: clamp(18px, 2.45vw, 46px);
+  --rail: clamp(205px, 17vw, 410px);
+  --gutter: clamp(16px, 1.8vw, 48px);
   --pad-card: var(--gutter);
-  --max: 1510px;
+  --type: clamp(16px, 1.12vw, 30px);
   pointer-events: auto;
   outline: none;
   position: absolute;
@@ -19,8 +17,7 @@
 }
 .directory-heading,
 .directory-layout {
-  width: min(100%, var(--max));
-  margin: 0 auto;
+  width: 100%;
 }
 .directory-heading {
   display: flex;
@@ -31,7 +28,7 @@
   border-bottom: 1px solid #a6c9c33b;
 }
 .directory-heading h1 {
-  font: 700 clamp(25px, 2.3vw, 42px)/1.12 var(--heavy);
+  font: 700 clamp(25px, 2.3vw, 58px)/1.12 var(--heavy);
   margin: 0;
   color: var(--lemon);
 }
@@ -57,11 +54,16 @@
   grid-template-columns: var(--rail) minmax(0, 1fr);
 }
 .directory-scroll,
-.directory-sidebar {
+.directory-sidebar,
+.directory-rows,
+.directory-body {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #668d89 transparent;
+}
+.directory-scroll,
+.directory-sidebar {
   padding: var(--gutter);
 }
 .directory-scroll {
@@ -90,7 +92,7 @@
   min-height: 3em;
   padding: 0.7em 0.85em;
   color: #d6e6e5;
-  font: 600 clamp(16px, 1.28vw, 21px)/1.2 var(--font);
+  font: 600 clamp(16px, 1.2vw, 32px)/1.2 var(--font);
   border-radius: 5px;
   background: transparent;
   border: 1px solid transparent;
@@ -112,16 +114,8 @@
 .server-tabs button.chosen svg {
   color: var(--yellow);
 }
-.directory .room-sources h3 {
-  color: #fbf5e8;
-}
-.directory .server-card {
-  min-width: 0;
-}
-.directory .room-sources .link {
-  margin-left: auto;
-}
-.directory .server-panel + .stack {
+.directory .server-panel + .directory-browser {
+  height: max(470px, 70vh);
   margin-top: var(--gutter);
   border-top: 1px solid var(--edge);
   padding-top: var(--gutter);
@@ -168,6 +162,7 @@
 @media (max-width: 560px), (max-height: 435px) {
   .directory {
     --gutter: 12px;
+    --type: 15px;
   }
   .directory-heading {
     gap: 12px;
@@ -184,11 +179,9 @@
   .directory-heading > button span {
     display: none;
   }
-  .directory .room-sources h3 {
-    font-size: 1.15rem;
-  }
-  .directory .room-sources {
-    gap: 4px;
+  .server-tabs button svg,
+  .directory-actions button.secondary svg {
+    display: none;
   }
   .server-tabs {
     padding-block: 4px;
@@ -196,5 +189,360 @@
   .server-tabs button {
     font-size: 13px;
     padding: 4px 2px;
+    gap: 0.35em;
+  }
+}
+/* The list, the preview and the action bar have independent scroll bounds.
+   Changing selection or refreshing never changes a column's width. */
+.directory-browser {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  font-size: var(--type);
+}
+.directory-browser p,
+.directory-browser .compact,
+.directory-heading .compact {
+  font-size: var(--type);
+}
+.directory-browser .small {
+  font-size: max(14px, 0.91em);
+}
+.directory-index,
+.directory-detail,
+.directory-detail > article {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.directory-index {
+  padding: var(--gutter) var(--gutter) 0;
+  gap: 0.85em;
+}
+.directory-source,
+.directory-search,
+.directory-row,
+.directory-count,
+.directory-controls {
+  display: flex;
+  align-items: center;
+}
+.directory-source {
+  gap: 0.55em;
+}
+.directory-source h2 {
+  font: 700 1.18em/1.2 var(--font);
+  text-transform: none;
+  color: var(--lemon);
+  overflow-wrap: anywhere;
+  letter-spacing: 0;
+}
+.directory-source span {
+  padding: 0.08em 0.5em;
+  border-radius: 5px;
+  background: #84d1c524;
+  color: #b5e9df;
+  font-variant-numeric: tabular-nums;
+}
+.directory-source .link,
+.directory-search button {
+  margin-left: auto;
+  width: 2.25em;
+  height: 2.25em;
+  flex: none;
+  font-size: inherit;
+  color: #bbded9;
+}
+.directory-source .link svg,
+.directory-search svg,
+.directory-count svg {
+  width: 1.16em;
+  height: 1.16em;
+  flex: none;
+}
+.directory-search {
+  gap: 0.6em;
+  border: 1px solid #638581;
+  border-radius: 6px;
+  padding-left: 0.85em;
+  color: #9ab8b8;
+  background: #08191fbd;
+}
+.directory-search input[type='search'] {
+  border: 0;
+  padding: 0.6em 0;
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  outline: none;
+  color: #fff;
+  font-size: max(16px, 1em);
+}
+.directory-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.directory-search input::placeholder {
+  color: #abc3c4;
+  opacity: 1;
+}
+.directory-search:focus-within {
+  outline: 2px solid var(--yellow);
+  outline-offset: 1px;
+}
+.directory-rows {
+  flex: 1;
+  min-height: 0;
+  padding: 3px 4px 0;
+  margin-inline: -4px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85em;
+}
+.directory-rows > div {
+  flex: none;
+  min-width: 0;
+}
+.directory-rows h3 {
+  color: var(--lemon);
+  font-size: 1em;
+  margin: 1.4em 0 0.7em;
+}
+.directory-rows .directory-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: nowrap;
+  padding: 0.55em 0.8em;
+  gap: 0.8em;
+  justify-content: flex-start;
+  background: #204044;
+  border: 1px solid #446665;
+  border-radius: 5px;
+  text-align: left;
+  transition: background-color 0.1s;
+  transform: none;
+  filter: none;
+}
+.directory-row + .directory-row {
+  margin-top: 0.35em;
+}
+.directory-row:hover {
+  background: #2d5154;
+}
+.directory-row[aria-pressed='true'] {
+  color: var(--lemon);
+  border-color: #dfbf7f;
+  background: #354c48;
+  box-shadow: inset 3px 0 var(--yellow);
+}
+.directory-row:focus-visible {
+  outline-offset: 0;
+}
+.directory-symbol {
+  display: grid;
+  place-items: center;
+  width: 2.35em;
+  height: 2.35em;
+  flex: none;
+  border-radius: 4px;
+  color: #a2dfdf;
+  background: #82c6cb21;
+}
+.directory-symbol.capture {
+  color: #f4dca9;
+  background: #ecb46222;
+}
+.directory-symbol.solo {
+  color: #f8baac;
+  background: #ed958521;
+}
+.directory-symbol svg {
+  width: 1.33em;
+  height: 1.33em;
+}
+.directory-name {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.65em;
+  line-height: 1.2;
+}
+.directory-name b,
+.directory-name small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.directory-name b {
+  font-size: 1.13em;
+  font-weight: 700;
+}
+.directory-name small {
+  font-size: 0.94em;
+  color: #bad3d0;
+}
+.directory-count {
+  margin-left: auto;
+  gap: 0.45em;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.directory-count svg {
+  color: #a8d3ce;
+}
+.directory-footer {
+  margin-top: auto;
+  padding: 0.75em 0;
+  border-top: 1px solid var(--edge);
+}
+.directory-footer p {
+  font-size: 0.94em;
+}
+.directory-empty {
+  text-align: center;
+  padding: 1em;
+}
+.directory-detail {
+  background: radial-gradient(ellipse at 50% 25%, #29525466, transparent 86%), #122c31;
+  border-left: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.directory-prompt {
+  margin: auto;
+  padding: var(--gutter);
+  text-align: center;
+  color: #bcd6d4;
+}
+.directory-prompt svg {
+  width: 3.6em;
+  height: 3.6em;
+  stroke-width: 1.35;
+  color: #86bcb9;
+}
+.directory-prompt h2 {
+  margin: 0.55em 0 0.4em;
+  font-size: 1.38em;
+  color: var(--lemon);
+}
+.directory-prompt p {
+  max-width: 34ch;
+  margin-inline: auto;
+}
+.directory-detail > article,
+.directory-detail .directory-body {
+  flex: 1;
+}
+.directory-body {
+  padding: var(--gutter);
+  overflow-wrap: anywhere;
+}
+.directory-body > * + * {
+  margin-top: 1em;
+}
+.directory-controls {
+  flex: none;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  background: #112629;
+  border-top: 1px solid var(--edge);
+  padding: 0.9em var(--gutter);
+}
+.directory-controls .compact {
+  min-height: 2.65em;
+  padding: 0.55em 1.12em;
+}
+.directory-controls .primary {
+  flex: 1;
+}
+@media (max-width: 1160px) {
+  .directory-name {
+    display: grid;
+    gap: 0.1em;
+  }
+}
+@media (max-width: 960px), (max-height: 530px) {
+  .directory-index {
+    gap: 0.5em;
+    padding-top: 0.5em;
+  }
+  .directory-controls {
+    padding-block: 0.55em;
+  }
+  .directory-controls .compact {
+    padding: 0.4em 0.8em;
+  }
+}
+@media (max-width: 560px), (max-width: 660px) and (orientation: portrait) {
+  .directory-browser {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 42fr) minmax(0, 58fr);
+  }
+  .directory-detail {
+    border: 0;
+    border-top: 1px solid #71908b;
+  }
+  .directory-footer {
+    padding-block: 0.35em;
+  }
+  .directory-index {
+    padding-bottom: 0.25em;
+  }
+}
+@media (max-height: 520px) and (max-width: 560px) {
+  .directory-index {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .directory-source {
+    display: contents;
+  }
+  .directory-source h2,
+  .directory-source span {
+    display: none;
+  }
+  .directory-search {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .directory-rows {
+    grid-column: 1 / -1;
+    align-self: stretch;
+  }
+}
+@media (max-width: 660px), (max-height: 530px) {
+  .directory-source h2 {
+    font-size: 1em;
+  }
+  .directory-source .link {
+    height: 1.7em;
+  }
+  .directory-footer p {
+    font-size: 0.86em;
+    line-height: 1.18;
+  }
+  .directory-rows {
+    padding-bottom: 4px;
+  }
+  .directory-rows .directory-row {
+    padding: 0.32em 0.55em;
+    gap: 0.6em;
+    min-height: 3.1em;
+  }
+  .directory-search input[type='search'] {
+    padding: 0.45em 0;
+  }
+  .directory-name b {
+    font-size: 1.05em;
+  }
+  .directory-name small {
+    font-size: 0.86em;
+  }
+  .directory-prompt svg {
+    width: 2.2em;
+    height: 2.2em;
   }
 }

@@ -33,7 +33,6 @@ Object.assign(env, {
   XDG_CONFIG_HOME: join(root, 'config'),
   BEEZERS_DATA_DIR: join(root, 'data'),
   BEEZERS_RELEASES_DIR: release,
-  BEEZERS_SOUND_DIR: 'off',
   BEEZERS_NO_DIALOG: '1',
   SDL_AUDIODRIVER: 'dummy',
 })

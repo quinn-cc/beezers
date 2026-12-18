@@ -27,6 +27,43 @@ export const privateIP = (ip: string) => {
   const [a, b] = parts.map(Number)
   return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
 }
+// An optional, operator-published search alias. It must never be used as a
+// connection target. Exclude local, shared, documentation and reserved space.
+export function publicListingIP(ip: string) {
+  if (typeof ip !== 'string' || ip.length > 45) return false
+  if (/^[\da-f:]+$/i.test(ip) && ip.includes(':')) {
+    try {
+      const host = new URL('https://[' + ip + ']').hostname
+      const [first, second] = host
+        .slice(1, -1)
+        .split(':')
+        .map((n) => parseInt(n || '0', 16))
+      return (
+        first >= 0x2000 &&
+        first <= 0x3fff &&
+        !(first === 0x2001 && (second <= 0x1ff || second === 0xdb8)) &&
+        first !== 0x2002 &&
+        !(first === 0x3fff && second <= 0xfff)
+      )
+    } catch {
+      return false
+    }
+  }
+  const bytes = ip.split('.')
+  if (bytes.length !== 4 || bytes.some((n) => !/^(0|[1-9]\d{0,2})$/.test(n) || +n > 255)) return false
+  const [a, b, c] = bytes.map(Number)
+  return (
+    a > 0 &&
+    a < 224 &&
+    a !== 127 &&
+    !privateIP(ip) &&
+    !(a === 100 && b >= 64 && b <= 127) &&
+    !(a === 169 && b === 254) &&
+    !(a === 192 && ((b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99))) &&
+    !(a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) &&
+    !(a === 203 && b === 0 && c === 113)
+  )
+}
 export function gameAddress(text: string) {
   const raw = text.trim()
   const invalid = () => {

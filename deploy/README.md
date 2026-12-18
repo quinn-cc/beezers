@@ -1,6 +1,6 @@
 # Run a Beezers server with HTTPS
 
-The Compose project runs one unprivileged game service behind [Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy). The gateway handles HTTPS and WebSocket upgrades. It overwrites proxy headers and blocks local sound and LAN management requests. The game process owns the match simulation, site, forum and accounts. Only the gateway has published ports.
+The Compose project runs one unprivileged game service behind [Caddy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy). The gateway handles HTTPS and WebSocket upgrades. It overwrites proxy headers and blocks LAN management requests. The game process owns the match simulation, site, forum and accounts. Only the gateway has published ports.
 
 For the live [beezers.io](https://beezers.io/) deployment, see [the Lightsail runbook](lightsail/README.md). It uses systemd and Caddy on a single host.
 

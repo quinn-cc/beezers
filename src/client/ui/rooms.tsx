@@ -12,9 +12,10 @@ import {
 } from '../transport.js'
 import { communityOrigin } from '../../shared/lan.js'
 import { RoomHost, Servers } from './lan.js'
-import { DirectoryScreen } from './directory.js'
+import { matches, publicLocation, roomFields, searchIndex } from '../directory-search.js'
+import { DirectoryBrowser, DirectoryScreen } from './directory.js'
 import { useAccount } from './account.js'
-import { Check, ChevronDown, Globe2, Network, PackageOpen, Download } from 'lucide-preact'
+import { Map as WorldMap, Globe2, Network, Download } from 'lucide-preact'
 import { applyMods, type ModRecord } from '../../shared/mods.js'
 import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
@@ -29,7 +30,7 @@ import {
   roomCatalog,
 } from '../../shared/teams.js'
 import { TeamEditor, TeamList } from './teams.js'
-import { useEffect, useState, useRef } from 'preact/hooks'
+import { useEffect, useMemo, useState, useRef } from 'preact/hooks'
 import { Bot, Eye, KeyRound, LockKeyhole, Plus, RotateCw, UsersRound } from 'lucide-preact'
 import {
   MAX_BOTS,
@@ -44,7 +45,7 @@ import { ordered } from '../profile.js'
 import { clock, roundDuration, Picker, Switch, type PopupProps } from './common.js'
 import { joinPrefs, newRules, type MenuProps } from './home.js'
 import { Row } from './options.js'
-import { BotPicker, MapArt, modes } from './quick.js'
+import { BotPicker, MapArt, modes, symbols } from './quick.js'
 import { extraSettings, WorldSettings } from './world-settings.js'
 
 type RoomTab = 'browse' | 'code' | 'host' | 'servers'
@@ -124,8 +125,8 @@ function Preview({ room, catalog: c }: { room: RoomInfo; catalog: Catalog }) {
 }
 function Requirements({ room, local }: { room: RoomInfo; local: ReadonlySet<string> }) {
   return (
-    <div class="stack tight requirements">
-      <h3>Required mods</h3>
+    <div class="stack tight requirements mod-status">
+      {room.mods.length > 0 && <h3>Required mods</h3>}
       {room.mods.length ? (
         room.mods.map((m) => <ModLabel key={m.sha256} info={m} ready={local.has(m.sha256)} />)
       ) : (
@@ -208,7 +209,6 @@ function RoomCard({
 }: MenuProps & { room: RoomInfo; directory?: boolean; publicAction?: 'join' | 'watch' }) {
   const r = room.rules,
     full = room.humans >= r.capacity
-  const [open, expand] = useState(false)
   const [visit, ask] = useState(false)
   const [intent, confirm] = useState<'join' | 'watch'>()
   const [issue, warn] = useState('')
@@ -234,10 +234,10 @@ function RoomCard({
   const missing = room.mods.filter((m) => !library.saved.has(m.sha256))
   const total = missing.reduce((n, m) => n + m.bytes, 0)
   useEffect(() => {
-    if (!intent) return
+    if (!intent && !visit) return
     prompt.current?.focus({ preventScroll: true })
     prompt.current?.scrollIntoView({ block: 'nearest' })
-  }, [intent])
+  }, [intent, visit])
   async function enter(action: 'join' | 'watch', downloadMissing = false) {
     warn('')
     if (needsApp) return confirm(action)
@@ -282,224 +282,198 @@ function RoomCard({
     }
   }
   const version = room.mods.map((m) => m.name + ' v' + m.version).join(', ')
+  const { origin, ips } = publicLocation(room, directory)
+  const address = [origin && new URL(origin).host, ...ips].filter(Boolean).join(' · ')
+  const preview = useMemo(() => <Preview room={room} catalog={c} />, [room, c])
   return (
-    <article class={'server-card' + (open ? ' expanded' : '')}>
-      <div class="room-card">
-        <button
-          class="room-preview"
-          aria-label={'Preview ' + room.world.name}
-          aria-expanded={open}
-          onClick={() => expand(!open)}
-        >
-          <Preview room={room} catalog={c} />
-          <span>
-            {open ? 'Hide details' : 'World details'}
-            <ChevronDown />
-          </span>
-        </button>
-        <div class="room-title">
-          <div class="server-name">
-            {room.title ?? (room.waiting ? room.waiting.leader + '’s room' : 'Private room')} ·{' '}
-            {room.remote && communityOrigin(room.remote) ? new URL(room.remote).host : room.code}
-          </div>
-          <h3>{room.world.name}</h3>
-          <b>
-            {r.maxPerTeam ? r.teams.length + ' teams of ' + r.maxPerTeam + ' · ' : ''}
-            {allowsRogues(r) && (r.mode === 'solo' ? 'Rogue · ' : 'Rogue allowed · ')}
-            {modeInfo[r.mode].name} · {roundDuration(r.minutes)}
-          </b>
-          {room.membersOnly && <span class="small">Members only</span>}
-          <div class="room-counts">
-            <span title="Players">
-              <UsersRound />
-              {room.humans}/{r.capacity}
-            </span>
-            {!r.fill && !room.bots ? (
-              <span>No bots</span>
-            ) : (
-              <span title="Bots">
-                <Bot />
-                {room.bots}
-              </span>
-            )}
-            <span title="Observers">
-              <Eye />
-              {room.viewers}
-            </span>
-            <span>
-              {room.idle
-                ? 'Open'
-                : room.waiting
-                  ? 'Lobby · ' + room.waiting.ready + ' ready'
-                  : room.stage === 'play'
-                    ? r.minutes === 0
-                      ? 'In play'
-                      : clock(room.remaining)
-                    : room.stage === 'ready'
-                      ? 'Starting'
-                      : 'Results'}
-            </span>
-          </div>
-          <button
-            type="button"
-            class={'mod-status' + (missing.length ? ' missing' : '')}
-            onClick={() => expand(!open)}
+    <article class="server-card" aria-label={room.world.name + ' details'}>
+      <div class="directory-body">
+        {visit && room.remote && communityOrigin(room.remote) ? (
+          <div
+            class="room-detail stack"
+            role="dialog"
+            ref={prompt}
+            tabIndex={-1}
+            aria-label="Open community server"
           >
-            {room.mods.length ? (
-              <>
-                <PackageOpen />
-                {needsApp ? 'App required' : 'Required'} · {version}
-                {!missing.length ? ' · Installed' : ''}
-              </>
-            ) : (
-              <>
-                <Check />
-                No mods required
-              </>
-            )}
-          </button>
-        </div>
-        {room.remote && !needsApp ? (
-          <div class="join-pair">
-            <button
-              class="secondary compact"
-              data-ui-sound={visit ? 'drop' : undefined}
-              onClick={() => {
-                expand(true)
-                ask(!visit)
-              }}
-            >
-              {visit ? 'Cancel' : 'Visit host'}
-            </button>
+            <h3>Visit {new URL(room.remote).host}?</h3>
+            <p class="small">
+              This server is run independently. Your Beezers sign-in stays here. Check the server and its
+              required mods before joining.
+            </p>
+            <div class="mod-actions">
+              <button data-ui-sound="drop" class="secondary compact" onClick={() => ask(false)}>
+                Cancel
+              </button>
+              <button
+                class="primary compact"
+                onClick={() => {
+                  const origin = room.remote
+                  if (!origin || !communityOrigin(origin) || !/^[A-Z2-9]{6}$/.test(room.code)) return
+                  if (switchServer) switchServer(origin, room.code)
+                  else location.assign(origin + '/?room=' + room.code)
+                }}
+              >
+                Open server
+              </button>
+            </div>
+          </div>
+        ) : intent && needsApp ? (
+          <div
+            class="room-detail stack app-required"
+            ref={prompt}
+            role="dialog"
+            tabIndex={-1}
+            aria-label="Beezers app required"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.repeat && !e.isComposing) {
+                e.stopPropagation()
+                menuDismissed()
+                confirm(undefined)
+              }
+            }}
+          >
+            <h3>
+              {room.world.name} requires {version}
+            </h3>
+            <p>
+              Mods are only available in the installed game. Download Beezers for the full experience and{' '}
+              {intent === 'watch' ? 'to join this world as an observer' : 'to join this world'}.
+            </p>
+            <div class="mod-actions">
+              <button data-ui-sound="drop" class="secondary compact" onClick={() => confirm(undefined)}>
+                Cancel
+              </button>
+              <DownloadGame />
+            </div>
+          </div>
+        ) : intent ? (
+          <div
+            class="room-detail stack"
+            ref={prompt}
+            tabIndex={-1}
+            role="dialog"
+            aria-label="Download required mods"
+          >
+            <h3>
+              {'Download ' +
+                missing.length +
+                ' ' +
+                (missing.length === 1 ? 'mod' : 'mods') +
+                ' to ' +
+                (intent === 'join' ? 'join' : 'observe') +
+                ' ' +
+                room.world.name +
+                '?'}
+            </h3>
+            <Requirements room={room} local={library.saved} />
+            <p class="small">
+              This server provides the blueprints. Beezers checks each file before using it and keeps a copy
+              for later visits.
+            </p>
+            <div class="mod-actions">
+              <button
+                class="secondary compact"
+                data-ui-sound="drop"
+                onClick={() => {
+                  library.cancel()
+                  confirm(undefined)
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                class="primary compact"
+                disabled={library.busy || (full && intent === 'join')}
+                onClick={() => void enter(intent, true)}
+              >
+                <Download />
+                {library.busy
+                  ? 'Checking files…'
+                  : 'Download & ' + (intent === 'join' ? 'join' : 'observe') + ' · ' + modSize(total)}
+              </button>
+            </div>
           </div>
         ) : (
-          <div class="join-pair">
-            <button
-              class="secondary compact"
-              disabled={!!intent || library.busy}
-              onClick={() => enter('watch')}
-            >
-              <Eye />
-              Join as observer
-            </button>
-            <button
-              class="primary compact join-server"
-              disabled={full || !!intent || library.busy}
-              onClick={() => enter('join')}
-            >
-              {full ? 'Full' : 'Join'}
-            </button>
-          </div>
+          <>
+            <div class="room-preview">{preview}</div>
+            <div class="room-title">
+              <div class="server-name">
+                {room.title ?? (room.waiting ? room.waiting.leader + '’s room' : 'Private room')} ·{' '}
+                {room.code}
+              </div>
+              <h3>{room.world.name}</h3>
+              {room.author && <span class="server-author">By {room.author}</span>}
+              {address && <span class="server-address">{address}</span>}
+              <b>
+                {r.maxPerTeam ? r.teams.length + ' teams of ' + r.maxPerTeam + ' · ' : ''}
+                {allowsRogues(r) && (r.mode === 'solo' ? 'Rogue · ' : 'Rogue allowed · ')}
+                {modeInfo[r.mode].name} · {roundDuration(r.minutes)}
+              </b>
+              {room.membersOnly && <span class="small">Members only</span>}
+              <div class="room-counts">
+                <span title="Players">
+                  <UsersRound />
+                  {room.humans}/{r.capacity}
+                </span>
+                {!r.fill && !room.bots ? (
+                  <span>No bots</span>
+                ) : (
+                  <span title="Bots">
+                    <Bot />
+                    {room.bots}
+                  </span>
+                )}
+                <span title="Observers">
+                  <Eye />
+                  {room.viewers}
+                </span>
+                <span>
+                  {room.idle
+                    ? 'Open'
+                    : room.waiting
+                      ? 'Lobby · ' + room.waiting.ready + ' ready'
+                      : room.stage === 'play'
+                        ? r.minutes === 0
+                          ? 'In play'
+                          : clock(room.remaining)
+                        : room.stage === 'ready'
+                          ? 'Starting'
+                          : 'Results'}
+                </span>
+              </div>
+            </div>
+            <WorldDetails room={room} local={library.saved} catalog={c} />
+          </>
+        )}
+        {(issue || library.error) && (
+          <p role="alert" class="error-text">
+            {issue || library.error}
+          </p>
         )}
       </div>
-      {visit && room.remote && communityOrigin(room.remote) && (
-        <div class="room-detail stack" role="dialog" aria-label="Open community server">
-          <h3>Visit {new URL(room.remote).host}?</h3>
-          <p class="small">
-            This server is run independently. Your Beezers sign-in stays here. Check the server and its
-            required mods before joining.
-          </p>
-          <div class="mod-actions">
-            <button data-ui-sound="drop" class="secondary compact" onClick={() => ask(false)}>
-              Cancel
+      {!visit && !intent && (
+        <div class="directory-controls">
+          {room.remote && !needsApp ? (
+            <button class="secondary compact" onClick={() => ask(true)}>
+              Visit host
             </button>
-            <button
-              class="primary compact"
-              onClick={() => {
-                const origin = room.remote
-                if (!origin || !communityOrigin(origin) || !/^[A-Z2-9]{6}$/.test(room.code)) return
-                if (switchServer) switchServer(origin, room.code)
-                else location.assign(origin + '/?room=' + room.code)
-              }}
-            >
-              Open server
-            </button>
-          </div>
+          ) : (
+            <>
+              <button class="secondary compact" disabled={library.busy} onClick={() => enter('watch')}>
+                <Eye />
+                Join as observer
+              </button>
+              <button
+                class="primary compact join-server"
+                disabled={full || library.busy}
+                onClick={() => enter('join')}
+              >
+                {full ? 'Full' : 'Join'}
+              </button>
+            </>
+          )}
         </div>
-      )}
-      {intent && needsApp ? (
-        <div
-          class="room-detail stack app-required"
-          ref={prompt}
-          role="dialog"
-          tabIndex={-1}
-          aria-label="Beezers app required"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape' && !e.repeat && !e.isComposing) {
-              e.stopPropagation()
-              menuDismissed()
-              confirm(undefined)
-            }
-          }}
-        >
-          <h3>
-            {room.world.name} requires {version}
-          </h3>
-          <p>
-            Mods are only available in the installed game. Download Beezers for the full experience and{' '}
-            {intent === 'watch' ? 'to join this world as an observer' : 'to join this world'}.
-          </p>
-          <div class="mod-actions">
-            <button data-ui-sound="drop" class="secondary compact" onClick={() => confirm(undefined)}>
-              Cancel
-            </button>
-            <DownloadGame />
-          </div>
-        </div>
-      ) : intent ? (
-        <div
-          class="room-detail stack"
-          ref={prompt}
-          tabIndex={-1}
-          role="dialog"
-          aria-label="Download required mods"
-        >
-          <h3>
-            {'Download ' +
-              missing.length +
-              ' ' +
-              (missing.length === 1 ? 'mod' : 'mods') +
-              ' to ' +
-              (intent === 'join' ? 'join' : 'observe') +
-              ' ' +
-              room.world.name +
-              '?'}
-          </h3>
-          <Requirements room={room} local={library.saved} />
-          <p class="small">
-            This server provides the blueprints. Beezers checks each file before using it and keeps a copy for
-            later visits.
-          </p>
-          <div class="mod-actions">
-            <button
-              class="secondary compact"
-              data-ui-sound="drop"
-              onClick={() => {
-                library.cancel()
-                confirm(undefined)
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              class="primary compact"
-              disabled={library.busy || (full && intent === 'join')}
-              onClick={() => void enter(intent, true)}
-            >
-              <Download />
-              {library.busy
-                ? 'Checking files…'
-                : 'Download & ' + (intent === 'join' ? 'join' : 'observe') + ' · ' + modSize(total)}
-            </button>
-          </div>
-        </div>
-      ) : open ? (
-        <WorldDetails room={room} local={library.saved} catalog={c} />
-      ) : null}
-      {(issue || library.error) && (
-        <p role="alert" class="room-detail error-text">
-          {issue || library.error}
-        </p>
       )}
     </article>
   )
@@ -532,54 +506,102 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
       clearInterval(id)
     }
   }, [revision, directory])
+  const [query, filter] = useState('')
+  const [selected, select] = useState('')
+  const index = useMemo(
+    () =>
+      searchIndex(
+        (rooms ?? []).filter(
+          (room) => !room.private && (!room.remote || (!phoneApp() && communityOrigin(room.remote))),
+        ),
+        (room) => roomFields(room, directory),
+      ),
+    [rooms, directory],
+  )
+  const visible = matches(index, query)
+  const key = (room: RoomInfo) => (room.remote ?? '') + '/' + room.code
+  const outdated = (!directory || publicHost()) && rooms?.some((room) => room.revision !== c.revision)
+  const active = !failed && !outdated ? visible.find((room) => key(room) === selected) : undefined
+  const row = (room: RoomInfo) => {
+    const Icon = symbols[room.rules.mode]
+    return (
+      <button
+        class="directory-row server-row"
+        key={key(room)}
+        aria-label={'Preview ' + room.world.name}
+        aria-description={[
+          room.title,
+          modeInfo[room.rules.mode].name,
+          room.humans + ' of ' + room.rules.capacity + ' players',
+        ].join(', ')}
+        aria-controls="directory-detail"
+        aria-pressed={active === room}
+        onClick={() => select(key(room))}
+      >
+        <span class={'directory-symbol ' + room.rules.mode} title={modeInfo[room.rules.mode].name}>
+          <Icon aria-hidden="true" />
+        </span>
+        <span class="directory-name">
+          <b>{room.world.name}</b>
+          {room.title && room.title !== room.world.name && <small>{room.title}</small>}
+        </span>
+        <span class="directory-count">
+          <UsersRound />
+          {room.humans}/{room.rules.capacity}
+        </span>
+      </button>
+    )
+  }
+  const partners = visible.filter((room) => room.remote)
   return (
-    <div class="stack">
-      <div class="subhead room-sources">
-        <h3>
-          {practiceSite()
-            ? 'Rooms in this browser'
-            : directory
-              ? 'Public servers · beezers.io'
-              : 'Rooms on ' + new URL(currentServer()).host}
-        </h3>
-        <button class="link" onClick={() => reload((n) => n + 1)}>
-          <RotateCw />
-          Refresh
-        </button>
-      </div>
-      {phoneApp() && <p class="small">Play online as a guest. Quick Play and flag practice work offline.</p>}
+    <DirectoryBrowser
+      source={
+        practiceSite()
+          ? 'Rooms in this browser'
+          : directory
+            ? 'Public servers · beezers.io'
+            : 'Rooms on ' + new URL(currentServer()).host
+      }
+      label="servers"
+      placeholder="Name, IP, author, mode or mod"
+      query={query}
+      change={filter}
+      refresh={() => reload((n) => n + 1)}
+      count={visible.length}
+      icon={WorldMap}
+      hint="See the map, teams and rules before joining."
+      selected={active ? key(active) : undefined}
+      detail={
+        active && (
+          <RoomCard key={key(active)} {...props} directory={directory && !active.remote} room={active} />
+        )
+      }
+      footer={phoneApp() && <p>Play online as a guest. Quick Play and flag practice work offline.</p>}
+    >
       {failed ? (
-        <p class="error-text">Couldn’t load the room list. Check the connection and refresh.</p>
+        <p class="error-text" role="alert">
+          Couldn’t load the room list. Check the connection and refresh.
+        </p>
       ) : !rooms ? (
         <div class="loader" />
-      ) : (!directory || publicHost()) && rooms.some((room) => room.revision !== c.revision) ? (
+      ) : outdated ? (
         <ReloadCatalog />
-      ) : !rooms.length ? (
+      ) : !index.length ? (
         <div class="empty-state">
           <UsersRound />
           <h3>No public servers configured</h3>
           <p>Join a private server with a code or host one for friends.</p>
         </div>
+      ) : !visible.length ? (
+        <p class="directory-empty">No matching servers</p>
       ) : (
         <>
-          {rooms
-            .filter((room) => !room.remote)
-            .map((room) => (
-              <RoomCard key={room.code} {...props} directory={directory} room={room} />
-            ))}
-          {!phoneApp() && rooms.some((room) => room.remote && communityOrigin(room.remote)) && (
-            <>
-              <h3>Community servers</h3>
-              {rooms
-                .filter((room) => room.remote && communityOrigin(room.remote))
-                .map((room) => (
-                  <RoomCard key={room.remote + '/' + room.code} {...props} room={room} />
-                ))}
-            </>
-          )}
+          {visible.filter((room) => !room.remote).map(row)}
+          {partners.length > 0 && <h3>Community servers</h3>}
+          {partners.map(row)}
         </>
       )}
-    </div>
+    </DirectoryBrowser>
   )
 }
 function Code(props: MenuProps & { initial: string }) {
@@ -1020,6 +1042,7 @@ export function Rooms(props: MenuProps & PopupProps) {
       close={props.close}
       extra="rooms"
       section={tab}
+      split={tab === 'browse'}
       sidebar={
         <nav class="directory-sidebar server-tabs" aria-label="Multiplayer">
           {tabs

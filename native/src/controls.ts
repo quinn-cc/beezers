@@ -11,6 +11,8 @@ export type InputEvent =
   | { type: 'down' | 'up'; code: number; mod: number; repeat: boolean; age: number }
   | {
       type: 'press' | 'release' | 'move'
+      // Window fractions, including out-of-bounds drags. Relative motion
+      // stays in drawable pixels for captured steering.
       x: number
       y: number
       button: number
@@ -171,8 +173,8 @@ export class Controls {
       const last = this.last
       this.last = { x: e.x, y: e.y }
       if (this.p.steering === 'keys' || this.keyboard.active || (!last && !this.locked)) return
-      const dx = this.locked ? (e.dx ?? 0) : e.x - last!.x
-      const dy = this.locked ? (e.dy ?? 0) : e.y - last!.y
+      const dx = this.locked ? (e.dx ?? 0) : (e.x - last!.x) * width
+      const dy = this.locked ? (e.dy ?? 0) : (e.y - last!.y) * height
       this.moved += Math.hypot(dx, dy)
       if (this.moved < 12) return
       this.pointer.active = true
@@ -181,8 +183,8 @@ export class Controls {
         this.pointer.x = clamp(this.pointer.x + dx, -r, r)
         this.pointer.y = clamp(this.pointer.y + dy, -r, r)
       } else {
-        this.pointer.x = e.x - width * 0.5
-        this.pointer.y = e.y - height * 0.5
+        this.pointer.x = (e.x - 0.5) * width
+        this.pointer.y = (e.y - 0.5) * height
       }
     }
     if (e.type === 'press') {

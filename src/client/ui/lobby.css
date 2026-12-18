@@ -206,10 +206,6 @@
   width: 18px;
 }
 .subhead,
-.room-counts,
-.room-counts span,
-.join-pair,
-.room-card,
 .code-entry,
 .empty-state {
   display: flex;
@@ -251,60 +247,6 @@ button.link svg {
 }
 .empty-state h3 {
   font-size: 26px;
-}
-.room-card {
-  border: 1px solid #59726e;
-  background: #294446;
-  border-radius: 4px;
-  overflow: hidden;
-  gap: 20px;
-  box-shadow: 0 2px 0 #05121650;
-}
-.room-card .map-art {
-  width: 25%;
-  max-width: 172px;
-  align-self: stretch;
-  height: auto;
-  max-height: none;
-}
-.room-title {
-  flex: 1;
-  min-width: 0;
-  padding: 14px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.room-title h3 {
-  font-size: 1.5rem;
-}
-.room-title b {
-  font-size: 15px;
-  color: #d1e1d7;
-}
-.room-counts {
-  gap: 11px;
-  margin-top: 5px;
-  flex-wrap: wrap;
-}
-.room-counts span {
-  font-size: 14px;
-  gap: 5px;
-  color: #c9ded6;
-}
-.room-counts span:last-child {
-  color: var(--yellow);
-}
-.room-counts svg {
-  height: 16px;
-  width: 16px;
-}
-.join-pair {
-  gap: 10px;
-  padding: 0 17px 3px 0;
-}
-.join-pair button {
-  min-width: 83px;
 }
 .code-entry {
   padding: 28px 10px 32px;
@@ -378,16 +320,6 @@ button.link svg {
   }
 }
 @media (max-width: 795px) {
-  .room-card {
-    gap: 12px;
-  }
-  .room-card .join-pair {
-    flex-direction: column;
-    padding: 0 12px 0 0;
-  }
-  .room-card .join-pair button {
-    width: 100%;
-  }
   .mode-cards {
     gap: 6px;
   }
@@ -453,30 +385,6 @@ button.link svg {
   .map-config .stack {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  .room-card .room-title {
-    padding-left: 14px;
-  }
-  .room-card .room-title h3 {
-    font-size: 20px;
-  }
-  .room-card .room-title b {
-    font-size: 14px;
-  }
-  .room-counts {
-    gap: 7px;
-  }
-  .room-counts span {
-    font-size: 12px;
-  }
-  .room-counts svg {
-    height: 14px;
-    width: 14px;
-  }
-  .room-card .join-pair button {
-    font-size: 16px;
-    padding: 8px;
-    min-width: 70px;
   }
   .quick .stack {
     gap: 13px;

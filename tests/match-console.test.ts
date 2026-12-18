@@ -99,3 +99,37 @@ test('reported pickups survive effect culling, player notices expire, and a new 
   assert.equal(view.notice, undefined)
   assert.equal(view.feed.at(-1)?.group, 'server')
 })
+
+test('opposing flag grabs and transfers warn for three seconds independently of other notices', () => {
+  const { view, g, a, b } = setup()
+  const flag = g.frame.banners.find((banner) => banner.team === a.team)!
+  g.goals.assign(flag, a)
+  assert.equal(view.present(g.frame.events.at(-1)!, g.frame, a, 50)?.cue, 'take')
+  assert.equal(view.flagAlertUntil, 0)
+  assert.ok(g.goals.transfer(a, b))
+  const theft = g.frame.events.at(-1)!
+  assert.equal(view.present(theft, g.frame, a, 100)?.cue, 'alert')
+  assert.equal(view.flagAlertUntil, 3100)
+  view.present({ ...theft, kind: 'drop', who: a.id }, g.frame, a, 150)
+  assert.equal(view.notice?.text, 'Flag dropped')
+  assert.equal(view.flagAlertUntil, 3100)
+  g.goals.assign(flag, b)
+  const far = { ...g.frame.events.at(-1)!, x: 450 }
+  assert.equal(view.present(far, g.frame, a, 1700)?.cue, 'alert')
+  assert.equal(view.flagAlertUntil, 4700)
+  view.acceptReports(g.frame.round + 1, undefined)
+  assert.equal(view.flagAlertUntil, 0)
+})
+
+test('friendly recoveries, unrelated flags and observers do not trigger a home flag alert', () => {
+  const { view, g, a, b } = setup()
+  const friend = { ...a, id: 'mate' }
+  g.frame.pilots.push(friend)
+  const take = { kind: 'take' as const, x: 0, y: 0, z: 0, who: b.id, team: a.team }
+  assert.equal(view.present({ ...take, who: friend.id }, g.frame, a, 50)?.cue, 'take')
+  assert.equal(view.present({ ...take, team: '*' }, g.frame, a, 100), undefined)
+  assert.equal(view.present({ ...take, team: b.team }, g.frame, a, 150), undefined)
+  view.watching = true
+  assert.equal(view.present(take, g.frame, a, 200), undefined)
+  assert.equal(view.flagAlertUntil, 0)
+})

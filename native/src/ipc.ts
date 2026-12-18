@@ -12,10 +12,9 @@ import type { Shortcut } from '../../src/client/input.js'
 import type { Screen } from '../../src/client/ui/home.js'
 import type { Welcome } from './network.js'
 
-export type Bounds = [number, number, number, number]
-export interface Library {
-  installed: Cue[]
-  replaced: Partial<Record<Cue, string>>
+// Panel hit boxes and absolute pointer positions are fractions of the viewport.
+export type Bounds = [left: number, top: number, right: number, bottom: number]
+export interface AudioStatus {
   connected: boolean
   peak: number
 }
@@ -29,6 +28,7 @@ export interface Live {
   feed?: Feed[]
   chat?: Message[]
   notice?: Feed
+  flagAlertMs?: number
   lastKnockout: string
   delayed: boolean
   pressure: number
@@ -53,7 +53,7 @@ export type ToView =
       server: string
       alternate: boolean
       gpu: Adapter
-      audio: Library
+      audio: AudioStatus
       fullscreen: boolean
     }
   | { type: 'loading'; map: string }
@@ -61,7 +61,7 @@ export type ToView =
   | { type: 'options'; prefs: Prefs }
   | { type: 'commands'; list: CommandInfo[]; rank: Rank; history: string[] }
   | { type: 'full'; value: boolean }
-  | { type: 'audio'; status: Library; id?: number; error?: string }
+  | { type: 'audio'; status: AudioStatus }
   | { type: 'panel'; panel: Panel; initial?: string; commands?: boolean; team?: boolean; to?: string }
   | { type: 'wheel'; x: number; y: number; dx: number; dy: number }
   | { type: 'scroll'; lines: number }
@@ -78,7 +78,7 @@ export type FromView =
   | { type: 'join'; request: JoinRequest }
   | { type: 'server'; url: string; code: string }
   | { type: 'options'; patch: Partial<Prefs> }
-  | { type: 'layout'; boxes: Bounds[]; cursor: string; field: boolean }
+  | { type: 'layout'; boxes: Bounds[]; field: boolean }
   | { type: 'panel'; panel: Panel }
   | { type: 'tab'; group: Group }
   | { type: 'client'; packet: ClientPacket }
@@ -89,6 +89,5 @@ export type FromView =
   | { type: 'observe'; id?: string }
   | { type: 'preview'; cue: Cue }
   | { type: 'meter'; enabled: boolean }
-  | { type: 'library'; id: number; cue?: Cue; data?: string; name?: string }
   | { type: 'health' }
   | { type: 'failure'; message: string }

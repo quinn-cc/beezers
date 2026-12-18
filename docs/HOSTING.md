@@ -29,7 +29,6 @@ From a source checkout, run `npm ci` and `npm run build` first. Then use `npm st
 | `HOST` | `127.0.0.1` | The address to bind. An explicit value takes priority over `--lan`. |
 | `PORT` | `4173` | TCP port. Set it to `0` to request a free port and read the printed address. |
 | `CONTENT_DIR` | `content` | Complete blueprint pack loaded at boot. Use an absolute path to keep custom packs separate from build output. |
-| `BEEZERS_SOUND_DIR` | Automatic lookup | Absolute path to a local data directory. Set `off` to disable automatic lookup. |
 | `BEEZERS_RELEASES_DIR` | `artifacts/releases` | Folder of [installer assets and checksums](RELEASES.md). |
 | `BEEZERS_ACCOUNTS` | Automatic | Set `off` for guest play only. See [account and mail configuration](ACCOUNTS.md). |
 | `BEEZERS_OWNER_KEY` | Unset | Optional host operator credential for `/password`. Keep it private. |
@@ -48,13 +47,9 @@ PORT=4200 CONTENT_DIR="$HOME/beezers-pack" node Beezers.mjs
 
 In PowerShell set `$env:PORT = "4200"` on its own line before starting Node. Stop the host with Ctrl+C. Always reload clients after a catalog change.
 
-## Bundled sound and local overrides
+## Bundled sound
 
-The browser, practice site, phones and desktop installers include 34 original recordings and [license notices](../public/sounds/NOTICE.txt). Builds validate file hashes before packaging. Public deployments serve the fixed assets at `/sounds/`. Click or press a key once to start browser playback. On a loopback host, the [optional library](../src/server/sound-library.ts) can also find local recordings.
-
-The private `/api/sounds` index and `/api/sounds/{cue}` routes require a loopback-bound host, loopback peer, local host name and game request header. They reject forwarded and cross-origin requests. Responses forbid caching. The host accepts cue IDs only. It checks the identity, size and WAV header of the open file before sending it. A replaced installation may require a host restart. **Keep these routes private.** For a deployment behind a proxy, set `BEEZERS_SOUND_DIR=off` and exclude `/api/sounds` and its subpaths from forwarding.
-
-Keep `BEEZERS_SOUND_DIR=off` on public hosts. Browser overrides under **Settings → Audio** stay on the current device. Resetting an override restores the installed or bundled sound.
+Every build ships the [recordings and license notices](../public/sounds/NOTICE.txt). Builds verify the [manifest](../scripts/wav-manifest.json) before packaging. Browsers load static assets from `/sounds/` after a click or keypress. Desktop builds read the same files from their installation. Reviewed mod packages may supply effects for their own flags.
 
 ## Room lifecycle
 

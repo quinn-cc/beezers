@@ -3,7 +3,6 @@ import { LanHost, type LanOptions } from './lan.js'
 import { lanPath } from '../shared/lan.js'
 import { Portal, type PortalOptions } from './community/portal.js'
 import { releaseFiles } from './downloads.js'
-import { soundLibrary } from './sound-library.js'
 import { createServer, type ServerResponse, type IncomingMessage } from 'node:http'
 import { createReadStream, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
@@ -77,7 +76,6 @@ export async function createHost(
     development?: boolean
     root?: string
     content?: string
-    soundDir?: string
     releases?: string
     community?: PortalOptions
     lan?: LanOptions
@@ -122,7 +120,6 @@ export async function createHost(
       disableSharing: options.lan?.disableSharing || !!options.community?.origin || options.development,
     },
   )
-  const localAudio = soundLibrary(options.soundDir)
   const vite = options.development
     ? await (
         await import('vite')
@@ -210,10 +207,6 @@ export async function createHost(
         rooms: rooms.rooms.size,
         clients: rooms.clients.size,
       })
-    if (path === '/api/sounds' || path.startsWith('/api/sounds/')) {
-      const bind = server.address()
-      return localAudio(req, res, path, typeof bind === 'object' && bind ? bind.address : '')
-    }
     if (path === '/api/commands') return json(res, available)
     if (path === '/api/catalog') {
       commands.cookie(req, res)

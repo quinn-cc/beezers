@@ -1,82 +1,37 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { createHost } from '../src/server/host.js'
 import { spaceAt, listeningSpace, obstructed } from '../src/client/acoustics.js'
 import { game, equip, step, catalog, place } from './fixture.js'
 import { cueFor, guidedThreat, worldCue } from '../src/client/cues.js'
 
-test('local installation playback is allowlisted, private and absent over LAN', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'beezers-sounds-'))
-  const headers = { 'X-Beezers': 'audio' }
-  const host = await createHost({ soundDir: dir })
-  const lan = await createHost({ soundDir: dir })
+test('sound overrides are unavailable even on a loopback host', async () => {
+  const host = await createHost()
   try {
-    const data = Buffer.alloc(256)
-    data.write('RIFF')
-    data.write('WAVE', 8)
-    await writeFile(join(dir, 'fire.wav'), data)
-    await writeFile(join(dir, 'unrelated.wav'), data)
-    if (process.platform !== 'win32') await symlink(join(dir, 'unrelated.wav'), join(dir, 'jump.wav'))
-    const url = 'http://127.0.0.1:' + (await host.listen(0)) + '/api/sounds'
-    const remote = 'http://127.0.0.1:' + (await lan.listen(0, '0.0.0.0')) + '/api/sounds'
-    assert.deepEqual(await fetch(url, { headers }).then((r) => r.json()), ['fire'])
-    assert.equal((await fetch(url, { headers: { 'X-Other': 'audio' } })).status, 404)
-    assert.equal((await fetch(url, { headers: { 'X-Beezers': 'lan' } })).status, 404)
-    const head = await fetch(url + '/fire', { method: 'HEAD', headers })
-    assert.equal(head.status, 200)
-    assert.equal(head.headers.get('content-length'), String(data.length))
-    assert.equal((await head.arrayBuffer()).byteLength, 0)
-    const clip = await fetch(url + '/fire', { headers })
-    assert.equal(clip.status, 200)
-    assert.equal(clip.headers.get('content-type'), 'audio/wav')
-    assert.equal(clip.headers.get('cross-origin-resource-policy'), 'same-origin')
-    assert.match(clip.headers.get('cache-control')!, /no-store/)
-    assert.deepEqual(Buffer.from(await clip.arrayBuffer()), data)
-    for (const tail of [
-      '/unrelated',
-      '/unrelated.wav',
-      '/fire.wav',
-      '/jump',
-      '/constructor',
-      '//fire',
-      '/..%2ffire',
-    ]) {
-      assert.equal((await fetch(url + tail, { headers })).status, 404)
+    const url = 'http://127.0.0.1:' + (await host.listen(0))
+    for (const path of ['/api/sounds', '/api/sounds/fire']) {
+      const response = await fetch(url + path, { headers: { 'X-Beezers': 'audio', Origin: url } })
+      assert.equal(response.status, 404)
     }
-    for (const extra of [
-      { Origin: 'http://other.test' },
-      { 'X-Forwarded-For': '1.2.3.4' },
-      { Forwarded: 'for=10.0.0.1' },
-    ] as Record<string, string>[]) {
-      assert.equal((await fetch(url + '/fire', { headers: { ...headers, ...extra } })).status, 404)
-    }
-    assert.equal((await fetch(url + '/fire')).status, 404)
-    await writeFile(join(dir, 'fire.wav'), Buffer.alloc(data.length))
-    assert.equal((await fetch(url + '/fire', { headers })).status, 404, 'reject a non-WAV replacement')
-    await writeFile(join(dir, 'fire.wav'), Buffer.alloc(4 * 1024 * 1024 + 1))
-    assert.equal(
-      (await fetch(url + '/fire', { headers })).status,
-      404,
-      'size limit still applies after discovery',
-    )
-    if (process.platform !== 'win32') {
-      await rm(join(dir, 'fire.wav'))
-      await symlink(join(dir, 'unrelated.wav'), join(dir, 'fire.wav'))
-      assert.equal(
-        (await fetch(url + '/fire', { headers })).status,
-        404,
-        'ignore a link introduced after discovery',
-      )
-    }
-    assert.equal((await fetch(remote + '/fire', { headers })).status, 404)
   } finally {
-    await Promise.all([host.close(), lan.close()])
-    await rm(dir, { recursive: true, force: true })
+    await host.close()
   }
 })
+
+test('Dimension Door whooshes once on launch and retains the arrival sound', () => {
+  const { g, a } = game()
+  equip(g, a, 'dimension-door')
+  g.drainEvents()
+  g.combat.use(a)
+  const launch = g.frame.events.find((e) => e.kind === 'door')!
+  assert.equal(cueFor(launch, g.catalog), 'door')
+  assert.equal(cueFor({ ...launch, info: 'blocked' }, g.catalog), undefined)
+  step(g, 18)
+  g.combat.use(a)
+  const arrival = g.frame.events.find((e) => e.kind === 'warp')!
+  assert.equal(cueFor(arrival, g.catalog), 'warp')
+})
+
 test('maps single shot and pickup sounds without replaying each laser segment', () => {
   const event = { x: 0, y: 0, z: 0, who: 'p' }
   assert.equal(cueFor({ ...event, kind: 'fire', info: 'guided-missile' }, catalog), 'missile')

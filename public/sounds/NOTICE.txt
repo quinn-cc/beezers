@@ -1,6 +1,8 @@
 Beezers sound credits
 
-The 34 WAV files in this folder are unmodified BZFlag v2.4.32 recordings.
+door.wav is an original synthesized Dimension Door launch effect for Beezers.
+
+The other 34 WAV files are unmodified BZFlag v2.4.32 recordings.
 Copyright (c) 1993–2026 Tim Riker and contributors to BZFlag.
 They are provided here in source form under the Mozilla Public License 2.0.
 The full license is included in MPL-2.0.txt.
@@ -10,6 +12,6 @@ https://github.com/BZFlag-Dev/bzflag/tree/v2.4.32/data
 https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/AUTHORS
 https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/COPYING
 
-The project owner supplied the recordings. Every file matches the
+The project owner supplied those recordings. Each matches the
 corresponding release file by SHA-256. The sound license applies to
-these WAV files. Beezers is an independent project.
+those 34 WAV files. Beezers is an independent project.

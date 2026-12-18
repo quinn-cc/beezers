@@ -54,6 +54,14 @@ export function panelLayout(w: number, h: number, prefs: Prefs, observer: boolea
   return { gap, side: Math.round(side), left, bottom, x, height, compact, touch }
 }
 
+// The score, console and status line share a base size. Keep compact touch
+// layouts independent of the larger desktop text.
+export function hudFont(w: number, h: number, prefs: Prefs) {
+  const size =
+    w >= 960 && h >= 540 ? Math.min(w * 0.017, clamp(h * 0.0215, 15, 36)) : clamp(h * 0.018, 12, 23)
+  return size * prefs.hudScale
+}
+
 // Anchor to the score text, not the edge of the translucent backing.
 // Room depends on the taller of radar and log, even with the log folded.
 export function scoreLayout(
@@ -66,13 +74,13 @@ export function scoreLayout(
 ) {
   const { gap, side, height, compact } = panelLayout(w, h, prefs, observer)
   const major = Math.floor(h / 36)
-  const fps = prefs.showFps ? clamp(clamp(h * 0.018, 12, 23) * prefs.hudScale * 0.87, 11, 16) : 0
+  const base = hudFont(w, h, prefs)
+  const fps = prefs.showFps ? clamp(base * 0.87, 11, 16) : 0
   const top = Math.ceil(
     Math.max(3 * major, Math.max(5, h * 0.006) + clamp(h * 0.045, 31, 54) + fps + 4 + (trace ? 118 : 0)),
   )
   const room = h - top - gap - Math.max(prefs.showRadar ? side : 0, prefs.showConsole ? height : 0) - 8
-  const text = clamp(h * 0.017, 12, 22) * prefs.hudScale
-  const font = Math.min(text, w * 0.0147, Math.max(11, room / (2.85 + 1.22 * total)))
+  const font = Math.min(base * 0.96, w * 0.0155, Math.max(11, room / (2.85 + 1.22 * total)))
   const lines = Math.max(2, Math.floor((room / font - 2.85) / 1.22))
   const slots = lines < total ? lines - 1 : lines
   return { top, left: w * 0.01, right: w * 0.98, edge: Math.max(5, major * 0.25), font, slots, compact }
@@ -385,7 +393,8 @@ export class Instruments {
       const d = b.owner ? Math.max(9 * unit, Math.min(7, 1.5 * k) + 4) : 6 * unit
       this.cross(x, y, d, ink, 3.7)
       this.cross(x, y, d, tint, 2.2)
-      if (b.owner) this.pennant(x + d * 0.8, y - 2 * unit, unit, tint)
+      // Only neutral objectives (baton and crown) keep the extra icon.
+      if (b.owner && b.team === '*') this.pennant(x + d * 0.8, y - 2 * unit, unit, tint)
     }
     const carried = me.banner && f.banners.find((b) => b.owner === me.id)
     if (carried && (rules.mode === 'capture' || rules.mode === 'relay')) {

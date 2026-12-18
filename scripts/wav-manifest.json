@@ -59,6 +59,11 @@
     "size": 35368,
     "sha256": "9a21a2296d301f1048a87a90e95e25bec30a341e0f72039f7df29b3e3044ec78"
   },
+  "door": {
+    "name": "door.wav",
+    "size": 37088,
+    "sha256": "1d45a4c17ccfee4837e773d59baf6d1f67e4f73caa275527edd4fafd5d7c1a25"
+  },
   "warp": {
     "name": "teleport.wav",
     "size": 100060,

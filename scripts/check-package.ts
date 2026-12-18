@@ -12,7 +12,6 @@ import { loadCatalog } from '../src/server/catalog.js'
 import { starterModel } from '../src/shared/garage.js'
 import { PROTOCOL } from '../src/shared/types.js'
 import { decode } from '../src/shared/wire.js'
-import { cueIds } from '../src/shared/samples.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'beezers-release-'))
 try {
@@ -142,20 +141,7 @@ try {
         assert.equal((await get('/' + page + '.js')).status, 200)
       }
     assert.equal((await get('/api/sounds')).status, 404)
-    const headers = { 'X-Beezers': 'audio', Origin: url }
-    const loaded = await fetch(url + '/api/sounds', { headers, signal }).then((r) => r.json())
-    assert.ok(Array.isArray(loaded) && loaded.every((id) => cueIds.includes(id)))
-    if (process.env.REQUIRE_ALL === '1') {
-      assert.deepEqual(loaded, cueIds)
-      for (const id of cueIds) {
-        const clip = await fetch(url + '/api/sounds/' + id, { method: 'HEAD', headers, signal })
-        assert.equal(clip.status, 200, id + ' failed to load')
-        assert.match(clip.headers.get('cache-control') ?? '', /no-store/)
-        assert.equal(clip.headers.get('content-type'), 'audio/wav')
-        assert.ok(Number(clip.headers.get('content-length')) > 44)
-      }
-      console.log(loaded.length + ' private local WAVs available after extraction.')
-    }
+    assert.equal((await get('/api/sounds/fire')).status, 404)
     const c = await get('/api/catalog').then((r) => r.json())
     assert.equal(health.revision, c.revision)
     assert.deepEqual(Object.keys(c.maps).sort(), Object.keys(loadCatalog().catalog.maps).sort())

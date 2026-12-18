@@ -4,7 +4,7 @@ import type { ToView } from './ipc.js'
 // pointer. Apply the signed distance once, to the innermost scroll area.
 const rest = new WeakMap<Element, { x: number; y: number }>()
 export function wheel({ x, y, dx, dy }: Extract<ToView, { type: 'wheel' }>) {
-  const target = document.elementFromPoint(x, y)
+  const target = document.elementFromPoint(x * innerWidth, y * innerHeight)
   if (!target) return
   const popup = target.closest('[role="dialog"]')
   let el: Element | null = target

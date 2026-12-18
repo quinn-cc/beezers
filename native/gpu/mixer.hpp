@@ -9,9 +9,9 @@ class Mixer {
     const float* data = nullptr;
     uint32_t length = 0;
     double cursor = 0;
-    float rate = 1, left = 1, right = 1, wet = 0;
+    float rate = 1, left = 1, right = 1, wet = 0, priority = 0;
     int space = 0;
-    bool spatial = false, echo = false;
+    bool spatial = false;
     float a[2]{}, b[2]{}, lp1[2]{}, lp2[2]{};
     double lag[2]{};
     // The three cockpit layers use the same loaded clips and low-pass
@@ -23,7 +23,7 @@ class Mixer {
     float c0 = 1, c1 = 0, d1 = 0, d2 = 0;
   };
   SDL_AudioDeviceID device = 0;
-  std::array<std::vector<float>, 64> clips;
+  std::array<std::vector<float>, 128> clips;
   static constexpr size_t worldVoices = 128;
   std::array<Voice, worldVoices + 3> voices{};
   static void filter(Voice&, float);

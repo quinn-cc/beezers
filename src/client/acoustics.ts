@@ -3,6 +3,37 @@ import { alive } from '../shared/types.js'
 import { blockTop, footprint, local } from '../shared/geometry.js'
 import { hullContact, outline } from '../shared/hull.js'
 import { extents, insideCover } from '../shared/motion.js'
+import type { Playback } from './cues.js'
+import type { Arrival } from './propagation.js'
+
+// One Web Audio source drives every arrival. Rank the whole source by its
+// loudest audible path, keeping immediate cockpit feedback above world sounds.
+export function voicePriority(space: number, volume: number, rays?: Arrival[]) {
+  if (space < 0) return 2 + volume
+  if (!rays?.length) return volume
+  let peak = 0
+  for (const ray of rays) peak = Math.max(peak, ray.gain)
+  return volume * peak
+}
+
+// A beam can bounce several times in one frame. Suppress a repeat from the
+// same emitter only. Never let a quiet return mask a closer, louder impact.
+export class RecentSounds {
+  private recent = new Map<string, { time: number; priority: number }>()
+  accept({ emitter, volume, space, rays, rate }: Playback, time = performance.now()) {
+    if (!emitter) return true
+    const prior = this.recent.get(emitter)
+    const priority = voicePriority(space, volume, rays)
+    if (prior && time - prior.time < (rate === 1 ? 35 : 115) && priority <= prior.priority) return false
+    if (prior) this.recent.delete(emitter)
+    if (this.recent.size >= 128) this.recent.delete(this.recent.keys().next().value!)
+    this.recent.set(emitter, { time, priority })
+    return true
+  }
+  clear() {
+    this.recent.clear()
+  }
+}
 
 // 0 is open air. -1 identifies a non-spatial cue in the cockpit.
 // Solids use the map's stable indices. Rotated blocks, bridges and ramps

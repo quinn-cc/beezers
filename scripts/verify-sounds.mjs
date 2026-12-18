@@ -6,11 +6,11 @@ import assert from 'node:assert/strict'
 
 const manifest = JSON.parse(readFileSync(new URL('./wav-manifest.json', import.meta.url), 'utf8'))
 const recordings = Object.values(manifest)
+export const recordingCount = recordings.length
 const notices = ['MPL-2.0.txt', 'NOTICE.txt']
 export const soundFiles = [...recordings.map((x) => x.name), ...notices].sort()
 
 export function verifySounds(root) {
-  assert.equal(recordings.length, 34)
   assert.deepEqual(readdirSync(root).sort(), soundFiles, 'Unexpected or missing files in ' + root)
   for (const name of soundFiles) assert(lstatSync(join(root, name)).isFile(), name)
   for (const { name, sha256, size } of recordings) {

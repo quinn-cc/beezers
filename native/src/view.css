@@ -15,10 +15,20 @@ body {
 
 /* The world is composited in Vulkan after this transparent surface.
    Blurring the empty backdrop can force a full software repaint. */
-#ui .scrim,
 #ui .backdrop,
 #ui :is(.icon, .profile, .quiet, .online, .nav-arrow) {
   backdrop-filter: none;
+}
+/* Landscape Home shades the left and bottom with perpendicular gradients.
+   Tile one row and one column so opening a dialog needs less paint work. */
+@media (orientation: landscape) {
+  #ui .home,
+  #ui .garage-menu {
+    background-size:
+      100% 1px,
+      1px 100%;
+    background-repeat: repeat-y, repeat-x;
+  }
 }
 #ui .guide-list {
   contain: layout paint;
@@ -32,8 +42,16 @@ body {
 #ui button {
   transition: none;
 }
+/* The OS cursor already shows the press. Painting a separate depressed
+   button can leave the actual dialog waiting on a stale Vulkan present. */
+#ui button:active {
+  transform: none;
+}
+#ui .bar:hover {
+  transform: translateX(0.32em);
+  filter: brightness(1.16);
+}
 #ui .popup {
-  animation: none;
   box-shadow:
     0 4px 0 #07181b,
     inset 0 0 0 1px #a4b2a551;

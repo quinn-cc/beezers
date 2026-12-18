@@ -26,7 +26,9 @@ The desktop menu checks for a [signed update](../docs/UPDATES.md) once at launch
 
 I and K drive forward and back. J and L steer. F or E fires, Space jumps, D activates the flag, R identifies, Q drops the current flag and U restarts. S toggles scores and C toggles the console. H toggles flags on radar. Shift + R toggles radar. With D, Guided Missile locks on, Dimension Door sends a portal through buildings or enters it while the countdown runs, and Overthruster drops through the current floor. Shift + E shows flag help. Ready shots are white bars to the right of the aiming box. Green fills each red bar during reload. Escape opens the menu. F1 switches fullscreen and F5 takes a screenshot. Rebind keys under **Settings → Gameplay → Customize controls**.
 
-**Garage** lets you change your model and preview flag attachments. **Settings → Gameplay → Flag attachments** toggles the model changes. The flag guide offers test drives. A standard controller uses the left stick, the right trigger, face buttons and Start. Mouse steering supports centre, lock and off. Click in the scene to capture the pointer in lock mode. Escape releases it.
+**Garage** lets you change your model and preview flag attachments. **Settings → Gameplay → Flag attachments** toggles the model changes. The flag guide offers test drives. A standard controller uses the left stick, the right trigger, face buttons and Start.
+
+The desktop pointer is a small crosshair. Its gold center marks the click point and the arms turn gold while you press a mouse button. Mouse steering supports centre, lock and off. Click in the scene to capture and hide the pointer in lock mode. Escape releases it.
 
 ## Play together
 
@@ -54,7 +56,7 @@ Desktop starts in **Fullscreen** at **60 FPS**. Choose **Settings → Graphics �
 
 The 3D scene runs on Vulkan. Native ray queries use the graphics driver's acceleration structures on supported devices. The fallback uses shadow maps, contact shading and environment reflections. On Low, flags keep their colors and prints on fixed fabric, ordinary explosions use sprites and six fragments, and the renderer skips sun shadow passes. Other presets support GPU raymarching. Turn off **Raymarched explosions** to use sprites at those settings too. The interface uses an offscreen WebKitGTK view for text and menus and a separate instrument layer composited in Vulkan. Node and an external browser installation are unnecessary at runtime.
 
-On Wayland, Beezers draws the menus in software at every resolution. On X11, WebKitGTK can accelerate menus at 1.44 million pixels (1600 × 900) or more. If an X11 driver leaves the menus blank, run `BEEZERS_SOFTWARE_UI=1 ./Beezers`. Set the variable to `0` to allow acceleration at any size on X11. The arena still uses Vulkan.
+On Wayland, Beezers draws the menus in software at every resolution. On X11, WebKitGTK can accelerate menus above 1.44 million logical pixels (1600 × 900). If an X11 driver leaves the menus blank, run `BEEZERS_SOFTWARE_UI=1 ./Beezers`. Set the variable to `0` to allow acceleration at any size on X11. The arena still uses Vulkan.
 
 **Audio → Sound mode** and **Graphics → Advanced → Sound mode** share one setting. **Regular** plays positional stereo cues. **Ray-traced** also models blocked paths and echoes from nearby surfaces, even when graphics ray tracing is unavailable.
 
@@ -70,11 +72,11 @@ Command-line overrides last for one launch. Supplying a width or height selects 
 
 The build needs Linux x86-64, glibc, a compatible Vulkan device and driver, SDL 2, GTK 3 and WebKitGTK 4.1. The build was tested on Ubuntu 26.04 with an RTX 5080 Laptop GPU. Runtime libraries and drivers come from the system. `ldd` on the executable alone cannot identify dependencies loaded by the renderer or the menu helper.
 
-The executable includes all 34 WAVs and their notices. **Settings → Audio** shows the active library. Local files can override individual cues. Use `BEEZERS_SOUND_DIR=off` for a clean check with only the packaged library. The portal cameras share an HDR atlas for up to four live views. Use `node --import tsx native/gates.ts` after a native build to test both round and rectangular gates. Set `RAYS=0 MSAA=1` for the fallback path.
+The game loads all sound effects directly from its bundled assets. The Audio tab includes volume, a sound mode selector and an output meter. The portal cameras share an HDR atlas for up to four live views. Use `node --import tsx native/gates.ts` after a native build to test both round and rectangular gates. Set `RAYS=0 MSAA=1` for the fallback path.
 
 ## Local files
 
-- Preferences, bindings and sound overrides live under `~/.config/Beezers`.
+- Preferences and bindings live under `~/.config/Beezers`.
 - Verified runtime files are unpacked under `~/.cache/Beezers`. A missing or damaged file is restored on the next launch.
 - If startup fails, check `~/.local/state/Beezers/last-error.log` or launch from a terminal. Standard XDG path overrides are supported.
 - To host with custom blueprints, point `CONTENT_DIR` at a complete content tree and use a dedicated server or start the native game without another server on port 4173. Maps and rules come from the server you join.
@@ -93,4 +95,4 @@ npm run native:package
 
 The output is `artifacts/Beezers-Desktop/Beezers`. The archive is `artifacts/Beezers-Desktop.tar.gz`. The installer replaces the executable atomically while preserving the directory. Restart an open game to use the new version.
 
-`npm run test:vulkan:menu` exercises an isolated desktop. `GPU=1 npm run test:vulkan` checks a native and a browser player in one room. `npm run test:vulkan:visuals` exercises the offscreen Vulkan rendering path. These tests use disposable profiles. The menu and multiplayer tests need Xvfb, Python 3 and the XTest library. The multiplayer test also needs Playwright Chromium.
+`npm run test:vulkan:menu` exercises an isolated desktop, including the cursor hotspot, button presses and fullscreen resizing. `GPU=1 npm run test:vulkan` checks a native and a browser player in one room. `npm run test:vulkan:visuals` exercises the offscreen Vulkan rendering path. These tests use disposable profiles. The menu and multiplayer tests need Xvfb, Python 3 and the XTest library. The cursor check also uses XFixes. The multiplayer test also needs Playwright Chromium.

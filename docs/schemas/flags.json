@@ -1270,6 +1270,7 @@
         "laser",
         "missile",
         "wave",
+        "door",
         "warp",
         "take",
         "alert",

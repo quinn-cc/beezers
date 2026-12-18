@@ -7,7 +7,7 @@ import { gpu, type GraphicsInfo } from './gpu.js'
 import { DesktopUpdates } from './updates.js'
 import { PanelHost } from './panel.js'
 import { DisplayPacer } from './cadence.js'
-import { Recordings } from './library.js'
+import { AudioOutput } from './output.js'
 import { Terrace } from './garage.js'
 import { nativeAdapter, saveScreen } from './scene.js'
 import { gameAddress } from '../../src/shared/lan.js'
@@ -21,10 +21,9 @@ export const snapshotFile = () => join(homedir(), 'Beezers-' + Date.now() + '.pn
 export class Desktop {
   readonly panel = new PanelHost()
   readonly updates: DesktopUpdates
-  readonly bank: Recordings
+  readonly output: AudioOutput
   screen: Screen = 'home'
   quit = false
-  private jobs = Promise.resolve()
   private meterAt = 0
   private meter = false
   private active = false
@@ -33,7 +32,7 @@ export class Desktop {
     readonly profile: Profile,
     readonly info: GraphicsInfo,
   ) {
-    this.bank = new Recordings(profile)
+    this.output = new AudioOutput(profile)
     this.updates = new DesktopUpdates(
       join(profile.directory, 'updates'),
       (state) => this.panel.send({ type: 'upgrade', state }),
@@ -43,7 +42,7 @@ export class Desktop {
     )
   }
   async open(headless: boolean) {
-    const clips = this.bank.open()
+    const clips = this.output.open()
     this.active = !headless
     if (this.active) await this.panel.open(this.endpoint, this.info)
     await clips
@@ -65,7 +64,7 @@ export class Desktop {
     this.panel.send({ type: 'options', prefs: this.profile.prefs })
   }
   poll(match: boolean) {
-    const { panel, bank, profile, endpoint } = this
+    const { panel, output, profile, endpoint } = this
     const actions: FromView[] = []
     if (!this.active) return actions
     for (const msg of panel.messages.splice(0)) {
@@ -78,7 +77,7 @@ export class Desktop {
             server: endpoint.url,
             alternate: endpoint.alternate,
             catalog: endpoint.catalog,
-            audio: bank.status,
+            audio: output.status,
             fullscreen: profile.prefs.fullscreen,
           })
           break
@@ -96,27 +95,16 @@ export class Desktop {
             panel.send({ type: 'lobby', error: 'Open beezers.io/mods in your browser to submit a mod.' })
           break
         case 'preview':
-          bank.preview(msg.cue)
+          output.preview(msg.cue)
           break
         case 'meter':
           this.meter = msg.enabled
-          break
-        case 'library':
-          this.jobs = this.jobs.then(async () => {
-            let error: string | undefined
-            try {
-              await bank.change(msg)
-            } catch (err) {
-              error = err instanceof Error ? err.message : 'Sound change failed.'
-            }
-            panel.send({ type: 'audio', id: msg.id, status: bank.status, error })
-          })
           break
         case 'options':
           if (match) actions.push(msg)
           else {
             profile.patch(msg.patch)
-            if ('volume' in msg.patch || 'muted' in msg.patch) bank.volume()
+            if ('volume' in msg.patch || 'muted' in msg.patch) output.volume()
           }
           break
         default:
@@ -125,7 +113,7 @@ export class Desktop {
     }
     if (this.meter && performance.now() > this.meterAt) {
       this.meterAt = performance.now() + 70
-      panel.send({ type: 'audio', status: bank.status })
+      panel.send({ type: 'audio', status: output.status })
     }
     return actions
   }
@@ -159,7 +147,7 @@ export class Desktop {
       throw Error('The lobby needs a display. For headless rendering use --quick or --create.')
     const { panel, info } = this
     let terrace = new Terrace(this.endpoint.catalog, this.profile.prefs)
-    this.bank.volume(true)
+    this.output.volume(true)
     let waiting: WaitingRoom | undefined
     let joining: AbortController | undefined
     let joined: { room: Room; practice: string } | undefined
@@ -215,6 +203,7 @@ export class Desktop {
         snapshot = ''
       const start = last
       let drawnScreen = this.screen
+      let activationUntil = 0
       while (!stopped() && !this.quit && !joined) {
         const now = performance.now()
         for (const msg of this.poll(false)) {
@@ -271,10 +260,15 @@ export class Desktop {
           if ('x' in ev && (this.screen === 'garage' || this.screen === 'home')) {
             terrace.place.pointer(
               ev.type === 'press' ? 'start' : ev.type === 'release' ? 'end' : 'move',
-              ev.x,
+              ev.x * info.width,
             )
           }
           panel.event(ev, true)
+          // A click or keyboard activation can replace Home on the next
+          // WebKit paint. Yield the presentation slot to that paint instead
+          // of blocking the input pipe with another turntable frame.
+          if (this.screen === 'home' && (ev.type === 'release' || ev.type === 'down'))
+            activationUntil = now + 1000 / 30
         }
         if (this.quit || stopped()) break
         if (minimized) {
@@ -285,7 +279,10 @@ export class Desktop {
         // wait for the new controls before restarting it. Presenting the
         // old dialog again can block the update for a whole frame.
         const onDemand =
-          !target && (drawnScreen !== this.screen || (this.screen !== 'home' && this.screen !== 'garage'))
+          !target &&
+          (now < activationUntil ||
+            drawnScreen !== this.screen ||
+            (this.screen !== 'home' && this.screen !== 'garage'))
         // Process input between capped scene submissions. A newly painted
         // dialog can be composited over the retained terrace immediately.
         if (!onDemand && !snapshot && now < nextDraw) {
@@ -341,7 +338,6 @@ export class Desktop {
   }
   async close() {
     await this.updates.close()
-    await this.jobs
     await Promise.all([this.profile.flush(), this.panel.close()])
   }
 }

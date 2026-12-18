@@ -10,7 +10,7 @@ import { Picker, Popup, type PopupProps } from './common.js'
 import { quickRequest, type MenuProps } from './home.js'
 import { mapProjection } from '../map-projection.js'
 
-const symbols: Record<Mode, LucideIcon> = {
+export const symbols: Record<Mode, LucideIcon> = {
   capture: Flag,
   relay: Route,
   skirmish: Shield,

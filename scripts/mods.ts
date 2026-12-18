@@ -62,13 +62,71 @@ async function verifySize(p: Page, key: string) {
   const excess = await p.locator('.directory').evaluate((el) => {
     return Array.from(
       el.querySelectorAll(
-        '.room-card,.directory-scroll,.server-tabs,.room-detail,.mod-entry,.world-editor,.world-fields',
+        '.directory-browser,.directory-index,.directory-rows,.directory-row,.directory-detail,.directory-controls,.directory-body,.directory-scroll,.server-tabs,.room-detail,.mod-entry,.world-editor,.world-fields',
       ),
     )
       .filter((e) => e.scrollWidth > e.clientWidth + 2)
       .map((e) => [e.className, e.scrollWidth - e.clientWidth])
   })
   assert.deepEqual(excess, [], key + ' overflow ' + JSON.stringify(excess))
+}
+async function checkDirectory(p: Page, bank = false) {
+  const label = bank ? 'mods' : 'servers'
+  const search = p.getByLabel('Search ' + label)
+  const rows = p.locator('.directory-row')
+  const panel = p.locator('.directory-detail')
+  const selected = bank ? 'Mirage' : 'Preview Moonrise Pass'
+  await button(p, selected).waitFor()
+  await panel.getByText(bank ? 'Select a mod' : 'Select a world').waitFor()
+  assert.equal(await panel.locator('article').count(), 0)
+  assert.equal(await rows.count(), bank ? 3 : 4)
+  await search.press('ArrowDown')
+  await p.keyboard.press('ArrowDown')
+  assert.equal(await rows.nth(1).evaluate((row) => row === document.activeElement), true)
+  await p.keyboard.press('ArrowUp')
+  await p.keyboard.press('ArrowUp')
+  assert.equal(await search.evaluate((input) => input === document.activeElement), true)
+  const size = await panel.boundingBox()
+  assert.ok(size && size.width > 0 && size.height > 0)
+  await search.fill(bank ? 'beezers DECOY burst v1' : '6.5 beezers.io shift LuNar')
+  assert.equal(await rows.count(), 1)
+  await search.press('Enter')
+  await panel.locator('article').waitFor()
+  assert.deepEqual(await panel.boundingBox(), size)
+  await search.fill('no hits for these words')
+  await p.getByText('No matching ' + label).waitFor()
+  assert.equal(await rows.count(), 0)
+  assert.deepEqual(await panel.boundingBox(), size)
+  await click(p, 'Clear search')
+  await panel.locator('article').waitFor()
+  assert.equal(await button(p, selected).getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(await panel.boundingBox(), size)
+  for (const [width, height] of [
+    [390, 844],
+    [320, 640],
+    [640, 360],
+    [820, 375],
+    [1920, 1080],
+    [1280, 720],
+  ]) {
+    await rows.last().click()
+    await p.setViewportSize({ width, height })
+    await p.waitForFunction(() => {
+      const list = document.querySelector('.directory-rows')!.getBoundingClientRect()
+      const row = document.querySelector('.directory-row[aria-pressed=true]')!.getBoundingClientRect()
+      return row.top >= list.top - 1 && row.bottom <= list.bottom + 1
+    })
+    await verifySize(p, label + width)
+    const layout = await panel.boundingBox()
+    const list = await p.locator('.directory-index').boundingBox()
+    assert.ok(layout && list)
+    assert.ok(width > 560 ? layout.x >= list.x + list.width : layout.y >= list.y + list.height)
+    await click(p, bank ? 'Moonrise' : 'Preview Apocalypse')
+    assert.deepEqual(await panel.boundingBox(), layout)
+    await click(p, selected)
+    assert.deepEqual(await panel.boundingBox(), layout)
+    assert.equal(await panel.locator('article').count(), 1)
+  }
 }
 async function writePack(p: Page, key: string, raw: string) {
   await p.evaluate(
@@ -101,6 +159,7 @@ try {
   await writePack(web, cached.info.sha256, cached.payload)
   await web.reload({ waitUntil: 'networkidle' })
   await click(web, 'Multiplayer')
+  await checkDirectory(web)
   const webNight = web.locator('.server-card').filter({ hasText: 'Night Shift' })
   await webNight.getByText(/App required/).waitFor()
   assert.deepEqual(await packReads(web), [])
@@ -144,7 +203,10 @@ try {
   assert.equal(await web.getByLabel('Limit per team').inputValue(), '20')
   await click(web, 'Back')
   await click(web, 'Mod Bank')
-  await web.locator('.mod-entry').filter({ hasText: 'Mirage' }).click()
+  await checkDirectory(web, true)
+  await click(web, 'Scripted')
+  assert.equal(await web.locator('.mod-entry').count(), 1)
+  await click(web, 'All mods')
   const stats = web.locator('.mod-detail .mod-settings')
   await stats.getByText('Decoy lifetime', { exact: true }).waitFor()
   assert.match(await stats.innerText(), /Burst duration/)
@@ -157,12 +219,15 @@ try {
     requests.push(url)
     if (bad) bytes[bytes.length - 2] ^= 1
   })
-  const night = p.locator('.server-card').filter({ hasText: 'Night Shift' })
-  await night.waitFor()
+  const night = p.locator('.server-card')
+  await button(p, 'Preview Moonrise Pass').waitFor()
   await snap(p, 'public')
-  assert.equal(await p.locator('.server-card').count(), 4)
-  assert.equal(await p.locator('.server-card').getByText('No bots', { exact: true }).count(), 4)
-  assert.equal(await p.locator('.server-card').filter({ hasText: 'No time limit' }).count(), 4)
+  assert.equal(await p.locator('.server-row').count(), 4)
+  for (const row of await p.locator('.server-row').all()) {
+    await row.click()
+    await night.getByText('No bots', { exact: true }).waitFor()
+    await night.locator('.room-settings').getByText('No time limit').waitFor()
+  }
   await click(p, 'Preview Moonrise Pass')
   await night.getByText('6.5 m/s²').waitFor()
   await night.getByText('Required mods').waitFor()
@@ -236,6 +301,7 @@ try {
   // another copy, or let an observer join with a damaged mod.
   await writePack(p, cached.info.sha256, '{}')
   await click(p, 'Multiplayer')
+  await click(p, 'Preview Moonrise Pass')
   await night.locator('.mod-status').filter({ hasText: 'Installed' }).waitFor()
   assert.deepEqual(await packReads(p), [cached.info.sha256], 'Room listings only need cached keys')
   await night.getByRole('button', { name: 'Join as observer' }).click()
@@ -328,8 +394,9 @@ try {
   assert.deepEqual(attempts, [])
   const sessionDownloads: string[] = []
   const friend = await page(true, (_, url) => sessionDownloads.push(url), true)
-  await friend.locator('.server-card').first().waitFor()
-  assert.ok(!(await friend.locator('.server-card').allInnerTexts()).some((s) => s.includes(code)))
+  await friend.locator('.server-row').first().waitFor()
+  await friend.getByLabel('Search servers').fill(code)
+  await friend.getByText('No matching servers').waitFor()
   await click(friend, 'Join by code')
   await friend.getByLabel('Room code').fill(code)
   await button(friend, 'Join').waitFor()
@@ -348,6 +415,7 @@ try {
   await click(friend, 'Match menu')
   await click(friend, 'Leave match')
   await click(friend, 'Multiplayer')
+  await click(friend, 'Preview Moonrise Pass')
   await friend.locator('.mod-status').filter({ hasText: 'Installed' }).waitFor()
   await friend
     .locator('.server-card')
@@ -371,7 +439,17 @@ try {
     await route.fulfill({
       response,
       headers: { ...response.headers(), 'access-control-allow-origin': '*' },
-      json: [...rooms, { ...rooms[0], remote, code: 'DEMX22', title: 'Sample Community' }],
+      json: [
+        ...rooms,
+        {
+          ...rooms[0],
+          remote,
+          code: 'DEMX22',
+          title: 'Sample Community',
+          author: 'Joséphine',
+          publicIPs: ['8.8.4.4'],
+        },
+      ],
     })
   })
   await visitor.route(remote + '/**', async (route) => {
@@ -384,6 +462,10 @@ try {
   await visitor.context().addCookies([{ name: 'session', value: 'stay-local', url: base }])
   await visitor.reload({ waitUntil: 'networkidle' })
   await click(visitor, 'Multiplayer')
+  await visitor.getByLabel('Search servers').fill('arena.example.org josephine 8.8.4.4')
+  await visitor.locator('.server-row').filter({ hasText: 'Sample Community' }).click()
+  assert.equal(await visitor.locator('.server-row').count(), 1)
+  assert.equal(visits.length, 0)
   await click(visitor, 'Visit host')
   const warning = visitor.getByRole('dialog', { name: 'Open community server' })
   await warning.getByText(/arena.example.org/).waitFor()

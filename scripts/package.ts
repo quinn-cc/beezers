@@ -113,10 +113,7 @@ const files = {
       'Change keys in Controls. Check the active GPU in Settings, Graphics.',
       'High and Ultra use volumetric fire up close on capable devices.',
       'Low uses fixed flags, sprite explosions, fewer sparks and 4K skies.',
-      '34 sounds are included. See dist/web/sounds/NOTICE.txt for credits and licensing.',
-      'On loopback the game looks for a local BZFlag installation.',
-      'Use Settings, Audio for optional sound overrides. No local installation is needed.',
-      'Use BEEZERS_SOUND_DIR=off to disable lookup or give an absolute data folder.',
+      'Sounds are bundled with the game. See dist/web/sounds/NOTICE.txt for credits and licensing.',
       'Loose white flags reveal their effect on pickup. G refills a practice flag.',
       'The Flag Guide offers a test drive for every power.',
       ...(statSync('dist/web/garage.html', { throwIfNoEntry: false })

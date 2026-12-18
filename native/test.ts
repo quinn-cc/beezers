@@ -1,4 +1,5 @@
 import { desktopExecutable as path } from './desktop-build.mjs'
+import { cueIds } from '../src/shared/samples.js'
 import { installedPhone } from '../scripts/installed-phone.js'
 import { sharedAdminRoom } from './lobby-fixture.js'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
@@ -88,9 +89,13 @@ const nativeEnv = {
     ? { VK_LAYER_PATH: sdk + '/share/vulkan/explicit_layer.d' }
     : {}),
 }
+// Xvfb has no window manager. SDL can report the requested fullscreen size
+// while Vulkan still presents to the smaller, centered window.
+const checkPointer =
+  env.MENU === '1' && !env.ACCOUNT && !env.DRIVE && !observerRoom && !env.WIDTH && !env.HEIGHT
 const xvfb = spawn(
   existsSync(sdk + '/bin/Xvfb') ? sdk + '/bin/Xvfb' : 'Xvfb',
-  ['-displayfd', '1', '-screen', '0', '1600x1000x24', '-nolisten', 'tcp'],
+  ['-displayfd', '1', '-screen', '0', checkPointer ? '1920x1200x24' : '1600x1000x24', '-nolisten', 'tcp'],
   { env: nativeEnv, stdio: ['ignore', 'pipe', 'inherit'] },
 )
 let proc: ReturnType<typeof spawn> | undefined
@@ -127,10 +132,11 @@ try {
       'kites',
       '--bots',
       '0',
+      ...(checkPointer ? ['--fullscreen'] : []),
       '--width',
-      env.WIDTH ?? '1280',
+      checkPointer ? '1800' : (env.WIDTH ?? '1280'),
       '--height',
-      env.HEIGHT ?? '720',
+      checkPointer ? '1080' : (env.HEIGHT ?? '720'),
       '--shadow',
       env.SHADOW ?? '1536',
       '--msaa',
@@ -180,18 +186,7 @@ try {
     const first = await region(before)
     const distance = (next: Uint8ClampedArray) => {
       let diff = 0
-      for (let i = 1; i < first.length; i += 4) {
-        // Chromium and WebKit can highlight different rows under a stationary
-        // pointer. Ignore the solid gold selection background, not the text
-        // of the other rows or the position of a particular cursor.
-        const row = Math.floor(i / 4 / 343) * 343 * 4
-        if (
-          before === 'sample-list' &&
-          [first, next].some((image) => image[row] > 220 && image[row + 1] > 180 && image[row + 2] < 170)
-        )
-          continue
-        if (Math.abs(first[i] - next[i]) > 38) diff++
-      }
+      for (let i = 1; i < first.length; i += 4) if (Math.abs(first[i] - next[i]) > 38) diff++
       return diff
     }
     const moved = distance(await region(down))
@@ -321,10 +316,10 @@ try {
     await until(() => !!log('LOBBY'), 'menu')
     await delay(540)
     await click(198, 350)
-    await click(120, 304) // LAN & hosts
+    await click(120, 291) // LAN & hosts
     if (originalHost) {
       await capture('servers')
-      await click(521, 252)
+      await click(521, 241)
       input(
         ...'127',
         'period',
@@ -344,8 +339,8 @@ try {
     await capture('listed')
     const invite = await p.locator('.share .copy-row b').innerText()
     assert.match(invite, /^[A-Z0-9]{6}$/)
-    await click(120, 193) // Join by code
-    await click(764, 286)
+    await click(120, 180) // Join by code
+    await click(764, 270)
     input(...invite.toLowerCase())
     await delay(600)
     await capture('private-code')
@@ -356,7 +351,7 @@ try {
       const moonrise = [...host!.rooms.lobby.mods.values()].find((mod) => mod.info.id === 'moonrise')!
       const pack = join(temp, 'Beezers/mods', moonrise.info.sha256 + '.json')
       assert.equal(existsSync(pack), false)
-      await click(1100, 680)
+      await click(1100, 618)
       await until(() => existsSync(pack), 'native mod download')
       assert.equal(readFileSync(pack, 'utf8'), moonrise.payload)
       await delay(900)
@@ -389,6 +384,21 @@ try {
   } else if (!browser) {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
+    if (checkPointer) {
+      input('cursor:960,600')
+      const { width, height } = JSON.parse(log('LOBBY')!)
+      // The fullscreen button is near the top right of the scaled panel.
+      const x = Math.round((1920 - width) / 2 + 0.92 * width)
+      const y = Math.round((1200 - height) / 2 + 0.06 * height)
+      input(`click:${x},${y}`)
+      await until(
+        () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).fullscreen === false,
+        'fullscreen button under the cursor',
+      )
+      // Shrink below the initial GTK allocation before the menu checks.
+      input('move:960,600', 'resize:160,140,1280,720')
+      await delay(480)
+    }
     await capture('intro')
     await click(758, 672) // Previous tank wraps from Comet to the locked Monarch.
     await capture('home-monarch')
@@ -414,16 +424,16 @@ try {
     input('Escape')
     await delay(460)
     await click(198, 350)
-    await click(120, 304)
+    await click(120, 291)
     await capture('rooms')
-    await click(120, 246) // Private server
+    await click(120, 236) // Private server
     await capture('host')
-    await click(955, 631)
+    await click(980, 622)
     await capture('team-editor')
     // Choose the fourth stock color and add it under its default name.
-    await click(840, 300)
+    await click(880, 293)
     await capture('team-green')
-    await click(958, 484)
+    await click(950, 475)
     await capture('first-team')
     const photos = ['rooms', 'host', 'team-editor', 'team-green', 'first-team'].map((name) =>
       readFileSync(join(out, name + '.png')),
@@ -434,7 +444,7 @@ try {
     // selected team's swatch in the saved row at this test's fixed size.
     const saved = createCanvas(1280, 720).getContext('2d')
     saved.drawImage(await loadImage(photos[4]), 0, 0)
-    const [red, green, blue] = saved.getImageData(765, 632, 1, 1).data
+    const [red, green, blue] = saved.getImageData(744, 626, 1, 1).data
     assert.ok(green > 130 && green > red + 60 && green > blue + 25, 'Expected a saved green team')
     input('Escape')
     await delay(460)
@@ -465,23 +475,22 @@ try {
     await capture('graphics')
     await click(833, 160)
     await capture('audio')
-    await click(712, 610)
-    await capture('sample-list')
-    await wheel(592, 396, -7, 'sample-down')
-    await wheel(592, 396, 12, 'sample-up')
-    await verifyScroll('sample-list', 'sample-down', 'sample-up')
-    input('Home', 'Down', 'Return')
-    await delay(360)
-    await click(864, 610)
-    await capture('preview')
+    // Drag the master slider toward 25%, then test both sound modes.
+    const settings = () => JSON.parse(readFileSync(profile, 'utf8'))
+    input('drag:1027,399,977,399')
+    await until(() => Math.abs(settings().volume - 0.25) < 0.08, 'master volume drag')
+    await click(835, 335)
+    assert.equal(settings().reflections, false, 'regular sound')
+    await click(930, 335)
+    assert.equal(settings().reflections, true, 'ray-traced sound')
     input('Escape')
     await delay(510)
-    await click(1184, 676)
+    await click(1106, 680)
     await capture('bindings')
     await wheel(572, 455, -5, 'keys-down')
     await wheel(572, 455, 9, 'keys-up')
     await verifyScroll('bindings', 'keys-down', 'keys-up')
-    await click(681, 463)
+    await click(701, 423)
     input('w')
     await until(
       () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).bindings.forward[0] === 'KeyW',
@@ -914,8 +923,8 @@ try {
     assert.equal(exit, 0)
     const report = JSON.parse(log('RESULT')!)
     assert.equal(report.errors, 0)
-    if (env.REQUIRE_ALL === '1') assert.equal(report.audio.loaded, 34)
-    if (report.audio?.loaded === 34) {
+    if (env.REQUIRE_ALL === '1') assert.equal(report.audio.loaded, cueIds.length)
+    if (report.audio?.loaded === cueIds.length) {
       assert.ok(report.audio.peak > 0.01 && report.audio.peak <= 1 && report.audio.filtered > 0)
       assert.ok(report.audio.returns > 0, 'No stereo reflections were submitted to SDL')
       assert.ok(

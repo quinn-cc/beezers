@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { blockSchema, type Block } from '../src/shared/content.js'
 import { traceSound, soundSpeed, earLag } from '../src/client/propagation.js'
 import { worldCue } from '../src/client/cues.js'
-import { game } from './fixture.js'
+import { RecentSounds, voicePriority } from '../src/client/acoustics.js'
+import { game, place } from './fixture.js'
 
 const ear = { x: 0, y: 2, z: 15 },
   source = { x: 0, y: 2, z: 0 }
@@ -72,4 +73,91 @@ test('the cockpit hears its own cue immediately. The reflections option leaves U
   assert.equal(worldCue(shot, a, a, g, false)?.rays, undefined)
   assert.equal(worldCue({ ...shot, kind: 'identify' }, a, a, g, true)?.rays, undefined)
   assert.equal(worldCue({ ...shot, kind: 'score' }, a, a, g, true)?.rays, undefined)
+})
+
+test('projectile events are heard where they happen, independent of the shooter and audio mode', () => {
+  const { g, a, b } = game()
+  place(a, 0, 0)
+  for (const kind of ['bounce', 'spark', 'wave', 'warp'] as const) {
+    const event = { kind, x: 115, y: 1.6, z: 0, who: a.id, shot: 41 }
+    const far = worldCue(event, a, a, g)!
+    const other = worldCue({ ...event, who: b.id }, a, b, g)!
+    const close = worldCue({ ...event, x: -6 }, a, a, g)!
+    const dry = worldCue(event, a, a, g, false)!
+    assert.ok(far.space === 0 && far.pan > 0.9 && close.pan < -0.9)
+    assert.ok(far.rays![0].delay > 0.33 && close.rays![0].delay < 0.02)
+    assert.ok(close.volume > 6 * far.volume && far.volume > 0)
+    near(far.volume, other.volume)
+    near(far.volume, dry.volume)
+    near(far.pan, dry.pan)
+    assert.equal(dry.rays, undefined)
+    assert.equal(worldCue({ ...event, x: 220 }, a, a, g), undefined)
+    assert.equal(worldCue({ ...event, x: 0, y: 220 }, a, a, g), undefined)
+  }
+})
+
+test('height and direction affect both ordinary and traced world playback', () => {
+  const { g, a, b } = game()
+  place(a, 0, 0)
+  const event = { kind: 'fire' as const, x: 10, y: 1.6, z: -10, who: b.id }
+  for (const traced of [false, true]) {
+    const level = worldCue(event, a, b, g, traced)!
+    const up = worldCue({ ...event, y: 120 }, a, b, g, traced)!
+    assert.ok(up.volume < level.volume * 0.2 && up.pan < level.pan * 0.2)
+    assert.ok(level.pan > 0.7 && level.pan < 0.71)
+    if (traced) near(level.pan, level.rays![0].pan)
+  }
+})
+
+test('a Dimension Door opens at the entrance, even for its owner. A blocked door is silent', () => {
+  const { g, a } = game()
+  const event = { kind: 'door' as const, who: a.id, x: -18, y: 0, z: a.z, info: 'dimension-door' }
+  const opened = worldCue(event, a, a, g)!
+  assert.equal(opened.cue, 'door')
+  assert.ok(opened.pan < -0.9 && opened.space === 0 && opened.rays![0].delay > 0.05)
+  assert.equal(worldCue({ ...event, info: 'blocked' }, a, a, g), undefined)
+})
+
+test('acoustics distinguish sound inside the same cover from sound crossing its boundary', () => {
+  const { g } = game({}, { blocks: [wall(0)] })
+  const inside = traceSound(g.map, source, ear, 0)[0]
+  const outside = { ...ear, x: 8 }
+  near(inside.gain, 1)
+  assert.equal(inside.cutoff, 0)
+  for (const path of [traceSound(g.map, source, outside, 0), traceSound(g.map, outside, source, 0)]) {
+    near(path[0].gain, 0.52)
+    assert.ok(path[0].cutoff > 0)
+  }
+})
+
+test('nearby spawns and nonlethal hits are audible without doubling a fatal hit or a private ID', () => {
+  const { g, a, b } = game()
+  const at = { who: b.id, x: b.x, y: b.y, z: b.z }
+  assert.equal(worldCue({ ...at, kind: 'spawn' }, a, b, g)?.cue, 'spawn')
+  assert.equal(worldCue({ ...at, kind: 'identify' }, a, b, g), undefined)
+  assert.equal(worldCue({ ...at, kind: 'hit' }, a, b, g)?.cue, 'hit')
+  assert.equal(worldCue({ ...at, kind: 'hit', defeat: 'blast' }, a, b, g), undefined)
+  b.hp = 0
+  assert.equal(worldCue({ ...at, kind: 'hit' }, a, b, g), undefined)
+  assert.equal(worldCue({ ...at, kind: 'blast' }, a, b, g)?.cue, 'blast')
+})
+
+test('same-frame shots from different emitters survive, repeats cannot mask a stronger hit', () => {
+  const { g, a, b } = game()
+  const recent = new RecentSounds()
+  const event = { kind: 'bounce' as const, x: 110, y: 1.7, z: 12, who: b.id, shot: 42 }
+  const far = worldCue(event, a, b, g)!
+  const close = worldCue({ ...event, x: 6 }, a, b, g)!
+  assert.equal(recent.accept(far, 0), true)
+  assert.equal(recent.accept(far, 2), false)
+  assert.equal(recent.accept(worldCue({ ...event, who: 'c' }, a, undefined, g)!, 2), true)
+  assert.equal(recent.accept(worldCue({ ...event, shot: 43 }, a, b, g)!, 2), true)
+  assert.equal(recent.accept(close, 3), true)
+  assert.equal(recent.accept(far, 5), false)
+  assert.equal(recent.accept(close, 40), true)
+  recent.clear()
+  assert.equal(recent.accept(close, 41), true)
+  const blocked = [{ ...close.rays![0], gain: 0.25 }]
+  near(voicePriority(0, close.volume, blocked), close.volume / 4)
+  assert.ok(voicePriority(-1, 0.33) > voicePriority(0, close.volume, close.rays))
 })

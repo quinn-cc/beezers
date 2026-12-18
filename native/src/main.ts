@@ -209,7 +209,7 @@ async function run() {
           }),
       )
       const audio = new Audio(p, room)
-      const loaded = audio.open(desktop.bank.status.connected)
+      const loaded = audio.open(desktop.output.connected)
       scene = new Scene(room.arena, info, p, shadow)
       await scene.ready()
       const controls = new Controls(p, gpu.relative)
@@ -221,7 +221,7 @@ async function run() {
       const sendLights = room.send.bind(room)
       if (e.alternate) hud.log('Local match server ' + e.url + ' · Port 4173 is busy.', '#ffdc97')
       if (!loaded && !o.muted)
-        hud.log('Sound unavailable. Check your local WAV library and system output.', '#ffc381')
+        hud.log('Sound unavailable. Check the game files and system output.', '#ffc381')
       let last = performance.now(),
         rendered = 0,
         minimized = false
@@ -231,6 +231,7 @@ async function run() {
       const pace = !o.offscreen && !o.benchmark && !o['no-vsync']
       const timing: number[] = [],
         frames: Stats[] = []
+      let previousPresent = 0
       let drawn = false,
         checkpoint = last
       const input = () => {
@@ -300,9 +301,14 @@ async function run() {
         // Drain completed panel paints that arrived during simulation and
         // scene setup before committing the overlay for this frame.
         if (desktop.panel.ready) await nextFrame()
+        let panel = desktop.panel.frame()
+        while (!target && ui.waitingForPanel(previousPresent)) {
+          await sleep(1)
+          panel = desktop.panel.frame()
+        }
         const prepared = performance.now() - time
-        const panel = desktop.panel.frame()
         const result = scene.draw(batch, overlay, !!shot, panel, desktop.panel.showingField && !p.showConsole)
+        previousPresent = result.present
         if (o.benchmark && time - checkpoint >= 1000) {
           checkpoint = time
           console.log(

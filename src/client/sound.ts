@@ -1,7 +1,7 @@
-import { earLag, type Arrival } from './propagation.js'
+import { audibleGain, earLag, type Arrival } from './propagation.js'
 import { CoverAudio, type Layer, type Direction } from './cover-audio.js'
 import type { Flag } from '../shared/content.js'
-import { BuildingBus } from './acoustics.js'
+import { BuildingBus, RecentSounds, voicePriority } from './acoustics.js'
 import { clamp } from '../shared/geometry.js'
 import { defaultVolume, type Prefs } from './profile.js'
 import { type Cue, type Playback } from './cues.js'
@@ -12,7 +12,7 @@ import type { MenuCue } from './ui/menu-sounds.js'
 type RoutedContext = AudioContext & { sinkId?: string; setSinkId?: (id: string) => Promise<void> }
 
 export class Sound {
-  readonly clips = new Clips()
+  private readonly clips = new Clips()
   private ctx?: RoutedContext
   private flags = new FlagSounds((wav) => flagBuffer(this.ctx!, wav))
   private limiter?: DynamicsCompressorNode
@@ -36,7 +36,7 @@ export class Sound {
     this.layers.get(name)?.(true)
     this.layers.delete(name)
     if (!part || !ctx || !out) return
-    const buffer = this.clips.get(part.cue)?.buffer
+    const buffer = this.clips.get(part.cue)
     if (!buffer || buffer.duration < 0.015) return
     const now = ctx.currentTime,
       source = ctx.createBufferSource(),
@@ -93,14 +93,14 @@ export class Sound {
   private resuming?: Promise<void>
   private out?: GainNode
   private enabled = true
-  private voices = new Map<AudioBufferSourceNode, () => void>()
-  private last = new Map<Cue | 'burn' | AudioBuffer, number>()
+  private voices = new Map<AudioBufferSourceNode, { priority: number; finish: () => void }>()
+  private recent = new RecentSounds()
   private master = defaultVolume
   get state() {
     if (!this.enabled || this.master === 0) return 'Muted'
     if (!this.ctx) return 'Waiting for audio'
     if (this.ctx.state !== 'running') return 'Audio paused'
-    if (!this.clips.available) return this.clips.scanning ? 'Loading sounds' : 'No WAVs'
+    if (!this.clips.available) return this.clips.scanning ? 'Loading sounds' : 'Audio unavailable'
     return 'Playing'
   }
   get output() {
@@ -160,7 +160,7 @@ export class Sound {
       return
     }
     this.voices.clear()
-    this.last.clear()
+    this.recent.clear()
     this.flags.clear()
     this.ctx = ctx
     this.resuming = undefined
@@ -186,58 +186,43 @@ export class Sound {
   }
   headlight(on: boolean) {
     // A short mechanical transient from the existing landing clip.
-    this.play('land', 0.74, 0, false, -1, on ? 1.95 : 1.55)
+    this.play('land', 0.74, 0, 0, -1, on ? 1.95 : 1.55)
   }
   private play(
     key: Cue,
     volume = 1,
     pan = 0,
-    wait = true,
+    waitMs = 330,
     space = -1,
     rate = 1,
     rays?: Arrival[],
     sample?: string,
   ) {
     const ctx = this.ctx
-    if (!ctx || !this.enabled || !this.master || !this.out || document.hidden || volume < 0.027) return
+    if (!ctx || !this.enabled || !this.master || !this.out || document.hidden || volume < audibleGain) return
     const custom = this.flags.get(sample)
-    const buffer = custom ?? this.clips.get(key)?.buffer
-    if (!buffer) {
-      // Never replay a backlog of game events after the first load.
-      if (wait && volume >= 0.8 && this.clips.scanning) {
-        const start = performance.now(),
-          generation = this.generation
-        void this.clips.loaded.then(() => {
-          if (this.generation === generation && performance.now() - start < 330)
-            this.play(key, volume, pan, false, space, rate, rays, sample)
-        })
-      }
-      return
-    }
-    if (ctx.state !== 'running') {
-      // The same press can wake Web Audio and produce a launch on this
-      // frame. Keep that cue across the async resume, without playing stale
-      // effects after a tab switch or an extended device interruption.
-      if (wait && volume >= 0.8 && this.resuming) {
+    const buffer = custom ?? this.clips.get(key)
+    const priority = voicePriority(space, volume, rays)
+    if (!buffer || ctx.state !== 'running') {
+      // A single press can resume audio and launch a shot while clips are
+      // still loading. Wait for both, without replaying a distant backlog.
+      const loading = !buffer && this.clips.loading(key)
+      if (waitMs && priority >= 0.2 && (loading || this.resuming)) {
         const generation = this.generation,
           start = performance.now()
-        void this.resuming.then(() => {
-          if (this.ctx === ctx && generation === this.generation && performance.now() - start < 240)
-            this.play(key, volume, pan, false, space, rate, rays, sample)
+        void Promise.all([loading, this.resuming]).then(() => {
+          if (this.ctx === ctx && generation === this.generation && performance.now() - start < waitMs)
+            this.play(key, volume, pan, 0, space, rate, rays, sample)
         })
       }
       return
     }
-    const when = ctx.currentTime
-    // Suppress barely separated copies of a distant sound, e.g. a beam
-    // reflecting several times, while leaving the driver's own cues intact.
-    const stamp = custom ?? (rate === 1 || key === 'land' ? key : 'burn')
-    if (volume < 0.7 && when - (this.last.get(stamp) ?? -1) < (rate === 1 ? 0.035 : 0.115)) return
     if (this.voices.size >= 36) {
-      if (volume < 0.85) return
-      this.voices.values().next().value?.()
+      let quietest = this.voices.values().next().value!
+      for (const voice of this.voices.values()) if (voice.priority < quietest.priority) quietest = voice
+      if (space >= 0 && priority <= quietest.priority) return
+      quietest.finish()
     }
-    this.last.set(stamp, when)
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.playbackRate.value = rate
@@ -303,7 +288,7 @@ export class Sound {
       for (const node of nodes) node.disconnect()
       for (const release of detach) release()
     }
-    this.voices.set(source, finish)
+    this.voices.set(source, { priority, finish })
     source.onended = () => {
       // Preserve the tail of the furthest reflected path.
       if (tail > 0) timer = window.setTimeout(finish, 1000 * tail + 80)
@@ -316,14 +301,7 @@ export class Sound {
   }
   menu(cue: MenuCue) {
     this.unlock()
-    if (!this.enabled || !this.master || !this.ctx || document.hidden) return
-    if (this.clips.scanning) {
-      const start = performance.now(),
-        generation = this.generation
-      void this.clips.menuLoaded.then(() => {
-        if (generation === this.generation && performance.now() - start < 900) this.play(cue, 0.85)
-      })
-    } else this.play(cue, 0.85)
+    this.play(cue, 0.85, 0, 900)
   }
   preview(key: Cue) {
     this.unlock()
@@ -338,16 +316,18 @@ export class Sound {
   message(cue: 'privatechat' | 'teamchat' | 'chat') {
     this.play(cue, 0.8)
   }
-  event({ cue, volume, pan, space, rate, rays, sample }: Playback) {
-    this.play(cue, volume, pan, true, space, rate, rays, sample)
+  event(sound: Playback) {
+    if (!this.recent.accept(sound)) return
+    const { cue, volume, pan, space, rate, rays, sample } = sound
+    this.play(cue, volume, pan, 330, space, rate, rays, sample)
   }
   silence() {
     this.coverBus.reset()
     this.listen(0)
     this.generation++
-    for (const finish of this.voices.values()) finish()
+    for (const { finish } of this.voices.values()) finish()
     this.voices.clear()
-    this.last.clear()
+    this.recent.clear()
     this.flags.clear()
   }
 }

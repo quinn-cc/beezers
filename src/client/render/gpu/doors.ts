@@ -26,6 +26,17 @@ export const fragmentShader = `
    if(d>2.13)discard;
    float a=atan(radial.y,radial.x+.00001);
    float t=tune.x;
+   // The launch sheds a short spiral at the muzzle as the aperture flies away.
+   if(tune.z>1.5){
+     float coil=d-.83-.048*sin(3.*a-9.*t);
+     float crest=exp(-abs(coil)*25.);
+     float spiral=pow(.5+.5*cos(3.*a-11.*t+9.*d),5.)*exp(-abs(coil)*5.);
+     float halo=exp(-abs(coil)*7.);
+     float light=crest+.7*spiral;
+     gl_FragColor=vec4(vec3(.12,.82,1.1)+vec3(.9,.36,.24)*light,
+       tune.y*min(1.,.33*halo+light));
+     return;
+   }
    if(tune.z>.5){
      float band=exp(-6.*abs(d-.81-.063*sin(6.*a-2.*t)));
      float streak=pow(.5+.5*cos(43.*a+2.*sin(7.*a)+t),13.)*
@@ -79,7 +90,7 @@ export class Doors {
       fragmentShader,
     })
     material.forceSinglePass = true
-    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), material, 32)
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), material, 81)
     this.mesh.name = 'Dimensional apertures'
     this.mesh.frustumCulled = false
     this.mesh.count = 0
@@ -132,6 +143,33 @@ export class Doors {
         1,
       )
       this.mesh.setMatrixAt(this.mesh.count++, this.matrix)
+      const launch = age / 0.4
+      if (!reduced && launch < 1 && this.mesh.count < this.mesh.instanceMatrix.count) {
+        const expansion = launch * (2 - launch)
+        const origin = door.from
+        // Keep this ring near the muzzle. The moving portal already represents
+        // the full distance and continues independently after the whoosh.
+        const along = 0.12 * (1 - launch)
+        this.matrix.set(
+          origin.x + (pos.x - origin.x) * along,
+          Math.cos(door.yaw),
+          launch,
+          0,
+          origin.y + (pos.y - origin.y) * along,
+          0,
+          0.86 * (1 - expansion),
+          0,
+          origin.z + (pos.z - origin.z) * along,
+          Math.sin(door.yaw),
+          2,
+          0,
+          (style.radius ?? 0.9) * (0.48 + expansion * 1.57),
+          0,
+          0,
+          1,
+        )
+        this.mesh.setMatrixAt(this.mesh.count++, this.matrix)
+      }
     }
     this.flash = Math.min(1, this.flash + dt / 0.35)
     if (this.flash < 1 && !reduced && this.mesh.count < this.mesh.instanceMatrix.count) {

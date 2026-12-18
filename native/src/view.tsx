@@ -104,6 +104,7 @@ function live(data: Live) {
     delayed: data.delayed,
     lastKnockout: data.lastKnockout,
     notice: data.notice ? { ...data.notice, time: performance.now() + data.notice.time } : undefined,
+    flagAlertUntil: data.flagAlertMs ? performance.now() + data.flagAlertMs : 0,
     timings: data.timings
       ? { history: { columns: data.timings.columns, summary: () => data.timings!.stats } }
       : undefined,
@@ -205,6 +206,7 @@ function refresh() {
           switchServer={switchServer}
           displayTank={(model) => tell({ type: 'displayTank', model })}
           openCreator={() => tell({ type: 'openCreator' })}
+          quit={() => tell({ type: 'quit' })}
           sound={sound}
           pending={pending}
           disconnected={disconnected}
@@ -247,14 +249,14 @@ function scheduleLayout() {
         if (element.closest('[inert]')) continue
         const b = element.getBoundingClientRect()
         if (b.width && b.height && getComputedStyle(element).pointerEvents !== 'none')
-          boxes.push([Math.floor(b.left), Math.floor(b.top), Math.ceil(b.right), Math.ceil(b.bottom)])
+          boxes.push([b.left / innerWidth, b.top / innerHeight, b.right / innerWidth, b.bottom / innerHeight])
       }
     }
     const field = !!session && session.panel === 'race' && session.frame.stage !== 'over' && !session.watching
     const next = JSON.stringify([field, boxes])
     if (next !== lastLayout) {
       lastLayout = next
-      tell({ type: 'layout', boxes, cursor: 'default', field })
+      tell({ type: 'layout', boxes, field })
     }
   })
 }
@@ -305,7 +307,7 @@ window.onNativePacket = (msg) => {
       refresh()
       break
     case 'audio':
-      sound.accept(msg)
+      sound.status = msg.status
       break
     case 'waiting':
       if (pending) {

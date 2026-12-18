@@ -86,6 +86,7 @@ try {
   })
   await page.goto(app + '/index.html')
   await button(page, 'Multiplayer').tap()
+  await button(page, 'Preview Moonrise Pass').tap()
   const card = page.locator('.server-card').filter({ hasText: 'Night Shift' })
   await card.getByRole('button', { name: 'Join', exact: true }).tap()
   const prompt = page.getByRole('dialog', { name: 'Download required mods' })

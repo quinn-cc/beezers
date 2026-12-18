@@ -103,6 +103,8 @@ export function previewRoom(base: Catalog, slot: PublicServer): RoomInfo {
   return {
     code,
     title,
+    author: slot.author,
+    publicIPs: slot.publicIPs,
     rules,
     mods,
     revision: base.revision,
@@ -339,8 +341,12 @@ export class Rooms {
   }
   lookup(code: string): RoomInfo | undefined {
     const room = this.rooms.get(code)
-    if (room) return room.joinable ? room.info() : undefined
     const slot = this.lobby.servers.get(code)
+    if (room) {
+      if (!room.joinable) return
+      const info = room.info()
+      return slot ? { ...info, author: slot.author, publicIPs: slot.publicIPs } : info
+    }
     if (!slot) return
     const info = previewRoom(this.catalog, slot)
     const owner = this.community?.owner

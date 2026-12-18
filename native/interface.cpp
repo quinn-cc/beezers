@@ -11,6 +11,7 @@
 #include <webkit2/webkit2.h>
 
 #include <algorithm>
+#include <clocale>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -153,6 +154,10 @@ void focus(bool in) {
   deliver(e);
 }
 void pointer(char action, double x, double y, int button) {
+  // Resolve window fractions at dispatch. WebKit can still have the old
+  // allocation when input arrives between a fullscreen switch and a paint.
+  x *= gtk_widget_get_allocated_width(GTK_WIDGET(view));
+  y *= gtk_widget_get_allocated_height(GTK_WIDGET(view));
   if (action == 'M') {
     auto* e = event(GDK_MOTION_NOTIFY);
     auto& m = e->motion;
@@ -233,6 +238,9 @@ void dispatch(char* line) {
     case 'V':
       if (std::sscanf(line + 1, "%d %d", &a, &b) == 2 && a > 0 && b > 0 && a <= side && b <= side) {
         lastWidth = lastHeight = 0;
+        // GtkOffscreenWindow retains its initial default as a minimum. A
+        // smaller request alone can leave the old layout stretched to fit.
+        gtk_window_set_default_size(GTK_WINDOW(window), a, b);
         gtk_widget_set_size_request(GTK_WIDGET(view), a, b);
         gtk_window_resize(GTK_WINDOW(window), a, b);
       }
@@ -274,7 +282,7 @@ WebKitHardwareAccelerationPolicy menuPolicy(int width, int height) {
 #endif
   // On small surfaces, repainting text directly beats compositor readback.
   const char* overrideMode = g_getenv("BEEZERS_SOFTWARE_UI");
-  const bool software = overrideMode ? g_strcmp0(overrideMode, "1") == 0 : width * height < 1600 * 900;
+  const bool software = overrideMode ? g_strcmp0(overrideMode, "1") == 0 : width * height <= 1600 * 900;
   return software ? WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER
                   : WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND;
 }
@@ -287,6 +295,8 @@ int main(int argc, char** argv) {
   if (target == MAP_FAILED) return 3;
   close(3);
   if (!gtk_init_check(nullptr, nullptr)) return 4;
+  // GTK selects the desktop locale. The input pipe always uses a decimal point.
+  std::setlocale(LC_NUMERIC, "C");
   auto* context = webkit_web_context_new_ephemeral();
   webkit_web_context_set_sandbox_enabled(context, TRUE);
   view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(context));

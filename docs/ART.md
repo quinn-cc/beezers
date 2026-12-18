@@ -27,7 +27,7 @@ The shipped WebPs are ready to use. To rebuild them, extract the `artifacts` fol
 
 ## Earlier paintings and surface texture prompts
 
-All ten images below were made with the built-in image generation tool. The original PNGs are in `artifacts/art/` in the working project. The shipping assets below are WebP encodes of the same images. Ivy has transparency. No upstream game art or sound files ship in the package. Local audio playback is described in [hosting](HOSTING.md#local-sound-library).
+All ten images below were made with the built-in image generation tool. The original PNGs are in `artifacts/art/` in the working project. The shipping assets below are WebP encodes of the same images. Ivy has transparency. The [audio credits](../public/sounds/NOTICE.txt) cover the BZFlag recordings and original Beezers effects. See [bundled sound](HOSTING.md#bundled-sound) for packaging.
 
 ### Highland valley, garage and Windward Isle
 

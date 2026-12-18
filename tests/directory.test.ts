@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { catalog } from './fixture.js'
 import { setup, pilot } from './network-fixture.js'
 import { announcement, Directory, directoryPath, publisher } from '../src/server/directory.js'
-import { loadLobby } from '../src/server/lobby.js'
+import { loadLobby, lobbySchema } from '../src/server/lobby.js'
 import type { RoomInfo } from '../src/shared/types.js'
 import { communityOrigin } from '../src/shared/lan.js'
 
@@ -17,6 +17,8 @@ const partner = {
   origin,
   publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'),
   title: 'Independent',
+  author: 'Casey',
+  publicIPs: ['8.8.4.4', '2606:4700:4700::1111'],
   code: 'WINDCT',
   rules: { map: 'windward-xl', minutes: 0, capacity: 40, maxPerTeam: 10 },
 }
@@ -75,6 +77,64 @@ test('only exact canonical HTTPS hostnames can be listed', () => {
     assert.equal(communityOrigin(input), false)
   }
 })
+test('only public IP aliases are allowed for directory search', () => {
+  const allowed = (publicIPs: string[]) =>
+    lobbySchema.safeParse({ version: 1, servers: [{ code: 'WINDCT', title: 'Test', publicIPs }] }).success
+  assert.ok(allowed(partner.publicIPs))
+  for (const input of [
+    '127.0.0.1',
+    '127.1',
+    '127.0.0.1:4173',
+    '0.0.0.0',
+    '10.5.3.4',
+    '172.31.0.1',
+    '192.168.0.1',
+    '169.254.0.1',
+    '100.64.0.1',
+    '224.0.0.1',
+    '255.255.255.255',
+    '8.8.8.8/24',
+    'host.local',
+    '::1',
+    '::ffff:10.0.0.1',
+    'fc00::1',
+    'fe80::1',
+    '2001:db8::1',
+    '2002:0a00:0001::1',
+    'ff02::1',
+  ])
+    assert.equal(allowed([input]), false, input)
+  assert.equal(allowed(new Array(9).fill('8.8.4.4')), false)
+})
+test('published credits and IP aliases survive a room starting and never come from request addresses', async (t) => {
+  const { content, clean } = draft()
+  t.after(clean)
+  const { title, code, author, publicIPs } = partner
+  writeFileSync(
+    join(content, 'lobby.json'),
+    JSON.stringify({
+      version: 1,
+      servers: [
+        { title, code, author, publicIPs },
+        { title: 'Other', code: 'UNLIST' },
+      ],
+    }),
+  )
+  const { host, base, join: connect } = await setup({ content })
+  t.after(() => host.close())
+  async function listed(active: boolean) {
+    const [first, second] = (await (await fetch(base + '/api/rooms')).json()) as RoomInfo[]
+    assert.equal(first.humans, active ? 1 : 0)
+    assert.equal(first.author, author)
+    assert.deepEqual(first.publicIPs, publicIPs)
+    assert.equal(second.publicIPs, undefined)
+    assert.equal(second.author, undefined)
+  }
+  await listed(false)
+  const client = await connect({ ...pilot, action: 'join', code })
+  await client.next('welcome')
+  await listed(true)
+})
 test('the operator pins the destination, key and room. Stale, altered, unapproved or repeated messages are ignored', async (t) => {
   const { content, clean } = draft()
   t.after(clean)
@@ -103,6 +163,10 @@ test('the operator pins the destination, key and room. Stale, altered, unapprove
   assert.ok(directory.accept(ad, stamp))
   assert.ok(!directory.accept(ad, stamp))
   assert.equal(directory.list(stamp)[0].remote, origin)
+  assert.equal(directory.list(stamp)[0].author, partner.author)
+  assert.deepEqual(directory.list(stamp)[0].publicIPs, partner.publicIPs)
+  assert.equal(ad.includes('publicIPs'), false)
+  assert.equal(ad.includes('author'), false)
   assert.equal(directory.list(stamp + 89999)[0].title, 'Independent')
   assert.equal(directory.list(stamp + 90000).length, 0)
   assert.throws(() => announcement({ ...room, idle: false, bots: 1 }, origin, privateKey))

@@ -1,5 +1,5 @@
 // Package only the practice game's web assets and local simulation. Nothing
-// from the desktop runtime, local sound folders or server keys belongs here.
+// from the desktop runtime or server secrets belongs here.
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'

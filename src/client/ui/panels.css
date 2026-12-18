@@ -9,7 +9,6 @@
   padding: max(14px, env(safe-area-inset-top)) max(13px, env(safe-area-inset-right))
     max(14px, env(safe-area-inset-bottom)) max(13px, env(safe-area-inset-left));
   background: #06131891;
-  backdrop-filter: blur(6px);
 }
 .popup {
   display: flex;
@@ -26,12 +25,6 @@
     0 4px 0 #07181b,
     inset 0 0 0 1px #a4b2a551;
   outline: none;
-  animation: show-popup 90ms ease-out;
-}
-@keyframes show-popup {
-  from {
-    opacity: 0.8;
-  }
 }
 .popup.wide {
   width: min(880px, 100%);
@@ -204,6 +197,96 @@ select.frame-cap {
 .graphics-advanced {
   margin-top: 14px;
   justify-content: space-between;
+}
+/* Keep the tab strip, title and Done button in place. Only the selected
+   page scrolls or repaints when the player switches settings. */
+@media (min-width: 860px) and (min-height: 560px) {
+  .popup:is(.options, .help, .match-menu, .score-popup) {
+    --panel-type: clamp(18px, min(1.5vw, 2.2vh), 28px);
+    --pad-card: 1.45em;
+    font-size: var(--panel-type);
+    max-height: min(91dvh, 50em);
+  }
+  .popup:is(.options, .help, .match-menu, .score-popup) .pop-head {
+    padding-block: 0.82em;
+  }
+  .popup:is(.options, .help, .match-menu, .score-popup) .pop-head h2 {
+    font-size: 1.95em;
+  }
+  .popup:is(.options, .help, .match-menu, .score-popup) :is(.primary, .secondary) {
+    font-size: 1.06em;
+    min-height: 2.52em;
+  }
+  .popup:is(.options, .help, .match-menu) :is(.small, .render-note, .gpu-summary span) {
+    font-size: 0.88em;
+  }
+  .popup.match-menu {
+    width: min(31em, 100%);
+  }
+  .popup.help {
+    width: min(48em, 100%);
+  }
+  .popup.help :is(.key-response span, .key-reset, .bind-head) {
+    font-size: 0.88em;
+  }
+  .popup.help .bind-head span {
+    font-size: 0.92em;
+  }
+  .popup.help :is(.bind-key, .clear-key, .key-response .selector button) {
+    font-size: 0.9em;
+    min-height: 2.2em;
+  }
+  .popup.help .clear-key {
+    width: 1.9em;
+  }
+  .popup.options {
+    width: min(42em, 100%);
+    height: min(91dvh, 46em);
+  }
+  .popup.options .pop-body {
+    min-height: 0;
+    flex: 1;
+    padding-block: 1em;
+    overflow: hidden;
+  }
+  .popup.options .pop-body > .stack {
+    height: 100%;
+    gap: 0.9em;
+  }
+  .popup.options .pop-body > .stack > :is(.selector, .primary) {
+    flex: none;
+  }
+  .popup.options .form-list {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: #77958c transparent;
+    padding: 3px 0.58em 4px 3px;
+    contain: layout paint;
+  }
+  .popup.options .form-list > * {
+    flex: none;
+  }
+  .popup.options .selector button,
+  .popup.help .selector button {
+    font-size: 0.96em;
+  }
+  .popup.options :is(.option-row b, .gpu-summary b, select) {
+    font-size: 1em;
+  }
+  .popup.options .option-row .selector button {
+    font-size: 0.89em;
+    padding: 0.54em 0.75em;
+  }
+  .popup.options .option-row p {
+    max-width: 37ch;
+  }
+  .popup.options select.frame-cap {
+    width: 8em;
+  }
 }
 @media (min-width: 640px) and (max-height: 800px) {
   .popup.options .pop-body {
@@ -470,41 +553,25 @@ kbd {
     padding: 7px 6px;
   }
 }
-.custom-sounds {
-  margin-top: 18px;
-  padding-top: 20px;
-  border-top: 1px solid var(--edge);
-}
-.custom-sounds h3 {
-  font-size: 1.05rem;
-  color: var(--lemon);
-}
-.clip-select {
+.output-select {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.clip-select select {
+.output-select select {
   flex: 1;
   padding: 9px 12px;
 }
-.clip-select button {
+.output-select button {
   font-size: 15px;
   white-space: nowrap;
 }
-.clip-select input[hidden] {
-  display: none;
-}
-.clip-status {
-  overflow-wrap: anywhere;
-  color: var(--yellow);
-}
 @media (max-width: 385px) {
-  .clip-select button {
+  .output-select button {
     font-size: 14px;
     padding: 7px 11px;
   }
-  .clip-select button svg {
+  .output-select button svg {
     display: none;
   }
 }
@@ -651,44 +718,6 @@ kbd {
   }
 }
 
-.clip-review {
-  border: 1px solid #81aeab69;
-  background: #07191d85;
-  padding: 12px;
-  border-radius: 5px;
-}
-.clip-review ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  max-height: 120px;
-  overflow: auto;
-}
-.clip-review li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.26rem 0.5rem;
-  font-size: 14px;
-  color: #dce7da;
-}
-.clip-review li:nth-child(odd) {
-  background: #89b9b119;
-}
-.clip-review li span:last-child {
-  overflow-wrap: anywhere;
-  color: #f3d396;
-}
-.custom-sounds input[hidden] {
-  display: none;
-}
-.custom-sounds .clip-select {
-  flex-wrap: wrap;
-}
-.custom-sounds .clip-select > select {
-  min-width: 110px;
-  max-width: 100%;
-}
 .gpu-summary {
   display: flex;
   justify-content: space-between;

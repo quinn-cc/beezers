@@ -1,5 +1,16 @@
 import { readSync } from 'node:fs'
 
+// The 3D view and radar stay at display resolution. Bound the independently
+// composited UI in logical pixels so a high-DPI monitor gets larger controls
+// without repainting a 4K WebView for every button or chat update.
+export function panelSize(width: number, height: number) {
+  const scale = Math.max(1, Math.min(width / 1600, height / 900), height / 1000, width / 3200)
+  return {
+    width: Math.max(1, Math.round(width / scale)),
+    height: Math.max(1, Math.round(height / scale)),
+  }
+}
+
 export interface Surface {
   pixels: Uint8Array | Uint8ClampedArray
   width: number

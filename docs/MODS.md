@@ -124,6 +124,8 @@ Only the operator defines public slots. The [lobby schema](schemas/lobby.json) c
 
 Client-created matches cannot change these presets. Codes use six uppercase letters or digits 2 through 9. After updating rules or packs restart the server and check `GET /api/rooms` before distributing the public URL.
 
+For searchable credits, set `author` on a public or community slot. The directory can also publish up to eight public IPv4 or IPv6 addresses per slot in `publicIPs`. Only include addresses intended for public display. Leave this field out if the origin sits behind a proxy or changes addresses. The directory never discovers IPs from users, requests, or presence announcements. Search runs on the player's device and joining still uses the approved server origin.
+
 ## Publish to a community directory
 
 Publication is optional. Each directory chooses its own partners. The official deployment initially hosts two local rooms and enables no partner keys. Self-hosted matches work by address and invite link without directory membership.

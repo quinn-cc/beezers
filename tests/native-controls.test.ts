@@ -10,7 +10,7 @@ test('a parked cursor cannot steer on spawn, and spawn follows the restart bindi
   const prefs = defaultPrefs(catalog)
   prefs.bindings.restart = ['KeyW', '']
   const c = new Controls(prefs)
-  const move = (x: number) => c.event({ type: 'move', x, y: 360, button: 0, age: 0 }, 1280, 720)
+  const move = (x: number) => c.event({ type: 'move', x: x / 1280, y: 0.5, button: 0, age: 0 }, 1280, 720)
   const read = (dead = false) => c.sample(Infinity, dead, 1280, 720)
   move(120)
   move(1250)
@@ -53,6 +53,23 @@ test('jump repeats on landing while steering, leaving midair jumps for a new pre
   assert.deepEqual(read(true), neutral())
 })
 
+test('fullscreen steering uses drawable pixels independently of panel resolution', () => {
+  const c = new Controls(defaultPrefs(catalog))
+  const move = (x: number, y: number, width: number, height: number) =>
+    c.event({ type: 'move', x, y, button: 0, age: 0 }, width, height)
+  move(0.5, 0.5, 2400, 1350)
+  move(0.5, 0.5, 2880, 1800)
+  assert.equal(c.pointer.active, false)
+  // At 150% scaling, 30 logical pixels is 45 drawable pixels. WebKit
+  // independently uses a 1600×1000 panel for this 1920×1200 window.
+  move(990 / 1920, 570 / 1200, 2880, 1800)
+  assert.equal(c.pointer.active, true)
+  assert.equal(c.pointer.x, 45)
+  assert.ok(Math.abs(c.pointer.y + 45) < 1e-9)
+  move(0.5, 0.5, 2400, 1350)
+  assert.deepEqual(c.pointer, { x: 0, y: 0, active: true })
+})
+
 test('native pointer lock accumulates relative motion and releases when a menu opens', () => {
   const prefs = defaultPrefs(catalog)
   prefs.steering = 'lock'
@@ -61,7 +78,7 @@ test('native pointer lock accumulates relative motion and releases when a menu o
     calls.push(enable)
     return enable
   })
-  const mouse = { x: 16, y: 13, button: 1, age: 0 }
+  const mouse = { x: 16 / 1280, y: 13 / 720, button: 1, age: 0 }
   const read = () => c.sample(Infinity, false, 1280, 720)
   c.event({ type: 'press', ...mouse }, 1280, 720)
   assert.ok(read().fire)

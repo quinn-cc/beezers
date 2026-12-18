@@ -16,7 +16,7 @@ The normal cockpit spans 60 degrees horizontally up to 16:9. Wider screens keep 
 
 ### Selecting the GPU on a hybrid Linux laptop
 
-The game requests the [high-performance WebGL adapter](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext). The browser and driver decide which device to give it. On the test laptop Chromium could select Mesa Intel Graphics in that mode even with the RTX 5080 available. The [PRIME launcher](../Play-RTX.mjs) starts a fresh Chromium process with [NVIDIA render offload](https://download.nvidia.com/XFree86/Linux-x86_64/570.169/README/primerenderoffload.html) for that process only. It leaves the rest of the desktop alone. Its dedicated profile has its own saved preferences, browser sound overrides and session identity.
+The game requests the [high-performance WebGL adapter](https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext). The browser and driver decide which device to give it. On the test laptop Chromium could select Mesa Intel Graphics in that mode even with the RTX 5080 available. The [PRIME launcher](../Play-RTX.mjs) starts a fresh Chromium process with [NVIDIA render offload](https://download.nvidia.com/XFree86/Linux-x86_64/570.169/README/primerenderoffload.html) for that process only. It leaves the rest of the desktop alone. Its dedicated profile has its own saved preferences and session identity.
 
 ```sh
 node Play-RTX.mjs --check

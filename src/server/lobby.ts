@@ -1,5 +1,5 @@
 import { createPublicKey, type KeyObject } from 'node:crypto'
-import { communityOrigin } from '../shared/lan.js'
+import { communityOrigin, publicListingIP } from '../shared/lan.js'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -21,17 +21,31 @@ import { bankLimit } from './mod-budget.js'
 
 // The operator supplies public slots and built-in packs. Reviewed additions
 // are mounted separately and cannot replace these definitions.
-export type PublicServer = { code: string; title: string; rules: Rules; mods: ModRef[]; catalog: Catalog }
+export type PublicServer = {
+  code: string
+  title: string
+  rules: Rules
+  mods: ModRef[]
+  catalog: Catalog
+  author?: string
+  publicIPs?: string[]
+}
 export type Partner = { origin: string; key: KeyObject; slot: PublicServer }
 export type Lobby = { servers: Map<string, PublicServer>; mods: Map<string, ModRecord> }
+const label = z
+  .string()
+  .trim()
+  .min(1)
+  .max(48)
+  .regex(/^[^\p{Cc}\p{Cf}]+$/u)
 const definition = z.strictObject({
   code: z.string().regex(codePattern),
-  title: z
-    .string()
-    .trim()
-    .min(1)
-    .max(48)
-    .regex(/^[^\p{Cc}\p{Cf}]+$/u),
+  title: label,
+  author: label.optional(),
+  publicIPs: z
+    .array(z.union([z.ipv4(), z.ipv6()]).refine(publicListingIP, 'Use a public IP address.'))
+    .max(8)
+    .optional(),
   rules: rulesSchema.partial().optional(),
   mods: z.array(id).max(MAX_ROOM_MODS).optional(),
 })
@@ -114,7 +128,15 @@ export function loadLobby(
       fill: 0,
       randomSpawn: patch.randomSpawn ?? defaults.randomSpawn,
     })
-    return { code, title, rules, mods: packs.map((m) => m.info), catalog }
+    return {
+      code,
+      title,
+      author: entry.author,
+      publicIPs: entry.publicIPs,
+      rules,
+      mods: packs.map((m) => m.info),
+      catalog,
+    }
   }
   for (const entry of config.servers) {
     if (servers.has(entry.code)) throw Error('Duplicate public server code.')

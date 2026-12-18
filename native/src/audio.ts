@@ -1,6 +1,6 @@
-import { earLag, type Arrival } from '../../src/client/propagation.js'
+import { audibleGain, earLag, type Arrival } from '../../src/client/propagation.js'
 import { CoverAudio } from '../../src/client/cover-audio.js'
-import { listeningSpace } from '../../src/client/acoustics.js'
+import { listeningSpace, RecentSounds } from '../../src/client/acoustics.js'
 import type { Playback } from '../../src/client/cues.js'
 import { FlagSounds } from '../../src/client/flag-sounds.js'
 import { cueIds, type Cue } from '../../src/shared/samples.js'
@@ -11,7 +11,7 @@ import type { Room } from './network.js'
 import { gpu } from './gpu.js'
 
 export class Audio {
-  // Keep local replacements and cockpit layers in their original slots.
+  // Approved flag sounds occupy slots after the shipped recordings.
   private flags = new FlagSounds((wav, slot) => {
     const id = cueIds.length + slot
     gpu.audioLoad(id, wav)
@@ -40,7 +40,7 @@ export class Audio {
   private ready = false
   private lastRoom = -1
   private gain = -1
-  private last = new Map<string | number, number>()
+  private recent = new RecentSounds()
   private muted = false
   constructor(
     private prefs: Prefs,
@@ -68,23 +68,22 @@ export class Audio {
     if (!this.ready) return
     const gain = this.muted || this.prefs.muted ? 0 : this.prefs.volume
     if (this.lastRoom === space && this.gain === gain) return
+    if (!gain) this.recent.clear()
     gpu.audioListen(gain, space, !gain)
     this.gain = gain
     this.lastRoom = space
   }
   play(cue: Cue, volume = 1, pan = 0, space = -1, rate = 1, rays?: Arrival[], sample?: string) {
-    if (!this.ready || this.gain <= 0 || volume < 0.027) return
-    const now = performance.now()
+    if (!this.ready || this.gain <= 0 || volume < audibleGain) return
     const custom = this.flags.get(sample)
-    const stamp = custom ?? (rate === 1 || cue === 'land' ? cue : 'burn')
-    if (volume < 0.7 && now - (this.last.get(stamp) ?? -Infinity) < (rate === 1 ? 35 : 115)) return
-    this.last.set(stamp, now)
     const index = custom ?? cueIds.indexOf(cue)
-    if (space < 0 || !rays?.length) gpu.audioPlay(index, volume, clamp(pan, -1, 1), space, rate)
+    if (space < 0 || !rays?.length) {
+      if (!gpu.audioPlay(index, volume, clamp(pan, -1, 1), space, rate)) return
+    }
     if (rays)
       for (const r of rays) {
         if (!r.order && space < 0) continue
-        gpu.audioPlay(
+        const started = gpu.audioPlay(
           index,
           volume * r.gain,
           r.pan,
@@ -95,6 +94,7 @@ export class Audio {
           earLag(r.pan),
           r.order,
         )
+        if (!started && !r.order) return
       }
   }
   update(f: Frame, me: Pilot) {
@@ -108,6 +108,7 @@ export class Audio {
     this.cover.update(ambience?.cover, space, me.zoned ? ambience?.zoneHum : undefined)
   }
   event(sound: Playback) {
+    if (!this.recent.accept(sound)) return
     this.play(sound.cue, sound.volume, sound.pan, sound.space, sound.rate, sound.rays, sound.sample)
   }
 }

@@ -13,7 +13,11 @@ import { createHost } from '../src/server/host.js'
 
 const sdk = resolve('artifacts/.native/sdk/usr')
 const binary = resolve(process.env.BIN ?? desktopExecutable)
-const modes = ['console', 'escape', 'commands', 'guide', 'settings']
+const size = process.env.UI_SIZE ?? '1280x720'
+const [width, height] = size.split('x').map(Number)
+if (size !== width + 'x' + height || !(width >= 960 && height >= 540 && width <= 4096 && height <= 2400))
+  throw Error('Expected UI_SIZE to be a desktop resolution such as 2400x1350')
+const modes = ['console', 'escape', 'commands', 'guide', 'settings', 'tabs', 'match-tabs']
 if (process.env.MODE && !modes.includes(process.env.MODE))
   throw Error('Expected MODE to be one of ' + modes.join(', '))
 const host = await createHost({ root: resolve('dist/web') })
@@ -31,7 +35,7 @@ const base = {
 delete (base as NodeJS.ProcessEnv).WAYLAND_DISPLAY
 const display = spawn(
   existsSync(sdk + '/bin/Xvfb') ? sdk + '/bin/Xvfb' : 'Xvfb',
-  ['-displayfd', '1', '-screen', '0', '1280x720x24', '-nolisten', 'tcp'],
+  ['-displayfd', '1', '-screen', '0', size + 'x24', '-nolisten', 'tcp'],
   { env: base, stdio: ['ignore', 'pipe', 'inherit'] },
 )
 try {
@@ -40,7 +44,7 @@ try {
   const env = { ...base, DISPLAY: ':' + n, BEEZERS_TEST_DISPLAY: n }
   for (const mode of modes) {
     if (process.env.MODE && process.env.MODE !== mode) continue
-    const lobby = mode === 'guide' || mode === 'settings'
+    const lobby = mode === 'guide' || mode === 'settings' || mode === 'tabs'
     const proc = spawn(
       binary,
       [
@@ -48,9 +52,9 @@ try {
         '--server',
         url,
         '--width',
-        '1280',
+        String(width),
         '--height',
-        '720',
+        String(height),
         '--muted',
         '--quality',
         process.env.QUALITY ?? 'ultra',

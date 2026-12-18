@@ -29,7 +29,7 @@ import { captureRecord, nearestFlag, standings } from '../../shared/vision.js'
 import type { Group } from '../match-console.js'
 import type { MatchView as Session } from './contract.js'
 import { wantsTouch, silenced, toggleAudio } from '../profile.js'
-import { hudEdges, panelLayout, scoreLayout } from '../render/instruments.js'
+import { hudEdges, hudFont, panelLayout, scoreLayout } from '../render/instruments.js'
 import { clock, PilotMark } from './common.js'
 import { Chat, MatchPanels, type MatchProps } from './match-panels.js'
 import { Touch } from './touch.js'
@@ -660,7 +660,7 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
     '--size': side + 'px',
     '--log-height': height + 'px',
     '--opacity': prefs.opacity,
-    '--scale': prefs.hudScale,
+    '--hud-font': hudFont(innerWidth, innerHeight, prefs) + 'px',
   }
   return (
     <>
@@ -680,6 +680,11 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
         {(showLog || retained) && <Console s={s} retained={retained} />}
         {me && s.frame.stage !== 'over' && (
           <>
+            {!watch && s.flagAlertUntil > performance.now() && (
+              <div class="flag-alert" role="alert">
+                Flag alert!
+              </div>
+            )}
             <Intro s={s} />
             {touch && racing && !watch && !!me.hp && <Touch session={s} />}
             {s.practice && (

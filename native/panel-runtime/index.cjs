@@ -128,10 +128,11 @@ function input(line) {
     return
   }
   if (['P', 'R', 'M'].includes(tag)) {
+    const [w, h] = window.getContentSize()
     wc.sendInputEvent({
       type: tag === 'P' ? 'mouseDown' : tag === 'R' ? 'mouseUp' : 'mouseMove',
-      x: Math.round(Number(a)),
-      y: Math.round(Number(b)),
+      x: Math.floor(Number(a) * w),
+      y: Math.floor(Number(b) * h),
       button: c === '3' ? 'right' : c === '2' ? 'middle' : 'left',
       clickCount: tag === 'M' ? 0 : 1,
     })

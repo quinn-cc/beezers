@@ -111,30 +111,31 @@ bool Mixer::play(uint32_t id, float volume, float pan, int space, float rate, fl
   require(delay >= 0 && delay <= 1.5 && cutoff >= 0 && cutoff <= 22000 && lag >= 0 && lag <= .0015 &&
               order >= -1 && order <= 2,
           "Invalid acoustic path");
+  // Cockpit feedback outranks direct world arrivals, then reflections.
+  // Volume is capped at 3, so each tier has room for all its gains.
+  const float priority = volume + (space < 0 ? 8.f : order > 0 ? 0.f : 4.f);
   Voice* slot = nullptr;
-  // Preserve a bank of immediate voices during a burst of delayed echoes.
-  for (size_t i = order > 0 ? 36 : 0; i < worldVoices; i++)
-    if (!voices[i].data) {
-      slot = &voices[i];
+  for (size_t i = order > 0 ? 36 : 0; i < worldVoices; i++) {
+    auto& candidate = voices[i];
+    if (!candidate.data) {
+      slot = &candidate;
       break;
     }
-  if (!slot) {
-    if (order > 0 || volume < .85f) return false;
-    slot = &*std::min_element(voices.begin(), voices.begin() + worldVoices,
-                              [](auto& a, auto& b) { return a.left + a.right < b.left + b.right; });
+    if (!slot || candidate.priority < slot->priority) slot = &candidate;
   }
+  if (!slot || (slot->data && space >= 0 && priority <= slot->priority)) return false;
   Voice& voice = *slot;
   voice = {};
   voice.length = uint32_t(clips[id].size() / 2);
   voice.data = clips[id].data();
   voice.space = space;
+  voice.priority = priority;
   voice.wet = room > 0 && space >= 0 && room != space;
   voice.rate = rate;
   voice.left = volume * .77f * std::sqrt(1 - std::max(0.f, pan));
   voice.right = volume * .77f * std::sqrt(1 + std::min(0.f, pan));
   if (order >= 0) {
     voice.spatial = true;
-    voice.echo = order > 0;
     voice.cursor = -double(hz) * delay * rate;
     voice.lag[pan > 0 ? 0 : 1] = double(hz) * lag * rate;
     voice.left = volume * .77f * std::sqrt(.5f * (1 - pan));

@@ -3,7 +3,25 @@ import { closeSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { readPanel } from '../native/src/panel-surface.js'
+import { panelSize, readPanel } from '../native/src/panel-surface.js'
+
+test('desktop panels preserve aspect ratio and bound high-DPI painting independently of the world', () => {
+  assert.deepEqual(panelSize(1280, 720), { width: 1280, height: 720 })
+  assert.deepEqual(panelSize(2400, 1350), { width: 1600, height: 900 })
+  assert.deepEqual(panelSize(2880, 1800), { width: 1600, height: 1000 })
+  assert.deepEqual(panelSize(3840, 2160), { width: 1600, height: 900 })
+  assert.deepEqual(panelSize(5120, 1440), { width: 3200, height: 900 })
+  for (const [w, h] of [
+    [2559, 1599],
+    [800, 1280],
+    [3440, 1440],
+    [1890, 980],
+  ]) {
+    const size = panelSize(w, h)
+    assert.ok(Math.abs(size.width - (size.height * w) / h) <= 1)
+    assert.ok(size.width <= w && size.height <= h)
+  }
+})
 
 test('retained native panels copy only damaged rows and reset on resize', () => {
   const directory = mkdtempSync(join(tmpdir(), 'beezers-panel-'))

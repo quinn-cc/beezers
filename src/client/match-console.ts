@@ -1,5 +1,5 @@
 import type { ClientCommands } from './commands.js'
-import { guidedThreat, worldCue } from './cues.js'
+import { guidedThreat, isFlagAlert, worldCue } from './cues.js'
 import { combatReport } from './combat-report.js'
 import { dist } from '../shared/geometry.js'
 import {
@@ -55,6 +55,7 @@ export abstract class MatchConsole {
   chat: Message[] = []
   feed: Feed[] = []
   notice?: Feed
+  flagAlertUntil = 0
   private serial = 0
   private warningAt = -Infinity
   private incoming = false
@@ -75,6 +76,7 @@ export abstract class MatchConsole {
       this.incoming = false
       this.warningAt = -Infinity
       this.notice = undefined
+      this.flagAlertUntil = 0
       this.lastKnockout = ''
       this.zoom = 1
       this.log('Round ' + round, '#f7df9a', 'server')
@@ -174,8 +176,12 @@ export abstract class MatchConsole {
             : 'Banner secured',
           '#ffdb44',
         )
-      else if (e.team === self.team && actor.team !== self.team)
-        notice(actor.name + ' took your banner', '#ff895e')
+      else if (isFlagAlert(e, self, actor)) {
+        if (this.watching) return
+        // Use a separate slot so a hit or a drop in this frame cannot erase it.
+        this.flagAlertUntil = now + 3000
+        this.feedChanged()
+      }
     }
     if (e.kind === 'charge' && actor) announce(actor.name + ' charged the baton!', '#ffdd57')
     if (e.kind === 'return' && e.team === self.team) this.log('Your banner is back home', color)

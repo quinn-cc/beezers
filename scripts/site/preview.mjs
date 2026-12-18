@@ -51,7 +51,7 @@ for (const { name, sha256 } of Object.values(stock)) {
     sha256,
   )
 }
-console.log('Verified the packaged sound library and disabled uploads.')
+console.log('Verified packaged game sounds and read-only access.')
 const server = createServer(async (req, res) => {
   const r = await request(req.url)
   res.writeHead(r.status, Object.fromEntries(r.headers))

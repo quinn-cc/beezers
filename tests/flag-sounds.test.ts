@@ -56,8 +56,9 @@ test('custom samples use the flag at launch and keep the normal cues and acousti
 })
 
 test('the native mixer has room for all custom clips without replacing local cues', () => {
-  // Mixer::clips in native/gpu/mixer.hpp.
-  assert.ok(cueIds.length + MAX_ROOM_MODS * MAX_MOD_SOUNDS <= 64)
+  const header = readFileSync('native/gpu/mixer.hpp', 'utf8')
+  const capacity = Number(header.match(/std::array<std::vector<float>, (\d+)> clips;/)?.[1])
+  assert.ok(cueIds.length + MAX_ROOM_MODS * MAX_MOD_SOUNDS <= capacity)
   const slots = new FlagSounds((data, slot) => {
     assert.deepEqual(Buffer.from(data), wav)
     return slot + cueIds.length

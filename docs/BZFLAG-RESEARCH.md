@@ -89,7 +89,7 @@ The [upstream pennant](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/geo
 
 The [sound table](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/sound.cxx#L204-L240) lists event names and reuses a few recordings for multiple situations. The [landing check](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/LocalPlayer.cxx#L800-L813) distinguishes a lift from an ordinary return to the ground. The [incoming lock warning](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/playing.cxx#L3540-L3551) is a sound heard by the target of a guided shot.
 
-Beezers maps [events](../src/client/cues.ts) to [34 local filenames](../src/shared/samples.ts), including four streak clips found in the installation. The lock warning needs both a guided projectile in flight and a lock on the viewer. The [reference movement code](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/LocalPlayer.cxx#L724-L815) chooses Phantom on a gate phase change and Burrow as the tank first descends. Beezers uses blueprint cues on those two transitions. The [host setup](HOSTING.md#local-sound-library) explains where the files are read.
+Beezers maps [events](../src/client/cues.ts) to [bundled recordings](../src/shared/samples.ts), including four streak clips and an original Dimension Door launch effect. The lock warning needs both a guided projectile in flight and a lock on the viewer. The [reference movement code](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/LocalPlayer.cxx#L724-L815) chooses Phantom on a gate phase change and Burrow as the tank first descends. Beezers uses blueprint cues on those two transitions. The [host setup](HOSTING.md#bundled-sound) explains where the files are read.
 
 ## Flag lifecycle
 

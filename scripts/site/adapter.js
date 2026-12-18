@@ -29,7 +29,6 @@ function channel(path, port) {
   return wire.port1
 }
 export function arenaData(path, options) {
-  if (path.startsWith('/api/sounds')) return fetch(path, options)
   if (!path.startsWith('/api/') && path !== '/health') return fetch(path, options)
   return new Promise((resolve, reject) => {
     let port = channel(path)

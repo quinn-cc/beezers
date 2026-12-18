@@ -69,7 +69,7 @@ export function About() {
       <section>
         <h3>Credits</h3>
         <p>
-          Beezers is an independent game inspired by BZFlag. The original sound effects are credited in the{' '}
+          Beezers is an independent game inspired by BZFlag. The BZFlag recordings are credited in the{' '}
           <a href="/sounds/NOTICE.txt">sound notices</a> and distributed under the{' '}
           <a href="/sounds/MPL-2.0.txt">Mozilla Public License 2.0</a>.
         </p>
@@ -188,8 +188,8 @@ export function Updates() {
         <h3>In the cockpit</h3>
         <p>
           The standard view spans 60 degrees horizontally, with more room on ultrawide displays. Binoculars
-          zoom to 15 degrees. Look through a teleporter to see the far side in real time. All 34 sound effects
-          now come with the game.
+          zoom to 15 degrees. Look through a teleporter to see the far side in real time. The game ships with
+          all sound effects.
         </p>
       </section>
       <section>
@@ -233,9 +233,9 @@ export function Privacy() {
       <section>
         <h3>On your device</h3>
         <p>
-          Preferences, optional sound overrides and installed mods are stored on your device. Clearing the
-          site’s data or your local game profile removes them. The phone build runs Quick Play locally. Web
-          Quick Play uses the server hosting that page.
+          Preferences and installed mods are stored on your device. Clearing the site’s data or your local
+          game profile removes them. The phone build runs Quick Play locally. Web Quick Play uses the server
+          hosting that page.
         </p>
       </section>
       <section>

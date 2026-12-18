@@ -1,11 +1,9 @@
 import { renderPlan, type Adapter } from '../render/gpu/profile.js'
 import { useAccount, nativeMenu } from './account.js'
-import { matchClips } from '../clips.js'
 import { KeyboardEditor } from './keyboard.js'
 import { keyName } from '../bindings.js'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState, useRef } from 'preact/hooks'
-import { cueNames, type Cue } from '../cues.js'
 import type { SoundPanel as Sound } from './contract.js'
 import {
   Camera,
@@ -115,15 +113,16 @@ function SoundOutput({ sound }: { sound: Sound }) {
     refresh()
     const read = () => {
       if (!monitor) monitor = sound.meter()
-      peak = Math.max(peak * 0.935, monitor?.read() ?? 0)
-      if (level.current) level.current.value = peak
+      peak = Math.max(peak * 0.78, monitor?.read() ?? 0)
+      const value = Math.round(peak * 100) / 100
+      if (level.current && level.current.value !== value) level.current.value = value
       update(sound.state)
-      tick = requestAnimationFrame(read)
+      tick = window.setTimeout(read, 66)
     }
     read()
     return () => {
       active = false
-      cancelAnimationFrame(tick)
+      clearTimeout(tick)
       monitor?.close()
       devices?.removeEventListener?.('devicechange', refresh)
     }
@@ -157,7 +156,7 @@ function SoundOutput({ sound }: { sound: Sound }) {
         )}
       </div>
       {sound.canRoute && (options.length > 0 || output || devices?.selectAudioOutput) && (
-        <div class="clip-select">
+        <div class="output-select">
           <select
             aria-label="Sound output"
             value={output}
@@ -187,257 +186,6 @@ function SoundOutput({ sound }: { sound: Sound }) {
             : 'If the meter moves but you hear nothing, check the tab’s mute setting and your system output.')}
       </p>
     </div>
-  )
-}
-function AudioLibrary({ sound, muted }: { sound: Sound; muted: boolean }) {
-  const [key, select] = useState<Cue>('fire')
-  const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
-  const pick = useRef<HTMLInputElement>(null)
-  const folder = useRef<HTMLInputElement>(null)
-  const [batch, review] = useState<Map<Cue, File>>()
-  const [reset, askReset] = useState(false)
-  const bank = sound.clips
-  const [clip, show] = useState(bank.get(key))
-  const [scanning, scan] = useState(true)
-  useEffect(() => {
-    let active = true
-    void bank.loaded.then(() => {
-      if (active) {
-        show(bank.get(key))
-        scan(false)
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [bank, key])
-  const inUse = () => Object.keys(cueNames).filter((c) => bank.override(c as Cue)) as Cue[]
-  async function applyBatch() {
-    setBusy(true)
-    setStatus('')
-    try {
-      await bank.loaded
-      if (reset) {
-        for (const cue of inUse()) await bank.remove(cue)
-        setStatus('Local overrides removed.')
-      } else if (batch) {
-        let ok = 0,
-          local = 0
-        for (const [cue, file] of batch) {
-          try {
-            await bank.set(cue, file)
-            ok++
-            if (!bank.override(cue)?.saved) local++
-          } catch {
-            /* Keep the previous clip if this decode failed. */
-          }
-        }
-        setStatus(
-          'Imported ' +
-            ok +
-            ' of ' +
-            batch.size +
-            ' sounds.' +
-            (local ? ' ' + local + ' for this tab only.' : '') +
-            (batch.size > ok ? ' Check the file types, size and length.' : ''),
-        )
-      }
-    } catch (e) {
-      setStatus(e instanceof Error ? e.message : 'The library could not be updated.')
-    } finally {
-      show(bank.get(key))
-      review(undefined)
-      askReset(false)
-      setBusy(false)
-    }
-  }
-  async function change(file?: File) {
-    setBusy(true)
-    setStatus('')
-    try {
-      if (file) await bank.set(key, file)
-      else await bank.remove(key)
-      show(bank.get(key))
-      if (!muted) sound.preview(key)
-    } catch (e) {
-      setStatus(e instanceof Error ? e.message : 'Could not update this sound.')
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <section class="custom-sounds stack tight" aria-label="Sound library">
-      <div class="sound-heading">
-        <h3>Sound library</h3>
-        <button
-          class="secondary compact"
-          disabled={scanning || busy}
-          onClick={async () => {
-            sound.unlock()
-            scan(true)
-            await bank.refresh()
-            show(bank.get(key))
-            scan(false)
-            setStatus(
-              bank.available ? 'Sound library refreshed.' : 'Couldn’t load the built-in sounds. Try again.',
-            )
-          }}
-        >
-          Rescan
-        </button>
-      </div>
-      <p class="small">
-        {scanning
-          ? 'Loading sounds…'
-          : bank.installed
-            ? bank.installed + ' installed WAVs · Ready to play.'
-            : 'Couldn’t load the built-in sounds. Try Rescan.'}{' '}
-        You can replace individual sounds on this device.
-      </p>
-      <div class="clip-select">
-        <select
-          aria-label="Sound event"
-          disabled={busy}
-          value={key}
-          onChange={(e) => {
-            select(e.currentTarget.value as Cue)
-            setStatus('')
-          }}
-        >
-          {Object.entries(cueNames).map(([value, title]) => (
-            <option key={value} value={value}>
-              {title}
-            </option>
-          ))}
-        </select>
-        <button
-          class="secondary compact"
-          data-ui-sound="none"
-          disabled={muted || busy || !bank.get(key)}
-          onClick={() => sound.preview(key)}
-        >
-          <Volume2 />
-          Listen
-        </button>
-      </div>
-      <div class="clip-select">
-        <input
-          ref={pick}
-          hidden
-          type="file"
-          aria-label="Audio file"
-          accept="audio/wav,.wav"
-          onChange={(e) => {
-            const f = e.currentTarget.files?.[0]
-            e.currentTarget.value = ''
-            if (f) void change(f)
-          }}
-        />
-        <button
-          class="secondary compact"
-          disabled={busy || !!batch || reset}
-          onClick={() => pick.current?.click()}
-        >
-          Choose clip
-        </button>
-        {bank.override(key) && (
-          <button
-            data-ui-sound="none"
-            class="secondary compact"
-            disabled={busy || !!batch || reset}
-            onClick={() => void change()}
-          >
-            Reset sound
-          </button>
-        )}
-      </div>
-      <input
-        ref={(node) => {
-          folder.current = node
-          if (node) node.setAttribute('webkitdirectory', '')
-        }}
-        hidden
-        type="file"
-        multiple
-        aria-label="Sound folder"
-        onChange={(e) => {
-          const matches = matchClips(Array.from(e.currentTarget.files ?? []))
-          e.currentTarget.value = ''
-          setStatus(matches.size ? '' : 'No matching sound names. Try fire.wav, jump.wav or explosion.wav.')
-          if (matches.size) review(matches)
-        }}
-      />
-      {!batch && !reset ? (
-        <div class="clip-select">
-          <button class="secondary compact" disabled={busy} onClick={() => folder.current?.click()}>
-            Import folder
-          </button>
-          {!!inUse().length && (
-            <button
-              class="secondary compact"
-              disabled={busy}
-              onClick={() => {
-                askReset(true)
-                setStatus('')
-              }}
-            >
-              Reset all clips
-            </button>
-          )}
-        </div>
-      ) : (
-        <div class="clip-review stack tight">
-          {batch ? (
-            <>
-              <strong>
-                {batch.size} matching sounds · Replacing{' '}
-                {Array.from(batch.keys()).filter((k) => bank.override(k)).length}
-              </strong>
-              <ul>
-                {Array.from(batch).map(([cue, file]) => (
-                  <li key={cue}>
-                    <span>{cueNames[cue]}</span>
-                    <span>{file.name}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p>Remove all imported sounds from {sound.local ? 'this profile' : 'this browser'}?</p>
-          )}
-          <div class="clip-select">
-            <button class="secondary compact" disabled={busy} onClick={() => void applyBatch()}>
-              {reset ? 'Remove clips' : 'Import sounds'}
-            </button>
-            <button
-              class="secondary compact"
-              data-ui-sound="drop"
-              disabled={busy}
-              onClick={() => {
-                review(undefined)
-                askReset(false)
-              }}
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-      <p class="small clip-status" role="status">
-        {status ||
-          (busy
-            ? 'Loading audio…'
-            : clip
-              ? clip.name + (bank.override(key) ? (clip.saved ? '' : ' · This tab only') : ' · Installed')
-              : 'No WAV loaded')}
-        {muted ? ' · Sound muted' : ''}
-      </p>
-      <p class="small">
-        {sound.local ? 'Imported WAVs stay on this computer.' : 'Imported WAVs stay in this browser.'} Up to 6
-        seconds and 4 MB each.
-      </p>
-    </section>
   )
 }
 function SoundMode({ prefs, update }: { prefs: Prefs; update: Update }) {
@@ -941,7 +689,6 @@ export function Settings({
             </Row>
             <SoundMode prefs={p} update={update} />
             <SoundOutput sound={sound} />
-            <AudioLibrary sound={sound} muted={silenced(p)} />
           </div>
         )}
         <button data-ui-sound="drop" class="primary" onClick={close}>

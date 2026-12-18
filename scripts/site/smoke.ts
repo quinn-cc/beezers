@@ -80,6 +80,7 @@ try {
   await button('Leave match').click()
   console.log('Opened Dimension Door in practice and read its timer', time)
   await button('Multiplayer').click()
+  await button('Preview Windward Isle XL').click()
   await p
     .locator('.server-card')
     .filter({ hasText: 'Windward Isle' })
@@ -94,7 +95,8 @@ try {
   peer.on('pageerror', (e) => errors.push(e.message))
   await peer.getByRole('button', { name: 'Settings', exact: true }).click()
   await peer.getByRole('button', { name: 'Audio', exact: true }).click()
-  await peer.getByText(/34 installed WAVs/).waitFor()
+  await peer.getByRole('meter', { name: 'Output level' }).waitFor()
+  assert.equal(await peer.getByText('Sound library').count(), 0)
   const result = await peer.evaluate(async () => {
     const mod = await fetch('/').then((r) => r.text())
     const link = /name="beezers-preview" content="(\/link-[a-f0-9]+\.js)"/.exec(mod)![1]
@@ -197,6 +199,7 @@ try {
   const single = (name: string) => alone.getByRole('button', { name, exact: true })
   await single('Multiplayer').click()
   assert.equal(await single('Join by code').count(), 0)
+  await single('Preview Windward Isle XL').click()
   await alone
     .locator('.server-card')
     .filter({ hasText: 'Windward Isle' })

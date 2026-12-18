@@ -10,7 +10,7 @@ import { portablePanel } from './portable-panel.js'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { closeSync, openSync, ftruncateSync, unlinkSync } from 'node:fs'
-import { readPanel, type PanelImage, type Surface } from './panel-surface.js'
+import { panelSize, readPanel, type PanelImage, type Surface } from './panel-surface.js'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -174,6 +174,7 @@ export class PanelHost {
   private surface?: Surface
   private field = false
   showingField = false
+  paintId = 0
   private input: Bounds[] = []
   private over = false
   private grabbed = false
@@ -184,8 +185,9 @@ export class PanelHost {
   async open(endpoint: Endpoint, info: GraphicsInfo) {
     const { server, url } = await localPage(endpoint)
     this.http = server
-    this.w = info.width
-    this.h = info.height
+    const { width, height } = panelSize(info.width, info.height)
+    this.w = width
+    this.h = height
     let child: ChildProcess
     let input: Readable
     if (process.platform !== 'linux' || process.env.BEEZERS_PANEL_RUNTIME) {
@@ -236,6 +238,7 @@ export class PanelHost {
             // Associate the layout with its painted image. The game can
             // enter a menu several frames before that image arrives.
             this.pending = { ...message, field: this.field }
+            this.paintId = ++version
             return
           case 'ready':
             this.ready = true
@@ -269,7 +272,8 @@ export class PanelHost {
   get busy() {
     return (this.output?.writableLength ?? 0) > 128 * 1024
   }
-  resize(w: number, h: number) {
+  resize(width: number, height: number) {
+    const { width: w, height: h } = panelSize(width, height)
     if (w === this.w && h === this.h) return
     this.w = w
     this.h = h
@@ -278,7 +282,7 @@ export class PanelHost {
   frame() {
     if (this.failure) throw Error(this.failure)
     if (!this.pending) return this.surface ?? emptySurface
-    this.surface = readPanel(this.fd, this.pending, this.surface, ++version)
+    this.surface = readPanel(this.fd, this.pending, this.surface, this.paintId)
     this.showingField = this.pending.field
     this.pending = undefined
     this.write('A')
@@ -287,7 +291,7 @@ export class PanelHost {
 
   event(e: InputEvent, menu: boolean) {
     if (e.type === 'blur' || e.type === 'focus') {
-      this.grabbed = false
+      this.grabbed = this.over = false
       this.write(e.type === 'focus' ? 'F1' : 'F0')
       return false
     }

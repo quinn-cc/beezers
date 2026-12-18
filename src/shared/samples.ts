@@ -12,6 +12,7 @@ export const samples = {
   laser: 'laser',
   missile: 'missile',
   wave: 'shock',
+  door: 'door',
   warp: 'teleport',
   take: 'teamgrab',
   alert: 'flag_alert',

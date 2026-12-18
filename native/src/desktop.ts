@@ -320,7 +320,12 @@ export class Desktop {
             if (!rendered)
               console.log(
                 'LOBBY ' +
-                  JSON.stringify({ server: this.endpoint.url, width: info.width, height: info.height }),
+                  JSON.stringify({
+                    server: this.endpoint.url,
+                    width: info.width,
+                    height: info.height,
+                    panelPixelRatio: panel.pixelRatio,
+                  }),
               )
             if (++rendered === target) break
           }

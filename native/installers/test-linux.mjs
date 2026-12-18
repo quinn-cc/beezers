@@ -103,7 +103,10 @@ try {
       { env: display, cwd: folder, timeout: 60000 },
     )
     assert.match(menu.stdout, /"driver":"wayland"/)
-    assert.match(menu.stdout, /^LOBBY /m)
+    const lobby = menu.stdout.match(/^LOBBY (.+)$/m)
+    assert(lobby, 'Expected the installed client to open the Wayland lobby')
+    // A 2× monitor scale on the already sized offscreen widget quadruples paint work.
+    assert.equal(JSON.parse(lobby[1]).panelPixelRatio, 1)
     assert.doesNotMatch(menu.stderr, /GDK is not able to create a GL context/)
     console.log('Installed client painted the large Wayland menu.')
   }

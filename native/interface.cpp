@@ -323,6 +323,11 @@ int main(int argc, char** argv) {
   gtk_widget_realize(window);
   g_signal_connect(gtk_widget_get_window(window), "create-surface", G_CALLBACK(image), nullptr);
   gtk_widget_show_all(window);
+  // WebKit can cache the monitor scale before GTK assigns this view to
+  // the offscreen window. Re-read the realized widget's actual scale once,
+  // before the first load, so fractional Wayland scaling doesn't double
+  // the backing width and height of an already sized panel.
+  g_object_notify(G_OBJECT(view), "scale-factor");
   focus(true);
   auto* pipe = g_io_channel_unix_new(0);
   g_io_channel_set_encoding(pipe, nullptr, nullptr);

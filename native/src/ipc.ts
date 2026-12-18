@@ -72,7 +72,8 @@ export type ToView =
   | { type: 'offline'; error: string }
 export type FromView =
   | { type: 'upgrade'; action: 'start' | 'dismiss' }
-  | { type: 'ready' | 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' | 'openCreator' }
+  | { type: 'ready'; pixelRatio: number }
+  | { type: 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' | 'openCreator' }
   | { type: 'screen'; screen: Screen }
   | { type: 'displayTank'; model: string }
   | { type: 'join'; request: JoinRequest }

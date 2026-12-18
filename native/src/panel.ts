@@ -179,7 +179,10 @@ export class PanelHost {
   private over = false
   private grabbed = false
   private failure = ''
-  ready = false
+  pixelRatio?: number
+  get ready() {
+    return this.pixelRatio !== undefined
+  }
   painted = false
   readonly messages: FromView[] = []
   async open(endpoint: Endpoint, info: GraphicsInfo) {
@@ -241,7 +244,7 @@ export class PanelHost {
             this.paintId = ++version
             return
           case 'ready':
-            this.ready = true
+            this.pixelRatio = message.pixelRatio
             break
           case 'painted':
             this.painted = true

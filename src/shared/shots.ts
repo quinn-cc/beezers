@@ -23,8 +23,11 @@ export function shotTint(c: Catalog, team: string, flag: string) {
   if (!tint || tint === 'team') return paletteFor(c, team).hud
   return tint === 'flag' ? f.color : tint
 }
+// Negative counts stay finite over the wire and change on every bank so
+// interpolation and trails can detect turns between successive snapshots.
+export const unlimitedBounces = -1
 export function rebounds(m: ShotMod | undefined, enabled: boolean) {
-  return m?.bounces ?? (enabled ? (m?.reflectionLimit ?? (m?.kind === 'beam' ? 99 : 2)) : 0)
+  return m?.bounces ?? (enabled ? (m?.reflectionLimit ?? unlimitedBounces) : 0)
 }
 export function onRadar(c: Catalog, flag: string, owner: string, viewer: string, reveal?: boolean) {
   return owner === viewer || !!reveal || !c.flags[flag]?.shot.silent

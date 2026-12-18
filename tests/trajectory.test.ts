@@ -19,6 +19,21 @@ const first = (g: ReturnType<typeof game>['g'], properties: Partial<Shot> = {}) 
   return Object.assign(q, properties)
 }
 
+test('a fast shot and its forecast keep banking until expiry, including many contacts per step', () => {
+  const { g } = game({}, { blocks: [slab(-1, 0, 1, 70), slab(1, 0, 1, 70)] })
+  const q = first(g, { x: 0, z: 0, y: 6, yaw: Math.PI / 2, speed: 900, life: 0.4 })
+  const path = forecast(g.map, readTrail(q, {}))
+  assert.ok(path.length > 256)
+  assert.ok(Math.abs(path.at(-1)!.end - q.life) < 1e-7)
+  g.combat.update()
+  assert.ok(q.bounces < -12)
+  assert.equal(g.frame.shots[0], q)
+  q.bounces = 4
+  assert.equal(forecast(g.map, readTrail(q, {})).at(-1)!.banks, 4)
+  g.combat.update()
+  assert.equal(g.frame.shots.length, 0)
+})
+
 test('a shot moving away can return from behind, including during the observation delay', () => {
   const { a, g } = game({ difficulty: 'ace' }, { blocks: [slab(0, 36)] })
   const q = first(g, { x: 0, z: 22, y: 1.57, yaw: Math.PI })

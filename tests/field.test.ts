@@ -43,19 +43,19 @@ test('every stock field places all enabled powers, including the restricted open
 test('room defaults reflect a shot, off absorbs it, explicit Ricochet still takes priority', () => {
   assert.ok(catalog.defaults.ricochet)
   for (const [rule, flag, count] of [
-    [true, '', 2],
+    [true, '', -1],
     [false, '', 0],
-    [false, 'ricochet', 8],
-    [true, 'rapid-fire', 2],
+    [false, 'ricochet', -1],
+    [true, 'rapid-fire', -1],
     [true, 'guided-missile', 0],
-    [true, 'invisible-bullet', 2],
+    [true, 'invisible-bullet', -1],
   ] as const) {
     const { g, a } = game({ ricochet: rule }, { blocks: [barrier] })
     if (flag) equip(g, a, flag)
     g.combat.fire(a)
     assert.equal(g.frame.shots[0].bounces, count)
     step(g, 25)
-    assert.equal(a.hp, count > 0 ? 0 : 1, flag)
+    assert.equal(a.hp, count !== 0 ? 0 : 1, flag)
   }
   const { g, a } = game({}, { blocks: [barrier] })
   equip(g, a, 'laser')

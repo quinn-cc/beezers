@@ -9,7 +9,7 @@
     "kind": "beam",
     "cooldown": 0.1,
     "range": 0.15,
-    "reflectionLimit": 2,
+    "reflectionLimit": -1,
     "repeat": true,
     "visual": {
       "core": "tracer",

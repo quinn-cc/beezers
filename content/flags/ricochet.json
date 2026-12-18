@@ -6,6 +6,6 @@
   "description": "Shots bounce off walls.",
   "color": "#e8b279",
   "shot": {
-    "bounces": 8
+    "bounces": -1
   }
 }

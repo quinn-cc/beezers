@@ -6,8 +6,19 @@ import { position, type ViewPose } from './types.js'
 // player IDs, locks, mutable match state or hit history enter the ray query.
 export type Traveller = ViewPose & { bounces: number; gateCd: number }
 export const traceMargin = 0.09
-export const surfacesPerTick = 12
 export const surfaceEpsilon = 0.0001
+const separation = 0.015
+
+// A 3D corner can require a correction along each axis at the same point.
+// More contacts without even clearing the separation offset mean the shot
+// is wedged in overlapping geometry or cycling through coincident gates.
+export class SurfaceProgress {
+  private stuck = 0
+  advances(distance: number) {
+    this.stuck = distance < separation ? this.stuck + 1 : 0
+    return this.stuck <= 3
+  }
+}
 
 export function flightLeg(map: Layout, q: ViewPose, length: number, through: boolean, gates: boolean) {
   const start = position(q)
@@ -39,16 +50,16 @@ export function redirect(
   if (
     !wall ||
     !canReflect ||
-    (q.bounces <= 0 && !wall.block?.reflect && !wall.reflect) ||
+    (q.bounces === 0 && !wall.block?.reflect && !wall.reflect) ||
     Math.hypot(wall.nx, wall.ny, wall.nz) < 0.5
   )
     return 'stop'
-  q.bounces = Math.max(0, q.bounces - 1)
+  if (q.bounces !== 0) q.bounces--
   const d = 2 * (vx * wall.nx + vy * wall.ny + vz * wall.nz)
   q.yaw = Math.atan2(vx - d * wall.nx, -(vz - d * wall.nz))
   q.pitch = Math.asin(clamp(vy - d * wall.ny, -1, 1))
-  q.x += 0.015 * wall.nx
-  q.y += 0.015 * wall.ny
-  q.z += 0.015 * wall.nz
+  q.x += separation * wall.nx
+  q.y += separation * wall.ny
+  q.z += separation * wall.nz
   return 'bounce'
 }

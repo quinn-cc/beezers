@@ -216,6 +216,49 @@ test('near cover uses the same swept launch and reflection on both peers', () =>
   }
 })
 
+test('ordinary and Ricochet shots cross a long alley without a bounce budget on either peer', () => {
+  const blocks = [-4, 4].map((x) => blockSchema.parse({ at: [x, 0], size: [1, 340], height: 9 }))
+  for (const flag of ['', 'ricochet']) {
+    const match = game({ ricochet: !flag }, { blocks })
+    place(match.a, 0, 130, Math.PI / 4)
+    const { g, draw, flush } = drive(match, flag)
+    draw({ fire: true })
+    flush()
+    step(g, 2)
+    for (let tick = 1; tick <= 100; tick++) {
+      const q = draw().shots[0]
+      step(g, 1)
+      const host = g.frame.shots[0]
+      assert.ok(q && host, flag + tick)
+      assert.ok(Math.abs(q.x - host.x) < 0.001 && Math.abs(q.z - host.z) < 0.001, `${tick} ${q.x} ${host.x}`)
+    }
+    const q = g.frame.shots[0]
+    assert.ok(q.bounces < -15)
+    assert.equal(snapshot(g.frame).shots[0].bounces, q.bounces)
+    step(g, 115)
+    assert.equal(g.frame.shots.length, 0)
+  }
+})
+
+test('a laser traverses its full range through more than a hundred banks on both peers', () => {
+  const blocks = [-4, 4].map((x) => blockSchema.parse({ at: [x, 0], size: [1, 340], height: 9 }))
+  const match = game({}, { blocks })
+  match.g.catalog.physics.shotRange = 10
+  place(match.a, 0, 130, Math.PI / 2 - 0.21)
+  const { g, draw, flush, seen } = drive(match, 'laser')
+  draw({ fire: true })
+  flush()
+  step(g, 3)
+  const local = seen.filter((e) => e.kind === 'beam')
+  const server = g.frame.events.filter((e) => e.kind === 'beam')
+  assert.ok(local.length > 100)
+  const segments = server.at(-1)!.segments!
+  assert.equal(server.length + segments.length / 6, local.length)
+  const end = local.at(-1)!.end!
+  assert.ok(Math.abs(end.x - segments.at(-3)!) < 0.001)
+  assert.ok(Math.abs(end.z - segments.at(-1)!) < 0.001)
+})
+
 test('steering and shot proposals cannot select out-of-map poses, launches, velocity or hits', () => {
   const { g, a, sent, draw, flush } = drive()
   draw({ fire: true })

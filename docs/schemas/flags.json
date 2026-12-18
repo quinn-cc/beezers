@@ -1100,13 +1100,13 @@
         },
         "bounces": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 8
+          "minimum": -1,
+          "maximum": 9007199254740991
         },
         "reflectionLimit": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 99
+          "minimum": -1,
+          "maximum": 9007199254740991
         },
         "through": {
           "type": "boolean"

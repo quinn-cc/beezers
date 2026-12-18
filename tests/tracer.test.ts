@@ -88,7 +88,7 @@ test('a tracer obeys cover and can reflect immediately if the room allows it', (
   for (const ricochet of [true, false]) {
     const { g, a, b } = game({ ricochet }, { blocks: [wall] })
     equip(g, a, 'machine-gun')
-    assert.equal(rebounds(mod, ricochet), ricochet ? 2 : 0)
+    assert.equal(rebounds(mod, ricochet), ricochet ? -1 : 0)
     g.combat.fire(a)
     assert.equal(a.hp, ricochet ? 0 : 1)
     assert.equal(b.hp, 1)

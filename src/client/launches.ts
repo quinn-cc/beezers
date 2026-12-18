@@ -3,7 +3,7 @@ import { lerpPos } from '../shared/geometry.js'
 import { aimPoint, visible } from '../shared/vision.js'
 import { launchPlan, pelletOffset, projectile, readySlot, spendSlot, turnFlight } from '../shared/launch.js'
 import { areaRadius, inheritLaunch, waveRadius } from '../shared/shots.js'
-import { flightLeg, redirect, surfaceEpsilon, surfacesPerTick } from '../shared/surfaces.js'
+import { flightLeg, redirect, surfaceEpsilon, SurfaceProgress } from '../shared/surfaces.js'
 import {
   DT,
   position,
@@ -33,19 +33,20 @@ type Preview = {
 
 type Beam = (from: Position, to: Position) => void
 function sweep(q: Shot, arena: Arena, m: ShotMod, length: number, beam?: Beam, clearance = false) {
-  const limit = beam ? 100 : surfacesPerTick
+  const progress = new SurfaceProgress()
   let reflected = false
-  for (let i = 0; i < limit && length > surfaceEpsilon; i++) {
+  for (let i = 0; length > surfaceEpsilon; i++) {
     const leg = flightLeg(arena.map, q, length, !!(m.through || q.zoned), q.gateCd <= 0)
     const { start, end, contact } = leg
     Object.assign(q, contact > 1 ? end : lerpPos(start, end, contact))
     if (beam && (!clearance || contact <= 1 || i)) beam(start, position(q))
     if (contact > 1) return reflected ? 'redirect' : 'straight'
+    if (!progress.advances(contact * length)) return 'stop'
     if (redirect(q, leg, !q.zoned && m.bounces !== 0, !!beam) === 'stop') return 'stop'
     reflected = true
     length *= 1 - contact
   }
-  return length > surfaceEpsilon ? 'stop' : reflected ? 'redirect' : 'straight'
+  return reflected ? 'redirect' : 'straight'
 }
 
 // Project the last *server* sample to the age already visible to the driver.

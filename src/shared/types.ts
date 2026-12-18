@@ -217,6 +217,7 @@ export interface Shot extends Position {
   maxLife: number
   radius: number
   speed: number
+  /** Positive counts are remaining reflections. Negative counts mean unrestricted. */
   bounces: number
   gateCd: number
 }

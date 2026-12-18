@@ -1,7 +1,7 @@
 import type { Layout, ShotMod } from '../shared/content.js'
 import { lerpPos } from '../shared/geometry.js'
 import { HZ, position, type Position, type Shot, type ViewPose } from '../shared/types.js'
-import { flightLeg, redirect, surfaceEpsilon, surfacesPerTick, type Traveller } from '../shared/surfaces.js'
+import { flightLeg, redirect, surfaceEpsilon, SurfaceProgress, type Traveller } from '../shared/surfaces.js'
 
 // The copied geometry of a visible trail. Range and interaction distances
 // describe its remaining path. In particular, this is never a live Shot.
@@ -99,12 +99,9 @@ export function forecast(map: Layout, trail: Trail): readonly Segment[] {
   let time = 0,
     gatesAfter = trail.gateWait,
     banks = 0,
-    warps = 0,
-    lastTick = -1,
-    iterations = 0
-  // Reflective materials can override the ordinary limit. Bound custom
-  // maps with cyclic links while covering the entire normal flight.
-  for (let i = 0; i < 256 && (expiry - time) * speed > surfaceEpsilon; i++) {
+    warps = 0
+  const progress = new SurfaceProgress()
+  while ((expiry - time) * speed > surfaceEpsilon) {
     const gates = time >= gatesAfter
     const until = gates ? expiry : Math.min(expiry, gatesAfter)
     const leg = flightLeg(map, q, (until - time) * speed, trail.through, gates)
@@ -124,15 +121,14 @@ export function forecast(map: Layout, trail: Trail): readonly Segment[] {
         warps,
       })
     Object.assign(q, to)
+    if (!progress.advances((end - time) * speed)) break
     time = end
     if (leg.contact > 1) continue
-    const tick = Math.max(1, Math.ceil(time * HZ - 1e-7))
-    iterations = tick === lastTick ? iterations + 1 : 1
-    lastTick = tick
     const change = redirect(q, leg, trail.canReflect, false)
-    if (change === 'stop' || iterations >= surfacesPerTick) break
+    if (change === 'stop') break
     if (change === 'warp') {
       warps++
+      const tick = Math.max(1, Math.ceil(time * HZ - 1e-7))
       gatesAfter = (tick + Math.round(q.gateCd * HZ) - 1) / HZ
     } else banks++
   }

@@ -970,7 +970,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
         <Row title="Jumping">
           <Switch label="Jumping" on={r.jump} toggle={(jump) => update({ jump })} />
         </Row>
-        <Row title="Ricochets" description="Ordinary bolts can bounce twice.">
+        <Row title="Ricochets" description="Shots bounce off walls while they have range left.">
           <Switch label="Ricochets" on={r.ricochet} toggle={(ricochet) => update({ ricochet })} />
         </Row>
         {r.mode !== 'solo' && r.mode !== 'crown' && (

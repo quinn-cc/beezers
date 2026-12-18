@@ -1,4 +1,4 @@
-import { flightLeg, redirect, surfaceEpsilon, surfacesPerTick } from '../shared/surfaces.js'
+import { flightLeg, redirect, surfaceEpsilon, SurfaceProgress } from '../shared/surfaces.js'
 import {
   hasShotCapacity,
   launchPlan,
@@ -596,15 +596,15 @@ export class Combat {
     turnFlight(q, aimPoint(target, this.s), DT * m.seek)
   }
   // Sweep every segment, including the leftover distance after a bounce or
-  // gate transit. The iteration cap bounds pathological geometry per step.
+  // gate transit. Only overlapping contacts can stall the sweep.
   private trace(q: Shot, owner: Pilot, m: ShotMod, length: number, clearance = false) {
     const { map, catalog, frame } = this.s
     const seen = this.touched.get(q)!
     let allowSelf = seen.has('@reflected')
-    const limit = q.kind === 'beam' ? 100 : surfacesPerTick
+    const progress = new SurfaceProgress()
     const armed = !m.armingDelay || q.maxLife - q.life > m.armingDelay + 1e-8
     const run = length
-    for (let iter = 0; iter < limit && length > surfaceEpsilon; iter++) {
+    for (let iter = 0; length > surfaceEpsilon; iter++) {
       const leg = flightLeg(map, q, length, !!(m.through || q.zoned), q.gateCd <= 0)
       const { start, end } = leg
       // Reject distant targets before eligibility checks, swept-hull work and
@@ -660,6 +660,7 @@ export class Combat {
       Object.assign(q, lerpPos(start, end, Math.min(1, t)))
       if (q.kind === 'beam' && (!clearance || t <= 1 || iter > 0)) this.span(q, m, owner, start, allowSelf)
       if (t > 1) return true
+      if (!decoy && !victim && !progress.advances(t * length)) return false
       length *= 1 - t
       if (decoy) {
         frame.echoes.splice(frame.echoes.indexOf(decoy), 1)

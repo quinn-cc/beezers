@@ -153,6 +153,8 @@ Use `shot.cascadeRadius` for proximity damage. Each lethal hit, including a refl
 
 The guide reads limits from the pack. A flag with three shield hits, two uses and a timer displays all three limits. In the cockpit, the shield shows hits left and the lightning bolt shows uses left. The guide groups flags that have `sticky` set under **Sticky**, independent of their family. It hides empty groups. Search includes the shot kind and effect. Try **beam** to compare both stock rays or **steal** to find the transfer effect.
 
+With room ricochets on, shots reflect until their range runs out. Use `shot.reflectionLimit` to set a limit only in those rooms. Set `shot.bounces` to override the room rule entirely. Both fields accept `-1` for unlimited reflections or a positive count. Setting `shot.bounces` to `0` prevents even mirror reflections. Super Bullet always passes through buildings and ends at the world boundary.
+
 For a moving bolt, `speed` and `range` set the time a shot remains in play. For an instant beam, `range` sets the distance along the whole path, including segments after a bounce or gate. `shot.visual.seconds` controls the image and radar afterglow. The host makes every contact decision on the firing tick.
 
 Waves expand to `radius` over `areaLife` (defaults of 12 units and 0.36 seconds). A pod waits `armingDelay` before it can trigger. It remains for at most `areaLife` and its pulse reaches `radius` (defaults of 0.52 seconds, 9 seconds and 5.5 units). If you shorten the lifetime below the default arming time, provide a shorter arming delay too. The loader checks the effective defaults. `seek` only affects bolts. Only a bolt takes a body, smoke and trail. Only a beam takes core and persistence.

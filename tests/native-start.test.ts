@@ -21,14 +21,12 @@ test('automatic native startup reuses a compatible host and leaves its rooms run
     await host.close()
   }
 })
-test('a stale flag catalog cannot close the native menu or redirect an explicit join', async () => {
-  const stale = structuredClone(catalog)
-  Object.assign(stale.flags.laser.shot, { speed: 1e15 })
+async function serveCatalog(stale: typeof catalog) {
   const legacy = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json')
     res.end(
       JSON.stringify(
-        req.url === '/health' ? { status: 'up', protocol: PROTOCOL, revision: catalog.revision } : stale,
+        req.url === '/health' ? { status: 'up', protocol: PROTOCOL, revision: stale.revision } : stale,
       ),
     )
   })
@@ -36,10 +34,39 @@ test('a stale flag catalog cannot close the native menu or redirect an explicit 
   await once(legacy, 'listening')
   const address = legacy.address()
   assert.ok(address && typeof address === 'object')
-  const url = 'http://127.0.0.1:' + address.port
+  return { legacy, port: address.port, url: 'http://127.0.0.1:' + address.port }
+}
+test('Quick Play keeps the installed content when a different build is open on the default port', async () => {
+  const stale = structuredClone(catalog)
+  stale.revision = '0000000000000000'
+  stale.flags.laser.shot.speed *= 0.9
+  const { legacy, port, url } = await serveCatalog(stale)
+  try {
+    const local = await discover(undefined, paths, port)
+    try {
+      assert.ok(local.local && local.alternate)
+      assert.equal(local.catalog.revision, catalog.revision)
+      assert.equal(local.catalog.flags.laser.shot.speed, catalog.flags.laser.shot.speed)
+    } finally {
+      await local.close()
+    }
+    const chosen = await discover(url, paths)
+    assert.equal(chosen.local, false)
+    assert.equal(chosen.catalog.revision, stale.revision)
+    assert.equal(chosen.catalog.flags.laser.shot.speed, stale.flags.laser.shot.speed)
+    await chosen.close()
+  } finally {
+    legacy.closeAllConnections()
+    legacy.close()
+  }
+})
+test('a stale flag catalog cannot close the native menu or redirect an explicit join', async () => {
+  const stale = structuredClone(catalog)
+  Object.assign(stale.flags.laser.shot, { speed: 1e15 })
+  const { legacy, port, url } = await serveCatalog(stale)
   try {
     await assert.rejects(discover(url, paths), /incompatible content at flags.laser.shot.speed/)
-    const local = await discover(undefined, paths, address.port)
+    const local = await discover(undefined, paths, port)
     try {
       assert.ok(local.local && local.alternate)
       assert.notEqual(local.url, url)
@@ -53,7 +80,7 @@ test('a stale flag catalog cannot close the native menu or redirect an explicit 
     legacy.close()
   }
   // With no host left, the native game should adopt the usual port again.
-  const fresh = await discover(undefined, paths, address.port)
+  const fresh = await discover(undefined, paths, port)
   try {
     assert.equal(fresh.local, true)
     assert.equal(fresh.alternate, false)

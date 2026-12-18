@@ -32,7 +32,8 @@ The [window test](../scripts/abbey-glass.ts) found zero missing glass samples an
 
 ### Package and startup checks
 
-* The Linux installer and Debian package passed local checks. A browser and the packaged Vulkan client joined the same private match with the bundled server. All 579 tests passed from a clean source archive.
+* The Linux installer and Debian package passed local checks. A browser and the packaged Vulkan client joined the same private match with the bundled server. All 580 tests passed from a clean source archive.
+* With a 2.5.0 server already on the default port, the Linux and Windows clients each rendered a match on a separate 2.5.1 host. Both then joined 2.5.0 by explicit address. The older server stayed online throughout.
 * The Windows upgrade from 2.5.0 used to leave six old JavaScript and CSS bundles totaling 1,800,994 bytes. After the change, all 294 installed payload files matched the new package on upgrade, reinstall and clean install. The test checked both shortcuts, the uninstall entry, profile preservation and removal. The installed launcher rendered 90 frames on Low and 30 on Ultra against the matching local server at 1280 × 720.
 * The Windows check used a local unsigned MinGW build and NSIS 3.10 under Wine 10 on Linux. Native Windows, publisher trust and the MSVC build still need separate verification.
 * The Android debug APK entered Quick Play offline twice on an Android 15 emulator. The test waited for the spawn prompt, spawned and checked that the HUD kept painting. The APK and unsigned app bundle passed the 83-file content checks. Physical phones and store signing remain unverified.

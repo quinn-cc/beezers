@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { loadCatalog } from '../../src/server/catalog.js'
 import { portalOptions } from '../../src/server/community/portal.js'
 import { createHost } from '../../src/server/host.js'
 import {
@@ -48,9 +49,8 @@ async function inspect(url: URL, timeout: number): Promise<Catalog> {
   return c
 }
 
-// Reuse a running game if it speaks this protocol and understands these
-// blueprints. Leave unrelated services and incompatible builds untouched.
-// An explicitly selected server must never silently become a local match.
+// Stable and Nightly can share a protocol but ship different content.
+// Only an explicit connection should adopt another installation's catalog.
 export async function discover(
   server: string | undefined,
   paths: { content: string; root: string; bundledWorker?: string },
@@ -61,7 +61,8 @@ export async function discover(
     throw Error('Choose an HTTP or HTTPS server')
   try {
     const catalog = await inspect(url, server ? 7500 : 2100)
-    return { url: url.origin, catalog, close: async () => {}, local: false, alternate: false }
+    if (server !== undefined || catalog.revision === loadCatalog(paths.content).catalog.revision)
+      return { url: url.origin, catalog, close: async () => {}, local: false, alternate: false }
   } catch (e) {
     if (server !== undefined) throw e
   }

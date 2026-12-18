@@ -98,7 +98,7 @@ Each server can offer up to 64 packs. A room uses up to six, in order. Submissio
 
 Extract the server ZIP, use Node.js 22.13 or newer, and run `node Beezers.mjs`. The default listener is loopback on port 4173. Use `--lan` for LAN play. For internet hosting, configure a public HTTPS origin, a reverse proxy with WebSocket support and persistent account storage. See [hosting](HOSTING.md) and [accounts](ACCOUNTS.md) for details. Keep account databases and private keys outside the content tree.
 
-A public [Mod Bank](MARKETPLACE.md) uses verified author accounts and a separate reviewer role. All listed mods are free. The main menu’s **Mod Bank** opens the public catalog. In the installed game, download a mod and choose **Create world** to start with it enabled.
+A public [Mod Bank](MARKETPLACE.md) uses verified author accounts and a separate reviewer role. The main menu’s **Mod Bank** opens the public catalog. In the installed game, download a mod and choose **Create world** to start with it enabled.
 
 Only the operator defines public slots. The [lobby schema](schemas/lobby.json) controls them. An empty `servers` array allows only private rooms. A slot appears while idle and starts on demand. Published rooms are human-only. The host ignores legacy bot fill settings in public slots and the directory rejects listings that report bots. This example adds the Orchard and Tremors packs, uses low gravity and sets a 16 m shockwave radius for an eight-minute match.
 

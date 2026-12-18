@@ -147,6 +147,33 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     assert.deepEqual(warnings, [])
     await page.screenshot({ path: 'artifacts/checks/download-' + width + '.png', fullPage: true })
+    const specs = page.getByRole('region', { name: 'System requirements' })
+    const jump = page.getByRole('link', { name: 'System requirements' })
+    const checkRequirements = async () => {
+      const heading = specs.getByRole('heading', { name: 'System requirements' })
+      await jump.click()
+      assert.equal(new URL(page.url()).hash, '#requirements')
+      assert.ok(await heading.evaluate((h) => h.getBoundingClientRect().bottom <= innerHeight))
+      const text = await specs.innerText()
+      for (const term of [
+        'Windows 10 or 11',
+        'x86-64',
+        'macOS 14',
+        'Apple silicon',
+        'Metal',
+        'Ubuntu 24.04',
+        'Vulkan 1.1',
+        'WebKitGTK 4.1',
+        'Node.js 22.13',
+        'WebGL 2',
+        'GB recommended',
+      ])
+        assert.ok(text.includes(term), term)
+      await specs.getByRole('link', { name: 'Back to downloads' }).click()
+      assert.equal(new URL(page.url()).hash, '#builds')
+      assert.equal(await page.locator('#files article').count(), meta.files.length)
+    }
+    await checkRequirements()
     const stable = page.getByRole('button', { name: 'Stable', exact: true })
     const nightly = page.getByRole('button', { name: 'Nightly', exact: true })
     const nightlyMeta = {
@@ -184,6 +211,11 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     assert.deepEqual(warnings, [])
     await page.screenshot({ path: 'artifacts/checks/nightly-' + width + '.png', fullPage: true })
+    await checkRequirements()
+    await page.goBack()
+    await page.goBack()
+    assert.equal(page.url(), url + '?channel=nightly')
+    assert.equal(await page.locator('#checksums').getAttribute('href'), './nightly/153.2/SHA256SUMS')
     await page.goBack()
     await page.getByText('Version ' + meta.version, { exact: true }).waitFor()
     assert.equal(await page.locator('#checksums').getAttribute('href'), './SHA256SUMS')

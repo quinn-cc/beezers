@@ -272,10 +272,7 @@ export function Inspect({ id, reviewer }: { id: string; reviewer: boolean }) {
                     {labels[decision]} {data.name} v{data.version}?
                   </h3>
                   {decision === 'approve' && (
-                    <p>
-                      This exact package will be available for free in the public Mod Bank. It will replace
-                      any previous release.
-                    </p>
+                    <p>This package will appear in the public Mod Bank and replace any previous release.</p>
                   )}
                   {decision === 'revoke' && (
                     <p>This will remove the listing and block new downloads and joins with this version.</p>

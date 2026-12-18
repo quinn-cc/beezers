@@ -102,7 +102,7 @@ export function Updates() {
         </a>
       </section>
       <section>
-        <h3>Free mods for everyone</h3>
+        <h3>Mods</h3>
         <p>
           Try Tremors to send out a pulse when you land, or Mirage to leave a decoy when you pick up a flag.
           Open the <a href="#mods">Mod Bank</a> to preview the artwork and see the author’s settings. Install

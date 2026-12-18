@@ -91,7 +91,7 @@ const files = {
       'For accounts, groups and forums, open http://127.0.0.1:4173/community/ in a browser.',
       'Local test verification messages go to Beezers/local-mail in your user data folder.',
       'Read ACCOUNTS.md for production email delivery, trusted HTTPS and backups.',
-      'Open /mods to browse the free Mod Bank. See MARKETPLACE.md for submissions and review.',
+      'Open /mods to browse the Mod Bank. See MARKETPLACE.md for submissions and review.',
       'Download the Afterglow example from Submit a mod or open dist/web/examples/afterglow.beezers.zip.',
       'Keep mod-worker.cjs beside Beezers.mjs for package validation.',
       'For a LAN match, stop the server with Ctrl+C and run',

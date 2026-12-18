@@ -1,6 +1,7 @@
 const list = document.getElementById('files')
 const suggestion = document.getElementById('suggestion')
 const checksums = document.getElementById('checksums')
+const installNote = document.getElementById('install-note')
 const release = document.getElementById('release')
 const info = document.getElementById('build-info')
 const channels = document.querySelectorAll('[data-channel]')
@@ -92,7 +93,7 @@ function show(manifest, nightly) {
     }
     checksums.href = base + 'SHA256SUMS'
     checksums.hidden = false
-    document.getElementById('requirements').hidden = false
+    installNote.hidden = !files.some((file) => file.kind === 'windows' || file.kind === 'mac')
     for (const file of files) {
       const row = node('article')
       row.append(
@@ -134,7 +135,7 @@ async function load() {
   document.getElementById('nightly-copy').hidden = !nightly
   document.getElementById('channel-heading').textContent = nightly ? 'Nightly downloads' : 'All downloads'
   release.textContent = nightly ? 'Beezers Nightly' : 'Beezers for desktop'
-  checksums.hidden = info.hidden = document.getElementById('requirements').hidden = true
+  checksums.hidden = info.hidden = installNote.hidden = true
   checksums.removeAttribute('href')
   suggestion.replaceChildren()
   list.replaceChildren(node('p', 'Checking available builds…'))
@@ -163,10 +164,15 @@ async function load() {
 for (const button of channels)
   button.addEventListener('click', () => {
     const url = new URL(location.href)
+    url.hash = ''
     if (button.dataset.channel === 'nightly') url.searchParams.set('channel', 'nightly')
     else url.searchParams.delete('channel')
     if (url.href !== location.href) history.pushState(null, '', url)
     load()
   })
-window.addEventListener('popstate', load)
+// Jumping between the requirements and downloads keeps the current list in place.
+window.addEventListener('popstate', () => {
+  const nightly = new URL(location.href).searchParams.get('channel') === 'nightly'
+  if (nightly !== document.getElementById('stable-copy').hidden) load()
+})
 load()

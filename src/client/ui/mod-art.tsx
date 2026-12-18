@@ -109,23 +109,27 @@ export function ModNotes({ info, origin = '' }: Preview) {
   )
 }
 
-export function ModSettings({ info }: { info: ModRef }) {
+export function ModSettings({ info, explain = false }: { info: ModRef; explain?: boolean }) {
   if (!info.settings?.length) return null
   return (
     <section class="mod-settings">
       <h4>World settings</h4>
+      {explain && <p>Hosts can adjust these when creating a world.</p>}
       <dl>
         {info.settings.map((s) => (
           <div key={s.id}>
             <dt>{s.label}</dt>
             <dd>
+              {explain && 'Default '}
               {'min' in s ? (
                 <>
-                  <small>
-                    {s.min}–{s.max}
-                  </small>{' '}
                   {s.default}
-                  {s.unit ? ' ' + s.unit : ''}
+                  {s.unit && ' ' + s.unit}
+                  <small>
+                    {explain && 'Range '}
+                    {s.min}–{s.max}
+                    {explain && s.unit && ' ' + s.unit}
+                  </small>
                 </>
               ) : s.default ? (
                 'On'

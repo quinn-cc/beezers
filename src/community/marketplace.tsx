@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks'
-import { ArrowLeft, ArrowRight, CodeXml, Download, Search, Upload } from 'lucide-preact'
+import { ArrowLeft, ArrowRight, Download, Search, Upload } from 'lucide-preact'
 import { AccountForm, useAccount } from '../client/ui/account.js'
 import { modSize } from '../client/mod-bank.js'
 import { ModArt, ModGallery, ModSettings, ModNotes } from '../client/ui/mod-art.js'
@@ -8,14 +8,58 @@ import { useResource } from './api.js'
 import { Inspect, Reviewers, SubmissionList } from './review.js'
 import './marketplace.css'
 
+// Only built-in mods can use these preview IDs. Package settings and media
+// counts always come from the published version, including for community mods.
+const fieldNotes = new Map([
+  [
+    'mirage',
+    {
+      kind: 'Flag pickup',
+      tip: 'Approach a flag from cover. Turn as you collect it so the decoy stays in the firing lane while you take a different route. A shot spent on the copy gives you time to line up your own.',
+    },
+  ],
+  [
+    'moonrise',
+    {
+      kind: 'Map variant',
+      tip: 'Select Moonrise Pass when you create a world. The four tunnels under the ridge keep you out of sight. Follow the turquoise trim back up to the high lanes for a clearer shot across the pass.',
+    },
+  ],
+  [
+    'tremors',
+    {
+      kind: 'Landing effect',
+      tip: 'Watch the radar for tanks below your ledge. Aim to land between them, then use the recharge time to climb back up. If you see a tank overhead, move away from its landing spot.',
+    },
+  ],
+])
+
+function modFeatures(info: ModRef) {
+  const count = (n: number | undefined, label: string) => n && n + ' ' + label + (n === 1 ? '' : 's')
+  return [
+    fieldNotes.get(info.preview ?? '')?.kind,
+    info.scripted && 'Gameplay script',
+    count(info.settings?.length, 'world setting'),
+    count(info.sounds, 'sound'),
+    count(info.screenshots, 'screenshot'),
+    info.notes && 'Creator notes',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 function Browse({ slug }: { slug?: string }) {
   const { data, state, refresh } = useResource<ModRef[]>('mods')
   const [search, filter] = useState('')
   const query = search.trim().toLowerCase()
   const items = data?.filter((mod) =>
-    (mod.name + ' ' + mod.author + ' ' + mod.description).toLowerCase().includes(query),
+    [mod.name, mod.author, mod.description, modFeatures(mod), ...(mod.settings ?? []).map((s) => s.label)]
+      .join(' ')
+      .toLowerCase()
+      .includes(query),
   )
   const info = data?.find((mod) => mod.id === slug)
+  const guide = info && fieldNotes.get(info.preview ?? '')
   if (slug)
     return (
       <div class="stack">
@@ -32,16 +76,19 @@ function Browse({ slug }: { slug?: string }) {
           <article class="market-detail panel">
             <ModGallery info={info} key={info.sha256} />
             <div class="pad stack">
-              <div class="row">
-                <h2>{info.name}</h2>
-                <span class="free">Free</span>
-              </div>
+              <h2>{info.name}</h2>
               <p>
                 By <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
-                {info.scripted ? ' · Gameplay script' : ''}
               </p>
+              <small class="mod-features">{modFeatures(info)}</small>
               <p class="market-summary">{info.description}</p>
-              <ModSettings info={info} />
+              {guide && (
+                <section class="field-notes">
+                  <h4>How to play</h4>
+                  <p>{guide.tip}</p>
+                </section>
+              )}
+              <ModSettings info={info} explain />
               {info.notes && <ModNotes info={info} key={info.sha256} />}
               <div class="row">
                 <a class="primary" href="/downloads/">
@@ -69,7 +116,7 @@ function Browse({ slug }: { slug?: string }) {
   return (
     <div class="stack">
       <div class="market-tools">
-        <h2>Free mods{data && <span> {data.length}</span>}</h2>
+        <h2>Mods{data && <span> {data.length}</span>}</h2>
         <label>
           <Search />
           <input
@@ -90,24 +137,13 @@ function Browse({ slug }: { slug?: string }) {
               <a class="market-card panel" href={'#mods/view/' + mod.id} key={mod.sha256}>
                 <ModArt info={mod} />
                 <div class="stack">
-                  <div class="row">
-                    <h3>{mod.name}</h3>
-                    <span class="free">Free</span>
-                  </div>
+                  <h3>{mod.name}</h3>
                   <small>
                     By {mod.author} · v{mod.version}
                   </small>
                   <p>{mod.description}</p>
                   <div class="row">
-                    <small>
-                      {modSize(mod.bytes)}
-                      {mod.scripted && (
-                        <>
-                          <CodeXml />
-                          Script
-                        </>
-                      )}
-                    </small>
+                    <small class="mod-features">{modFeatures(mod) || modSize(mod.bytes)}</small>
                     <ArrowRight />
                   </div>
                 </div>
@@ -222,8 +258,8 @@ function Submit({ name }: { name?: string }) {
           >
             <h3>Submit for review</h3>
             <p>
-              This version stays private until a reviewer approves it. Approved mods are free and list{' '}
-              <b>{name}</b> as the author.
+              This version stays private until a reviewer approves it. The Mod Bank will list <b>{name}</b> as
+              the author.
             </p>
             <label class="form-label">
               Mod package
@@ -241,7 +277,7 @@ function Submit({ name }: { name?: string }) {
             </label>
             <label class="row market-attest">
               <input type="checkbox" required disabled={busy} key={file?.name} />I have permission to share
-              all the included art, code and other files for free.
+              all the included art, code and other files publicly.
             </label>
             {error && (
               <p role="alert" class="error-text">

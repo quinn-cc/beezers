@@ -62,7 +62,7 @@ The [package format](MOD-PACKAGES.md) separates the creator’s project from the
 
 The [world configuration](MODS.md#configure-a-world) belongs to each room. Hosts can change a setting without making a new release. The server combines the base catalog, approved packs, world values and per-flag overrides for that room. It checks mod settings against the definitions in each selected pack. The [script interpreter](../src/shared/mod-script.ts) turns the allowed syntax into a bounded sequence of event checks and effects. [The host](../src/server/mods.ts) supplies the current pilot, applies cooldowns and owns the result.
 
-The [garage](../src/server/community/garage.ts) has a separate store of optional cosmetic purchases. The host checks the authenticated pilot’s access when the driver takes a seat and during play. The model ID selects the rendering blueprint. Movement and hit detection use the same chassis for all five stock appearances. The free Mod Bank cannot issue purchases.
+The [garage](../src/server/community/garage.ts) has a separate store of optional cosmetic purchases. The host checks the authenticated pilot’s access when the driver takes a seat and during play. The model ID selects the rendering blueprint. Movement and hit detection use the same chassis for all five stock appearances. The Mod Bank cannot issue purchases.
 
 ## What happens in a server tick
 

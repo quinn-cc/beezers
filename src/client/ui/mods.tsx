@@ -499,7 +499,7 @@ export function ModBank({
                 <div>
                   <h2>{info.name}</h2>
                   <p>
-                    Free · By <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
+                    By <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
                   </p>
                 </div>
                 {!web && (

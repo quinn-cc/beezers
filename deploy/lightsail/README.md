@@ -50,6 +50,12 @@ The first command checks the checksum lists and byte ranges on both channels. Om
 
 5. Check `systemctl status beezers caddy`, `journalctl -u beezers`, disk space, CPU burst capacity and transfer. Close the temporary SSH rule and confirm the firewall. Stable builds stay private in GitHub until promoted explicitly to the public host. No GitHub or AWS token is needed by the serving process.
 
+## Website updates between game releases
+
+The optional [site handler](site.caddy) serves page changes without modifying the signed downloads or restarting live rooms. Install it as `/etc/caddy/beezers-site.caddy`, validate the Caddyfile and reload Caddy. Keep the page files in a root-owned `site/` folder under the active release directory. The handler only serves the listed public routes when a matching file exists. The next version automatically uses its own bundled website.
+
+Build the pages from the deployed game revision with just the website changes. Copy the changed files from `dist/web` and their matching hashed assets, with `community.html` also at `community/index.html`. Verify the page and asset hashes before renaming the staged folder to `site`. To roll back, rename the folder out of the serving path. Never put manifests, installers, private settings or server files there.
+
 ## Nightly downloads
 
 The [Caddyfile](Caddyfile) imports [nightly.caddy](nightly.caddy) as `/etc/caddy/beezers-nightly.caddy`. Caddy serves `/downloads/nightly/` from `/var/lib/beezers-nightly/public/`. It passes only PUT requests on `/api/nightly-publish` to the separate loopback listener at port 4174.

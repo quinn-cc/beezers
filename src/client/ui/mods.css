@@ -507,6 +507,9 @@
   justify-content: space-between;
 }
 .mod-settings dd {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
   margin: 0;
   color: var(--lemon);
   font-variant-numeric: tabular-nums;

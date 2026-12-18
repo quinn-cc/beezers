@@ -1,0 +1,21 @@
+# A page-only update belongs to one release. Missing paths continue to the
+# normal host, including every installer, checksum, manifest, API and socket.
+@siteFiles {
+	method GET HEAD
+	path / /index.html /community/ /community.html /downloads/ /downloads/index.html /downloads/downloads.css /downloads/downloads.js /assets/*
+	file {
+		root /opt/beezers/downloads/site
+		try_files {path}index.html {path}
+	}
+}
+handle @siteFiles {
+	root * /opt/beezers/downloads/site
+	header {
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://beezers.io ws: wss: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://beezers.io/api/mod-art/; font-src 'self' data:; media-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	@page not path /assets/*
+	header @page Cache-Control no-cache
+	file_server
+}

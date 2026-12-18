@@ -182,9 +182,21 @@ h1 {
   color: #edf2ee;
   line-height: 1.46;
 }
-#suggestion {
+.actions {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px 28px;
   margin-top: 21px;
   min-height: 73px;
+}
+.spec-link {
+  min-height: 58px;
+  color: var(--gold);
+  font-size: 16px;
+}
+.spec-link svg {
+  transform: rotate(90deg);
 }
 .download {
   font-size: 22px;
@@ -222,10 +234,88 @@ h2 {
   border-top: 1px solid var(--line);
 }
 #files > p,
-.requirements {
+.install-note {
   color: var(--muted);
   font-size: 15px;
   padding: 22px 0;
+}
+.builds,
+.requirements {
+  scroll-margin-block-start: 22px;
+}
+.requirements {
+  margin-top: 30px;
+}
+.requirements .title {
+  margin-bottom: 12px;
+}
+.requirements .title svg {
+  transform: rotate(-90deg);
+}
+.spec-intro,
+.spec-notes {
+  color: var(--muted);
+}
+.systems {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 26px 0;
+  border-block: 1px solid var(--line);
+  padding-block: 27px;
+}
+.systems > div {
+  padding-inline: clamp(18px, 3vw, 42px);
+  border-left: 1px solid var(--line);
+  display: grid;
+  grid-row: span 7;
+  grid-template-rows: subgrid;
+}
+.systems > div:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.systems > div:last-child {
+  padding-right: 0;
+}
+.systems h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.systems svg {
+  width: 24px;
+  height: 24px;
+  color: var(--gold);
+}
+.systems dl {
+  display: grid;
+  margin: 0;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+}
+.systems dt {
+  margin: 17px 0 3px;
+  color: var(--muted);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.systems dd {
+  margin: 0;
+}
+.spec-notes {
+  display: grid;
+  gap: 14px;
+  font-size: 15px;
+}
+.spec-notes p {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 4px;
+}
+.spec-notes strong {
+  color: var(--light);
+  font-weight: 600;
 }
 article {
   border-bottom: 1px solid var(--line);
@@ -316,6 +406,37 @@ footer span {
   .lead {
     max-width: min(335px, 55vw);
   }
+  .actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .spec-link {
+    min-height: 36px;
+  }
+  .systems {
+    display: block;
+    margin: 18px 0;
+    padding: 0;
+  }
+  .systems > div {
+    display: block;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 21px 0;
+  }
+  .systems dl {
+    margin-top: 13px;
+    grid-template: auto / 94px 1fr;
+    gap: 9px;
+    font-size: 15px;
+  }
+  .systems dt {
+    margin: 2px 0 0;
+    font-size: 12px;
+  }
+  .spec-notes p {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 570px) {
   nav {
@@ -376,6 +497,16 @@ footer span {
     width: 100%;
     justify-content: center;
     font-size: 20px;
+  }
+  #suggestion {
+    width: 100%;
+  }
+  .spec-link {
+    align-self: center;
+    font-size: 15px;
+  }
+  .requirements {
+    margin-top: 18px;
   }
   .hint {
     text-align: center;

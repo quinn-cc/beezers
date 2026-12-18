@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0d1a20" />
     <meta
       name="description"
-      content="Get the stable release or try a nightly build of Beezers for Windows, macOS or Linux. Download the matching multiplayer server."
+      content="Check system requirements and download Beezers for Windows, macOS or Linux. Choose Stable or Nightly and get the matching multiplayer server."
     />
     <link rel="icon" href="./bee.svg" type="image/svg+xml" />
     <title>Download Beezers</title>
@@ -79,7 +79,12 @@
             Try the latest changes alongside Stable. Nightly builds can have bugs and may be incompatible with
             public servers. Use the matching server below for multiplayer.
           </p>
-          <div id="suggestion" aria-live="polite"></div>
+          <div class="actions">
+            <div id="suggestion" aria-live="polite"></div>
+            <a class="spec-link" href="#requirements">
+              System requirements <svg aria-hidden="true"><use href="#arrow" /></svg>
+            </a>
+          </div>
         </div>
       </section>
       <section class="wrap builds" id="builds">
@@ -91,10 +96,77 @@
         </div>
         <p id="build-info" hidden></p>
         <div id="files" aria-live="polite"><p>Checking available builds…</p></div>
-        <p class="requirements" id="requirements" hidden>
-          Desktop play requires a Vulkan 1.1 graphics driver. On macOS, Beezers uses MoltenVK with Metal.
-          These installers are unsigned. Check your download against the SHA-256 checksums before installing.
+        <p class="install-note" id="install-note" hidden>
+          The Windows and macOS installers are unsigned. Your system may warn you or block installation. You
+          can also play in your browser without installing anything.
         </p>
+      </section>
+      <section class="wrap requirements" id="requirements" aria-labelledby="requirements-heading">
+        <div class="title">
+          <h2 id="requirements-heading">System requirements</h2>
+          <a href="#builds"
+            >Back to downloads <svg aria-hidden="true"><use href="#arrow" /></svg
+          ></a>
+        </div>
+        <p class="spec-intro">
+          Stable and Nightly install separately. Allow the space shown for each build. Hardware ray tracing is
+          optional.
+        </p>
+        <div class="systems">
+          <div>
+            <h3>
+              <svg aria-hidden="true"><use href="#windows" /></svg>Windows
+            </h3>
+            <dl>
+              <dt>System</dt>
+              <dd>Windows 10 or 11 on a 64-bit Intel or AMD processor (x86-64)</dd>
+              <dt>Graphics</dt>
+              <dd>A GPU and driver with Vulkan 1.1 or later</dd>
+              <dt>Storage</dt>
+              <dd>1 GB recommended</dd>
+            </dl>
+          </div>
+          <div>
+            <h3>
+              <svg aria-hidden="true"><use href="#mac" /></svg>macOS
+            </h3>
+            <dl>
+              <dt>System</dt>
+              <dd>macOS 14 or later on Apple silicon (M1 or newer)</dd>
+              <dt>Graphics</dt>
+              <dd>Metal through the included MoltenVK runtime</dd>
+              <dt>Storage</dt>
+              <dd>1 GB recommended</dd>
+            </dl>
+          </div>
+          <div>
+            <h3>
+              <svg aria-hidden="true"><use href="#linux" /></svg>Linux
+            </h3>
+            <dl>
+              <dt>System</dt>
+              <dd>64-bit Linux (x86-64). Use the DEB on Ubuntu 24.04 or later.</dd>
+              <dt>Graphics</dt>
+              <dd>A GPU and driver with Vulkan 1.1 or later</dd>
+              <dt>Storage</dt>
+              <dd>500 MB recommended</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="spec-notes">
+          <p>
+            <strong>Linux libraries</strong> Both packages use glibc 2.38+, libstdc++ 13+, SDL 2.26+, GTK 3
+            and WebKitGTK 4.1. Install these first if you choose the per-user RUN installer.
+          </p>
+          <p>
+            <strong>Multiplayer server</strong> Use Node.js 22.13 or later. Allow 100 MB for the server ZIP
+            and extracted files, plus space for game data. Hosting alone requires no graphics card.
+          </p>
+          <p>
+            <strong>Browser play</strong> Use a current browser with WebGL 2 enabled. Online matches require
+            an internet connection.
+          </p>
+        </div>
       </section>
     </main>
     <footer class="wrap">

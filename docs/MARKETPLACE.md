@@ -1,12 +1,12 @@
 # Beezers Mod Bank
 
-Everyone can browse the free catalog at [Mod Bank](https://beezers.io/mods) or on [a local host](http://127.0.0.1:4173/mods). The installed game opens the Beezers.io catalog from the main menu. You can read the description, see the creator, page through screenshots, open the creator’s readme and license, inspect adjustable settings and check the version, size and file digest before downloading. Browsing does not install a mod.
+Everyone can browse the catalog at [Mod Bank](https://beezers.io/mods) or on [a local host](http://127.0.0.1:4173/mods). The installed game opens the Beezers.io catalog from the main menu. You can read the description, see the creator, page through screenshots, open the creator’s readme and license, inspect adjustable settings and check the version, size and file digest before downloading. Browsing does not install a mod.
 
 ## Submit a package
 
 1. Go to **Community → Mod Bank → Submit a mod**. Select **Download example ZIP** for a working mod with a custom flag, artwork, sound, script and room settings. **Download creator reference** gives you the guides and editor schemas. Both are public. To submit, sign in or create a verified pilot account.
 2. Follow the [package guide](MOD-PACKAGES.md) and [gameplay script reference](MOD-SCRIPTS.md). Use a new ID for a new mod and increase the version for updates. Export a single JSON file from the browser’s **Mod Bank → Create mod** editor or build a ZIP.
-3. Select your file, confirm you may share its contents for free and submit. The service assigns your verified pilot name. Remove personal information, credentials and files you do not have permission to distribute.
+3. Select your file, confirm you may share its contents publicly and submit. The service assigns your verified pilot name. Remove personal information, credentials and files you do not have permission to distribute.
 4. Open **My submissions** to check the status, inspect the normalized file or withdraw a pending release. After a rejection, read the reviewer’s note, make changes and submit a revised package. Reviewers cannot edit the file you sent.
 
 A pending update leaves the previous release available. Approval replaces that release. A revoked release no longer appears in the catalog and the host stops serving its artwork, notes and package. It rejects new joins that require the retired hash. A running match keeps its existing content until it closes. Copies already on a player’s device are not remotely erased.

@@ -3,6 +3,9 @@
 // The helper never receives a map socket, a graphics handle or an audio device.
 #include <glib-unix.h>
 #include <gtk/gtk.h>
+#ifdef GDK_WINDOWING_WAYLAND
+#include <gdk/gdkwayland.h>
+#endif
 #include <sys/mman.h>
 #include <unistd.h>
 #include <webkit2/webkit2.h>
@@ -262,6 +265,19 @@ void crashed() {
   send("{\"type\":\"terminated\"}");
   gtk_main_quit();
 }
+WebKitHardwareAccelerationPolicy menuPolicy(int width, int height) {
+#ifdef GDK_WINDOWING_WAYLAND
+  // GtkOffscreenWindow has no Wayland GL surface. Requesting compositing
+  // can abort WebKit before the first menu frame reaches Vulkan.
+  if (GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default()))
+    return WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER;
+#endif
+  // On small surfaces, repainting text directly beats compositor readback.
+  const char* overrideMode = g_getenv("BEEZERS_SOFTWARE_UI");
+  const bool software = overrideMode ? g_strcmp0(overrideMode, "1") == 0 : width * height < 1600 * 900;
+  return software ? WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER
+                  : WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -276,13 +292,7 @@ int main(int argc, char** argv) {
   view = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(context));
   g_object_unref(context);
   auto* options = webkit_web_view_get_settings(view);
-  // On small surfaces, repainting text directly beats compositor readback.
-  // Choose once at startup so a resize cannot recreate the graphics context.
-  const char* overrideMode = g_getenv("BEEZERS_SOFTWARE_UI");
-  const bool software = overrideMode ? g_strcmp0(overrideMode, "1") == 0 : width * height < 1600 * 900;
-  auto policy = software ? WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER
-                         : WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND;
-  webkit_settings_set_hardware_acceleration_policy(options, policy);
+  webkit_settings_set_hardware_acceleration_policy(options, menuPolicy(width, height));
   webkit_settings_set_enable_webgl(options, FALSE);
   webkit_settings_set_enable_page_cache(options, FALSE);
   webkit_settings_set_enable_write_console_messages_to_stdout(options, FALSE);

@@ -15,6 +15,7 @@ const executable = (name) =>
 const packages = []
 if (!installed('include/SDL2/SDL_vulkan.h')) packages.push('libsdl2-dev')
 if (!installed('include/vulkan/vulkan.h')) packages.push('libvulkan-dev')
+if (!installed('include/wayland-client.h')) packages.push('libwayland-dev')
 if (!installed('include/webkitgtk-4.1/webkit2/webkit2.h') || !installed('include/gtk-3.0/gtk/gtk.h')) {
   packages.push(
     'libgtk-3-dev',

@@ -39,6 +39,7 @@ async function serveCatalog(stale: typeof catalog) {
 test('Quick Play keeps the installed content when a different build is open on the default port', async () => {
   const stale = structuredClone(catalog)
   stale.revision = '0000000000000000'
+  assert.ok(stale.flags.laser.shot.speed)
   stale.flags.laser.shot.speed *= 0.9
   const { legacy, port, url } = await serveCatalog(stale)
   try {

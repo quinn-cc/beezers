@@ -54,7 +54,7 @@ Desktop starts in **Fullscreen** at **60 FPS**. Choose **Settings → Graphics �
 
 The 3D scene runs on Vulkan. Native ray queries use the graphics driver's acceleration structures on supported devices. The fallback uses shadow maps, contact shading and environment reflections. On Low, flags keep their colors and prints on fixed fabric, ordinary explosions use sprites and six fragments, and the renderer skips sun shadow passes. Other presets support GPU raymarching. Turn off **Raymarched explosions** to use sprites at those settings too. The interface uses an offscreen WebKitGTK view for text and menus and a separate instrument layer composited in Vulkan. Node and an external browser installation are unnecessary at runtime.
 
-On Linux, small windows use software drawing for the menus. At 1.44 million pixels (1600 × 900) or more, WebKitGTK can accelerate them. Beezers chooses the mode at launch. If a driver leaves the menus blank, run `BEEZERS_SOFTWARE_UI=1 ./Beezers`. Set the variable to `0` to allow acceleration at any size. The arena still uses Vulkan.
+On Wayland, Beezers draws the menus in software at every resolution. On X11, WebKitGTK can accelerate menus at 1.44 million pixels (1600 × 900) or more. If an X11 driver leaves the menus blank, run `BEEZERS_SOFTWARE_UI=1 ./Beezers`. Set the variable to `0` to allow acceleration at any size on X11. The arena still uses Vulkan.
 
 **Audio → Sound mode** and **Graphics → Advanced → Sound mode** share one setting. **Regular** plays positional stereo cues. **Ray-traced** also models blocked paths and echoes from nearby surfaces, even when graphics ray tracing is unavailable.
 

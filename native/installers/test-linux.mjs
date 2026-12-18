@@ -93,6 +93,20 @@ try {
     'Installed client rendered a Vulkan match. ' +
       render.stdout.split('\n').find((line) => line.startsWith('READY ')),
   )
+  if (env.WAYLAND_DISPLAY) {
+    // A small headless match misses the WebKit GL failure on large Wayland menus.
+    const display = { ...env, SDL_VIDEODRIVER: 'wayland' }
+    delete display.BEEZERS_SOFTWARE_UI
+    const menu = await promisify(execFile)(
+      bin,
+      ['--hidden', '--server', url, '--width', '1600', '--height', '900', '--frames', '3', '--muted'],
+      { env: display, cwd: folder, timeout: 60000 },
+    )
+    assert.match(menu.stdout, /"driver":"wayland"/)
+    assert.match(menu.stdout, /^LOBBY /m)
+    assert.doesNotMatch(menu.stderr, /GDK is not able to create a GL context/)
+    console.log('Installed client painted the large Wayland menu.')
+  }
   if (process.env.MENU_CHECK === '1')
     execFileSync(process.execPath, ['--import', 'tsx', 'native/test.ts'], {
       stdio: 'inherit',

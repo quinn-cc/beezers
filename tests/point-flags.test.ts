@@ -4,7 +4,7 @@ import { pilotScore } from '../src/shared/pilots.js'
 import { decode, encode } from '../src/shared/wire.js'
 import { dist } from '../src/shared/geometry.js'
 import { HZ, neutral } from '../src/shared/types.js'
-import { game, equip, place, step } from './fixture.js'
+import { backstop, game, equip, place, step } from './fixture.js'
 import { pilot, setup } from './network-fixture.js'
 
 const FP = 'fifty-point',
@@ -98,55 +98,117 @@ test('the original FP site stays reserved and returns elsewhere after use, even 
     assert.equal(g.frame.pickups.length, 1)
   }
 })
-test('Fifty Fifty rolls once per accepted shot, including a miss, and only the shooter gets the wager', (t) => {
+test('Fifty Fifty rolls only on each enemy kill and replaces the usual point with exactly +20 or -20', (t) => {
   for (const n of [0, 0.49999, 0.5, 0.9999]) {
     const { g, a, b } = game({ mode: 'skirmish' })
+    const c = g.add('c', 'Cedar', b.team, b.model, { selection: 'exact' })
+    c.protected = 0
+    place(c, 0, -32)
     const text: string[][] = []
     g.tell = (id, message) => text.push([id, message])
     equip(g, a, FF)
     const dice = t.mock.method(g, 'random', () => n)
     const result = n < 0.5 ? 20 : -20
-    g.combat.fire(a)
-    assert.equal(a.flag, FF)
-    assert.equal(pilotScore(a), result)
-    assert.equal(a.points, result)
-    assert.equal(dice.mock.callCount(), 1)
-    assert.deepEqual(text, [[a.id, n < 0.5 ? won : lost]])
-    step(g, 20)
-    assert.equal(a.kills, 1)
-    assert.equal(pilotScore(a), result)
-    assert.equal(a.points, result)
-    assert.equal(pilotScore(b), -1)
-    assert.equal(b.losses, 1)
-    assert.equal(g.frame.scores[a.team], 1)
-    assert.equal(
-      g.frame.reports?.some((line) => line.text.includes('points!')),
-      false,
-    )
-    for (let j = 0; j < 3; j++) g.combat.fire(a)
-    assert.equal(text.length, 3)
-    assert.equal(pilotScore(a), 3 * result)
+    let score = 0
+    for (const [i, victim] of [b, c].entries()) {
+      g.combat.fire(a)
+      assert.equal(dice.mock.callCount(), i)
+      assert.equal(text.length, i)
+      assert.equal(pilotScore(a), score)
+      assert.equal(a.points, score)
+      step(g, 30)
+      score += result
+      assert.equal(a.flag, FF)
+      assert.equal(a.kills, i + 1)
+      assert.equal(dice.mock.callCount(), i + 1)
+      assert.equal(text.length, i + 1)
+      assert.deepEqual(text[i], [a.id, n < 0.5 ? won : lost])
+      assert.equal(pilotScore(a), score)
+      assert.equal(a.points, score)
+      assert.equal(pilotScore(victim), -1)
+      assert.equal(victim.losses, 1)
+      assert.equal(g.frame.scores[a.team], i + 1)
+    }
+    const packet = decode(encode(g.frame))
+    assert.ok(packet.op === 'frame')
+    assert.deepEqual(packet.frame.pilots.map(pilotScore), [2 * result, -1, -1])
+    assert.ok(!g.frame.reports?.some((line) => line.text.includes(won) || line.text.includes(lost)))
   }
 })
-test('FF notices go to the firing socket only, with no broadcast or replay report', async (t) => {
+test('missing with every FF shot leaves the score unchanged and sends no notices', (t) => {
+  const { g, a, b } = game()
+  place(b, 55, 0)
+  equip(g, a, FF)
+  const dice = t.mock.method(g, 'random')
+  g.tell = () => assert.fail('A miss must not send a wager notice')
+  for (let i = 0; i <= a.slots.length; i++) g.combat.fire(a)
+  assert.equal(g.frame.shots.length, a.slots.length)
+  step(g, 4 * HZ)
+  assert.equal(g.frame.shots.length, 0)
+  assert.equal(dice.mock.callCount(), 0)
+  assert.equal(a.points, 0)
+  assert.equal(pilotScore(a), 0)
+})
+test('FF ignores nonlethal hits, shields, spawn protection, Avenger, team kills and self hits', () => {
+  for (const kind of ['damage', 'shield', 'protected', 'avenger', 'friendly', 'self']) {
+    const { g, a, b } = game({ mode: 'skirmish', friendlyFire: true }, kind === 'self' ? backstop : {})
+    equip(g, a, FF)
+    if (kind === 'damage') b.hp = 2
+    if (kind === 'shield' || kind === 'avenger') equip(g, b, kind)
+    if (kind === 'protected') b.protected = 2
+    if (kind === 'friendly') b.team = a.team
+    if (kind === 'self') place(b, 55, 0)
+    g.tell = () => assert.fail('Unexpected FF notice for ' + kind)
+    g.combat.fire(a)
+    step(g, 80)
+    assert.equal(a.kills, 0, kind)
+    assert.equal(a.scoreAdjustment ?? 0, 0, kind)
+    assert.equal(b.scoreAdjustment ?? 0, 0, kind)
+    assert.equal(a.losses, Number(kind === 'self' || kind === 'avenger'), kind)
+    assert.equal(a.teamKills, Number(kind === 'friendly'), kind)
+    assert.equal(b.hp, kind === 'friendly' ? 0 : 1, kind)
+    assert.equal(b.kills, Number(kind === 'avenger'), kind)
+  }
+})
+test('an in-flight shot keeps its launch flag for FF scoring', () => {
+  for (const startedWithFF of [false, true]) {
+    const { g, a, b } = game()
+    if (startedWithFF) equip(g, a, FF)
+    g.combat.fire(a)
+    if (startedWithFF) g.flags.clear(a)
+    else equip(g, a, FF)
+    step(g, 20)
+    assert.equal(a.kills, 1)
+    assert.equal(Math.abs(pilotScore(a)), startedWithFF ? 20 : 1)
+    assert.equal(pilotScore(b), -1)
+  }
+})
+test('only the player credited with the FF kill receives the private notice', async (t) => {
   const { join, host } = await setup()
   t.after(() => host.close())
   const a = await join({ ...pilot, action: 'create', rules: { ...game().g.catalog.defaults, fill: 0 } })
   const start = await a.next('welcome')
-  const b = await join({ ...pilot, action: 'join', code: start.code, name: 'Brook' })
-  await b.next('welcome')
+  const b = await join({ ...pilot, action: 'join', code: start.code, name: 'Brook', team: 'rays' })
+  const target = await b.next('welcome')
   const watcher = await join({ ...pilot, action: 'watch', code: start.code, name: 'Spectator' })
   await watcher.next('welcome')
   await a.spawn(start.id)
+  await b.spawn(target.id)
   const g = host.rooms.rooms.get(start.code)!.match
   const shooter = g.player(start.id)!
+  const victim = g.player(target.id)!
+  place(shooter, 0, 12)
+  place(victim, 0, -12)
+  victim.protected = 0
   equip(g, shooter, FF)
-  const tick = g.frame.tick
   a.send({ op: 'input', seq: 2, ...neutral(), fire: true })
   const result = await a.next('notice', (m) => m.lines.some((s) => s === won || s === lost))
+  assert.equal(shooter.kills, 1)
+  assert.equal(pilotScore(victim), -1)
+  assert.equal(Math.abs(pilotScore(shooter)), 20)
   assert.deepEqual(result.lines, [pilotScore(shooter) === 20 ? won : lost])
   for (const other of [b, watcher]) {
-    await other.next('frame', (p) => p.frame.tick > tick + 6)
+    await other.next('frame', (p) => p.frame.pilots.some((v) => v.id === start.id && v.kills === 1))
     assert.ok(!other.messages.some((p) => p.op === 'notice' && p.lines.some((s) => s === won || s === lost)))
   }
 })

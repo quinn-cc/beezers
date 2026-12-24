@@ -27,7 +27,7 @@ This index comes from the [content pack](../content/flags/). Regenerate it with 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
 | CB | [Cloaked Bullet](../content/flags/cloaked-bullet.json) | Held | Shots show only on radar. |
-| FF | [Fifty Fifty](../content/flags/fifty-fifty.json) | Held | Each shot has a 50/50 chance to win or lose 20 points. |
+| FF | [Fifty Fifty](../content/flags/fifty-fifty.json) | Held | Each enemy kill has a 50/50 chance to win or lose 20 points. |
 | FP | [Fifty Point](../content/flags/fifty-point.json) | 1 use | One shot to make fifty points |
 | G | [Genocide](../content/flags/genocide.json) | Held | Knockouts hit the victim’s whole team. |
 | GK | [Gruesome Killer](../content/flags/gruesome-killer.json) | Held | Knockouts trigger chain explosions. |

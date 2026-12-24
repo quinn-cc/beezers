@@ -35,7 +35,7 @@ const labels: Labels = {
   shot: {
     teamCascade: ['Team cascade'],
     transferPoints: ['Points per hit'],
-    wagerPoints: ['Points per wager'],
+    wagerPoints: ['Points at stake per kill'],
     cascadeRadius: ['Cascade radius', 'm'],
     inheritVertical: ['Inherit vertical velocity'],
     crossZone: ['Cross zones'],

@@ -230,14 +230,12 @@ export class Combat {
       source,
       radius,
       transfer,
-      wagered,
     }: {
       contact?: boolean
       defeat?: ShotMod['defeat']
       source?: Position
       radius?: number
       transfer?: number
-      wagered?: boolean
     } = {},
   ) {
     const { frame, rules, catalog } = this.s
@@ -250,8 +248,10 @@ export class Combat {
     owner.versus[victim.id] = (owner.versus[victim.id] ?? 0) + 1
     if (!friendly) {
       owner.kills++
+      // Credit the flag that caused the kill, even if the pilot has swapped flags since firing.
+      const wager = catalog.flags[shooter.flag]?.shot.wagerPoints
       if (transfer) this.transferPoints(owner, victim, transfer, true)
-      else if (wagered) owner.scoreAdjustment = (owner.scoreAdjustment ?? 0) - 1
+      else if (wager) this.rollKillScore(owner, wager)
       else if (knockoutPoint) owner.points++
       if (teamPoint) frame.scores[owner.team]++
       if (catalog.flags[owner.flag]?.sticky) this.flags.clear(owner)
@@ -306,6 +306,16 @@ export class Combat {
     for (let i = 0; i < p.slots.length; i++) p.slots[i] = Math.max(p.slots[i], m.recovery)
     p.reload = m.recovery
     p.cooldown = Math.min(...p.slots)
+  }
+  private rollKillScore(p: Pilot, points: number) {
+    const delta = this.s.random() < 0.5 ? points : -points
+    p.points += delta
+    // pilotScore already includes +1 for the kill. Replace it with the roll.
+    p.scoreAdjustment = (p.scoreAdjustment ?? 0) + delta - 1
+    this.s.tell?.(
+      p.id,
+      delta > 0 ? 'Congrats, +' + delta + ' points!' : 'May the odds be ever in your favor... next time',
+    )
   }
   // Only personal totals transfer. A knockout still counts once towards
   // the team score and the two pilots' actual win/loss records.
@@ -463,7 +473,6 @@ export class Combat {
         source: origin,
         radius,
         transfer: m.transferPoints,
-        wagered: !!m.wagerPoints,
       })
       // Apply once per confirmed hostile KO. Secondary impacts cannot
       // recursively cascade, bypass spawn protection or create another hit
@@ -596,17 +605,6 @@ export class Combat {
     } = launchPlan(p, this.s, launchView(p, this.s, view))
     const f = catalog.flags[flag]
     spendSlot(p, slot, reload)
-    // One host-side roll per accepted trigger, independent of flight time,
-    // pellet count, any later flag change, or whether the shot connects.
-    if (m.wagerPoints) {
-      const delta = this.s.random() < 0.5 ? m.wagerPoints : -m.wagerPoints
-      p.points += delta
-      p.scoreAdjustment = (p.scoreAdjustment ?? 0) + delta
-      this.s.tell?.(
-        p.id,
-        delta > 0 ? 'Congrats, +' + delta + ' points!' : 'May the odds be ever in your favor... next time',
-      )
-    }
     for (let i = 0; i < count; i++) {
       const offset = pelletOffset(m, i)
       const shot = this.makeShot(p, fixed ? from : eye, yaw, pitch, m, flag)

@@ -3,7 +3,7 @@
   "code": "FF",
   "name": "Fifty Fifty",
   "family": "shot",
-  "description": "Each shot has a 50/50 chance to win or lose 20 points.",
+  "description": "Each enemy kill has a 50/50 chance to win or lose 20 points.",
   "color": "#cfabff",
   "shot": { "wagerPoints": 20 }
 }

@@ -450,7 +450,7 @@ export const flagSchema = z
     if (flag.use?.kind === 'lock' && !m.seek) error('seek', 'Target lock needs a steering rate.')
     if (m.teamCascade && m.cascadeRadius) error('cascadeRadius', 'Choose either team or proximity cascades.')
     if (m.wagerPoints && m.transferPoints)
-      error('wagerPoints', 'Choose either a shot wager or a point transfer.')
+      error('wagerPoints', 'Choose either a wager on each kill or a point transfer.')
     if (m.inheritVertical && kind !== 'bolt')
       error('inheritVertical', 'Only travelling shots can inherit vertical motion.')
     if (m.seek && kind !== 'bolt') error('seek', 'Only travelling shots can steer.')

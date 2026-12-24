@@ -8,8 +8,19 @@ export class KnockoutView {
   private owner = ''
   private last?: ReturnType<typeof cockpit>
   private velocity = { x: 0, z: 0 }
+  private eyeHeight = EYE_HEIGHT
   private launch?: { origin: number; time: number; duration: number; peak: number; clocked: boolean }
-  sample(p: Pilot, arena: Arena, dt: number, enabled: boolean) {
+  // A defeat snapshot drops local prediction and can be several ticks
+  // behind the last visible tank. Follow the same eye throughout the arc,
+  // including the wait for a manual restart. Keep live game state intact.
+  radar(p: Pilot): Pilot {
+    if (alive(p) || this.owner !== p.id || !this.last) return p
+    const { from, yaw } = this.last
+    const descent = this.launch?.duration ? Math.max(0, (2 * this.launch.time) / this.launch.duration - 1) : 0
+    const offset = this.eyeHeight + (EYE_HEIGHT - this.eyeHeight) * descent * descent
+    return { ...p, x: from.x, y: Math.max(0, from.y - offset), z: from.z, yaw }
+  }
+  sample(p: Pilot, arena: Arena, dt: number, enabled: boolean, reduced = false) {
     const pose = cockpit(p, arena)
     if (!enabled || this.owner !== p.id) {
       this.last = this.launch = undefined
@@ -18,6 +29,7 @@ export class KnockoutView {
     if (!enabled) return pose
     if (alive(p)) {
       this.last = pose
+      this.eyeHeight = pose.from.y - p.y
       this.velocity.x = p.vx
       this.velocity.z = p.vz
       this.launch = undefined
@@ -26,6 +38,7 @@ export class KnockoutView {
     // Don't launch a second time on repeated defeat packets or on
     // entering an observer view of someone who was already out.
     if (!this.last) return pose
+    if (reduced) return this.last
     if (!this.launch) {
       // Share the server's delay. For a ballistic arc with period T the
       // apex is gT²/8. Cap the height without shortening a long countdown.

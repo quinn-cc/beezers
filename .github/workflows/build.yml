@@ -5,6 +5,7 @@ on:
     tags: ["v*"]
   pull_request:
   schedule:
+    # Desktop installers and their matching host archive. Phones run weekly in mobile.yml.
     - cron: '17 7 * * *'
   workflow_dispatch:
     inputs:
@@ -14,9 +15,9 @@ on:
         default: false
       platforms:
         type: choice
-        description: Installer targets
-        options: [all, nightly, windows, macos, linux, mobile, android, ios]
-        default: all
+        description: Installer targets (desktop includes the matching server)
+        options: [desktop, all, nightly, windows, macos, linux, mobile, android, ios]
+        default: desktop
 
 env:
   NIGHTLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly') }}
@@ -43,7 +44,7 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' ||
       github.event_name == 'workflow_dispatch' && inputs.platforms != 'nightly' ||
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly') &&
-      github.repository == 'quinn-cc/bzflag3' && github.ref == 'refs/heads/main'
+      github.repository == 'quinn-cc/beezers' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     outputs:
@@ -64,7 +65,7 @@ jobs:
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/verify
       - name: Exercise HTTPS, email verification, restart and WSS behind the reverse proxy
-        if: env.NIGHTLY == 'true' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
+        if: env.NIGHTLY == 'true' || startsWith(github.ref, 'refs/tags/v') || inputs.platforms == 'all' || inputs.platforms == 'desktop'
         run: npm run test:deployment
       - name: Compile and validate platform-independent SPIR-V
         if: env.NIGHTLY == 'true' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
@@ -75,8 +76,8 @@ jobs:
       - name: Open an isolated release draft for this build
         id: transfer
         if: >-
-          github.repository == 'quinn-cc/bzflag3' && github.ref == 'refs/heads/main' &&
-          (env.NIGHTLY == 'true' || inputs.platforms == 'all' && inputs.candidate)
+          github.repository == 'quinn-cc/beezers' && github.ref == 'refs/heads/main' &&
+          (env.NIGHTLY == 'true' || (inputs.platforms == 'all' || inputs.platforms == 'desktop') && inputs.candidate)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/ci-transfer.mjs init
@@ -118,7 +119,7 @@ jobs:
     permissions:
       contents: write
     needs: verify
-    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","nightly","linux"]'), inputs.platforms))
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["desktop","all","nightly","linux"]'), inputs.platforms))
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     steps:
@@ -187,7 +188,7 @@ jobs:
     permissions:
       contents: write
     needs: verify
-    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","nightly","windows","macos"]'), inputs.platforms))
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["desktop","all","nightly","windows","macos"]'), inputs.platforms))
     strategy:
       fail-fast: false
       matrix:
@@ -261,7 +262,7 @@ jobs:
   nightly:
     permissions:
       contents: write
-    if: github.ref == 'refs/heads/main' && github.repository == 'quinn-cc/bzflag3' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly'))
+    if: github.ref == 'refs/heads/main' && github.repository == 'quinn-cc/beezers' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'nightly'))
     environment:
       name: nightly-downloads
       url: https://beezers.io/downloads/?channel=nightly
@@ -305,7 +306,14 @@ jobs:
     environment: desktop-updates
     needs: [verify, linux, portable, phones]
     runs-on: ubuntu-24.04
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all')
+    # A desktop-only candidate deliberately skips the reusable phone workflow.
+    # Tags and full candidates must still pass both phone builds.
+    if: >-
+      !cancelled() && needs.verify.result == 'success' && needs.linux.result == 'success' &&
+      needs.portable.result == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.platforms == 'desktop' && needs.phones.result == 'skipped') ||
+      (needs.phones.result == 'success' && (startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.platforms == 'all'))))
     permissions:
       contents: write
     timeout-minutes: 15
@@ -337,7 +345,7 @@ jobs:
           if [[ -f artifacts/releases/Beezers.zip ]]; then mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip; fi
           chmod +x artifacts/releases/*.run
           args=(--all --site)
-          if [[ "$GITHUB_REPOSITORY" == 'quinn-cc/bzflag3' ]]; then args+=(--require-signature); fi
+          if [[ "$GITHUB_REPOSITORY" == 'quinn-cc/beezers' ]]; then args+=(--require-signature); fi
           node scripts/downloads.mjs "${args[@]}"
           (cd artifacts/releases && sha256sum --check SHA256SUMS)
           (cd artifacts/download-site/downloads && sha256sum --check SHA256SUMS)
@@ -347,6 +355,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
+          BEEZERS_TARGETS: ${{ inputs.platforms }}
         run: node scripts/ci-transfer.mjs finish
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: needs.verify.outputs.draft == ''

@@ -8,6 +8,46 @@ export function sunVector({ style }: Layout) {
   return new THREE.Vector3(Math.sin(a) * Math.cos(alt), Math.sin(alt), -Math.cos(a) * Math.cos(alt))
 }
 
+// Project the arena box onto the light's right, up and depth axes. At
+// sunset most of a square diagonal-sized texture would be empty sky.
+// Keep a guard band for trees, roof trim, pilots and the outer PCF taps.
+export function sunBounds(map: Layout, direction: THREE.Vector3) {
+  const [w, d] = map.size
+  const horizon = Math.hypot(direction.x, direction.z)
+  const across = (w * Math.abs(direction.z) + d * Math.abs(direction.x)) / (2 * horizon)
+  const along = (w * Math.abs(direction.x) + d * Math.abs(direction.z)) / (2 * horizon)
+  // Imported surfaces need the whole allowed floor + block height. They
+  // have no procedural block list from which to infer a lower ceiling.
+  let ceiling = map.surface ? 240 : 32
+  for (const block of map.blocks) ceiling = Math.max(ceiling, block.floor + block.height)
+  for (const base of map.basePlatforms ?? []) ceiling = Math.max(ceiling, base.floor)
+  for (const pair of map.gates)
+    for (const gate of pair) ceiling = Math.max(ceiling, (gate.floor ?? 0) + (gate.height ?? 0))
+  const y = ceiling / 2
+  const pad = 32
+  const x = across + pad
+  const vertical = along * direction.y + y * horizon + pad
+  const depth = along * horizon + y * direction.y + pad
+  return {
+    center: new THREE.Vector3(0, y, 0),
+    camera: new THREE.OrthographicCamera(-x, x, vertical, -vertical, 0.5, 2 * depth + 0.5),
+    distance: depth + 0.5,
+  }
+}
+
+// Use the same overlap for direct light and shafts on both backends.
+// Light-space UVs also work for offset portal and reflection cameras.
+export const shadowBlend = `
+  float remoteShadowWeight(vec3 p) {
+    if(p.z<=0.||p.z>=1.)return 1.;
+    return smoothstep(.37,.49,max(abs(p.x-.5),abs(p.y-.5)));
+  }
+  float shadowCoverage(vec3 p) {
+    vec3 d=abs(p-.5);
+    return 1.-smoothstep(.48,.498,max(max(d.x,d.y),d.z));
+  }
+`
+
 // Prefilter the painted horizon for indirect reflection at every roughness.
 // The lower hemisphere reflects ground color. Direct sun is lit separately.
 export class LightProbe {
@@ -89,6 +129,7 @@ export class StableSun {
   constructor(
     readonly light: THREE.DirectionalLight,
     readonly direction: THREE.Vector3,
+    private centerDepth = 0,
   ) {
     this.right.crossVectors(new THREE.Vector3(0, 1, 0), direction).normalize()
     this.up.crossVectors(direction, this.right)
@@ -100,17 +141,19 @@ export class StableSun {
       light.shadow.map = null
       light.shadow.mapSize.setScalar(resolution)
     }
-    const unit = (light.shadow.camera.right * 2) / resolution
+    const { right: width, top, near, far } = light.shadow.camera
+    const dx = (2 * width) / resolution
+    const dy = (2 * top) / resolution
     camera.getWorldDirection(center).multiplyScalar(24).add(camera.position)
     center.y *= 0.57
-    const snap = (value: number) => Math.round(value / unit) * unit
-    const x = snap(center.dot(right)),
-      y = snap(center.dot(up)),
-      z = center.dot(direction)
-    center.copy(right).multiplyScalar(x).addScaledVector(up, y).addScaledVector(direction, z)
+    const x = Math.round(center.dot(right) / dx) * dx
+    const y = Math.round(center.dot(up) / dy) * dy
+    // Follow the eye in X/Y only. The complete sunward ray must remain
+    // inside the depth interval even when a tall caster is far off screen.
+    center.copy(right).multiplyScalar(x).addScaledVector(up, y).addScaledVector(direction, this.centerDepth)
     light.target.position.copy(center)
-    light.position.copy(center).addScaledVector(direction, 194)
-    light.shadow.normalBias = unit * 0.68
-    light.shadow.radius = (1.35 * resolution) / 2048
+    light.position.copy(center).addScaledVector(direction, (far + near) / 2)
+    light.shadow.normalBias = Math.min(dx, dy) * 0.58
+    light.shadow.radius = Math.max(0.85, (0.85 * resolution) / 2048)
   }
 }

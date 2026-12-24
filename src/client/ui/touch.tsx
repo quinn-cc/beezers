@@ -83,11 +83,11 @@ export function Touch({ session: s }: { session: Session }) {
         <button
           class="boost"
           aria-label={me?.hp ? 'Identify' : 'Restart'}
-          onPointerDown={() => controls.tap('identify')}
+          onPointerDown={() => controls.tap('context')}
         >
           <Scan />
         </button>
-        {((flag && !flag.sticky) || me?.banner) && (
+        {((flag && !flag.sticky) || me?.teamFlag) && (
           <button class="drop" aria-label="Drop flag" onPointerDown={() => controls.tap('drop')}>
             <X />
           </button>
@@ -97,7 +97,7 @@ export function Touch({ session: s }: { session: Session }) {
             <Diamond />
           </button>
         ) : null}
-        {me?.banner && (
+        {me?.teamFlag && (
           <button class="pass" aria-label="Pass objective" onPointerDown={() => controls.tap('pass')}>
             <Send />
           </button>

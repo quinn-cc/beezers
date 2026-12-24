@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog, game, equip, step, place } from './fixture.js'
 import { shotOrigin, aimPoint, canGrab } from '../src/shared/vision.js'
+import { roomFlags } from '../src/shared/flag-settings.js'
 import { rebounds } from '../src/shared/shots.js'
 import { strike } from '../src/shared/geometry.js'
 import { extents } from '../src/shared/motion.js'
@@ -12,17 +13,17 @@ import { Flares } from '../src/client/render/gpu/flares.js'
 import { Beams } from '../src/client/render/gpu/beams.js'
 
 const mod = catalog.flags['machine-gun'].shot
-test('short tracers strike immediately out to 52.5 metres and never persist in a later simulation tick', () => {
+test('Machine Gun tracers strike immediately out to 157.5 metres and never persist in a later simulation tick', () => {
   const { g, a, b } = game({ ricochet: false })
   equip(g, a, 'machine-gun')
   const { tip } = shotOrigin(a, g)
-  place(b, 0, tip.z - 35)
+  place(b, 0, tip.z - 152)
   g.combat.fire(a)
   assert.equal(b.hp, 0)
   assert.equal(g.frame.shots.length, 0)
   const c = game({ ricochet: false })
   equip(c.g, c.a, 'machine-gun')
-  place(c.b, 0, tip.z - 57)
+  place(c.b, 0, tip.z - 163)
   c.g.combat.fire(c.a)
   assert.equal(c.b.hp, 1)
   const wire = decode(encode(c.g.frame))
@@ -30,7 +31,7 @@ test('short tracers strike immediately out to 52.5 metres and never persist in a
   const ray = wire.frame.events.find((e) => e.kind === 'beam')
   assert(ray?.end)
   assert.ok(Math.abs(ray.z - tip.z) < 0.001)
-  assert.ok(Math.abs(ray.z - ray.end.z - 52.5) < 0.001)
+  assert.ok(Math.abs(ray.z - ray.end.z - 157.5) < 0.001)
   place(c.b, 0, tip.z - 15)
   step(c.g, 10)
   assert.equal(c.b.hp, 1)
@@ -83,18 +84,22 @@ test('the firing flash throws light forward, fades before the next burst and res
     fx.mesh.dispose()
   }
 })
-test('a tracer obeys cover and can reflect immediately if the room allows it', () => {
-  const wall = blockSchema.parse({ at: [0, 0], size: [18, 1], height: 10 })
+test('Machine Gun tracers stop at cover, including mirrors and ricochet rooms', () => {
   for (const ricochet of [true, false]) {
-    const { g, a, b } = game({ ricochet }, { blocks: [wall] })
-    equip(g, a, 'machine-gun')
-    assert.equal(rebounds(mod, ricochet), ricochet ? -1 : 0)
-    g.combat.fire(a)
-    assert.equal(a.hp, ricochet ? 0 : 1)
-    assert.equal(b.hp, 1)
-    assert.equal(g.frame.shots.length, 0)
-    assert.equal(g.frame.events.filter((e) => e.kind === 'beam').length, ricochet ? 2 : 1)
+    assert.equal(rebounds(mod, ricochet), 0)
+    for (const reflect of [true, false]) {
+      const wall = blockSchema.parse({ at: [0, 0], size: [18, 1], height: 10, reflect })
+      const { g, a, b } = game({ ricochet }, { blocks: [wall] })
+      equip(g, a, 'machine-gun')
+      g.combat.fire(a)
+      assert.equal(a.hp, 1)
+      assert.equal(b.hp, 1)
+      assert.equal(g.frame.shots.length, 0)
+      assert.equal(g.frame.events.filter((e) => e.kind === 'beam').length, 1)
+      assert.ok(!g.frame.events.some((e) => e.kind === 'bounce'))
+    }
   }
+  assert.throws(() => roomFlags(catalog.flags, { 'machine-gun': { shot: { bounces: -1 } } }))
 })
 test('low body rests on the roof surface and has no hidden collision underneath', () => {
   const roof = blockSchema.parse({ at: [0, 0], size: [28, 28], height: 8 })

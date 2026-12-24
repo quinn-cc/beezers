@@ -333,3 +333,220 @@ button.choice-team:focus-visible {
     margin-right: 8px;
   }
 }
+
+/* The field, clock and standings stay visible while a driver chooses.
+   Let the two score tables scroll independently of the team buttons. */
+.scrim.over-field {
+  align-items: end;
+  background: transparent;
+  isolation: auto;
+  pointer-events: none;
+  padding-bottom: max(3.3vh, env(safe-area-inset-bottom), 10px);
+}
+.scrim.over-field .team-choice {
+  width: min(650px, 95vw, 100%);
+  max-height: 44dvh;
+  background: linear-gradient(120deg, #123034f5, #0b2025f5);
+}
+.over-field .pop-head {
+  gap: 9px;
+  padding: 8px 13px 8px 20px;
+}
+.over-field .pop-head h2 {
+  font-size: clamp(16px, 2.6vh, 24px);
+  margin-right: auto;
+}
+.over-field .seat-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 14px var(--font);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.over-field .seat-count svg {
+  width: 17px;
+}
+.over-field .pop-head .icon {
+  margin: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.over-field .pop-body {
+  padding: 11px;
+}
+.scrim.over-field .folded {
+  width: min(400px, 100%);
+}
+.over-field .folded .pop-body {
+  display: none;
+}
+.over-field :is(.stack, .choice-grid) {
+  gap: 8px;
+}
+.over-field .choice-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.over-field .choice-team {
+  border-left-width: 4px;
+  gap: 4px;
+  padding: 8px 12px;
+}
+.over-field .choice-title {
+  gap: 8px;
+}
+.over-field .choice-title .emblem {
+  width: 25px;
+  height: 25px;
+}
+.over-field .choice-title b {
+  font-size: 17px;
+}
+.over-field .choice-title small {
+  font-size: 13px;
+}
+.over-field .choice-players {
+  font-size: 14px;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  gap: 2px 10px;
+}
+.entry-world {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 1.6vh);
+  max-width: 44vw;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  display: grid;
+  gap: 2px;
+  padding: 0.38em 1.25em 0.6em;
+  background: linear-gradient(90deg, transparent, #071921ad 16%, #071921ad 84%, transparent);
+}
+.entry-world b {
+  font: 700 clamp(20px, 3vh, 36px) var(--display);
+  color: var(--lemon);
+}
+.entry-world span {
+  font-size: clamp(12px, 0.87em, 17px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.hud.entry-hud .live-scores {
+  top: max(2.5vh, env(safe-area-inset-top));
+  font-size: clamp(12px, var(--board-font), 22px);
+}
+.hud.entry-hud :is(.field-roster, .field-teams) {
+  max-height: 40dvh;
+  overflow-y: auto;
+  pointer-events: auto;
+  background: #041318b8;
+}
+.hud.entry-hud .field-roster {
+  width: min(26vw, 19em);
+}
+.hud.entry-hud .roster-line {
+  grid-template-columns: 2.5em 3.8em 1em minmax(0, 1fr);
+}
+.hud.entry-hud .roster-line.out {
+  opacity: 0.88;
+}
+@media (min-width: 660px) {
+  .over-field .choice-grid:has(> :nth-child(3):last-child),
+  .over-field .choice-grid:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 820px), (max-height: 540px) {
+  .hud.entry-hud .live-scores {
+    top: max(43px, calc(env(safe-area-inset-top) + 38px));
+    left: max(6px, env(safe-area-inset-left));
+    right: max(6px, env(safe-area-inset-right));
+  }
+  .hud.entry-hud .field-roster {
+    width: min(47vw, 17em);
+  }
+  .hud.entry-hud .field-teams {
+    max-width: 46vw;
+  }
+  .hud.entry-hud :is(.field-roster, .field-teams) {
+    max-height: 31dvh;
+  }
+  .hud.entry-hud .roster-line {
+    grid-template-columns: 2.5em 1em minmax(0, 1fr);
+    gap: 0.25em;
+  }
+  .hud.entry-hud .roster-line > :nth-child(2) {
+    display: none;
+  }
+  .entry-world {
+    display: flex;
+    max-width: 96vw;
+    top: max(env(safe-area-inset-top), 3px);
+    align-items: center;
+    gap: 10px;
+    padding: 4px 10px;
+  }
+  .entry-world b {
+    flex: none;
+    font-size: 18px;
+  }
+  .over-field .pop-head {
+    padding: 4px 8px 4px 14px;
+    gap: 5px;
+  }
+  .over-field .pop-body {
+    padding: 6px;
+  }
+  .over-field .choice-grid {
+    gap: 5px;
+  }
+  .over-field .choice-team {
+    gap: 2px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 5px;
+  }
+  .over-field .choice-title {
+    gap: 4px;
+  }
+  .over-field .choice-title b {
+    font-size: 15px;
+  }
+  .over-field .choice-players {
+    font-size: 12px;
+  }
+}
+@media (max-width: 520px), (max-height: 460px) {
+  .over-field .choice-title svg:last-child,
+  .over-field .seat-count {
+    display: none;
+  }
+  .over-field .choice-title .emblem {
+    width: 20px;
+    height: 20px;
+  }
+  .over-field .choice-players {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .over-field .choice-players > span + span::before {
+    content: ' · ';
+  }
+}
+@media (max-height: 460px) {
+  .over-field .choice-players {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(100%);
+  }
+  .over-field .choice-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 46%), 1fr));
+  }
+}

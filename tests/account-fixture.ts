@@ -14,7 +14,7 @@ export async function accountFixture(
   const delivery: Delivery = {
     kind: 'local',
     send: async (to, _subject, text) => {
-      inbox.set(to, text.match(/\b\d{8}\b/)?.[0] ?? '')
+      inbox.set(to, text.match(/\b(?:\d{6}|\d{8})\b/)?.[0] ?? '')
     },
   }
   const { host, join, base } = await setup({

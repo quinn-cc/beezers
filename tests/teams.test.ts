@@ -108,7 +108,7 @@ test('a host, invited player and observer receive the same names and colors with
     assert.deepEqual(msg.rules.teamDesigns, choices)
     assert.equal(msg.frame.pilots[0].team, room.teams[1])
     assert.deepEqual(
-      msg.frame.banners.map((b) => b.team),
+      msg.frame.teamFlags.map((b) => b.team),
       room.teams,
     )
     const copy = roomCatalog(catalog, msg.rules)

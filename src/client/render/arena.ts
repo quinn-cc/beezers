@@ -6,11 +6,11 @@ import { Waves } from './gpu/waves.js'
 import * as THREE from 'three'
 import { dist, support, cast } from '../../shared/geometry.js'
 import { Flares } from './gpu/flares.js'
-import { shotTint } from '../../shared/shots.js'
+import { sceneShots, shotTint } from '../../shared/shots.js'
 import { extents } from '../../shared/motion.js'
-import { alive, type Arena, type Frame, type GameEvent, type Pilot } from '../../shared/types.js'
+import { alive, paletteFor, type Arena, type Frame, type GameEvent, type Pilot } from '../../shared/types.js'
 import { KnockoutView } from './knockout.js'
-import { cockpitFov, sceneTeam, silhouettes, visible, cloaked } from '../../shared/vision.js'
+import { cockpitFov, silhouettes, visible, cloaked, identifiesCarrier } from '../../shared/vision.js'
 import type { Prefs } from '../profile.js'
 import { effectPlan, renderPlan, type Adapter, type RenderPlan } from './gpu/profile.js'
 import { Wind } from './gpu/wind.js'
@@ -24,9 +24,10 @@ import { prepareSurfaces } from './gpu/surfaces.js'
 import { Effects } from './effects.js'
 import { Markers } from './markers.js'
 import { FlagPrints, type FlagDecoder } from './pennant.js'
-import { release } from './shapes.js'
+import { contactOpacity, release } from './shapes.js'
 import { Sky } from './sky.js'
 import { Fleet } from './fleet.js'
+import type { Tank } from './tank.js'
 import { terrain } from './terrain.js'
 
 export class Field {
@@ -37,8 +38,14 @@ export class Field {
   readonly fx: Effects
   readonly flagPrints: FlagPrints
   private fleet: Fleet
+  // The driver's hull is absent from the cockpit, but is still part of the
+  // world seen by exit cameras, mirrors and indirect rays on both backends.
+  reflectionOnly?: Tank
   get tanks() {
     return this.fleet.live
+  }
+  get flagLabels() {
+    return this.markers.labels
   }
   private sky: Sky
   private flares = new Flares()
@@ -77,7 +84,7 @@ export class Field {
     scene.fog = this.fog = new THREE.Fog(map.style.mist, 57, 235)
     scene.background = new THREE.Color(map.style.sky)
     this.sky = new Sky(map, !low, adapter.maxTexture)
-    this.markers = new Markers(arena)
+    this.markers = new Markers(arena, this.flagPrints)
     this.fx = new Effects(arena)
     this.phase = new PhaseGlass(arena)
     this.waves = new Waves(arena)
@@ -137,8 +144,8 @@ export class Field {
     this.waves.event(e, prefs.reduced)
   }
 
-  private readonly knockout = new KnockoutView()
-  private follow(p: Pilot, dt: number, animate: boolean) {
+  readonly knockout = new KnockoutView()
+  private follow(p: Pilot, dt: number, playing: boolean, reduced: boolean) {
     const { map, catalog } = this.arena
     const m = catalog.flags[p.flag],
       sight = m?.sight
@@ -148,7 +155,7 @@ export class Field {
     cam.fov = cockpitFov(cam.aspect, sight)
     cam.zoom = this.roam?.zoom ?? (alive(p) ? this.zoom : 1)
     cam.updateProjectionMatrix()
-    const { from, yaw, pitch, bank } = this.knockout.sample(p, this.arena, dt, animate && !this.roam)
+    const { from, yaw, pitch, bank } = this.knockout.sample(p, this.arena, dt, playing && !this.roam, reduced)
     cam.position.set(from.x, from.y, from.z)
     cam.rotation.set(p.id ? pitch : -0.3, -yaw, bank, 'YXZ')
     if (this.roam) {
@@ -177,7 +184,8 @@ export class Field {
     this.time += dt
     if (!prefs.reduced) this.wind += dt
     this.cloth.value = this.wind
-    this.follow(viewer, dt, !prefs.reduced && f.stage === 'play')
+    this.world.teamFlags?.(this.wind)
+    this.follow(viewer, dt, f.stage === 'play', prefs.reduced)
     this.pipeline.visor.update(viewer, dt, !this.roam && f.stage === 'play', prefs.reduced)
     this.pipeline.shutter.update(
       this.camera,
@@ -189,64 +197,69 @@ export class Field {
     const active = new Set<string>()
     this.flares.begin(dt, prefs.reduced)
     this.fleet.begin(plan.high)
-    for (const p of silhouettes(f)) {
+    this.markers.update(f, this.camera, this.time, viewer, prefs.worldFlags, prefs.reduced, plan.low)
+    this.reflectionOnly = undefined
+    for (const p of silhouettes(f, viewer, this.arena)) {
       active.add(p.id)
-      const paint = sceneTeam(viewer, p, catalog)
-      const m = catalog.flags[p.flag],
-        size = extents(m?.motion)
-      const deployment = this.fleet.flight.sample(p, m, map)
+      const shown = visible(viewer, p, this.arena, 'scene') && !this.fx.wreckage.hide(p.id)
+      const m = catalog.flags[p.flag]
+      const deployment = shown ? this.fleet.flight.sample(p, m, map) : 0
       const showStyle = prefs.attachments && deployment > 0
-      const tank = this.fleet.select(
-        paint === p.team ? p : { ...p, team: paint },
-        viewer,
-        plan,
-        f.stage === 'ready',
-        showStyle,
-      )
-      tank.root.visible =
-        (viewer.id !== p.id || !!this.roam) &&
-        alive(p) &&
-        !this.fx.wreckage.hide(p.id) &&
-        visible(viewer, p, this.arena, 'scene')
-      if (!tank.root.visible && viewer.id !== p.id) continue
-      const span = dist(p, viewer)
-      const far = span > 55
+      const tank = this.fleet.select(p, viewer, plan, f.stage === 'ready', showStyle, shown)
+      if (!tank) continue
+      const size = extents(m?.motion)
+      const cockpit = viewer.id === p.id && !this.roam
+      tank.root.visible = !cockpit
+      if (cockpit && !cloaked(p, this.arena)) this.reflectionOnly = tank
       tank.root.position.set(p.x, p.y, p.z)
+      const span = this.camera.position.distanceTo(tank.root.position)
+      const far = span > 55
       tank.root.rotation.set(p.pitch, -p.yaw, p.bank, 'YXZ')
       const groundY = p.grounded ? p.y : support(map, p)
       const surfaceY = this.world.tide && groundY === 0 ? waterline(bedAt(map, p.x, p.z)) : groundY
       tank.shade.position.y = (surfaceY - p.y + 0.04) / size.height
-      tank.shade.material.opacity =
-        Math.max(0.1, 0.72 - 0.08 * Math.abs(tank.shade.position.y)) *
-        (1 - THREE.MathUtils.smoothstep(span, 74, 142))
-      tank.shade.visible = span < 142
+      tank.shade.material.opacity = contactOpacity(tank.shade.position.y, span, this.camera.zoom)
+      tank.shade.visible = tank.shade.material.opacity > 0
       const speed = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw)
+      const identify = (m || p.teamFlag) && identifiesCarrier(viewer, p, this.arena)
       tank.animate(
         this.time,
         far ? 0 : speed,
         far ? 0 : p.spin,
         p.vy,
         p.flag,
-        p.banner,
+        p.teamFlag,
         p.protected > 0,
         prefs.reduced,
         showStyle,
         p.buried,
         deployment,
-        this.flagPrints.get(p.flag),
+        identify && m && !p.teamFlag ? this.flagPrints.identified(p.flag) : this.flagPrints.get(p.flag),
       )
+      if (identify && tank.root.visible) {
+        const cloth = tank.pennants[0]?.root
+        const team = catalog.teams[p.teamFlag]
+        if (cloth?.visible && (team || m)) {
+          this.flagLabels.push({
+            point: cloth.getWorldPosition(new THREE.Vector3()),
+            name: team ? team.name + ' flag' : m.name,
+            color: team ? paletteFor(catalog, p.teamFlag).hud : undefined,
+            carried: true,
+          })
+        }
+      }
       this.flares.exhaust(tank, this.time, prefs.reduced, p.vy)
     }
     this.world.tide?.update(f, viewer, this.camera.position, this.wind, dt, prefs.reduced, plan.low)
-    this.fx.update(f, viewer, this.camera.position, dt, plan, prefs.attachments)
+    const scene = sceneShots(catalog, f, viewer)
+    this.fx.update(scene, viewer, this.camera.position, dt, plan, prefs.attachments)
     if (!prefs.reduced) this.fx.wreckage.glow(this.flares, this.camera.position)
     this.headlights.update(f, viewer, this.tanks, this.camera.position, this.flares, plan.low)
     this.flares.end()
     this.fleet.removeDeparted(active)
-    this.markers.update(f, this.camera, this.time, viewer, prefs.worldFlags, prefs.reduced, plan.low)
     this.sky.animate(this.camera)
     this.lamps.update(
-      f,
+      scene,
       this.camera,
       dt,
       plan.lights,
@@ -255,7 +268,7 @@ export class Field {
       this.flares,
     )
     this.volumes.update(this.lamps.bursts, this.camera, dt, plan.prelight)
-    this.waves.update(f, dt)
+    this.waves.update(scene, dt)
     this.phase.update(viewer, dt, prefs.reduced, !!this.roam)
     const particles = plan.high && plan.hdr && !prefs.reduced
     if (particles && !this.motes) {
@@ -307,17 +320,15 @@ export class Field {
     this.probe.prepare(renderer)
     if (!plan.low) prepareSurfaces(renderer)
     const openings = this.world.openings
-    const driver = this.tanks.get(viewer.id)
-    const reflectDriver =
-      driver && alive(viewer) && !cloaked(viewer, this.arena) && !this.fx.wreckage.hide(viewer.id)
+    const driver = this.reflectionOnly
     const secondary = (eye: THREE.PerspectiveCamera) => {
-      if (reflectDriver) driver.root.visible = true
-      this.sky.animate(eye)
-      openings.update(eye)
       try {
+        if (driver) driver.root.visible = true
+        this.sky.animate(eye)
+        openings.update(eye)
         renderer.render(this.scene, eye)
       } finally {
-        if (reflectDriver) driver.root.visible = false
+        if (driver) driver.root.visible = false
         this.sky.animate(this.camera)
       }
     }
@@ -337,6 +348,7 @@ export class Field {
       {
         world: this.world,
         tanks: this.tanks,
+        reflectionOnly: driver,
         bursts: this.lamps.bursts,
         wind: this.wind,
         headlights: this.headlights,

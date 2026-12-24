@@ -243,7 +243,7 @@ export class Embers {
     }
     this.mesh.count = this.arcs.length
   }
-  burst(at: Position, reduced: boolean, rand = Math.random, mushroom = false) {
+  burst(at: Position & { velocity?: Position }, reduced: boolean, rand = Math.random, mushroom = false) {
     // The expanding column throws off successive fans of longer, hotter
     // trails. Keep them in the normal pool so a cascade has a fixed budget.
     const rising = mushroom && !reduced
@@ -277,6 +277,7 @@ export class Embers {
         life,
         rising ? 0.96 + rand() * 1.12 : 0.78 + rand() * 1.4,
       )
+      if (at.velocity) b.v.add(at.velocity)
       b.radius = rising ? 0.022 + rand() * 0.039 : 0.014 + rand() * 0.033
       b.streak = rising ? 0.033 + rand() * 0.041 : 0.015 + rand() * 0.03
       b.power = (reduced ? 0.23 : rising ? 1.72 : 1) * (0.71 + rand() * 0.79)

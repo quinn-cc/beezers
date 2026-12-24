@@ -1,5 +1,8 @@
 name: Beezers phones
 on:
+  schedule:
+    # Sundays, once the nightly desktop window is past. No store signing.
+    - cron: '41 9 * * 0'
   workflow_dispatch:
     inputs:
       platform:
@@ -35,7 +38,7 @@ jobs:
       android: ${{ steps.asset.outputs.android }}
     permissions:
       contents: write
-    if: inputs.platform != 'ios'
+    if: inputs.platform != 'ios' && (github.event_name != 'schedule' || github.repository == 'quinn-cc/beezers')
     timeout-minutes: 24
     runs-on: ubuntu-24.04
     steps:
@@ -134,7 +137,7 @@ jobs:
   ios:
     permissions:
       contents: write
-    if: inputs.platform != 'android'
+    if: inputs.platform != 'android' && (github.event_name != 'schedule' || github.repository == 'quinn-cc/beezers')
     timeout-minutes: 21
     runs-on: macos-15
     steps:

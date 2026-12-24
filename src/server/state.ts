@@ -11,6 +11,7 @@ import {
 import type { Catalog, Rules } from '../shared/content.js'
 
 export class State implements Arena {
+  announce?: (message: string, opponentsOf?: string) => void
   readonly map
   readonly random
   serial = 0
@@ -24,7 +25,7 @@ export class State implements Arena {
     pilots: [],
     shots: [],
     pickups: [],
-    banners: [],
+    teamFlags: [],
     echoes: [],
     events: [],
   }
@@ -60,9 +61,17 @@ export class State implements Arena {
   }
   // Snapshot the name now. A driver can leave or change flags before the
   // next broadcast. Keep the report independent of spatial effects and audio.
-  report(p: Pilot, action: string) {
+  report(p: Pilot, action: string, by?: Pick<Pilot, 'name' | 'team'>) {
     const reports = (this.frame.reports ??= [])
-    if (reports.length < 256) reports.push({ team: p.team, text: p.name + ' ' + action })
+    if (reports.length >= 256) return
+    const report = { team: p.team, nameLength: p.name.length, text: p.name + ' ' + action }
+    if (by)
+      reports.push({
+        ...report,
+        text: report.text + ' ' + by.name,
+        by: { team: by.team, nameLength: by.name.length },
+      })
+    else reports.push(report)
   }
   heal(p: Pilot, amount = 1) {
     if (p.hp <= 0 || p.hp >= this.catalog.physics.health) return

@@ -205,13 +205,18 @@ VkShaderModule Renderer::module(const char* file) {
 VkPipeline Renderer::pipeline(const char* vert, const char* frag, VkRenderPass pass, int blend,
                               bool doubleSided) {
   bool screen = std::strcmp(vert, "screen.vert") == 0;
+  bool instrument = std::strcmp(vert, "instruments.vert") == 0;
   bool shadow = pass == sunPass;
   // Draws share two bindings. Static and transient geometry can alternate
   // without changing pipeline or allocating a descriptor for each pose.
   VkVertexInputBindingDescription buffers[] = {{0, vertexStride * 4, VK_VERTEX_INPUT_RATE_VERTEX},
                                                {1, instanceStride * 4, VK_VERTEX_INPUT_RATE_INSTANCE}};
   std::vector<VkVertexInputAttributeDescription> attrs;
-  if (!screen) {
+  if (instrument) {
+    buffers[0] = {0, instrumentStride * 4, VK_VERTEX_INPUT_RATE_INSTANCE};
+    for (unsigned i = 0; i < instrumentStride / 4; ++i)
+      attrs.push_back({i, 0, VK_FORMAT_R32G32B32A32_SFLOAT, i * 16});
+  } else if (!screen) {
     attrs.push_back({0, 0, VK_FORMAT_R32G32B32_SFLOAT, 0});
     if (!shadow) attrs.push_back({1, 0, VK_FORMAT_R32G32B32_SFLOAT, 12});
     attrs.push_back({2, 0, VK_FORMAT_R32G32_SFLOAT, 24});
@@ -220,7 +225,7 @@ VkPipeline Renderer::pipeline(const char* vert, const char* frag, VkRenderPass p
       if (!shadow || i != 4) attrs.push_back({i + 4, 1, VK_FORMAT_R32G32B32A32_SFLOAT, i * 16});
   }
   VkPipelineVertexInputStateCreateInfo input{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
-  input.vertexBindingDescriptionCount = screen ? 0 : 2;
+  input.vertexBindingDescriptionCount = screen ? 0 : instrument ? 1 : 2;
   input.pVertexBindingDescriptions = buffers;
   input.vertexAttributeDescriptionCount = attrs.size();
   input.pVertexAttributeDescriptions = attrs.data();
@@ -318,6 +323,7 @@ void Renderer::createPipelines() {
     effects[i] = pipeline((name + ".vert").c_str(), (name + ".frag").c_str(), worldPass, blend);
   }
   finish = pipeline("screen.vert", "display.frag", finalPass);
+  instruments = pipeline("instruments.vert", "instruments.frag", finalPass, 1);
   prelight = compute("prelight.comp");
   march = compute("march.comp");
 }

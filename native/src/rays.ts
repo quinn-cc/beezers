@@ -46,7 +46,7 @@ export class RayScene {
     if (plan.tracing) {
       this.level ??= this.upload(field.traceWorld)
       this.write(w, this.level, this.identity, this.tint.set(0xffffff))
-      for (const tank of reflectedTanks(field.tanks, field.camera.position)) {
+      for (const tank of reflectedTanks(field.tanks, field.camera.position, field.reflectionOnly)) {
         let id = this.models.get(tank.rayVariant)
         if (id === undefined) {
           id = tank.trace((root) => this.upload(root, tank.palette.body))

@@ -52,6 +52,22 @@ test('settings ranges, reserved vehicles and hidden fields are checked on every 
   }
 })
 
+test('the desktop canvas shim keeps Auto and an explicit quality always wins', () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  try {
+    Object.defineProperty(globalThis, 'window', { value: { devicePixelRatio: 1 }, configurable: true })
+    assert.equal(decodePrefs(catalog, '{}').quality, 'auto')
+    Object.defineProperty(globalThis, 'window', { value: globalThis, configurable: true })
+    assert.equal(readPrefs(catalog, { getItem: () => null }).quality, 'low')
+    assert.equal(decodePrefs(catalog, '{"quality":"high"}').quality, 'high')
+    assert.equal(decodePrefs(catalog, '{"quality":"auto"}').quality, 'auto')
+    assert.equal(decodePrefs(catalog, '{"quality":"invalid"}').quality, 'low')
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'window', previous)
+    else Reflect.deleteProperty(globalThis, 'window')
+  }
+})
+
 test('empty, corrupt and disabled local storage leave current defaults intact', () => {
   const defaults = defaultPrefs(catalog)
   for (const raw of ['', 'null', '[]', '{', 'false', '{}'])

@@ -10,6 +10,8 @@ export async function localMultiplayer(page: Page) {
 
 // Use the real host screen so match tests also exercise team creation.
 export async function addTeams(page: Page, count = 2, wait = false) {
+  const local = page.getByRole('button', { name: 'This computer only', exact: true })
+  if (await local.isVisible()) await local.click()
   for (let i = 0; i < count; i++) {
     await page.getByRole('button', { name: 'Create team', exact: true }).click()
     await page.getByRole('button', { name: 'Add team', exact: true }).click()

@@ -27,7 +27,6 @@ export function pack(tmp, portable = false) {
   for (const name of ['afterglow.beezers.zip', 'beezers-mod-reference.zip'])
     add('web/examples/' + name, 'dist/web/examples/' + name)
   for (const name of [
-    'hud.cjs',
     'mod-worker.cjs',
     portable ? 'game.cjs' : 'beezers-ui',
     'view.js',

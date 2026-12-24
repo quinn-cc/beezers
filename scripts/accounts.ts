@@ -14,7 +14,7 @@ const host = await createHost({
     delivery: {
       kind: 'smtp',
       send: async (to, _subject, text) => {
-        inbox.set(to, text.match(/\b[0-9]{8}\b/)?.[0] ?? '')
+        inbox.set(to, text.match(/\b(?:\d{6}|\d{8})\b/)?.[0] ?? '')
       },
     },
   },
@@ -64,6 +64,64 @@ async function register(p: Page, handle: string, address: string) {
   await area.getByLabel('Verification code').fill(pin)
   await button(p, 'Verify email').click()
   await button(p, 'My account').waitFor()
+}
+async function resetPassword(p: Page) {
+  await button(p, 'Sign in').click()
+  const area = p.getByRole('dialog')
+  await button(p, 'Forgot password?').click()
+  await area.getByLabel('Email', { exact: true }).fill(email)
+  await button(p, 'Send reset code').click()
+  const code = area.getByLabel('Verification code')
+  await code.waitFor()
+  const pin = inbox.get(email)!
+  assert.match(pin, /^\d{6}$/)
+  assert.equal(await code.getAttribute('maxlength'), '6')
+  assert.equal(await area.locator('input[type=password]').count(), 0)
+  await code.fill('123')
+  await button(p, 'Verify code').click()
+  await area.getByText(/Enter the 6 digits/).waitFor()
+  await code.fill(pin)
+  await code.press('Enter')
+  const next = area.getByLabel(/^New password/)
+  await next.waitFor()
+  assert.equal(await code.count(), 0)
+  await next.fill('discard this draft password')
+  await p.keyboard.press('Escape')
+  await area.waitFor({ state: 'hidden' })
+  await button(p, 'Sign in').click()
+  await next.waitFor()
+  assert.equal(await next.inputValue(), '')
+  await shot(p, 'reset-verified')
+  await next.fill('too short')
+  await button(p, 'Reset password').click()
+  await area
+    .getByRole('alert')
+    .filter({ hasText: /at least 15/ })
+    .waitFor()
+  const replacement = 'A second pilot password'
+  await next.fill(replacement)
+  const confirm = area.getByLabel('Confirm new password')
+  await confirm.fill(replacement + '!')
+  await button(p, 'Reset password').click()
+  await area
+    .getByRole('alert')
+    .filter({ hasText: /do not match/ })
+    .waitFor()
+  await confirm.fill(replacement)
+  await confirm.press('Enter')
+  await area
+    .getByRole('status')
+    .filter({ hasText: /Password reset/ })
+    .waitFor()
+  await shot(p, 'reset-complete')
+  assert.equal(await area.getByLabel('Pilot name or email').inputValue(), email)
+  assert.equal(await area.locator('input[type=password]').inputValue(), '')
+  const stored = await p.evaluate(() => JSON.stringify(sessionStorage) + JSON.stringify(localStorage))
+  assert.ok(!stored.includes('resetToken') && !stored.includes(replacement))
+  await area.getByLabel('Password', { exact: true }).fill(replacement)
+  await area.getByRole('button', { name: 'Sign in' }).click()
+  await button(p, 'My account').waitFor()
+  console.log('Verified six-digit reset, password confirmation and sign-in with the new password.')
 }
 async function login(p: Page, handle: string) {
   await button(p, 'Sign in').click()
@@ -116,6 +174,9 @@ try {
   await button(p, 'Leave match').click()
   await button(p, 'My account').waitFor()
   await shot(p, 'back')
+  await button(p, 'My account').click()
+  await button(p, 'Sign out').click()
+  await resetPassword(p)
   console.log('Verified registration, login, private cookie, native-compatible match identity and return.')
   if (process.env.FORUM !== '0') {
     const friend = await page()

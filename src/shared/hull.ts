@@ -76,6 +76,23 @@ export function hullContact(p: XZ, b: Block, h: Outline, tolerance = 0) {
   return { nx, nz, depth, u, v, spanZ }
 }
 
+// An elevated wedge has zero thickness at the low end. Extending
+// its support under an overhanging tread creates an invisible ledge
+// when the tank should already be on the next incline. Keep the full
+// footprint for ceilings and for treads approaching on level ground.
+export function drivingContact(p: Position, b: Block, h: Outline, tolerance = 0, support = false) {
+  const hit = hullContact(p, b, h, tolerance)
+  if (
+    hit &&
+    b.kind === 'ramp' &&
+    b.floor > 0 &&
+    hit.v > b.size[1] / 2 + tolerance &&
+    (support || p.y < b.floor)
+  )
+    return
+  return hit
+}
+
 function ease(n: number) {
   const x = clamp(n, 0, 1)
   // Uniform load across the contact patch, with a short eased section
@@ -128,7 +145,7 @@ export function currentFloor(map: Layout, p: Position, h: Outline) {
   if (map.surface) meshFloors(p, h, support)
   for (const [i, b] of map.blocks.entries()) {
     if (p.y < b.floor - 0.015 || p.y > b.floor + b.height + 0.015) continue
-    const hit = hullContact(p, b, h, 0.001)
+    const hit = drivingContact(p, b, h, 0.001, true)
     if (hit && Math.abs(drivingTop(map, p, h, b, { x: hit.u, z: hit.v }) - p.y) <= 0.015) support.push(i)
   }
   return support
@@ -142,7 +159,7 @@ export function hullSupport(map: Layout, p: Position, h: Outline, skip?: readonl
     if (skip?.includes(i)) continue
     const b = map.blocks[i]
     if (b.floor > p.y + 0.015 || b.floor + b.height <= floor) continue
-    const hit = hullContact(p, b, h, 1e-6)
+    const hit = drivingContact(p, b, h, 1e-6, true)
     if (!hit) continue
     const y = drivingTop(map, p, h, b, { x: hit.u, z: hit.v })
     // An airborne hull can drop in below the blended ride height.
@@ -152,17 +169,25 @@ export function hullSupport(map: Layout, p: Position, h: Outline, skip?: readonl
   }
   return floor
 }
-export function hullRamp(map: Layout, p: Position, h: Outline, step = 0.6) {
+export function hullRamp(map: Layout, p: Position, h: Outline, step = 0.6, origin?: Position) {
+  let overhang
   for (const b of map.blocks) {
     if (b.kind !== 'ramp' || p.y > b.floor + b.height + step || p.y < b.floor - step) continue
-    const hit = hullContact(p, b, h)
+    const hit = drivingContact(p, b, h, 0, true)
     if (!hit) continue
     const level = shoulder(map, p, h, b, hit.u, hit.v)
     const raw = blockTop(b, hit.v)
     const center = raw + (b.floor + b.height - raw) * level
     if (level >= 1 && p.y >= center - 0.001) continue
-    if (Math.abs(p.y - center) > step) continue
-    return {
+    // On a steep descent the vertical movement of a substep can exceed
+    // the usual seam tolerance. The caller also checks the starting height.
+    const change = Math.abs(p.y - center)
+    if (
+      change > step &&
+      (!origin || change > (Math.hypot(p.x - origin.x, p.z - origin.z) * b.height) / b.size[1] + 0.025)
+    )
+      continue
+    const plane = {
       block: b,
       level,
       center,
@@ -171,7 +196,12 @@ export function hullRamp(map: Layout, p: Position, h: Outline, step = 0.6) {
       span: hit.spanZ,
       leading: blockTop(b, hit.v - hit.spanZ),
     }
+    // At a change in grade, prefer the wedge under the center of the
+    // chassis over one that only touches the end of the tracks.
+    if (hit.v >= -b.size[1] * 0.5 && hit.v < b.size[1] * 0.5) return plane
+    overhang ??= plane
   }
+  return overhang
 }
 export function noseHeight(map: Layout, p: Position, h: Outline, deck: Block) {
   const plane = hullRamp(map, p, h, Math.max(h.hx, h.hz, 0.6))
@@ -185,7 +215,7 @@ export function hullClear(map: Layout, p: Position, h: Outline) {
   if (map.surface && !meshClear(p, h, h.h)) return false
   for (const b of map.blocks) {
     if (p.y + h.h <= b.floor + 0.001 || p.y >= b.floor + b.height - 0.001) continue
-    const hit = hullContact(p, b, h)
+    const hit = drivingContact(p, b, h)
     if (!hit || hit.depth <= 0.000001) continue
     const top = blockTop(b, hit.v)
     // Use the same vertical tolerance as slide(). A turn beside a deck

@@ -42,16 +42,13 @@ body {
 #ui button {
   transition: none;
 }
-/* The OS cursor already shows the press. Painting a separate depressed
-   button can leave the actual dialog waiting on a stale Vulkan present. */
-#ui button:active {
-  transform: none;
-}
-#ui .bar:hover {
-  transform: translateX(0.32em);
-  filter: brightness(1.16);
+/* The software renderer can tile narrow strips instead of repainting
+   a diagonal gradient under every changed setting. */
+#ui .pop-head {
+  background: linear-gradient(90deg, #274546, #1a3336) repeat-y 0 0 / 100% 1px;
 }
 #ui .popup {
+  background: linear-gradient(0deg, #102428, #142c2e 55%, #1f3a3b) repeat-x 0 0 / 1px 100%;
   box-shadow:
     0 4px 0 #07181b,
     inset 0 0 0 1px #a4b2a551;

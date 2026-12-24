@@ -10,6 +10,7 @@ import { ground } from './ground.js'
 import { bedAt, waterline } from '../../shared/wetlands.js'
 import { Tide } from './gpu/spray.js'
 import type { Sky } from './sky.js'
+import { towerTeamFlags } from './apocalypse-team-flags.js'
 import { apocalypseWorld } from './apocalypse.js'
 import { Masonry } from './masonry.js'
 import { grove, Planting } from './landscape.js'
@@ -220,7 +221,11 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
     garden = new Planting(12732)
   if (map.surface === 'apocalypse') {
     apocalypseWorld(root, arena, low)
-    return Object.assign(root, { openings: stonework.openings, tide })
+    return Object.assign(root, {
+      openings: stonework.openings,
+      tide,
+      teamFlags: towerTeamFlags(root, arena, low),
+    })
   }
   root.add(ground(map, low, tide), padSurface(map, arena), wayfinding(arena, low, clock))
   const rng = randomSeed(618)
@@ -260,11 +265,10 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
       )
     }
   }
-  for (let i = 0; i < 4; i++)
-    stonework.boundary(map.size[i % 2], map.size[1 - (i % 2)] * 0.5, i * Math.PI * 0.5)
+  stonework.boundary()
   stonework.add(root, low, sky)
   if (tide) banks(map, root, garden, low)
   garden.add(root, low)
   outskirts(root, map, low)
-  return Object.assign(root, { openings: stonework.openings, tide })
+  return Object.assign(root, { openings: stonework.openings, tide, teamFlags: undefined })
 }

@@ -4,6 +4,7 @@
 #extension GL_EXT_ray_query : require
 #endif
 #include "view.glsl"
+#include "shadow-blend.glsl"
 #ifdef RAY_QUERY
 #include "queries.glsl"
 #endif
@@ -29,8 +30,8 @@ layout(set=1,binding=2) uniform sampler2D properties;
 layout(set=1,binding=3) uniform sampler2D secondary;
 layout(set=1,binding=4) uniform sampler2D surfaceDetail;
 
-float sampleSun(sampler2DShadow map,vec3 p){
-  vec2 t=.71/vec2(textureSize(map,0));
+float sampleSun(sampler2DShadow map,vec3 p,float radius){
+  vec2 t=radius/vec2(textureSize(map,0));
   vec2 a=vec2(t.x,t.y*.61);
   vec2 b=vec2(-a.y,a.x);
   return .25*(texture(map,p+vec3(a,0.))+texture(map,p-vec3(a,0.))+
@@ -39,15 +40,16 @@ float sampleSun(sampler2DShadow map,vec3 p){
 float sunExposure(vec3 n){
   if(g.wind.z>.5)return 1.;
   vec3 near=(g.light[0]*vec4(world+n*.026,1.)).xyz*vec3(.5,-.5,.5)+.5;
-  vec3 far=(g.light[1]*vec4(world+n*.13,1.)).xyz*vec3(.5,-.5,.5)+.5;
-  near.z-=.000042;
-  far.z-=.00019;
-  float edge=max(abs(near.x-.5),abs(near.y-.5));
-  float close=edge<.499?sampleSun(nearShadow,near):1.;
-  if(edge<.401)return close;
-  float remote=sampleSun(farShadow,far);
-  remote=mix(remote,1.,smoothstep(.452,.499,max(abs(far.x-.5),abs(far.y-.5))));
-  return mix(close,remote,smoothstep(.4,.494,edge));
+  float blend=remoteShadowWeight(near);
+  // The raster pass already applies slope bias. The old additional far
+  // offset and wide kernel could erase low, narrow casters altogether.
+  near.z-=.000018;
+  float close=blend<1.?sampleSun(nearShadow,near,.65):1.;
+  if(blend<=0.)return close;
+  vec3 far=(g.light[1]*vec4(world+n*.078,1.)).xyz*vec3(.5,-.5,.5)+.5;
+  far.z-=.000045;
+  float remote=mix(1.,sampleSun(farShadow,far,.46),shadowCoverage(far));
+  return mix(close,remote,blend);
 }
 
 // Derivative TBN for hand-built and exported geometry, including mirrored UVs.
@@ -87,7 +89,13 @@ void main(){
   if(kind==8){target=vec4(forge(aux.xyz,tint.rgb,n,v,tex,m.color,m.emission),depth);return;}
   if(!gl_FrontFacing)n=-n;
   bool transparent=(int(m.pass.y)&3)!=0;
-  vec4 raw=texture(baseMap,tex);
+  bool lettered=(int(m.pass.y)&8192)!=0;
+  vec4 raw;
+  if(lettered && !gl_FrontFacing){
+    vec2 silkUV=tex;
+    if(abs(silkUV.x-.5)<.395)silkUV.x=1.-silkUV.x;
+    raw=textureGrad(baseMap,silkUV,dFdx(tex),dFdy(tex));
+  }else raw=texture(baseMap,tex);
   vec4 base=m.color*raw*tint;
   if(base.a<m.response.z)discard;
   float opacity=transparent?base.a:depth;
@@ -205,9 +213,8 @@ void main(){
       c+=flux.rgb*(diffuse/PI+specular(v,l,normal,f0,rough))*weight;
     }
   }
-  // Waving pennants use the same texture for the dye and the light
-  // scattered through the cloth. Flat white emission washes out prints.
-  c+=m.emission.rgb*((int(m.pass.y)&256)!=0?raw.rgb:vec3(1.));
+  // Cloth and stained glass scatter light through the same dye as the base map.
+  c+=m.emission.rgb*(lettered||(int(m.pass.y)&(256|16384))!=0?raw.rgb:vec3(1.));
   if(kind==0 && aux.w>0.)c=hotMetal(c,aux.xyz,1.-saturate(dot(normal,v)),aux.w);
   float fog=outside*smoothstep(g.mist.w,g.zenith.w,depth);
   if(kind!=1||(int(m.pass.y)&2)==0)c=mix(c,g.mist.rgb,fog);

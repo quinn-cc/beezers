@@ -41,21 +41,6 @@ function surfaces(map: Layout) {
       })
     }
   }
-  for (let i = 0; i < 4; i++) {
-    const nx = Math.round(Math.cos((i * Math.PI) / 2)),
-      nz = Math.round(Math.sin((i * Math.PI) / 2))
-    const depth = map.size[i % 2] * 0.5 - traceMargin
-    list.push({
-      x: -nx * depth,
-      z: -nz * depth,
-      nx,
-      nz,
-      width: map.size[1 - (i % 2)] * 0.5,
-      floor: 0,
-      top: Infinity,
-      mirror: false,
-    })
-  }
   faces.set(map, list)
   return list
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
+import { aperture } from '../src/shared/door.js'
 import { initialMotion, relocate } from '../src/shared/motion.js'
 import { world, DEG } from '../src/shared/geometry.js'
 import { cueIds, samples, type Cue } from '../src/shared/samples.js'
@@ -14,6 +15,8 @@ declare global {
     acousticDelays: number[]
     wallFilter: BiquadFilterNode
     wallWet: AudioParam
+    phaseWet?: AudioParam
+    phaseModulators: number
     audioContext: AudioContext
     audioPeak: number
     doorRequests: number
@@ -97,6 +100,8 @@ async function verify() {
           return buffer
         }
         window.acousticDelays = []
+        window.phaseModulators = 0
+        const phaseDelays = new WeakSet<DelayNode>()
         const connect = AudioNode.prototype.connect
         AudioNode.prototype.connect = function (
           this: AudioNode,
@@ -105,7 +110,16 @@ async function verify() {
         ) {
           if (this instanceof AudioBufferSourceNode && target instanceof GainNode)
             gains.set(this, target.gain.value)
-          if (this instanceof DelayNode) window.acousticDelays.push(this.delayTime.value)
+          if (this instanceof BiquadFilterNode && this.frequency.value === 620 && target instanceof DelayNode)
+            phaseDelays.add(target)
+          if (this instanceof DelayNode) {
+            if (!phaseDelays.has(this)) window.acousticDelays.push(this.delayTime.value)
+            else if (target instanceof GainNode) window.phaseWet = target.gain
+          }
+          if (this instanceof OscillatorNode && target instanceof GainNode) {
+            window.phaseModulators++
+            this.addEventListener('ended', () => window.phaseModulators--, { once: true })
+          }
           if (this instanceof BiquadFilterNode && this.type === 'lowpass' && this.frequency.value === 860)
             window.wallFilter = this
           if (
@@ -294,12 +308,12 @@ async function verify() {
     {
       const game = Array.from(host.rooms.rooms.values())[0].match
       const pilot = game.humans[0]
-      // Put enough distant shooters into one snapshot to fill every Web Audio
-      // slot. A closer shot of the same kind must still break through.
+      // Exceed the old 144-event queue as well as the old 36-voice cap.
+      // An independent close shot must still play at its normal level.
       await page.evaluate(() => window.playedSamples.splice(0))
       const front = { x: pilot.x, y: pilot.y + 1.66, z: pilot.z - 8 }
       const far = { ...front, z: pilot.z - 115 }
-      for (let i = 0; i < 40; i++) game.emit('fire', far, 'distant-' + i)
+      for (let i = 0; i < 192; i++) game.emit('fire', far, 'distant-' + i)
       game.emit('fire', front, 'nearby')
       await page.waitForFunction(
         (fire) => window.playedSamples.some((s) => s.index === fire && s.gain > 0.35),
@@ -308,10 +322,10 @@ async function verify() {
       const burst = (await page.evaluate(() => window.playedSamples.splice(0))).filter(
         (s) => s.index === sampleId('fire'),
       )
-      assert.ok(burst.length >= 30, 'independent shooters were suppressed')
+      assert.equal(burst.length, 193, 'independent shooters were suppressed')
       const closest = burst.at(-1)!.gain
       assert.ok(closest > 0.35 && burst.slice(0, -1).every((s) => s.gain > 0 && s.gain < closest / 6))
-      console.log('Nearby shot heard after 40 simultaneous distant shots.')
+      console.log('Nearby shot heard after 192 simultaneous distant shots.')
       const expectSound = async (cue: Cue, action: () => void | Promise<void>) => {
         await page.evaluate(() => (window.playedSamples = []))
         const id = sampleId(cue)
@@ -326,9 +340,13 @@ async function verify() {
         )
         for (const p of played) {
           assert.ok(p.index >= 0 && p.index < cueIds.length, 'unknown playback buffer')
+          if (p.index === sampleId('machineGun')) {
+            assert.ok(!p.loop && Math.abs(p.speed - 1) <= 0.035 && p.seconds / p.speed < 1 / 30)
+            continue
+          }
           assert.ok(p.speed === 1 || (p.loop && cue === 'phantom' && Math.abs(p.speed - 0.782) < 0.001))
         }
-        if (['missile', 'wave', 'laser', 'thief'].includes(cue)) {
+        if (['missile', 'wave', 'laser', 'thief', 'machineGun'].includes(cue)) {
           assert.ok(!played.some((s) => s.index === sampleId('fire')), 'No extra regular shot for ' + cue)
         }
         if (!heard.includes(cue)) heard.push(cue)
@@ -346,6 +364,7 @@ async function verify() {
       await expectSound('identify', () => page.keyboard.press('r'))
       for (const [flag, cue] of [
         ['guided-missile', 'missile'],
+        ['machine-gun', 'machineGun'],
         ['super-bullet', 'fire'],
         ['shock-wave', 'wave'],
         ['thief', 'thief'],
@@ -362,15 +381,29 @@ async function verify() {
       await expectSound('door', () => page.keyboard.press('d'))
       assert.ok(pilot.door, 'Dimension Door did not launch')
       assert.ok(!(await page.evaluate(() => window.playedSamples)).some((p) => p.index === sampleId('warp')))
-      const marker = pilot.door
-      const deadline = performance.now() + 5000
-      while (game.frame.tick < marker.stop && pilot.door && performance.now() < deadline)
-        await page.waitForTimeout(25)
-      assert.ok(game.frame.tick >= marker.stop && pilot.door, 'Dimension Door did not reach the far edge')
+      const waitForPortal = async (z: number) => {
+        const deadline = performance.now() + 5000
+        while (pilot.door && aperture(pilot.door, game.frame.tick).z >= z && performance.now() < deadline)
+          await page.waitForTimeout(25)
+        assert.ok(pilot.door && aperture(pilot.door, game.frame.tick).z < z, 'Portal did not pass ' + z)
+      }
+      await waitForPortal(-game.map.size[1] / 2)
+      await page.evaluate(() => (window.playedSamples = []))
+      await page.keyboard.press('d')
+      await page.locator('.notice', { hasText: 'Portal blocked' }).waitFor()
+      assert.ok(!pilot.door && pilot.z === 120, 'A blocked attempt must only consume the portal')
+      assert.ok(
+        !(await page.evaluate(() => window.playedSamples)).some(
+          (p) => p.index === sampleId('door') || p.index === sampleId('warp'),
+        ),
+        'No launch or teleport sound on a blocked warp',
+      )
+      await expectSound('door', () => page.keyboard.press('d'))
+      await waitForPortal(-100)
       await expectSound('warp', () => page.keyboard.press('d'))
       assert.ok(!pilot.door && pilot.z < -100, 'Dimension Door did not transport the pilot')
       assert.ok(!(await page.evaluate(() => window.playedSamples)).some((p) => p.index === sampleId('door')))
-      console.log('Dimension Door launches once and plays the teleporter cue on arrival.')
+      console.log('Dimension Door plays one launch, stays silent on block and plays a warp on arrival.')
       const gate = game.map.gates[0][0]
       const approach = () => relocate(pilot, initialMotion({ ...world(0, 2, gate), y: 0 }, gate.yaw * DEG))
       await give('phantom-zone')
@@ -382,6 +415,8 @@ async function verify() {
       })
       assert.ok(pilot.zoned)
       await page.waitForFunction(() => window.activeBeds === 1)
+      await page.waitForFunction(() => (window.phaseWet?.value ?? 0) > 0.88)
+      assert.equal(await page.evaluate(() => window.phaseModulators), 2)
       assert.equal((await page.evaluate(() => window.playedSamples)).filter((v) => v.loop).length, 1)
       assert.ok(
         !(await page.evaluate(() => window.playedSamples)).some((p) => p.index === sampleId('warp')),
@@ -389,6 +424,7 @@ async function verify() {
       )
       game.flags.clear(pilot)
       await page.waitForFunction(() => window.activeBeds === 0)
+      await page.waitForFunction(() => window.phaseModulators === 0)
       approach()
       await expectSound('warp', async () => {
         await page.keyboard.down('i')
@@ -526,8 +562,24 @@ async function verify() {
       console.log('Ten knockouts without streak stingers. Verified team-specific grabs and captures.')
       relocate(pilot, initialMotion({ x: 0, z: 84, y: 0 }, 0), { protected: 0 })
       relocate(foe, initialMotion({ x: 0, z: 67, y: 0 }, Math.PI), { protected: 0 })
-      game.flags.equip(foe, game.catalog.flags['shock-wave'])
-      game.combat.fire(foe)
+      await give('shield')
+      game.flags.equip(foe, game.catalog.flags['machine-gun'])
+      await expectSound('absorb', () => {
+        game.combat.fire(foe)
+      })
+      assert.equal(pilot.shield, 2)
+      await give('laser')
+      await expectSound('melt', () => {
+        game.combat.fire(pilot)
+      })
+      assert.equal(foe.hp, 0)
+      const melted = await page.evaluate(() => window.playedSamples.splice(0))
+      assert.ok(!melted.some((p) => p.index === sampleId('blast')), 'unwanted explosion on laser defeat')
+      console.log('Verified Shield absorption and a spatial laser melt with no explosion.')
+      const caster = game.add('caster', 'Pulse', foe.team, 'comet')
+      relocate(caster, initialMotion({ x: 0, z: 67, y: 0 }, Math.PI), { protected: 0 })
+      game.flags.equip(caster, game.catalog.flags['shock-wave'])
+      game.combat.fire(caster)
       await page.waitForFunction(
         (id) => window.playedSamples.some((q) => q.index === id && q.speed < 0.9),
         sampleId('wave'),

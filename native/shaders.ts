@@ -1,4 +1,5 @@
 import { gateLens } from '../src/client/render/gpu/gate-lens.js'
+import { shadowBlend } from '../src/client/render/gpu/environment.js'
 import { lampFunctions } from '../src/client/render/gpu/lamplight.js'
 import { river } from '../src/client/render/gpu/river.js'
 import { lightVoxels } from '../src/client/render/gpu/prelight.js'
@@ -28,6 +29,7 @@ const tool = (name: string) => (existsSync(resolve(sdk, name)) ? resolve(sdk, na
 // Retain the game's projection, optical effects and projectile profiles.
 // Only change the stage interfaces and Vulkan's framebuffer convention.
 write('gate-lens.glsl', gateLens)
+write('shadow-blend.glsl', shadowBlend)
 write('sear-vertex.glsl', searVertex)
 write('sear-fragment.glsl', searFragment)
 const removeBindings = (s: string) => s.replace(/^\s*(?:uniform |varying |#include <).*$/gm, '')
@@ -41,6 +43,7 @@ layout(set=0,binding=4) uniform sampler2D sky;
 #define skyReady true
 #define nightSky (g.panorama.w>.5)
 #define duskSky (g.panorama.w<-.5)
+#define eclipseSky (g.panorama.w<-1.5)
 ` + removeBindings(panoramaShader),
 )
 write(

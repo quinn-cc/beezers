@@ -5,7 +5,7 @@ export function effectCounts(scene: THREE.Scene) {
   const counts = {
     simulatedCloth: 0,
     fixedFlags: 0,
-    flatBanners: 0,
+    flatTeamFlags: 0,
     fireSheets: 0,
     sparks: 0,
     fragments: 0,
@@ -20,7 +20,7 @@ export function effectCounts(scene: THREE.Scene) {
       if (geometry.index?.count !== 12 || object.customDepthMaterial)
         throw Error('A fixed pennant should be four triangles with a standard depth pass')
       counts.fixedFlags++
-    } else if (object.name === 'Woven district banners') counts.flatBanners++
+    } else if (object.name === 'Woven district flags') counts.flatTeamFlags++
     if (object instanceof THREE.InstancedMesh && object.visible) {
       if (object.name === 'Blast fragments') counts.fragments += object.count
       if (object.name === 'Fire sheets') counts.fireSheets += object.count

@@ -1,5 +1,6 @@
 import { apocalypse, type ApocalypseFace, type ApocalypsePoint as Point } from './apocalypse.js'
 import { triangulate } from './triangulate.js'
+import { meshFloorNormal as slope, stopAscent, treadDepth } from './slopes.js'
 import type { Intersection } from './geometry.js'
 import type { Outline } from './hull.js'
 import type { Motion, Position } from './types.js'
@@ -25,9 +26,6 @@ type Search = (t: Triangle) => boolean | void
 type Shape = Outline | number
 const epsilon = 1e-6
 const level = 0.001
-// Tiny deviations in exported vertical edges must never turn a wall into
-// a ramp. All authored walkable slopes have an upward component above 0.19.
-const slope = 0.1
 
 function index(items: Triangle[]): Node {
   const box = { x0: Infinity, y0: Infinity, z0: Infinity, x1: -Infinity, y1: -Infinity, z1: -Infinity }
@@ -425,42 +423,99 @@ export function meshCeiling(p: Position, h: Outline, rise: number) {
   return limit - top
 }
 
+// A diagonal substep can enter a pyramid on one face and end on its
+// neighbor. In that case resolve against the first contour crossed so
+// the tank can keep gliding along the base and around the corner.
+function stopClimb(p: Motion, h: Outline, origin: Position, plane: Triangle, minUp: number, lift = 0) {
+  const y = origin.y + lift
+  if (projected(plane, origin.x, origin.z) > y + epsilon) {
+    let first = 1
+    query(surfaces(), around(p, h, y - epsilon, y + epsilon), (t) => {
+      if (t.face.driveThrough || t.ny < slope || t.ny >= minUp || p.passingFloor?.includes(t.floor)) return
+      const a = projected(t, origin.x, origin.z)
+      const b = projected(t, p.x, p.z)
+      if (a > y + epsilon || b <= y + epsilon) return
+      const k = Math.max(0, (y - a) / (b - a))
+      if (k < first && contains(t, origin.x + k * (p.x - origin.x), y, origin.z + k * (p.z - origin.z))) {
+        first = k
+        plane = t
+      }
+    })
+  }
+  stopAscent(p, origin, plane, projected(plane, p.x, p.z) - y)
+}
+
 // Snap only to an adjoining inclined face. A flat overpass above a
 // tunnel must never teleport a driver onto its roof.
-function climb(p: Motion, h: Outline, origin: Position) {
+function climb(p: Motion, h: Outline, origin: Position, minUp: number) {
   const run = Math.hypot(p.x - origin.x, p.z - origin.z)
   let target = -Infinity
+  let plane: Triangle | undefined
   query(surfaces(), around(p, h, origin.y - 0.8, origin.y + 0.8), (t) => {
     if (t.face.driveThrough || t.ny < slope || t.ny > 1 - epsilon) return
     if (!intersects(t, p, h)) return
     const next = height(t, p)
-    if (Math.abs(next - origin.y) <= Math.min(0.8, run / t.ny + 0.025)) target = Math.max(target, next)
+    if (Math.abs(next - origin.y) > Math.min(0.8, run / t.ny + 0.025)) return
+    if (next > target || (next === target && plane && t.ny > plane.ny)) {
+      target = next
+      plane = t
+    }
   })
-  if (target > -Infinity) p.y = target
+  if (!plane) return
+  if (plane.ny < minUp && target > origin.y + 1e-8) stopClimb(p, h, origin, plane, minUp)
+  else p.y = target
 }
 
-export function slideMesh(body: Motion, h: Outline, origin?: Position) {
-  if (origin && body.grounded) climb(body, h, origin)
+export function slideMesh(
+  body: Motion,
+  h: Outline,
+  origin: Position | undefined,
+  minUp: number,
+  lift: number,
+) {
+  if (origin && body.grounded) climb(body, h, origin, minUp)
   const low = body.y + level,
     high = body.y + h.h - level
+  let landing: Triangle | undefined
   let depth = 0,
     nx = 0,
     nz = 0
   query(surfaces(), around(body, h, low, high), (t) => {
     if (t.face.driveThrough || t.oneWay || body.passingFloor?.includes(t.floor)) return
-    if (t.ny >= slope && body.y >= height(t, body) - level) return
-    if (t.ny >= slope && t.ny < 1 - epsilon && !intersects(t, body, h)) return
-    const points = slice(t, low, high)
+    const atToe =
+      origin &&
+      body.grounded &&
+      t.ny >= slope &&
+      t.ny < minUp &&
+      Math.abs(origin.y - t.y0) < epsilon &&
+      Math.abs(body.y - t.y0) < epsilon
+    if (!atToe && t.ny >= slope && body.y >= height(t, body) - level) return
+    if (!atToe && t.ny >= slope && t.ny < 1 - epsilon && !intersects(t, body, h)) return
+    // Landing from above belongs to the center contact just like a
+    // grounded climb. A wall response here shoves a moving tank back by
+    // half its length as its horizontal path intersects a steep face.
+    if (origin && !body.grounded && t.ny >= slope && t.ny < minUp && origin.y + lift >= t.y0 - epsilon) {
+      const y = height(t, body)
+      if (y > origin.y + lift + epsilon && (!landing || y > height(landing, body))) landing = t
+      return
+    }
+    const points = slice(t, atToe ? t.y0 : low, high)
     if (!points.length) return
     const hit = contact(points, body, h, epsilon)
-    if (!hit || hit.depth <= depth) return
-    depth = hit.depth
+    if (!hit) return
+    const penetration = atToe ? treadDepth(body, origin, hit) : hit.depth + 0.00001
+    if (penetration <= depth) return
+    depth = penetration
     nx = hit.nx
     nz = hit.nz
   })
+  if (origin && landing) {
+    stopClimb(body, h, origin, landing, minUp, lift)
+    return true
+  }
   if (depth <= 0) return false
-  body.x += nx * (depth + 0.00001)
-  body.z += nz * (depth + 0.00001)
+  body.x += nx * depth
+  body.z += nz * depth
   const closing = Math.min(0, body.vx * nx + body.vz * nz)
   body.vx -= closing * nx
   body.vz -= closing * nz

@@ -35,7 +35,7 @@ export function newPilot(
     charges: 0,
     shield: 0,
     repair: 0,
-    banner: '',
+    teamFlag: '',
     handoff: 0,
     ramCd: 0,
     fired: 0,

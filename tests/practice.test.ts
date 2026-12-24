@@ -58,7 +58,7 @@ test('each team and course offers a live first contact with both practice rays a
           } else {
             assert.equal(bot.hp, 1)
             assert.equal(bot.flag, '')
-            assert.equal(p.shield, 1)
+            assert.equal(p.shield, catalog.flags.shield.chassis.shield)
             assert.equal(p.flag, g.catalog.flags[id].practice!.carry)
           }
         }
@@ -81,13 +81,13 @@ test('practice refills retain the current view and restage the partner, includin
   assert.ok(Math.abs(wrap(angleTo(p, bot) - p.yaw)) < 1e-7)
   step(g, HZ)
   step(g, 1, p, { fire: true })
-  assert.equal(p.shield, 1)
+  assert.equal(p.shield, catalog.flags.shield.chassis.shield)
   p.hp = 0
   p.queued = true
   step(g, 1)
   assert.equal(p.hp, 1)
   assert.equal(p.flag, 'thief')
-  assert.equal(bot.shield, 1)
+  assert.equal(bot.shield, catalog.flags.shield.chassis.shield)
   assert.equal(g.lesson!.resting(bot), true)
 })
 
@@ -127,7 +127,10 @@ test('the default cascade lesson uses live targets spaced beyond the first front
   const { g, p } = practice('gruesome-killer', catalog.defaults.teams[0], catalog.defaults.map)
   const line = g.frame.pilots.filter((q) => g.lesson!.resting(q))
   assert.equal(line.length, 3)
-  assert.ok(dist(line[0], line[2]) > 15)
+  const radius = g.lesson!.power.shot.cascadeRadius!
+  assert.ok(dist(line[0], line[1]) < radius)
+  assert.ok(dist(line[1], line[2]) < radius)
+  assert.ok(dist(line[0], line[2]) > radius)
   step(g, 1)
   g.combat.fire(p)
   step(g, 70)

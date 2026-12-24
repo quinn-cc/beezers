@@ -178,12 +178,19 @@
       "type": "string",
       "const": "apocalypse"
     },
+    "plugins": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema2"
+      }
+    },
     "bases": {
       "minItems": 2,
       "maxItems": 6,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema2"
+        "$ref": "#/definitions/__schema3"
       }
     },
     "basePlatforms": {
@@ -191,7 +198,7 @@
       "maxItems": 6,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema4"
+        "$ref": "#/definitions/__schema5"
       }
     },
     "lineup": {
@@ -203,35 +210,35 @@
       }
     },
     "relay": {
-      "$ref": "#/definitions/__schema2"
+      "$ref": "#/definitions/__schema3"
     },
     "beacons": {
       "minItems": 1,
       "maxItems": 6,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema2"
+        "$ref": "#/definitions/__schema3"
       }
     },
     "blocks": {
       "maxItems": 256,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema7"
+        "$ref": "#/definitions/__schema8"
       }
     },
     "wetlands": {
       "maxItems": 24,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema11"
+        "$ref": "#/definitions/__schema12"
       }
     },
     "pickups": {
       "maxItems": 80,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema12"
+        "$ref": "#/definitions/__schema13"
       }
     },
     "balancedPickups": {
@@ -248,7 +255,7 @@
       "maxItems": 50,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema13"
+        "$ref": "#/definitions/__schema14"
       }
     },
     "gates": {
@@ -256,7 +263,7 @@
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema14"
+        "$ref": "#/definitions/__schema15"
       }
     },
     "gravity": {
@@ -290,29 +297,33 @@
       "pattern": "^#[0-9a-f]{6}$"
     },
     "__schema2": {
+      "type": "string",
+      "const": "own-team-geno"
+    },
+    "__schema3": {
       "type": "array",
       "items": [
         {
-          "$ref": "#/definitions/__schema3"
+          "$ref": "#/definitions/__schema4"
         },
         {
-          "$ref": "#/definitions/__schema3"
+          "$ref": "#/definitions/__schema4"
         }
       ],
       "additionalItems": false,
       "minItems": 2,
       "maxItems": 2
     },
-    "__schema3": {
+    "__schema4": {
       "type": "number",
       "minimum": -500,
       "maximum": 500
     },
-    "__schema4": {
+    "__schema5": {
       "type": "object",
       "properties": {
         "floor": {
-          "$ref": "#/definitions/__schema5"
+          "$ref": "#/definitions/__schema6"
         },
         "size": {
           "type": "array",
@@ -336,15 +347,15 @@
           "type": "object",
           "properties": {
             "at": {
-              "$ref": "#/definitions/__schema2"
+              "$ref": "#/definitions/__schema3"
             },
             "floor": {
-              "$ref": "#/definitions/__schema5"
+              "$ref": "#/definitions/__schema6"
             },
             "yaw": {
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema6"
+                  "$ref": "#/definitions/__schema7"
                 }
               ]
             }
@@ -362,21 +373,21 @@
       ],
       "additionalProperties": false
     },
-    "__schema5": {
+    "__schema6": {
       "type": "number",
       "minimum": 0,
       "maximum": 120
     },
-    "__schema6": {
+    "__schema7": {
       "type": "number",
       "minimum": -360,
       "maximum": 360
     },
-    "__schema7": {
+    "__schema8": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema2"
+          "$ref": "#/definitions/__schema3"
         },
         "size": {
           "type": "array",
@@ -419,7 +430,7 @@
           "default": 0,
           "allOf": [
             {
-              "$ref": "#/definitions/__schema5"
+              "$ref": "#/definitions/__schema6"
             }
           ]
         },
@@ -451,7 +462,7 @@
           "maxItems": 8,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema8"
+            "$ref": "#/definitions/__schema9"
           }
         }
       },
@@ -462,16 +473,16 @@
       ],
       "additionalProperties": false
     },
-    "__schema8": {
+    "__schema9": {
       "oneOf": [
         {
           "type": "object",
           "properties": {
             "side": {
-              "$ref": "#/definitions/__schema9"
+              "$ref": "#/definitions/__schema10"
             },
             "offset": {
-              "$ref": "#/definitions/__schema10"
+              "$ref": "#/definitions/__schema11"
             },
             "kind": {
               "type": "string",
@@ -494,10 +505,10 @@
           "type": "object",
           "properties": {
             "side": {
-              "$ref": "#/definitions/__schema9"
+              "$ref": "#/definitions/__schema10"
             },
             "offset": {
-              "$ref": "#/definitions/__schema10"
+              "$ref": "#/definitions/__schema11"
             },
             "kind": {
               "type": "string",
@@ -515,7 +526,7 @@
         }
       ]
     },
-    "__schema9": {
+    "__schema10": {
       "type": "string",
       "enum": [
         "front",
@@ -524,13 +535,13 @@
         "left"
       ]
     },
-    "__schema10": {
+    "__schema11": {
       "default": 0,
       "type": "number",
       "minimum": -180,
       "maximum": 180
     },
-    "__schema11": {
+    "__schema12": {
       "type": "object",
       "properties": {
         "kind": {
@@ -545,7 +556,7 @@
           "maxItems": 18,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema2"
+            "$ref": "#/definitions/__schema3"
           }
         },
         "width": {
@@ -573,16 +584,16 @@
       ],
       "additionalProperties": false
     },
-    "__schema12": {
+    "__schema13": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema2"
+          "$ref": "#/definitions/__schema3"
         },
         "floor": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema5"
+              "$ref": "#/definitions/__schema6"
             }
           ]
         },
@@ -605,11 +616,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema13": {
+    "__schema14": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema2"
+          "$ref": "#/definitions/__schema3"
         },
         "kind": {
           "type": "string",
@@ -633,33 +644,33 @@
       ],
       "additionalProperties": false
     },
-    "__schema14": {
+    "__schema15": {
       "type": "array",
       "items": [
         {
-          "$ref": "#/definitions/__schema15"
+          "$ref": "#/definitions/__schema16"
         },
         {
-          "$ref": "#/definitions/__schema15"
+          "$ref": "#/definitions/__schema16"
         }
       ],
       "additionalItems": false,
       "minItems": 2,
       "maxItems": 2
     },
-    "__schema15": {
+    "__schema16": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema2"
+          "$ref": "#/definitions/__schema3"
         },
         "yaw": {
-          "$ref": "#/definitions/__schema6"
+          "$ref": "#/definitions/__schema7"
         },
         "floor": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema5"
+              "$ref": "#/definitions/__schema6"
             }
           ]
         },
@@ -676,14 +687,14 @@
         "entry": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema16"
+              "$ref": "#/definitions/__schema17"
             }
           ]
         },
         "exit": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema16"
+              "$ref": "#/definitions/__schema17"
             }
           ]
         },
@@ -702,7 +713,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema16": {
+    "__schema17": {
       "type": "string",
       "enum": [
         "front",

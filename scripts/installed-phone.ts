@@ -40,9 +40,16 @@ export async function installedPhone(page: Page, base: string, pack?: (body: Buf
     if (path.startsWith('/api/mods/')) pack?.(response.body, path)
     return route.fulfill(response)
   })
+  await relayArena(page, base, app)
+  await page.goto(app + '/index.html', { waitUntil: 'networkidle' })
+}
+
+// Keep the public URL in the client while connecting only to the test host.
+export async function relayArena(page: Page, base: string, origin: string) {
+  if (new URL(base).hostname !== '127.0.0.1') throw Error('Use a local arena in this fixture.')
   await page.routeWebSocket('wss://beezers.io/arena', (socket) => {
     const host = new WebSocket(base.replace(/^http/, 'ws') + '/arena', {
-      origin: app,
+      origin,
       headers: { Host: 'beezers.io' },
     })
     const queue: (string | Buffer)[] = []
@@ -58,5 +65,4 @@ export async function installedPhone(page: Page, base: string, pack?: (body: Buf
     host.on('close', () => void socket.close())
     host.on('error', () => void socket.close())
   })
-  await page.goto(app + '/index.html', { waitUntil: 'networkidle' })
 }

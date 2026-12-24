@@ -10,12 +10,12 @@ import {
   phoneApp,
   supportsMods,
 } from '../transport.js'
-import { communityOrigin } from '../../shared/lan.js'
-import { RoomHost, Servers } from './lan.js'
+import { communityOrigin, gameAddress } from '../../shared/lan.js'
+import { HostLocation, localRoomOnly, openRoomServer, RoomHost, Servers } from './lan.js'
 import { matches, publicLocation, roomFields, searchIndex } from '../directory-search.js'
 import { DirectoryBrowser, DirectoryScreen } from './directory.js'
 import { useAccount } from './account.js'
-import { Map as WorldMap, Globe2, Network, Download } from 'lucide-preact'
+import { Map as WorldMap, Globe2, Network, Download, Server } from 'lucide-preact'
 import { applyMods, type ModRecord } from '../../shared/mods.js'
 import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
@@ -24,7 +24,7 @@ import {
   allowsRogues,
   designRules,
   matchSides,
-  playableSides,
+  preferredSide,
   rogue,
   roguePalette,
   roomCatalog,
@@ -43,7 +43,8 @@ import {
 import { botLevels, modeInfo, type RoomInfo } from '../../shared/types.js'
 import { ordered } from '../profile.js'
 import { clock, roundDuration, Picker, Switch, type PopupProps } from './common.js'
-import { joinPrefs, newRules, type MenuProps } from './home.js'
+import { joinPrefs, newRules } from '../join.js'
+import type { MenuProps } from './home.js'
 import { Row } from './options.js'
 import { BotPicker, MapArt, modes, symbols } from './quick.js'
 import { extraSettings, WorldSettings } from './world-settings.js'
@@ -264,8 +265,7 @@ function RoomCard({
       }
       confirm(undefined)
       const rules = validateRules(catalog, r)
-      const choices = playableSides(rules)
-      const team = choices.includes(p.team) ? p.team : choices[0]
+      const team = preferredSide(rules, p.team)
       launch(
         {
           ...joinPrefs(p, c),
@@ -617,7 +617,32 @@ function Code(props: MenuProps & { initial: string }) {
     return intent === 'join' || intent === 'watch' ? intent : undefined
   })
   const [code, change] = useState(roomCode(props.initial))
+  const [destination, setDestination] = useState('')
+  const [invalid, setInvalid] = useState(false)
+  const canSwitch = !practiceSite() && !phoneApp()
+  const local = localRoomOnly()
+  const [missingLocal, markMissing] = useState('')
+  const online = () => openRoomServer(publicArena, code, props.switchServer)
   const input = useRef<HTMLInputElement>(null)
+  function editRoom(value: string) {
+    const raw = value.trim()
+    let next = roomCode(raw)
+    let server = ''
+    const link = raw.includes('?') || raw.includes('://')
+    if (link) {
+      try {
+        const invite = gameAddress(raw)
+        next = invite.code
+        if (next && invite.url !== currentServer()) server = invite.url
+      } catch {
+        next = ''
+      }
+    }
+    setInvalid(link && !next)
+    setDestination(server)
+    change(next)
+    return next
+  }
   useEffect(() => {
     if (!props.initial) input.current?.focus({ preventScroll: true })
   }, [])
@@ -625,13 +650,22 @@ function Code(props: MenuProps & { initial: string }) {
   const [error, warn] = useState('')
   useEffect(() => {
     setRoom(undefined)
+    markMissing('')
     warn('')
-    if (code.length !== 6) return
+    if (code.length !== 6 || destination) return
     const ctrl = new AbortController()
+    let poll: ReturnType<typeof setTimeout>
     const query = async () => {
       try {
         const rx = await arenaData(`/api/rooms/${code}`, { signal: ctrl.signal })
-        if (rx.status === 404) throw new Error('Room not found. Check the code with your host.')
+        if (ctrl.signal.aborted) return
+        if (rx.status === 404 && local) {
+          setRoom(undefined)
+          markMissing(code)
+          warn('')
+          return
+        }
+        if (rx.status === 404) throw new Error('Room not found. Check the code and server with your host.')
         if (!rx.ok) throw new Error('Could not check the room. Try again.')
         const result = await rx.json()
         if (!ctrl.signal.aborted) {
@@ -644,24 +678,26 @@ function Code(props: MenuProps & { initial: string }) {
           warn(e instanceof Error ? e.message : 'Could not reach that room.')
         }
       }
+      if (!ctrl.signal.aborted) poll = setTimeout(query, 4400)
     }
     void query()
-    const poll = setInterval(query, 4400)
     return () => {
       ctrl.abort()
-      clearInterval(poll)
+      clearTimeout(poll)
     }
-  }, [code])
+  }, [code, destination, local])
   const { catalog: c } = props
   return (
     <div class="stack">
-      <RoomHost switchServer={props.switchServer} screen="code" />
+      {!destination && !local && <RoomHost switchServer={props.switchServer} screen="code" code={code} />}
       <div class="code-entry">
         <h3>Room code</h3>
         <p>
           {practiceSite()
             ? 'Use a room code from another tab of this browser.'
-            : 'Enter the six characters from your host’s match menu.'}
+            : local
+              ? 'Enter a six-character code for Beezers.io or this computer. For LAN games, paste the full invite link.'
+              : 'Enter the six-character room code or paste an invite link.'}
         </p>
         <input
           type="text"
@@ -671,27 +707,69 @@ function Code(props: MenuProps & { initial: string }) {
           autoComplete="off"
           spellcheck={false}
           aria-label="Room code"
+          onPaste={(e) => {
+            // Replace a previous code when pasting an entire invitation.
+            const text = e.clipboardData?.getData('text/plain')
+            if (text && (text.includes('?') || text.includes('://') || roomCode(text).length === 6)) {
+              e.preventDefault()
+              e.currentTarget.value = editRoom(text)
+            }
+          }}
           onInput={(e) => {
-            let raw = e.currentTarget.value
-            if (raw.includes('?room=')) raw = raw.split('?room=')[1]
-            const next = roomCode(raw)
-            e.currentTarget.value = next
-            change(next)
+            e.currentTarget.value = editRoom(e.currentTarget.value)
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && room?.code === code && room.revision === c.revision)
+            if (e.key !== 'Enter' || destination) return
+            if (local && code.length === 6 && missingLocal === code) online()
+            else if (room?.code === code && room.revision === c.revision)
               e.currentTarget.closest('.stack')?.querySelector<HTMLButtonElement>('.join-server')?.click()
           }}
         />
+        {local && !destination && !invalid && (
+          <button
+            type="button"
+            class={room?.code === code ? 'link' : 'primary compact'}
+            disabled={code.length !== 6}
+            onClick={online}
+          >
+            <Globe2 /> Find room on Beezers.io
+          </button>
+        )}
       </div>
-      {error ? (
-        <p class="error-text">{error}</p>
+      {invalid ? (
+        <p role="alert" class="error-text">
+          Paste a full invite link or enter the six-character code.
+        </p>
+      ) : destination ? (
+        canSwitch ? (
+          <div class="server-current invite-destination">
+            <Server />
+            <div>
+              <b>Room {code}</b>
+              <p>{destination}</p>
+            </div>
+            <button
+              class="primary compact"
+              onClick={() => openRoomServer(destination, code, props.switchServer)}
+            >
+              Connect
+            </button>
+          </div>
+        ) : (
+          <p role="alert" class="error-text">
+            This invite belongs to a different server. Open the link in a browser.
+          </p>
+        )
+      ) : error ? (
+        <p role="alert" class="error-text">
+          {error}
+        </p>
       ) : room && room.revision !== c.revision ? (
         <ReloadCatalog />
       ) : room && room.code === code ? (
         <RoomCard {...props} room={room} publicAction={code === props.initial ? action : undefined} />
       ) : (
-        code.length === 6 && <div class="loader" />
+        code.length === 6 && missingLocal !== code && <div class="loader" />
       )}
     </div>
   )
@@ -812,7 +890,11 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
           ? 'Play against bots in this tab.'
           : practiceSite()
             ? 'Use the room code in another tab of this browser.'
-            : 'Private server · Invite friends with your six-character code.'}
+            : localRoomOnly()
+              ? 'Only players on this computer can join this room.'
+              : publicHost()
+                ? 'Private server · Friends can join on Beezers.io with your six-character code.'
+                : 'Share the invite link so friends connect to this server.'}
       </div>
       {supportsMods() && (
         <PrivateMods
@@ -1024,6 +1106,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
   )
 }
 export function Rooms(props: MenuProps & PopupProps) {
+  const [local, chooseLocal] = useState(false)
   const initial = props.inviteCode ?? new URLSearchParams(location.search).get('room') ?? ''
   const [tab, select] = useState<RoomTab>(() => {
     if (initial && !singleTab()) return 'code'
@@ -1055,7 +1138,10 @@ export function Rooms(props: MenuProps & PopupProps) {
                 key={id}
                 class={tab === id ? 'chosen' : ''}
                 aria-pressed={tab === id}
-                onClick={() => select(id)}
+                onClick={() => {
+                  if (id !== 'host') chooseLocal(false)
+                  select(id)
+                }}
               >
                 <Icon />
                 {label}
@@ -1073,6 +1159,12 @@ export function Rooms(props: MenuProps & PopupProps) {
           <Servers switchServer={props.switchServer} />
           {!publicHost() && <Browse {...props} />}
         </>
+      ) : !local && localRoomOnly() && !(props.serverView?.screen === 'host' && props.serverView.mod) ? (
+        <HostLocation
+          switchServer={props.switchServer}
+          local={() => chooseLocal(true)}
+          network={() => select('servers')}
+        />
       ) : (
         <Host {...props} />
       )}

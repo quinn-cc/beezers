@@ -333,7 +333,7 @@ int Renderer::material(std::span<const uint32_t> tex) {
 void Renderer::bindFrame(Frame& frame, const FrameData& data) {
   require(data.uniforms.size() == globalFloats, "Expected current view uniforms");
   require(data.instances.size() % instanceStride == 0 && data.dynamic.size() % vertexStride == 0 &&
-              data.draws.size() % drawStride == 0,
+              data.draws.size() % drawStride == 0 && data.instruments.size() % instrumentStride == 0,
           "Invalid native scene packet");
   frame.globals.assign(data.uniforms.data(), data.uniforms.size_bytes());
   if (frame.instances.bytes < data.instances.size_bytes()) {
@@ -342,11 +342,15 @@ void Renderer::bindFrame(Frame& frame, const FrameData& data) {
                              VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
   }
   if (!reusing(data)) frame.instances.assign(data.instances.data(), data.instances.size_bytes());
-  if (frame.stream.bytes < data.dynamic.size_bytes()) {
+  // Append the display-space primitives to the transient geometry buffer.
+  // Each in-flight slot owns its own copy until its fence is signalled.
+  const size_t streamBytes = data.dynamic.size_bytes() + data.instruments.size_bytes();
+  if (frame.stream.bytes < streamBytes) {
     destroy(frame.stream);
-    frame.stream = buffer(std::bit_ceil(data.dynamic.size_bytes()), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+    frame.stream = buffer(std::bit_ceil(streamBytes), VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
   }
   if (!reusing(data)) frame.stream.assign(data.dynamic.data(), data.dynamic.size_bytes());
+  frame.stream.assign(data.instruments.data(), data.instruments.size_bytes(), data.dynamic.size_bytes());
   auto resizeLayer = [&](Layer& layer, const Surface& src) {
     auto w = src.width, h = src.height;
     require(w && h && w <= 8192 && h <= 8192 && src.serial && src.pixels.size() == size_t(w) * h * 4,

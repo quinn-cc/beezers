@@ -3,7 +3,7 @@
   "code": "ID",
   "name": "Identify",
   "family": "signal",
-  "description": "Locate the nearest power flag.",
+  "description": "See flag names and codes in view.",
   "color": "#d6b2f6",
   "sight": {
     "identify": true

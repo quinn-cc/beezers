@@ -4,7 +4,7 @@ import { lampHeader, lampFunctions, headLighting } from './lamplight.js'
 import { fixtureUniforms, gridHeader, gridLights } from './light-grid.js'
 import type { RenderPlan } from './profile.js'
 import type { Layout } from '../../../shared/content.js'
-import { StableSun, sunVector } from './environment.js'
+import { StableSun, shadowBlend, sunBounds, sunVector } from './environment.js'
 import { daylight } from '../shapes.js'
 
 // The two shadow cameras see the same sun. Weight their direct irradiance
@@ -13,9 +13,9 @@ import { daylight } from '../shapes.js'
 const handoff = `
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS == 2
     #if UNROLLED_LOOP_INDEX == 0
-       directLight.color *= 1.-smoothstep(65.,90.,length(geometryPosition));
+       directLight.color *= 1.-remoteShadowWeight(vDirectionalShadowCoord[0].xyz);
     #else
-       directLight.color *= smoothstep(65.,90.,length(geometryPosition));
+       directLight.color *= remoteShadowWeight(vDirectionalShadowCoord[0].xyz);
     #endif
     directLight.visible=directLight.visible&&any(greaterThan(directLight.color,vec3(0.)));
   #endif
@@ -60,7 +60,7 @@ export function cascadeLighting(mat: THREE.Material, lamps?: Headlights) {
       gridHeader +
       '\n' +
       shader.fragmentShader
-        .replace('#include <shadowmap_pars_fragment>', shadows)
+        .replace('#include <shadowmap_pars_fragment>', shadows + shadowBlend)
         .replace('#include <lights_fragment_begin>', lamps ? nightLights : lighting + '\n' + gridLights)
     if (lamps) {
       Object.assign(shader.uniforms, lamps.uniforms)
@@ -87,15 +87,25 @@ export class Cascades {
   }
   readonly close: StableSun
   readonly far: THREE.DirectionalLight
-  private radius: number
   constructor(
     private scene: THREE.Scene,
     map: Layout,
     private lamps?: Headlights,
   ) {
     const { style } = map
-    const sun = daylight(scene, 119, style.sun, true)
-    sun.shadow.bias = -0.000065
+    const direction = sunVector(map)
+    const { camera, center, distance } = sunBounds(map, direction)
+    // Only the XY footprint changes between cascades. Give the local
+    // map 192 m on either side and enough vertical reach for elevated
+    // platforms without spending the same resolution on empty sky.
+    const reach = 192
+    const sun = daylight(scene, reach, style.sun, true)
+    const local = sun.shadow.camera
+    local.top = Math.min(reach, reach * direction.y + 52)
+    local.bottom = -local.top
+    local.far = camera.far
+    local.updateProjectionMatrix()
+    sun.shadow.bias = -0.014 / (local.far - local.near)
     sun.intensity = style.sunIntensity
     if (style.night || style.dusk)
       for (const light of scene.children)
@@ -104,15 +114,14 @@ export class Cascades {
           light.groundColor.set(style.night ? '#655579' : '#bc9081')
           light.intensity = style.night ? 0.37 : 1.08
         }
-    this.close = new StableSun(sun, sunVector(map))
+    this.close = new StableSun(sun, direction, center.dot(direction))
     const far = (this.far = new THREE.DirectionalLight(style.sun, style.sunIntensity))
-    const r = (this.radius = Math.hypot(...map.size) * 0.5 + 55)
-    far.position.copy(this.close.direction).multiplyScalar(r + 90)
+    far.target.position.copy(center)
+    far.position.copy(center).addScaledVector(direction, distance)
     far.castShadow = true
-    Object.assign(far.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 0.25, far: 2 * r + 180 })
-    far.shadow.camera.updateProjectionMatrix()
-    far.shadow.bias = -0.000104
-    far.shadow.radius = 1.35
+    far.shadow.camera.copy(camera)
+    far.shadow.bias = -0.038 / (camera.far - camera.near)
+    far.shadow.radius = 0.85
   }
   update(camera: THREE.PerspectiveCamera, plan: RenderPlan) {
     this.close.update(camera, plan.shadowSize)
@@ -136,7 +145,7 @@ export class Cascades {
       far.shadow.map = null
       far.shadow.mapSize.setScalar(size)
     }
-    far.shadow.normalBias = (1.1 * this.radius) / size
+    far.shadow.normalBias = (0.9 * Math.min(far.shadow.camera.right, far.shadow.camera.top)) / size
     // The cockpit hull and carried cloth may become visible in a planar
     // mirror a few lines later. They need the same program as the main pass.
     scene.traverse(this.setup)

@@ -79,7 +79,8 @@ export function defaultPrefs(catalog: Catalog): Prefs {
     map: defaults.map,
     mode: defaults.mode,
     difficulty: defaults.difficulty,
-    quality: 'auto',
+    // The Vulkan renderer supplies a small window shim for the shared art code.
+    quality: globalThis.window === globalThis && !phoneApp() ? 'low' : 'auto',
     fullscreen: true,
     frameCap: defaultFrameCap,
     tracing: 'auto',

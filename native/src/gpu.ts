@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Surface } from './panel-surface.js'
 import type { SubmissionTimes } from './cadence.js'
 import type { InputEvent } from './controls.js'
+import type { PointerIcon } from './ipc.js'
 
 export interface GraphicsOptions {
   width: number
@@ -74,18 +75,20 @@ interface Graphics {
     mh: number,
     revision: number,
     backdrop?: number,
+    instruments?: Float32Array,
   ): Stats
   capture(): Buffer
   unload(): void
   poll(): InputEvent[]
   fullscreen(): boolean
   relative(enable: boolean): boolean
+  cursor(icon: PointerIcon): void
   multisample(enable: boolean): void
   waitRemaining(ms: number): void
   input(enabled: boolean): void
   audioOpen(cutoff: number, mix: number): string
   audioLoad(id: number, encoded: Uint8Array): void
-  audioListen(volume: number, space: number, clear: boolean): void
+  audioListen(volume: number, space: number, clear: boolean, zoned?: boolean): void
   audioPlay(
     id: number,
     volume: number,
@@ -96,6 +99,7 @@ interface Graphics {
     cutoff?: number,
     lag?: number,
     order?: number,
+    priority?: number,
   ): boolean
   audioLayer(
     slot: number,

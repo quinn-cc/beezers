@@ -251,6 +251,13 @@
                   "$ref": "#/definitions/__schema22"
                 }
               ]
+            },
+            "maxSlope": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema23"
+                }
+              ]
             }
           },
           "additionalProperties": false
@@ -258,7 +265,7 @@
         "flagSettings": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/definitions/__schema23"
+            "$ref": "#/definitions/__schema24"
           },
           "additionalProperties": {
             "type": "object",
@@ -282,35 +289,35 @@
                   "speed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
                   "turn": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
                   "accel": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
                   "traction": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
                   "gravity": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
@@ -332,14 +339,14 @@
                   "dashRate": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
                   "dashPower": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
@@ -360,14 +367,14 @@
                   "burrowSpeed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
                   "burrowTurn": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
@@ -382,7 +389,7 @@
                   "agilitySpeed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema24"
+                        "$ref": "#/definitions/__schema25"
                       }
                     ]
                   },
@@ -407,6 +414,18 @@
               "shot": {
                 "type": "object",
                 "properties": {
+                  "slots": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema11"
+                      }
+                    ]
+                  },
+                  "interval": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 5
+                  },
                   "teamCascade": {
                     "type": "boolean"
                   },
@@ -507,6 +526,9 @@
                     "type": "boolean"
                   },
                   "silent": {
+                    "type": "boolean"
+                  },
+                  "cloaked": {
                     "type": "boolean"
                   },
                   "automatic": {
@@ -631,12 +653,12 @@
         "modSettings": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/definitions/__schema23"
+            "$ref": "#/definitions/__schema24"
           },
           "additionalProperties": {
             "type": "object",
             "propertyNames": {
-              "$ref": "#/definitions/__schema23"
+              "$ref": "#/definitions/__schema24"
             },
             "additionalProperties": {
               "type": [
@@ -788,6 +810,14 @@
         },
         "carrySpeed": {
           "$ref": "#/definitions/__schema22"
+        },
+        "maxSlope": {
+          "default": 30,
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema23"
+            }
+          ]
         }
       },
       "required": [
@@ -933,13 +963,19 @@
       "maximum": 1.5
     },
     "__schema23": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Maximum climb angle in degrees. Steeper slopes cause sliding."
+    },
+    "__schema24": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema0"
         }
       ]
     },
-    "__schema24": {
+    "__schema25": {
       "type": "number",
       "minimum": 0.05,
       "maximum": 5

@@ -1,4 +1,4 @@
-import { cast, lerpPos, travelGate, wrap } from '../shared/geometry.js'
+import { cast, inside, lerpPos, travelGate, wrap } from '../shared/geometry.js'
 import { hullClear, hullSupport, outline } from '../shared/hull.js'
 import { extents, type DriveSettings } from '../shared/motion.js'
 import { DT, HZ, type Arena, type DriverPose, type Pilot, type ViewPose } from '../shared/types.js'
@@ -24,8 +24,8 @@ export class DriverTrack {
   // own recent modifier history and cannot rewind it or choose a flag.
   motion(p: Pilot, tick: number, seen?: number): DriveSettings | undefined {
     const last = this.states[this.states.length - 1]
-    if (p.flag !== last.flag || p.banner !== last.banner || !!p.slow !== last.slow) {
-      this.states.push({ tick: tick - 1, flag: p.flag, banner: p.banner, slow: !!p.slow })
+    if (p.flag !== last.flag || p.teamFlag !== last.teamFlag || !!p.slow !== last.slow) {
+      this.states.push({ tick: tick - 1, flag: p.flag, teamFlag: p.teamFlag, slow: !!p.slow })
     }
     if (seen !== undefined) this.seen = Math.max(this.seen, Math.min(tick - 1, seen))
     const cutoff = Math.max(this.seen, tick - 2 * HZ)
@@ -36,7 +36,7 @@ export class DriverTrack {
   // A local drop is known immediately, so its old boost can't be claimed
   // again using a delayed snapshot.
   released(p: Pilot, tick: number) {
-    this.states = [{ tick, flag: p.flag, banner: p.banner, slow: !!p.slow }]
+    this.states = [{ tick, flag: p.flag, teamFlag: p.teamFlag, slow: !!p.slow }]
     this.seen = tick
   }
 
@@ -112,6 +112,7 @@ export function launchView(p: Pilot, arena: Arena, view?: ViewPose) {
     Math.abs(view.y - eye.y) > Math.max(0.4, Math.abs(p.vy) * DT * 2 + 0.1) ||
     Math.abs(wrap(view.yaw - p.yaw)) > rate * DT * 2 + 0.0001 ||
     Math.abs(view.pitch - p.pitch) > 0.12 ||
+    !inside(arena.map, view) ||
     cast(arena.map, eye, view, 0.09, p.zoned ? 'boundary' : 'shot') ||
     travelGate(arena.map, eye, view, 0)
   )

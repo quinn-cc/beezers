@@ -24,6 +24,7 @@ export type MatchView = Pick<
   | 'error'
   | 'feed'
   | 'flagAlertUntil'
+  | 'flagNotice'
   | 'frame'
   | 'group'
   | 'lastKnockout'

@@ -16,6 +16,7 @@ import { launchBrowser } from '../scripts/chromium.js'
 import { spawnDriver } from '../scripts/spawn.js'
 import { ordered } from '../src/client/profile.js'
 import { createHost } from '../src/server/host.js'
+import { aperture } from '../src/shared/door.js'
 import { initialMotion, relocate } from '../src/shared/motion.js'
 import { HZ, pos } from '../src/shared/types.js'
 import { flight } from '../src/shared/shots.js'
@@ -56,7 +57,7 @@ const host = deployed
               delivery: {
                 kind: 'smtp',
                 send: async (_to: string, _subject: string, text: string) => {
-                  pin = text.match(/\b[0-9]{8}\b/)?.[0] ?? ''
+                  pin = text.match(/\b(?:[0-9]{6}|[0-9]{8})\b/)?.[0] ?? ''
                 },
               },
             },
@@ -196,6 +197,7 @@ try {
   }
   const profile = join(temp, 'Beezers/profile.json')
   const password = 'beezerssamplepassword'
+  const emailKeys = [...'raven', 'down:Shift_L', '2', 'up:Shift_L', ...'example', 'period', ...'test']
   let revoke: (() => Promise<void>) | undefined
   async function reserveName() {
     await until(() => !!log('LOBBY'), 'account menu')
@@ -212,13 +214,7 @@ try {
       'up:Control_L',
       ...'raven',
       'Tab',
-      ...'raven',
-      'down:Shift_L',
-      '2',
-      'up:Shift_L',
-      ...'example',
-      'period',
-      ...'test',
+      ...emailKeys,
       'Tab',
       ...password,
       'Return',
@@ -247,8 +243,27 @@ try {
     if (host) await until(() => !session(), 'native sign out')
     else await delay(800)
     await click(885, 43)
-    await click(477, 348)
-    input(...'raven', 'Tab', ...password, 'Return')
+    if (host && !env.LOBBY) {
+      await click(850, 555)
+      await capture('account-forgot')
+      await click(477, 397)
+      input(...emailKeys, 'Return')
+      await until(() => /^\d{6}$/.test(pin), 'six-digit reset code')
+      await delay(550)
+      await capture('account-reset-code')
+      input(...pin, 'Return')
+      await delay(600)
+      await capture('account-new-password')
+      const replacement = 'new' + password
+      input(...replacement, 'Tab', ...replacement, 'Return')
+      await delay(1050)
+      await capture('account-reset-complete')
+      assert.ok(!session(), 'Reset should return to sign in')
+      input(...replacement, 'Return')
+    } else {
+      await click(477, 348)
+      input(...'raven', 'Tab', ...password, 'Return')
+    }
     await delay(925)
     await capture('account-relogin')
     if (host) await until(() => !!session() && original !== session(), 'new native session')
@@ -258,7 +273,7 @@ try {
   } else if (!browser && env.DRIVE) {
     await until(() => !!log('LOBBY'), 'terrain menu')
     await delay(650)
-    await click(216, 603)
+    await click(221, 585)
     // The stock map cards share one row at this test's 1280x720 viewport.
     // Choose by the same catalogue order as Quick Play when maps are added.
     const maps = ordered(host!.rooms.catalog.maps)
@@ -340,7 +355,8 @@ try {
     const invite = await p.locator('.share .copy-row b').innerText()
     assert.match(invite, /^[A-Z0-9]{6}$/)
     await click(120, 180) // Join by code
-    await click(764, 270)
+    // Focus follows the room input, including on hosts that display a
+    // different server address or an online lookup button.
     input(...invite.toLowerCase())
     await delay(600)
     await capture('private-code')
@@ -385,12 +401,12 @@ try {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
     if (checkPointer) {
-      input('cursor:960,600')
+      input('grab:960,600')
       const { width, height } = JSON.parse(log('LOBBY')!)
       // The fullscreen button is near the top right of the scaled panel.
       const x = Math.round((1920 - width) / 2 + 0.92 * width)
       const y = Math.round((1200 - height) / 2 + 0.06 * height)
-      input(`click:${x},${y}`)
+      input(`hover:${x},${y}`, `click:${x},${y}`)
       await until(
         () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).fullscreen === false,
         'fullscreen button under the cursor',
@@ -427,13 +443,15 @@ try {
     await click(120, 291)
     await capture('rooms')
     await click(120, 236) // Private server
+    await capture('host-location')
+    await click(748, 453) // This computer only
     await capture('host')
-    await click(980, 622)
+    await click(980, 568)
     await capture('team-editor')
     // Choose the fourth stock color and add it under its default name.
-    await click(880, 293)
+    await click(880, 275)
     await capture('team-green')
-    await click(950, 475)
+    await click(932, 438)
     await capture('first-team')
     const photos = ['rooms', 'host', 'team-editor', 'team-green', 'first-team'].map((name) =>
       readFileSync(join(out, name + '.png')),
@@ -444,7 +462,7 @@ try {
     // selected team's swatch in the saved row at this test's fixed size.
     const saved = createCanvas(1280, 720).getContext('2d')
     saved.drawImage(await loadImage(photos[4]), 0, 0)
-    const [red, green, blue] = saved.getImageData(744, 626, 1, 1).data
+    const [red, green, blue] = saved.getImageData(738, 572, 1, 1).data
     assert.ok(green > 130 && green > red + 60 && green > blue + 25, 'Expected a saved green team')
     input('Escape')
     await delay(460)
@@ -471,17 +489,17 @@ try {
     input('Escape')
     await delay(460)
     await click(1230, 42)
-    await click(566, 160)
+    await click(566, 134)
     await capture('graphics')
-    await click(833, 160)
+    await click(874, 134)
     await capture('audio')
     // Drag the master slider toward 25%, then test both sound modes.
     const settings = () => JSON.parse(readFileSync(profile, 'utf8'))
-    input('drag:1027,399,977,399')
+    input('cursor:790,606', 'grab:1004,378', 'drag:1004,378,960,378')
     await until(() => Math.abs(settings().volume - 0.25) < 0.08, 'master volume drag')
-    await click(835, 335)
+    await click(815, 306)
     assert.equal(settings().reflections, false, 'regular sound')
-    await click(930, 335)
+    await click(900, 306)
     assert.equal(settings().reflections, true, 'ray-traced sound')
     input('Escape')
     await delay(510)
@@ -490,7 +508,7 @@ try {
     await wheel(572, 455, -5, 'keys-down')
     await wheel(572, 455, 9, 'keys-up')
     await verifyScroll('bindings', 'keys-down', 'keys-up')
-    await click(701, 423)
+    await click(695, 389)
     input('w')
     await until(
       () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).bindings.forward[0] === 'KeyW',
@@ -680,7 +698,7 @@ try {
     const [exit] = await done
     assert.equal(exit, 0)
     assert.deepEqual(errors, [])
-    console.log('Verified Vulkan registration, email verification, sign out, login and match identity.')
+    console.log('Verified Vulkan registration, password reset, sign in and match identity.')
   } else if (!browser) {
     const driver = g.humans[0]
     const first = driver.z,
@@ -719,18 +737,18 @@ try {
     input('Escape')
     await delay(590)
     await capture('menu')
-    await click(545, 469)
+    await click(530, 440)
     await capture('match-settings')
     input('Escape')
     await delay(530)
     await capture('menu-return')
-    await click(643, 579)
+    await click(642, 546)
     await until(() => lines.filter((s) => s.startsWith('LOBBY ')).length >= 2, 'back to lobby')
     await delay(450)
-    await click(216, 603)
+    await click(221, 585)
     await capture('picker')
-    await click(587, 430)
-    await click(916, 605)
+    await click(553, 410)
+    await click(951, 579)
     await until(() => lines.filter((s) => s.startsWith('READY ')).length === 2, 'change map')
     const next = JSON.parse(
       lines
@@ -745,7 +763,8 @@ try {
     await delay(600)
     await capture('scarwall')
     const done = once(client, 'close')
-    client.kill('SIGINT')
+    input('F12')
+    await until(() => client.exitCode !== null, 'F12 fast quit', true)
     const [exit] = await done
     assert.equal(exit, 0)
     assert.equal(JSON.parse(log('RESULT')!).errors, 0)
@@ -903,7 +922,7 @@ try {
     assert.equal(marker.expires - marker.start, Math.ceil(flight(g.catalog.physics, {}, false).life * HZ))
     await delay(95)
     await capture('portal')
-    await until(() => g.frame.tick >= marker.stop, 'native portal at map edge')
+    await until(() => aperture(marker, g.frame.tick).z < -100, 'native portal in flight')
     input('d')
     await until(() => !a.door && a.z < -100, 'native warps to portal')
     assert.deepEqual(a.slots, slots)

@@ -15,7 +15,7 @@ test('every stock field places all enabled powers, including the restricted open
       const expected = Object.values(catalog.flags).filter(
         (f) => flags === 'all' || (flags === 'boosts' && !f.sticky),
       )
-      assert.equal(expected.length, flags === 'none' ? 0 : 36)
+      assert.equal(expected.length, flags === 'none' ? 0 : Object.keys(catalog.flags).length)
       for (let seed = 1; seed <= 25; seed++) {
         const g = new Match(
           catalog,
@@ -49,6 +49,7 @@ test('room defaults reflect a shot, off absorbs it, explicit Ricochet still take
     [true, 'rapid-fire', -1],
     [true, 'guided-missile', 0],
     [true, 'invisible-bullet', -1],
+    [true, 'cloaked-bullet', -1],
   ] as const) {
     const { g, a } = game({ ricochet: rule }, { blocks: [barrier] })
     if (flag) equip(g, a, flag)
@@ -62,7 +63,7 @@ test('room defaults reflect a shot, off absorbs it, explicit Ricochet still take
   g.combat.fire(a)
   assert.equal(a.hp, 0)
 })
-test('Super Bullet passes through mirrors and stops on all four outer walls without ricocheting', () => {
+test('Super Bullet passes through mirrors and continues beyond all four map edges', () => {
   for (const ricochet of [true, false]) {
     for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       const x = Math.sin(yaw),
@@ -77,11 +78,10 @@ test('Super Bullet passes through mirrors and stops on all four outer walls with
       const q = g.frame.shots[0]
       assert.equal(q.bounces, 0)
       step(g, 20)
-      assert.equal(g.frame.shots.length, 0)
+      assert.ok(g.frame.shots.includes(q))
+      assert.ok(q.x * x + q.z * z > 220)
       assert.equal(a.hp, 1)
-      assert.ok(!g.frame.events.some((e) => e.kind === 'bounce'))
-      const impact = g.frame.events.find((e) => e.kind === 'spark' && e.shot === q.id)
-      assert.ok(impact && impact.x * x + impact.z * z > 215)
+      assert.ok(!g.frame.events.some((e) => e.kind === 'bounce' || e.kind === 'spark'))
     }
   }
   assert.throws(() => roomFlags(catalog.flags, { 'super-bullet': { shot: { bounces: 1 } } }))
@@ -112,13 +112,7 @@ test('sight, contact, cover and transfer powers have distinct game effects', () 
   assert.equal(swap.b.flag, '')
   assert.ok(swap.b.hp)
 })
-test('Agility grants a short burst. Narrow slips through a smaller gap.', () => {
-  const { g, a } = game()
-  equip(g, a, 'agility')
-  step(g, 2, a, { drive: 1 })
-  assert.ok(-a.vz > 30)
-  step(g, 38, a, { drive: 1 })
-  assert.equal(-a.vz, 25)
+test('Narrow slips through a smaller gap', () => {
   const gap = game(
     {},
     { blocks: [-1, 1].map((x) => blockSchema.parse({ at: [6 * x, 0], size: [10, 1], height: 8 })) },

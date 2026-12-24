@@ -1,6 +1,7 @@
 import type { ClientCommands } from './commands.js'
-import { guidedThreat, isFlagAlert, worldCue } from './cues.js'
-import { combatReport } from './combat-report.js'
+import { guidedThreat, worldCue } from './cues.js'
+import { combatLine, combatReport } from './combat-report.js'
+import { reportNames, type DriverName } from './console-text.js'
 import { dist } from '../shared/geometry.js'
 import {
   paletteFor,
@@ -26,10 +27,21 @@ export type Group = 'all' | 'chat' | 'server' | 'game'
 export interface Feed {
   group?: Group
   prefix?: string
+  names?: DriverName[]
   text: string
   color: string
   time: number
   id: number
+}
+export interface FlagNotice {
+  text: string
+  detail?: string
+  warning: boolean
+  time: number
+}
+
+function speaker({ team, name }: Pick<Pilot, 'name' | 'team'>, start = 0) {
+  return [{ start, length: name.length, team }]
 }
 
 // Delivery, filtering and feedback belong to the match. Ports supply the
@@ -55,6 +67,7 @@ export abstract class MatchConsole {
   chat: Message[] = []
   feed: Feed[] = []
   notice?: Feed
+  flagNotice?: FlagNotice
   flagAlertUntil = 0
   private serial = 0
   private warningAt = -Infinity
@@ -76,18 +89,25 @@ export abstract class MatchConsole {
       this.incoming = false
       this.warningAt = -Infinity
       this.notice = undefined
+      this.flagNotice = undefined
       this.flagAlertUntil = 0
       this.lastKnockout = ''
       this.zoom = 1
       this.log('Round ' + round, '#f7df9a', 'server')
     }
-    if (reports)
-      for (const line of reports) this.log(line.text, paletteFor(this.arena.catalog, line.team).hud)
+    if (reports) for (const line of reports) this.record({ text: line.text, names: reportNames(line) })
     return changed
   }
-  log(text: string, color = '#f2eddd', group: Group = 'game', prefix?: string) {
+  log(text: string, color?: string, group?: Group, prefix?: string) {
+    this.record({ text, prefix }, color, group)
+  }
+  private record(
+    { text, prefix, names }: Pick<Feed, 'text' | 'prefix' | 'names'>,
+    color = '#f2eddd',
+    group: Group = 'game',
+  ) {
     if (this.commands.matches((prefix ?? '') + ' ' + text)) color = '#ffe06b'
-    this.feed.push({ text, color, group, prefix, time: performance.now(), id: ++this.serial })
+    this.feed.push({ text, color, group, prefix, names, time: performance.now(), id: ++this.serial })
     if (this.feed.length > 300) this.feed.splice(0, 50)
     this.feedChanged()
   }
@@ -110,19 +130,16 @@ export abstract class MatchConsole {
     if (this.chat.length > 60) this.chat.shift()
     const actor = this.frame.pilots.find((pilot) => pilot.id === p.id)
     const recipient = p.to && mine ? this.frame.pilots.find((pilot) => pilot.id === p.to) : undefined
-    const prefix = p.to
-      ? mine
-        ? 'To ' + (recipient?.name ?? 'player')
-        : 'From ' + p.name
-      : (p.team ? '[Team] ' : '') + p.name
-    const color = p.to
-      ? '#fcb9fb'
-      : p.team
-        ? '#85ffe4'
-        : actor
-          ? paletteFor(this.arena.catalog, actor.team).hud
-          : '#e5f2ff'
-    this.log(p.action ? '* ' + prefix + ' ' + p.text : p.text, color, 'chat', p.action ? undefined : prefix)
+    const label = p.to ? (mine ? 'To ' : 'From ') : p.team ? '[Team] ' : ''
+    const named = p.to && mine ? recipient : actor
+    const name = p.to && mine ? (recipient?.name ?? 'player') : p.name
+    const prefix = label + name
+    const names = named && speaker({ name, team: named.team }, label.length + (p.action ? 2 : 0))
+    this.record(
+      p.action ? { text: '* ' + prefix + ' ' + p.text, names } : { text: p.text, prefix, names },
+      '#fffaef',
+      'chat',
+    )
     if (!mine) return p.to ? ('privatechat' as const) : p.team ? ('teamchat' as const) : ('chat' as const)
   }
   present(e: GameEvent, frame: Frame, self: Pilot, now: number) {
@@ -133,7 +150,8 @@ export abstract class MatchConsole {
     const global = e.kind === 'take' || e.kind === 'score' || e.kind === 'charge'
     let cue
     const distance = dist(e, self)
-    if (distance < 240 || global || e.kind === 'beam' || e.kind === 'blast' || e.kind === 'wave') {
+    const visible = distance < 240 || global || e.kind === 'beam' || e.kind === 'blast' || e.kind === 'wave'
+    if (visible) {
       cue = worldCue(e, self, actor, this.arena, this.engine.prefs.reflections)
       this.field.event(e, self, this.engine.prefs)
     }
@@ -145,7 +163,12 @@ export abstract class MatchConsole {
       this.log(text, hue)
       notice(text, hue, duration)
     }
-    if (mine && e.kind === 'hit' && self.hp > 0) announce(combatReport(e, this.arena, other), '#ffca8b')
+    if (mine && (e.kind === 'identify' || (e.kind === 'hit' && self.hp > 0))) {
+      const { text, names } = combatLine(e, this.arena, other)
+      this.record({ text, names })
+      const team = e.source?.team ?? other?.team
+      notice(text, e.kind === 'hit' ? '#ffca8b' : team ? paletteFor(catalog, team).hud : '#e4f5ee')
+    }
     if (mine && e.kind === 'blast') {
       this.nemesis = e.other ?? ''
       this.lastKnockout = combatReport(e, this.arena, other)
@@ -157,36 +180,65 @@ export abstract class MatchConsole {
       this.zoom = 1
     }
     if (mine && e.kind === 'door' && e.info === 'blocked') announce('Portal blocked', '#ffca8b', 1150)
-    if (mine && e.kind === 'identify') {
-      const team = e.source?.team ?? other?.team
-      announce(combatReport(e, this.arena, other), team ? paletteFor(catalog, team).hud : '#e4f5ee')
-    }
-    if (mine && e.kind === 'drop') notice('Flag dropped', '#e0f2ff', 1250)
     if (mine && e.kind === 'clean' && e.info && catalog.flags[e.info]?.sticky)
       announce('Sticky flag cleared', '#7bf9ca')
-    if (e.kind === 'score' && actor)
-      announce((catalog.teams[actor.team]?.name ?? actor.name) + ' scored!', color, 2650)
-    if (e.kind === 'take' && actor) {
-      if (mine)
-        notice(
-          e.team === '*'
-            ? this.arena.rules.mode === 'relay'
-              ? 'Baton secured'
-              : 'Crown secured'
-            : 'Banner secured',
-          '#ffdb44',
-        )
-      else if (isFlagAlert(e, self, actor)) {
+    if (e.kind === 'score') {
+      const captured = e.info && catalog.teams[e.info]
+      if (captured) {
+        const side = e.team && catalog.teams[e.team]?.name
+        this.record({
+          text: (actor?.name ?? side ?? 'A driver') + ' captured the ' + captured.name + ' flag',
+          names: actor && speaker(actor),
+        })
         if (this.watching) return
-        // Use a separate slot so a hit or a drop in this frame cannot erase it.
-        this.flagAlertUntil = now + 3000
-        this.feedChanged()
+        const lost = e.info === self.team
+        if (lost || e.team === self.team) {
+          if (lost) this.flagAlertUntil = 0
+          this.flagNotice = {
+            text: lost ? 'Your flag was captured!' : 'Flag captured!',
+            detail: actor ? actor.name + (side ? ' (' + side + ')' : '') : side,
+            warning: lost,
+            time: now + (lost ? 4000 : 3000),
+          }
+          this.change()
+        }
+      } else if (actor) {
+        const text = actor.name + ' scored!'
+        this.record({ text, names: speaker(actor) })
+        notice(text, color, 2650)
       }
     }
-    if (e.kind === 'charge' && actor) announce(actor.name + ' charged the baton!', '#ffdd57')
-    if (e.kind === 'return' && e.team === self.team) this.log('Your banner is back home', color)
+    if (e.kind === 'take' && actor) {
+      if (e.team === '*') {
+        if (mine) notice(this.arena.rules.mode === 'relay' ? 'Baton secured' : 'Crown secured', '#ffdb44')
+      } else if (this.watching) return
+      else {
+        // A hit, drop or knockout in this snapshot cannot erase a team alert.
+        if (cue?.cue === 'alert') this.flagAlertUntil = now + 3000
+        else if (e.team === self.team) this.flagAlertUntil = 0
+        if (cue?.cue === 'take' || (mine && e.team !== self.team))
+          this.flagNotice = {
+            text: 'Team flag grab!',
+            warning: false,
+            time: now + 3000,
+          }
+        if (cue) this.change()
+      }
+    }
+    if (e.kind === 'charge' && actor) {
+      const text = actor.name + ' charged the baton!'
+      this.record({ text, names: speaker(actor) })
+      notice(text, '#ffdd57')
+    }
+    if (e.kind === 'return' && e.team === self.team) {
+      this.flagAlertUntil = 0
+      this.log('Your team flag is back home')
+    }
     if ((e.kind === 'join' || e.kind === 'leave') && e.info && !mine && !(actor?.bot ?? /^b\d+$/.test(e.who)))
-      this.log(e.info + (e.kind === 'join' ? ' joined' : ' left'), color)
+      this.record({
+        text: e.info + (e.kind === 'join' ? ' joined' : ' left'),
+        names: e.team ? speaker({ name: e.info, team: e.team }) : undefined,
+      })
     return cue
   }
   // An ID request alone is silent for a rival. Play the warning only while

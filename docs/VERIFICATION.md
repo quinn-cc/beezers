@@ -2,6 +2,14 @@
 
 ## Beezers 2.5.1 local checks
 
+### Browser resolution
+
+The [rendering test](../scripts/render-switch.ts) checks the WebGL drawing buffer and HUD against the display size across presets. It passed on Chromium, Firefox and WebKit. A separate Chromium session opened a fresh profile on Low at 1920 × 1080 CSS pixels and 2× density. Both the scene and HUD measured 3840 × 2160. Switching to 1.25× without resizing the window changed both to 2400 × 1350. The same session also matched 3360 × 2208 at 3× and 1920 × 1080 at 1×. A saved choice of High survived reload.
+
+### Combat and sound
+
+The [perimeter tests](../tests/shot-edges.test.ts) cover wall faces and posts, clear sky above the walls, the authored Apocalypse boundaries and tank containment. In a Wayland match, holding F for one second fired 30 machine gun rounds at two-tick intervals. The [audio test](../scripts/audio.ts) verified a shield absorption and a laser kill with only the positional melt sound. All 39 shipped recordings decoded.
+
 ### Low graphics
 
 The [WebGL scene test](../scripts/graphics.ts) staged seven nearby explosions on Low. Two runs per version used 150 GPU timer samples each on a GeForce RTX 5080 Laptop GPU, Chromium and a 1440 × 810 viewport. The run order was 2.5.0, 2.5.1, 2.5.1, 2.5.0. Each version used its own game and content. These are GPU times for that scene. The browser animation clock stayed near 60 Hz.
@@ -11,7 +19,7 @@ The [WebGL scene test](../scripts/graphics.ts) staged seven nearby explosions on
 | 2.5.0 (`67cc84c`) | 15.43–15.45 ms | 16.30–16.60 ms | 7 |
 | 2.5.1 | 1.08–1.17 ms | 1.84–1.97 ms | 0 |
 
-Run `GPU=1 SKIP_PARTS=1 QUALITY=low WIDTH=1440 SCENES=stressPile FRAMES=150 npm run test:graphics` on each revision. The [Vulkan checks](../native/visuals.ts) start with no fire atlas loaded and then change quality during a pileup. On Low the cold scene contained eight fixed flags and one flat banner. One explosion used three visible fire sheets, 14 sparks and six metal fragments. No skinned wreck was allocated. Returning to Ultra restored cloth animation and the volume pass.
+Run `GPU=1 SKIP_PARTS=1 QUALITY=low WIDTH=1440 SCENES=stressPile FRAMES=150 npm run test:graphics` on each revision. The [Vulkan checks](../native/visuals.ts) start with no fire atlas loaded and then change quality during a pileup. On Low the cold scene contained eight fixed flags and one flat team flag. One explosion used three visible fire sheets, 14 sparks and six metal fragments. No skinned wreck was allocated. Returning to Ultra restored cloth animation and the volume pass.
 
 ### Desktop input
 
@@ -83,7 +91,7 @@ The release uses protocol 15. Local checks used disposable identities and a simu
 
 ### Release verification on 17 December 2026
 
-* [Stable 2.5.0](https://beezers.io/downloads/) and [Nightly 62.1](https://beezers.io/downloads/?channel=nightly) came from commit `67cc84c`. The server and desktop jobs passed in [the Stable run](https://github.com/quinn-cc/bzflag3/actions/runs/50172531231) and [the Nightly run](https://github.com/quinn-cc/bzflag3/actions/runs/50172535991). The operator finished signing and publishing both channels after the phone smoke tests timed out and the Actions budget blocked new jobs. The update manifest uses the pinned desktop key. Nightly publication uses a separate key.
+* [Stable 2.5.0](https://beezers.io/downloads/) and [Nightly 62.1](https://beezers.io/downloads/?channel=nightly) came from commit `67cc84c`. The server and desktop jobs passed in [the Stable run](https://github.com/quinn-cc/beezers/actions/runs/50172531231) and [the Nightly run](https://github.com/quinn-cc/beezers/actions/runs/50172535991). The operator finished signing and publishing both channels after the phone smoke tests timed out and the Actions budget blocked new jobs. The update manifest uses the pinned desktop key. Nightly publication uses a separate key.
 * All ten public downloads matched the GitHub asset sizes and SHA-256 hashes. HTTP ranges returned the requested bytes. The four desktop targets accepted the update from 2.4.3, rejected a modified manifest and offered no repeat upgrade from 2.5.0. Both Linux packages played a match with a browser using their respective packaged servers.
 * A temporary production match with 22 bots and two clients sustained 60.24 simulation ticks and 20.08 snapshots per second over the sample interval. The phone web bundle in Chromium joined a private match on the public host. A browser player saw the touch jump.
 * The APK, Play bundle, iOS device archive and iPhone simulator ZIP matched all 83 game files. Both hosted phones reached the new spawn screen. Their tests still expected a countdown and an automatic spawn. The corrected probes in `8abc6d9` passed against the offline bundle in Chromium. The hosted rerun was budget-blocked. Store signing and physical device tests remain outstanding.
@@ -167,7 +175,7 @@ The download button, pilot name, sign-in, community links, tank selector and Con
 
 The download link keeps its full accessible name when the button collapses. In Chromium with the game artwork and fonts loaded, both lines on the desktop button had over 11:1 contrast. The download page headline, version and paragraph each exceeded 6:1 across 32 widths from 320 to 3440 CSS pixels.
 
-The [Android emulator](https://github.com/quinn-cc/bzflag3/actions/runs/49632574099/job/152859180573) and [iPhone simulator](https://github.com/quinn-cc/bzflag3/actions/runs/49632574099/job/152857394335) reached the offline cockpit with a visible touch stick and an advancing clock. On the slow Android runner the first load took almost four minutes with software rendering. This tests startup and recovery. We haven't measured physical phone performance. Both platforms passed the same 79 file hash checks.
+The [Android emulator](https://github.com/quinn-cc/beezers/actions/runs/49632574099/job/152859180573) and [iPhone simulator](https://github.com/quinn-cc/beezers/actions/runs/49632574099/job/152857394335) reached the offline cockpit with a visible touch stick and an advancing clock. On the slow Android runner the first load took almost four minutes with software rendering. This tests startup and recovery. We haven't measured physical phone performance. Both platforms passed the same 79 file hash checks.
 
 Offline Quick Play now holds the first game tick until the cockpit paints. A [regression test](../tests/lobby.test.ts) checks that a 35-second warmup preserves the offline seat, that the same silence disconnects a multiplayer client and that an abandoned start expires. All 397 tests passed. A separate browser test delayed the local welcome message by 36.6 seconds in both Chromium and WebKit. Both resumed play.
 
@@ -206,14 +214,14 @@ These intervals measure the application loops after startup. They exclude physic
 
 ### Public release on December 15, 2026
 
-[Build 49621713381](https://github.com/quinn-cc/bzflag3/actions/runs/49621713381) produced the desktop installers and server from `8ef4823`. The desktop jobs and distribution passed. The phone checks in that run failed and were handled separately. The five [public downloads](https://beezers.io/downloads/) matched the SHA-256 digests in the private release draft and the [published checksums](https://beezers.io/downloads/SHA256SUMS). All 154 files in the server ZIP matched the local build. The installers are unsigned.
+[Build 49621713381](https://github.com/quinn-cc/beezers/actions/runs/49621713381) produced the desktop installers and server from `8ef4823`. The desktop jobs and distribution passed. The phone checks in that run failed and were handled separately. The five [public downloads](https://beezers.io/downloads/) matched the SHA-256 digests in the private release draft and the [published checksums](https://beezers.io/downloads/SHA256SUMS). All 154 files in the server ZIP matched the local build. The installers are unsigned.
 
 * The [public host check](../scripts/host-smoke.ts) used the 2 GB Lightsail server in Northern Virginia. In a 15-second private match, two WebSocket clients and 22 Neural bots averaged 60.00 simulation ticks and 20.00 snapshots per second. The check verified both public rooms, the Moonrise pack, all 34 WAV hashes, the license files and the active SES delivery setting.
 * Chromium and a Vulkan client extracted from the public Debian package joined another private match with four Neural bots. Each player's steering appeared in the server snapshots. Over 22 seconds after warm-up, Chromium received 440 snapshots. The median and p95 round-trip times from this laptop were 11 and 24 ms. Its 1,320 animation intervals had a median of 16.7 ms and a p95 of 16.8 ms. The Vulkan validation layer reported no warnings or errors.
 * The [download test](../scripts/test-downloads.ts) checked layout, installer choice, HTTP range support, sizes and digests. A separate browser check of the live site exercised the download button, the five links, registration, community and disabled checkout on desktop and phone layouts. The [ChatGPT Site](https://skytreads.sarevok222.chatgpt.site/) links to the same installers.
 * The [phone crossplay check](../scripts/phone-public.ts) used the 79 packaged files in Chromium with touch events. It fetched the public room and mod lists, canceled the Night Shift prompt without downloading a pack and created a private match. A second browser joined by code and saw the touch player's jump and landing.
 
-The [iPhone simulator](https://github.com/quinn-cc/bzflag3/actions/runs/49624036440/job/152826827307) and [Android emulator](https://github.com/quinn-cc/bzflag3/actions/runs/49626134224/job/152836625806) each ran an offline Quick Play match. The checks waited for a rendered cockpit, a visible touch stick and a running clock. Android used ANGLE on the hosted runner after the earlier GLES emulator process crashed. The APK, Play bundle, iOS simulator ZIP and device archive carried identical game files. A temporary test key exercised Play bundle signing. Physical devices, production signing and store submissions remain untested.
+The [iPhone simulator](https://github.com/quinn-cc/beezers/actions/runs/49624036440/job/152826827307) and [Android emulator](https://github.com/quinn-cc/beezers/actions/runs/49626134224/job/152836625806) each ran an offline Quick Play match. The checks waited for a rendered cockpit, a visible touch stick and a running clock. Android used ANGLE on the hosted runner after the earlier GLES emulator process crashed. The APK, Play bundle, iOS simulator ZIP and device archive carried identical game files. A temporary test key exercised Play bundle signing. Physical devices, production signing and store submissions remain untested.
 
 ## Beezers 2.3
 
@@ -225,7 +233,7 @@ The [bot evaluation](BOT-RESULTS.md) reports the paired games, uncertainty and C
 
 ### Public deployment on December 15, 2026
 
-[Build 49572482244](https://github.com/quinn-cc/bzflag3/actions/runs/49572482244) packaged commit `e841ab4`. Windows x64, Apple silicon macOS, Linux x64 and the server passed their respective CI jobs. The Windows and macOS checks cover installation and startup. Gameplay on physical machines running those operating systems remains unverified. Each of the five files retrieved from [the public download page](https://beezers.io/downloads/) matched its release SHA-256. The website and the running server came from the same server archive.
+[Build 49572482244](https://github.com/quinn-cc/beezers/actions/runs/49572482244) packaged commit `e841ab4`. Windows x64, Apple silicon macOS, Linux x64 and the server passed their respective CI jobs. The Windows and macOS checks cover installation and startup. Gameplay on physical machines running those operating systems remains unverified. Each of the five files retrieved from [the public download page](https://beezers.io/downloads/) matched its release SHA-256. The website and the running server came from the same server archive.
 
 The [host check](../scripts/host-smoke.ts) opened one unlisted match on an otherwise idle 1 GB Lightsail instance in Ohio. Over 15 seconds, two WSS clients and 22 Neural bots averaged 60.02 simulation ticks and 20.01 snapshots per second as observed by the second client. The second client saw the first turn. Both connections closed after the test. These are server and network rates. The renderer has a separate frame rate.
 

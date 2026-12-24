@@ -6,7 +6,7 @@ import { DEG } from '../../shared/geometry.js'
 import { paletteFor } from '../../shared/types.js'
 import { windHeading } from './gpu/flag-cloth.js'
 import { decal, Pennant, plateArt, type ClothMode } from './pennant.js'
-import { Batch, box, drum, groundShade, hoop, orb, release, soft, transform, type V3 } from './shapes.js'
+import { Batch, box, drum, groundShade, hoop, orb, release, roundedPanel, transform, type V3 } from './shapes.js'
 
 import { fittedHull } from './gpu/fitted-hull.js'
 import { Attachments } from './attachments.js'
@@ -144,7 +144,7 @@ export class Tank {
   readonly crown = new THREE.Group()
   readonly turret = new THREE.Group()
   readonly nose = new THREE.Group()
-  readonly shade = groundShade(5.3, 8.9)
+  readonly shade: ReturnType<typeof groundShade>
   readonly palette: Palette
   readonly pieces = new Map<THREE.Mesh, Piece[]>()
   private mats: THREE.MeshStandardMaterial[] = []
@@ -165,14 +165,83 @@ export class Tank {
     readonly hero = false,
     readonly showroom = hero,
     readonly cloth: ClothMode = showroom ? 'bake' : 'wave',
+    private readonly template?: Tank,
   ) {
     this.rayVariant = model.id
     this.palette = paletteFor(catalog, team.id)
     this.root.name = model.name + ' · ' + team.name
+    const paints = { ...baseColors, ...this.palette }
+    if (template) {
+      this.shade = template.shade.clone()
+      this.shade.material = template.shade.material.clone()
+      this.instantiate(template)
+    } else {
+      this.shade = groundShade(5.3, 8.9)
+      this.assemble(paints)
+    }
+    this.attachments = new Attachments(this, (p, side, node, batch, lit) =>
+      this.part(p, side, paints, node, batch, lit, []),
+    )
+  }
+  // A fleet template stays off-scene in its rest pose. Geometry and printed
+  // plates never change. Recoil, damage, cloth, treads and fittings do.
+  private instantiate(source: Tank) {
+    const nodes = new Map<THREE.Object3D, THREE.Object3D>([
+      [source.body, this.body],
+      [source.chassis, this.chassis],
+      [source.mast, this.mast],
+      [source.crown, this.crown],
+      [source.turret, this.turret],
+      [source.nose, this.nose],
+      [source.shade, this.shade],
+    ])
+    const finishes = new Map(
+      source.mats.map((mat) => {
+        const copy = mat.clone()
+        // Material.clone does not preserve the custom enamel shader.
+        copy.onBeforeCompile = mat.onBeforeCompile
+        this.mats.push(copy)
+        return [mat, copy]
+      }),
+    )
+    const copy = (from: THREE.Object3D, parent: THREE.Object3D) => {
+      for (const child of from.children) {
+        const cloth = source.pennants.find((flag) => child === flag.root)
+        if (cloth) {
+          const { width, height } = cloth.mesh.geometry.parameters
+          const fresh = new Pennant(width, height, '#ffffff', this.cloth)
+          fresh.root.copy(child, false)
+          this.pennants.push(fresh)
+          parent.add(fresh.root)
+          continue
+        }
+        const fixed = nodes.get(child)
+        const instance = fixed ?? child.clone(false)
+        if (fixed && fixed !== this.shade) fixed.copy(child, false)
+        if (!fixed) nodes.set(child, instance)
+        if (instance instanceof THREE.Mesh && child instanceof THREE.Mesh) {
+          const finish = finishes.get(child.material)
+          if (finish) instance.material = finish
+          const pieces = source.pieces.get(child)
+          if (pieces) this.pieces.set(instance, pieces)
+        }
+        parent.add(instance)
+        if (child.children.length) copy(child, instance)
+      }
+    }
+    copy(source.root, this.root)
+    const node = <T extends THREE.Object3D>(original: T) => nodes.get(original) as T
+    for (const belt of source.belts)
+      this.belts.push({ ...belt, joint: node(belt.joint), links: node(belt.links) })
+    for (const ring of source.rings) this.rings.push({ ...ring, hub: node(ring.hub) })
+    for (const rotor of source.spinners) this.spinners.push({ ...rotor, node: node(rotor.node) })
+    for (const eyes of source.eyes) this.eyes.push(node(eyes))
+  }
+  private assemble(paints: PaintBook) {
+    const { model, hero, showroom } = this
     this.body.name = 'Hull'
     this.turret.name = 'Turret'
     this.nose.name = 'Nose'
-    const paints = { ...baseColors, ...this.palette }
     this.root.add(this.shade, this.body)
     this.chassis.name = 'Deck'
     this.crown.name = 'Cupola'
@@ -286,9 +355,6 @@ export class Tank {
         if (hero) this.pieces.set(mesh, sections.get(lit[k])!)
       }
     }
-    this.attachments = new Attachments(this, (p, side, node, batch, lit) =>
-      this.part(p, side, paints, node, batch, lit, []),
-    )
   }
   equipStyle(flag: string) {
     if (flag === this.heldStyle) return
@@ -343,7 +409,7 @@ export class Tank {
         add(box())
         break
       case 'round':
-        add(soft(size, p.radius ?? 0.12, finish), color, [1, 1, 1])
+        add(roundedPanel(size, p.radius ?? 0.12, finish), color, [1, 1, 1])
         break
       case 'drum':
         add(drum(this.hero ? 40 : 16), color, size, [0, 0, 0], p.paint === 'glow' ? lit : b)
@@ -402,7 +468,7 @@ export class Tank {
         break
       }
       case 'light':
-        add(soft(p.size, 0.04, finish), color, [1, 1, 1], [0, 0, 0], lit)
+        add(roundedPanel(p.size, 0.04, finish), color, [1, 1, 1], [0, 0, 0], lit)
         break
       case 'eyes': {
         const eyes = new THREE.Group()
@@ -412,7 +478,7 @@ export class Tank {
         for (const i of [-1, 1]) {
           const x = i * w * 0.36
           iris.add(
-            soft([w * 0.135, h, 0.05], 0.045, finish),
+            roundedPanel([w * 0.135, h, 0.05], 0.045, finish),
             color,
             transform([x, 0, 0], [1, 1, 1], [0, 0, i * -0.11]),
           )
@@ -453,7 +519,7 @@ export class Tank {
         // A second face just behind the enamel wins some distant depth
         // tests, especially on renderers without polygon offset.
         const radius = Math.min(w * 0.044, h * 0.075, d * 0.44, 0.024)
-        const frame = soft(size, radius, finish)
+        const frame = roundedPanel(size, radius, finish)
         const n = frame.attributes.normal,
           rim: number[] = []
         for (let i = 0; i < n.count; i += 3) {
@@ -579,7 +645,7 @@ export class Tank {
     const plate = (length / count) * 0.89
     const tread = new Batch()
     if (this.hero) {
-      tread.add(soft([w * 0.97, 0.092, plate * 0.94], 0.014, 1), '#444946', transform([0, 0, 0]))
+      tread.add(roundedPanel([w * 0.97, 0.092, plate * 0.94], 0.014, 1), '#444946', transform([0, 0, 0]))
       // Paired pads, a worn transverse bar, hinge shoulders and a
       // recessed axle end. All are still one instanced mesh per belt.
       for (const sign of [-1, 1]) {
@@ -641,7 +707,7 @@ export class Tank {
     spin = 0,
     vertical = 0,
     flag = '',
-    banner = '',
+    teamFlag = '',
     immune = false,
     reduced = false,
     showStyle = true,
@@ -690,12 +756,12 @@ export class Tank {
     )
     for (const pennant of this.pennants) {
       const f = this.catalog.flags[flag],
-        team = this.catalog.teams[banner]
+        team = this.catalog.teams[teamFlag]
       if (!this.showroom) {
         pennant.root.visible = !!(team || f)
         if (!pennant.root.visible) continue
-        const color = banner ? paletteFor(this.catalog, banner).body : '#ffffff'
-        pennant.paint(color, f && !banner ? print : undefined)
+        const color = teamFlag ? paletteFor(this.catalog, teamFlag).body : '#ffffff'
+        pennant.paint(color, f && !teamFlag ? print : undefined)
         if (this.cloth === 'fixed') continue
         const wind = windHeading(this.root.position, reduced ? 0 : t) - this.root.rotation.y
         const heading = Math.atan2(5.4 * Math.sin(wind), 5.4 * Math.cos(wind) + speed)
@@ -712,6 +778,12 @@ export class Tank {
   }
   dispose() {
     this.attachments.dispose()
-    release(this.root)
+    if (!this.template) return release(this.root)
+    // The fleet releases shared geometry and textures with the template.
+    this.root.removeFromParent()
+    for (const flag of this.pennants) release(flag.root)
+    for (const belt of this.belts) belt.links.dispose()
+    for (const material of this.mats) material.dispose()
+    this.shade.material.dispose()
   }
 }

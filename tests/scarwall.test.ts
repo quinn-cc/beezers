@@ -52,13 +52,13 @@ test('raised map bases restore and score on their own level only', () => {
   const m = new Match(catalog, rules)
   const p = m.add('human', 'April', rules.teams[0], 'comet')
   assert.deepEqual([p.x, p.y, p.z], [0, 25, 56])
-  const b = m.frame.banners[1]
+  const b = m.frame.teamFlags[1]
   place(p, 0, -30)
   m.goals.update()
-  assert.equal(p.banner, '')
+  assert.equal(p.teamFlag, '')
   place(p, 0, -30, 0, 25)
   m.goals.update()
-  assert.equal(p.banner, rules.teams[1])
+  assert.equal(p.teamFlag, rules.teams[1])
   place(p, 0, 30)
   m.goals.update()
   assert.equal(m.frame.scores[p.team], 0)
@@ -68,7 +68,7 @@ test('raised map bases restore and score on their own level only', () => {
   place(p, 14.92, 44, 0, 25)
   m.goals.update()
   assert.equal(m.frame.scores[p.team], 1)
-  assert.equal(p.banner, '')
+  assert.equal(p.teamFlag, '')
   assert.deepEqual({ x: b.x, y: b.y, z: b.z }, basePosition(map, 1))
   assert.equal(b.owner, '')
   assert.throws(
@@ -136,7 +136,7 @@ test('elevated flag pads stay on the same deck through pickup and redistribution
   const m = new Match(catalog, { ...rules, flags: 'boosts' })
   const p = m.add('human', 'Survey', rules.teams[0], 'comet')
   assert.equal(m.frame.pickups.length, 68)
-  assert.equal(new Set(m.frame.pickups.map((q) => q.flag)).size, 36)
+  assert.equal(new Set(m.frame.pickups.map((q) => q.flag)).size, Object.keys(catalog.flags).length)
   for (const item of m.frame.pickups) {
     const site = map.pickups[item.id]
     if (!site.floor) continue

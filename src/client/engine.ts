@@ -2,7 +2,14 @@ import * as THREE from 'three'
 import type { Catalog } from '../shared/content.js'
 import type { Prefs } from './profile.js'
 import { Garage } from './render/garage.js'
-import { device, FrameBudget, refreshDevice, renderPlan, type Adapter } from './render/gpu/profile.js'
+import {
+  device,
+  displayRatio,
+  FrameBudget,
+  refreshDevice,
+  renderPlan,
+  type Adapter,
+} from './render/gpu/profile.js'
 import { resetSurfaces } from './render/gpu/surfaces.js'
 import { FrameRate, FramePacer } from './frame-rate.js'
 import { Sound } from './sound.js'
@@ -24,6 +31,7 @@ export class Engine {
   private lost = false
   staticMenu = false
   private backgroundDrawn = false
+  private density = 0
   private last = 0
   private phase = 0
   private fence: WebGLSync | null = null
@@ -130,36 +138,17 @@ export class Engine {
   }
   resize() {
     this.backgroundDrawn = false
-    const { quality } = this.prefs
-    const { low: fast, scale } = renderPlan(this.gpu, this.prefs)
     const w = Math.max(1, innerWidth),
       h = Math.max(1, innerHeight)
-    const maxPixels =
-      fast && this.gpu.software
-        ? this.active
-          ? 253000
-          : 515000
-        : fast
-          ? this.active
-            ? 620000
-            : 1280000
-          : quality === 'ultra'
-            ? 6000000
-            : quality === 'high'
-              ? 3650000
-              : this.gpu.discrete && quality !== 'medium'
-                ? 2750000
-                : 1630000
-    const ratio =
-      (this.active ? scale : 1) *
-      Math.min(
-        this.gpu.maxTexture / Math.max(w, h),
-        Math.sqrt(maxPixels / (w * h)),
-        fast ? 1 : Math.max(devicePixelRatio, quality === 'ultra' ? 1.42 : quality === 'high' ? 1.15 : 1),
-      )
-    this.renderer.shadowMap.enabled = !fast
-    this.renderer.setPixelRatio(ratio)
-    this.renderer.setSize(w, h, false)
+    this.density = devicePixelRatio
+    const ratio = displayRatio(w, h, this.density, this.prefs.quality, this.gpu.maxTexture)
+    this.renderer.shadowMap.enabled = !renderPlan(this.gpu, this.prefs).low
+    if (
+      this.renderer.getPixelRatio() !== ratio ||
+      this.canvas.width !== Math.floor(w * ratio) ||
+      this.canvas.height !== Math.floor(h * ratio)
+    )
+      this.renderer.setDrawingBufferSize(w, h, ratio)
     this.garage.resize(w, h)
     this.active?.resize(w, h)
   }
@@ -179,6 +168,8 @@ export class Engine {
   private render(now: number) {
     if (document.hidden || this.lost) return
     if (now <= this.last) return
+    // A monitor change can leave CSS dimensions unchanged and fire no resize event.
+    if (this.density !== devicePixelRatio) this.resize()
     // Retain the WebGL background while scrolling or editing a menu.
     const still = !this.active && this.staticMenu
     if (still && this.backgroundDrawn) return
@@ -188,7 +179,8 @@ export class Engine {
     const due = this.pacing.due(now, !!this.active, this.prefs.pacing, this.active ? cap : menuRate)
     const dt = Math.min(0.1, (now - this.last) * 0.001)
     if (!this.active && !due && !still) return
-    if (this.active && this.budget.sample(now - this.last, this.gpu, this.prefs)) this.resize()
+    if (this.active && this.budget.sample(now - this.last, this.gpu, this.prefs))
+      this.renderer.shadowMap.enabled = !renderPlan(this.gpu, this.prefs).low
     this.last = now
     if (!due && this.active) {
       this.active.draw(this.renderer, now / 1000, dt, false)

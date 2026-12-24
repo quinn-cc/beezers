@@ -128,7 +128,7 @@ export class Blasts {
     root.add(this.embers.mesh)
   }
   burst(
-    p: Position,
+    p: Position & { velocity?: Position },
     color: string,
     { low, sparseParticles: reduced, volumes, softFlash }: EffectPlan,
     mushroom = false,
@@ -156,10 +156,12 @@ export class Blasts {
     for (let i = 0; i < (reduced ? 6 : 56); i++) {
       const a = TAU * Math.random(),
         v = 5 + Math.random() * 13.4
+      const velocity = new THREE.Vector3(v * Math.cos(a), 5 + Math.random() * 12, v * Math.sin(a))
+      if (p.velocity) velocity.add(p.velocity)
       this.debris.push({
         ...p,
         y: p.y + 0.9,
-        velocity: new THREE.Vector3(v * Math.cos(a), 5 + Math.random() * 12, v * Math.sin(a)),
+        velocity,
         spin: new THREE.Vector3(Math.random() * 13, Math.random() * 19, Math.random() * 11),
         width: low ? 0.22 + Math.random() * 0.35 : 0.065 + Math.random() * 0.166,
         color: new THREE.Color([color, '#242327', '#69574b', '#414443'][i % 4]),

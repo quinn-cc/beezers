@@ -6,6 +6,7 @@ import type { Catalog, Defeat, Layout, Mode, Point, Rules, ShotMod } from './con
 
 export const HZ = 60
 export const DT = 1 / HZ
+export const AGILITY = { duration: 1, speed: 2.25, delta: 0.3 } as const
 export const BROADCAST_EVERY = 3
 export const PROTOCOL = 15
 export const OFFLINE_VIEW_TIMEOUT_MS = 240_000
@@ -110,6 +111,9 @@ export interface Motion extends Position {
   phaseY: number
   slow: number
   surge: number
+  /** Previous requested speed in units of normal top speed, before terrain or contact. */
+  desiredDrive: number
+  agilityTicks: number
   jam: number
   marked: number
   hidden: number
@@ -154,7 +158,7 @@ export interface Pilot extends Motion {
   charges: number
   shield: number
   repair: number
-  banner: string
+  teamFlag: string
   handoff: number
   ramCd: number
   fired: number
@@ -176,14 +180,15 @@ export interface FlagFlight {
   landing: number
   launch?: number
 }
-// Pickup effects live only in server State. They become public when carried.
 export interface Pickup extends Position {
+  /** Only the host and an active Identify holder know a loose flag's effect. */
+  flag?: string
   id: number
   cooldown: number
   expires?: number
   flight?: FlagFlight
 }
-export interface Banner extends Position {
+export interface TeamFlag extends Position {
   flight?: FlagFlight
   team: string
   owner: string
@@ -253,11 +258,13 @@ export type EventKind =
   | 'join'
   | 'echo'
   | 'ready'
-export type Combatant = Pick<Pilot, 'name' | 'team' | 'flag' | 'banner'>
+export type Combatant = Pick<Pilot, 'name' | 'team' | 'flag' | 'teamFlag'>
 export interface GameEvent extends Position {
   /** A target at identification, or the shooter's loadout at launch. */
   source?: Combatant
   defeat?: Defeat
+  /** World-space velocity at defeat, before releasing the victim's flag. */
+  velocity?: Position
   kind: EventKind
   who: string
   other?: string
@@ -274,6 +281,9 @@ export interface GameEvent extends Position {
 export interface BattleReport {
   team: string
   text: string
+  /** UTF-16 lengths of the leading driver and optional trailing attacker. */
+  nameLength?: number
+  by?: { team: string; nameLength: number }
 }
 export interface Frame<T extends Pickup = Pickup> {
   // Fractional snapshot clock for purely visual interpolation.
@@ -289,7 +299,7 @@ export interface Frame<T extends Pickup = Pickup> {
   pilots: Pilot[]
   shots: Shot[]
   pickups: T[]
-  banners: Banner[]
+  teamFlags: TeamFlag[]
   echoes: Echo[]
   events: GameEvent[]
   reports?: BattleReport[]
@@ -419,8 +429,19 @@ export type ClientPacket =
   | { op: 'chat'; to?: string; text: string; team: boolean }
 export type RoomSettings = { physics: Catalog['physics']; gravity: number; rules: Rules }
 export type CommandIndex = { commands: CommandInfo[]; level: Rank }
+// The first roster can open a public view of the arena. Only a later
+// welcome admits the driver and supplies their command permissions.
+export interface RoomView {
+  code: string
+  id: string
+  private: boolean
+  frame: Frame
+  settings?: RoomSettings
+  paced?: boolean
+  driverPoses?: boolean
+}
 export type ServerPacket =
-  | { op: 'teams'; state: TeamRoster }
+  | { op: 'teams'; state: TeamRoster; preview?: RoomView }
   | { op: 'observers'; observers: Observer[] }
   | { op: 'lobby'; state: LobbyState }
   | ({ op: 'commands' } & CommandIndex)
@@ -434,21 +455,14 @@ export type ServerPacket =
       duration: number
     }
   | { op: 'depart'; reason: string }
-  | {
+  | (RoomView & {
       op: 'welcome'
-      paced?: boolean
-      driverPoses?: boolean
       console?: CommandIndex
-      settings?: RoomSettings
-      code: string
-      id: string
       rules: Rules
-      private: boolean
       quick?: boolean
       watch: boolean
       observers?: Observer[]
-      frame: Frame
-    }
+    })
   | { op: 'frame'; frame: Frame }
   | { op: 'pong'; time: number }
   | { op: 'error'; message: string }
@@ -474,7 +488,7 @@ export function canCarryObjective(team: string, mode: Mode) {
 export function allied(a: Pick<Pilot, 'team' | 'id'>, b: Pick<Pilot, 'team' | 'id'>, mode: Mode) {
   return a.id === b.id || (hasTeam(a.team, mode) && a.team === b.team)
 }
-export function bannerCode(c: Catalog, team: string) {
+export function teamFlagCode(c: Catalog, team: string) {
   if (team === '*') return '◇'
   const t = c.teams[team]
   return (t?.code ?? t?.name.slice(0, 1).toUpperCase() ?? '?') + '*'

@@ -28,6 +28,32 @@ test('Vulkan cadence holds fractional periods without compounding timer jitter a
     }
   }
 })
+test('camera and radar sample the same phase under timer jitter without hiding a stall', () => {
+  for (const fps of [30, 60, 120, 144, 240]) {
+    const p = new DisplayPacer()
+    const period = 1000 / fps
+    assert.equal(p.sample(95), 95)
+    let sampled = 100
+    let due = p.deadline(sampled, 2, 240, 'auto', fps)
+    for (let i = 0; i < fps * 5; i++) {
+      const now = due + 0.5 * Math.sin(i)
+      const next = p.sample(now)
+      assert.ok(Math.abs(next - sampled - period) < 1e-7)
+      sampled = next
+      due = p.deadline(now, 2, 240, 'auto', fps)
+    }
+    // Coming back from a slow frame, never squash the next turn into
+    // the tiny remainder before an obsolete deadline.
+    for (const multiple of [0.86, 1.98, 3.07]) {
+      const late = due + multiple * period
+      assert.equal(p.sample(late), late)
+      due = p.deadline(late, 3, 240, 'auto', fps)
+      assert.ok(Math.abs(due - late - period) < 1e-7)
+    }
+    p.reset()
+    assert.equal(p.sample(due + 0.12), due + 0.12)
+  }
+})
 test('moving between monitors, selecting half speed and restoring a window reset the draw schedule', () => {
   const pacer = new DisplayPacer()
   const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.0001)

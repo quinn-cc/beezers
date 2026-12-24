@@ -71,9 +71,11 @@ struct Acceleration {
   uint32_t first = 0;
 };
 struct RayFrame {
+  static constexpr uint32_t capacity = 19;
   Acceleration scene;
   Buffer scratch, instances;
-  bool populated = false;
+  std::array<VkAccelerationStructureInstanceKHR, capacity> previous{};
+  uint32_t count = UINT32_MAX;
 };
 struct Layer {
   Buffer upload;
@@ -104,6 +106,7 @@ struct FrameData {
   uint32_t sky;
   bool capture;
   uint32_t backdrop;  // Zero for a live scene, otherwise the frozen terrace revision.
+  Floats instruments;
 };
 struct Stats {
   double total = 0, shadow = 0, scene = 0, post = 0;
@@ -147,7 +150,7 @@ class Renderer {
 
  private:
   static constexpr unsigned flight = 2;
-  static constexpr unsigned vertexStride = 12, instanceStride = 24, drawStride = 24,
+  static constexpr unsigned vertexStride = 12, instanceStride = 24, drawStride = 24, instrumentStride = 20,
                             gateOffset = 1064 + 19 * 16 + 64 * 8 + 4 * 8 + 8 * 8
                                            + (1 + 12 * 2 + 6 * 3 + 288) * 4,
                             globalFloats = gateOffset + 4 + 4 * 3 * 16;
@@ -192,7 +195,7 @@ class Renderer {
   VkPipelineLayout layout{};
   VkDescriptorPool descriptors{}, materials{};
   VkDescriptorSetLayout frameLayout{}, materialLayout{};
-  VkPipeline sun{}, opaque{}, opaqueDouble{}, translucent{}, additive{}, skyDome{}, finish{};
+  VkPipeline sun{}, opaque{}, opaqueDouble{}, translucent{}, additive{}, skyDome{}, finish{}, instruments{};
   VkPipeline gateSky{}, gateOpaque{}, gateDouble{}, gateTranslucent{}, gateAdd{}, gateSurface{};
   std::array<VkPipeline, 12> effects{};
   VkPipelineCache cache{};

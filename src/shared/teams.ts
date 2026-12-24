@@ -8,7 +8,7 @@ export const roguePalette: Palette = {
   body: '#969696',
   deep: '#484848',
   light: '#d6d6d6',
-  hud: '#dedede',
+  hud: '#ffff00',
 }
 const rogueLabel: Team = { id: rogue, name: 'Rogue', palette: rogue, order: 99, symbol: 'circle' }
 

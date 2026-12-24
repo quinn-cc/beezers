@@ -55,7 +55,7 @@ export async function signIn(
       ? req.method === 'GET'
       : req.method === 'POST' &&
         req.headers.origin === 'http://' + host &&
-        /^\/api\/account\/(?:register|login|verify|forgot|reset|resend|logout)$/.test(path))
+        /^\/api\/account\/(?:register|login|verify|forgot|verify-reset|reset|resend|logout)$/.test(path))
   )
     return fail('Use the Beezers menu.')
   const base = endpoint.url
@@ -89,7 +89,7 @@ export async function signIn(
     if (response.ok && endpoint.auth === prior) {
       if ((get && result.player === null) || path.endsWith('/logout')) delete endpoint.auth
       else if (
-        /\/(?:login|reset|verify)$/.test(path) &&
+        /\/(?:login|verify)$/.test(path) &&
         typeof result.token === 'string' &&
         /^[\w-]{43}$/.test(result.token)
       )

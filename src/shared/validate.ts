@@ -78,6 +78,8 @@ export function checkLayout(map: Layout, flags: Catalog['flags']) {
         if (!inside(map, world(x * b.size[0], z * b.size[1], b), -0.001))
           errors.push('Block ' + b.at + ' extends outside the map')
       }
+  if (map.plugins?.includes('own-team-geno') && !flags.genocide?.shot.teamCascade)
+    errors.push('Own Team Geno requires the Genocide flag.')
   for (const s of map.pickups) {
     requireSurface(at(s.at, s.floor), 'Pickup')
     for (const id of s.pool ?? []) if (!Object.hasOwn(flags, id)) errors.push('Unknown flag ' + id)

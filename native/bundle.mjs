@@ -3,9 +3,6 @@ export async function bundleGame(tmp) {
   const main = tmp + '/game.cjs'
   await build({
     entryPoints: ['native/src/main.ts'],
-    banner: {
-      js: "if(process.env.BEEZERS_TRACE_STARTUP==='1')console.log('Beezers loaded the application bundle.')",
-    },
     platform: 'node',
     format: 'cjs',
     target: 'node22',
@@ -21,15 +18,6 @@ export async function bundleGame(tmp) {
     target: 'node22',
     bundle: true,
     outfile: tmp + '/mod-worker.cjs',
-  })
-  await build({
-    entryPoints: ['native/src/painter.ts'],
-    platform: 'node',
-    format: 'cjs',
-    target: 'node22',
-    bundle: true,
-    external: ['@napi-rs/canvas'],
-    outfile: tmp + '/hud.cjs',
   })
 
   return main

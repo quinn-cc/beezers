@@ -1,4 +1,5 @@
 import type { Layout, Block } from '../shared/content.js'
+import { minDriveNormal, rampUp } from '../shared/slopes.js'
 import {
   blockTop,
   cast,
@@ -13,6 +14,31 @@ import {
 } from '../shared/geometry.js'
 import type { Position, XZ } from '../shared/types.js'
 type GroundPoint = XZ & { y?: number }
+export interface Hazard extends XZ {
+  radius: number
+  weight: number
+}
+// Smoothing must not undo a detour around a defended lane. A driver
+// already inside one is always allowed to drive directly out.
+export function exposed(a: XZ, b: XZ, risks: readonly Hazard[]) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z
+  for (const h of risks) {
+    const t = clamp(((h.x - a.x) * dx + (h.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1)
+    if (t > 0 && t < 1 && (a.x + t * dx - h.x) ** 2 + (a.z + t * dz - h.z) ** 2 < (h.radius * 0.8) ** 2)
+      return true
+  }
+  return false
+}
+
+function costAt(p: XZ, hazards: readonly Hazard[]) {
+  let cost = 1
+  for (const h of hazards) {
+    const d = (h.x - p.x) ** 2 + (h.z - p.z) ** 2
+    if (d < h.radius * h.radius) cost += h.weight * (1 - d / (h.radius * h.radius))
+  }
+  return cost
+}
 // A shared walking grid is built once per arena. Smoothing against actual
 // collision geometry keeps diagonal routes out of corners.
 class Grid {
@@ -27,11 +53,13 @@ class Grid {
   private score: number[] = []
   private upper: number[] = []
   private ramps: Block[] = []
+  // Rooms share geometry but can change the climb limit independently.
+  private rampNodes = new Map<number, number>()
   private supportMap: Layout
   // Clip static queries while building the graph. The local lists include
   // every solid or gate that can be touched by a one-cell diagonal.
   private cells = new Map<number, Layout>()
-  private region(p: XZ) {
+  region(p: XZ) {
     const x = Math.floor(p.x / 48),
       z = Math.floor(p.z / 48),
       key = 32 * z + x
@@ -172,6 +200,7 @@ class Grid {
     this.ramps.push(b)
     let prev = start
     const steps = Math.ceil(b.size[1] / 9)
+    const up = rampUp(b)
     for (let k = 0; k <= steps; k++) {
       const ratio = k / steps
       const p =
@@ -181,17 +210,20 @@ class Grid {
             ? to
             : { ...world(0, (0.5 - ratio) * b.size[1], b), y: b.floor + ratio * b.height }
       const index = this.add(p, true)
+      if (k > 0) this.rampNodes.set(index, up)
       this.upper.push(index)
       this.connect(prev, index)
       prev = index
     }
     this.connect(prev, end)
   }
-  direct(a: GroundPoint, b: GroundPoint) {
+  direct(a: GroundPoint, b: GroundPoint, maxSlope?: number) {
     const y = this.upper.length ? (a.y ?? 0) : 0
     const end = this.upper.length ? (b.y ?? y) : 0
     if (Math.abs(y - end) > 0.15) {
+      const minUp = minDriveNormal(maxSlope)
       for (const ramp of this.ramps) {
+        if (end > y && rampUp(ramp) < minUp) continue
         const on = (p: XZ, height: number) => {
           const q = local(p, ramp)
           return (
@@ -257,8 +289,9 @@ class Grid {
     }
     return idx
   }
-  route(start: XZ, end: XZ) {
-    if (this.direct(start, end)) return []
+  route(start: XZ, end: XZ, maxSlope?: number, hazards: readonly Hazard[] = []) {
+    if (!exposed(start, end, hazards) && this.direct(start, end, maxSlope)) return []
+    const minUp = minDriveNormal(maxSlope)
     const src = this.near(start),
       dest = this.near(end)
     if (src < 0 || dest < 0) return []
@@ -307,7 +340,8 @@ class Grid {
       if (best > cost[u] + 1.08 * dist(a, goal) + 0.001) continue
       for (const v of this.edges[u]) {
         const b = this.points[v]
-        const c = cost[u] + dist(a, b)
+        if (b.y > a.y && (this.rampNodes.get(v) ?? 1) < minUp) continue
+        const c = cost[u] + dist(a, b) * (hazards.length ? costAt(b, hazards) : 1)
         if (c + 0.001 >= cost[v]) continue
         cost[v] = c
         prev[v] = u
@@ -320,6 +354,11 @@ class Grid {
   }
 }
 const cache = new WeakMap<Layout['blocks'], Grid>()
+// Reuse the walking grid's conservative 18 m overlap for one movement
+// tick at a time. Forecasts of projectiles still need the full course.
+export function localCourse(map: Layout, p: XZ) {
+  return cache.get(map.blocks)?.region(p) ?? map
+}
 export function navigation(map: Layout) {
   if (!cache.has(map.blocks)) cache.set(map.blocks, new Grid(map))
   return cache.get(map.blocks)!

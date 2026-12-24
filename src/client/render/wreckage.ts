@@ -202,6 +202,8 @@ function disassemble(tank: Tank, at: GameEvent, low: boolean, reduced: boolean):
         .addScaledVector(sweep, (reduced ? 0.55 : 1) * (hull ? 4 : 6))
       velocity.y = hull || track ? -4.4 : loose ? lift * 0.35 : lift * 0.15
     }
+    // The breakup impulse is relative to the moving hull.
+    if (at.velocity) velocity.add(at.velocity)
     parts.push({
       node,
       axis,
@@ -304,7 +306,7 @@ export class Wreckage {
     private root: THREE.Group,
     private map: Layout,
   ) {
-    this.ash = new Incineration(root)
+    this.ash = new Incineration(root, map)
     this.melt = new MeltDown(root, map)
   }
   prepare(scene: THREE.Scene, shadow: boolean) {

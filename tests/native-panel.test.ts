@@ -3,7 +3,7 @@ import { closeSync, mkdtempSync, openSync, rmSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { panelSize, readPanel } from '../native/src/panel-surface.js'
+import { panelRaster, panelSize, readPanel } from '../native/src/panel-surface.js'
 
 test('desktop panels preserve aspect ratio and bound high-DPI painting independently of the world', () => {
   assert.deepEqual(panelSize(1280, 720), { width: 1280, height: 720 })
@@ -58,4 +58,18 @@ test('retained native panels copy only damaged rows and reset on resize', () => 
     closeSync(fd)
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+test('resizing keeps UI pixels aligned with the drawable through 4K', () => {
+  for (const [w, h] of [
+    [1280, 720],
+    [1933, 1061],
+    [2560, 1440],
+    [3840, 2160],
+  ]) {
+    const { width, height, zoom } = panelRaster(w, h)
+    assert.deepEqual([width, height], [w, h])
+    assert.ok(Math.abs(width / zoom - panelSize(w, h).width) <= 1)
+  }
+  assert.deepEqual(panelRaster(7680, 4320), panelRaster(3840, 2160))
 })

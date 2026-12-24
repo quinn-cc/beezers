@@ -14,6 +14,7 @@ import { sunVector } from '../../src/client/render/gpu/environment.js'
 import type { Frame, Arena, Pilot } from '../../src/shared/types.js'
 import type { Prefs } from '../../src/client/profile.js'
 import { gpu, emptySurface, type GraphicsInfo } from './gpu.js'
+import type { InstrumentFrame } from './instrument-stream.js'
 import type { Surface } from './panel-surface.js'
 import { Materials } from './materials.js'
 import { maxBursts } from '../../src/client/render/gpu/lamps.js'
@@ -49,6 +50,7 @@ export function nativeAdapter(info: GraphicsInfo): Adapter {
     maxTexture: 8192,
   }
 }
+const noInstruments = new Float32Array(0)
 export class Scene {
   readonly field: Field
   readonly adapter: Adapter
@@ -104,7 +106,7 @@ export class Scene {
     new T.Color(style.sky).toArray(w, 31 * 4)
     new T.Color(style.mist).toArray(w, 32 * 4)
     this.field.lighting.sky.material.uniforms.skyPlacement.value.toArray(w, 33 * 4)
-    w[135] = style.night ? 1 : style.dusk ? -1 : 0
+    w[135] = style.night ? 1 : style.dusk ? (map.surface === 'apocalypse' ? -2 : -1) : 0
     w.set(map.size, 38 * 4)
     w[38 * 4 + 2] = style.wetness ?? { coast: 0.21, blossom: 0.75, alpine: 0.61, mesa: 0 }[style.biome]
     turfTint(style).toArray(w, 39 * 4)
@@ -242,19 +244,23 @@ export class Scene {
       views[i].invClip.toArray(w, slot + 64)
       views[i].eye.matrixWorld.toArray(w, slot + 128)
     }
-    return this.meshes.gather(scene, camera, sky, views)
+    return this.meshes.gather(scene, camera, sky, views, field.reflectionOnly?.root)
   }
   draw(
     batch: ReturnType<Scene['advance']>,
-    overlay: Surface,
+    overlay: Surface | InstrumentFrame,
     capture = false,
     menu = emptySurface,
     foldConsole = false,
   ) {
-    const { pixels, width, height, serial } = overlay
+    const { width, height } = overlay
+    const atlas = 'atlas' in overlay ? overlay.atlas : overlay
+    const commands = 'commands' in overlay ? overlay.commands : noInstruments
     // The text layer keeps its console ready. Mask it in this very frame
     // without waiting for a layout, paint and another trip through WebKit.
     const u = this.u
+    u[252] = 'atlas' in overlay ? 1 / width : 0
+    u[253] = 'atlas' in overlay ? 1 / height : 0
     u[248] = u[249] = u[250] = u[251] = 0
     if (foldConsole) {
       const layout = panelLayout(width, height, this.prefs, false)
@@ -270,16 +276,18 @@ export class Scene {
       batch.draws,
       batch.instances,
       batch.dynamic,
-      pixels,
-      width,
-      height,
-      serial,
+      atlas.pixels,
+      atlas.width,
+      atlas.height,
+      atlas.serial,
       this.sky,
       capture,
       menu.pixels,
       menu.width,
       menu.height,
       menu.serial,
+      0,
+      commands,
     )
     if (stats.drawn) this.field.resize(stats.width, stats.height)
     return stats

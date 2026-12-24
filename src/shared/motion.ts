@@ -2,6 +2,7 @@ import {
   outline,
   type Outline,
   hullContact,
+  drivingContact,
   drivingTop,
   hullRamp,
   hullSupport,
@@ -11,9 +12,11 @@ import {
 } from './hull.js'
 import { resistance } from './wetlands.js'
 import { meshCeiling, meshGround, slideMesh } from './mesh-collision.js'
+import { minDriveNormal, rampNormal, rampUp, stopAscent, treadDepth } from './slopes.js'
 import { basePosition } from './layout.js'
 import type { Flight, Layout } from './content.js'
 import {
+  DEG,
   angleTo,
   approach,
   blockTop,
@@ -26,6 +29,7 @@ import {
   wrap,
 } from './geometry.js'
 import {
+  AGILITY,
   LENGTH,
   WIDTH,
   TANK_RADIUS,
@@ -69,6 +73,8 @@ export function initialMotion(at: Position, yaw = angleTo(at, { x: 0, z: 0 })): 
     phaseZ: at.z,
     slow: 0,
     surge: 0,
+    desiredDrive: 0,
+    agilityTicks: 0,
     jam: 0,
     marked: 0,
     hidden: 0,
@@ -92,7 +98,15 @@ export function extents(mod?: Flight) {
 
 // Project the hull out along the nearest separating axis. Remove only
 // velocity into the wall. Shared by client prediction and authority.
-function slide(body: Motion, map: Layout, hull: Outline, phase: boolean, origin?: Position, lift = 0) {
+function slide(
+  body: Motion,
+  map: Layout,
+  hull: Outline,
+  phase: boolean,
+  origin?: Position,
+  lift = 0,
+  minUp = 0,
+) {
   const maxX = map.size[0] * 0.5 - hull.hx,
     maxZ = map.size[1] * 0.5 - hull.hz
   for (let iteration = 0; iteration < 14; iteration++) {
@@ -106,20 +120,41 @@ function slide(body: Motion, map: Layout, hull: Outline, phase: boolean, origin?
       body.vz = 0
     }
     if (phase) return
-    if (map.surface && slideMesh(body, hull, origin)) pushed = true
-    let ramp = body.grounded ? hullRamp(map, body, hull) : undefined
-    if (ramp && origin && Math.abs(drivingTop(map, origin, hull, ramp.block) - origin.y) > 0.025)
-      ramp = undefined
+    if (map.surface && slideMesh(body, hull, origin, minUp, lift)) pushed = true
+    let ramp = body.grounded ? hullRamp(map, body, hull, 0.6, origin) : undefined
+    if (ramp && origin) {
+      const b = ramp.block
+      let from = origin.y
+      // The substep may start on a gentler ramp that meets this one.
+      // In that case the last reachable contour is the common seam.
+      if (from < b.floor && local(origin, b).z >= b.size[1] / 2) {
+        const lower = hullRamp(map, origin, hull, 0.025)
+        if (lower && Math.abs(lower.leading - b.floor) < 0.001) from = b.floor
+      }
+      if (Math.abs(drivingTop(map, origin, hull, b) - from) > 0.025) ramp = undefined
+      else if (ramp.center > from + 1e-8 && rampUp(b) < minUp) {
+        stopAscent(body, origin, rampNormal(b, ramp.yaw), ramp.center - from)
+        body.y = from
+        continue
+      }
+    }
     if (ramp) body.y = ramp.center
     for (const b of map.blocks) {
       if (body.y + hull.h <= b.floor + 0.001 || body.y >= b.floor + b.height - 0.001) continue
-      const hit = hullContact(body, b, hull)
+      const hit = drivingContact(body, b, hull)
       if (!hit || hit.depth <= 0.000001) continue
       const height = blockTop(b, hit.v)
+      const atToe =
+        origin &&
+        body.grounded &&
+        b.kind === 'ramp' &&
+        Math.abs(body.y - b.floor) < 1e-6 &&
+        Math.abs(origin.y - b.floor) < 1e-6 &&
+        rampUp(b) < minUp
       // A wall can project us uphill. Re-evaluate the occupied ramp
       // at that point on the next iteration instead of treating its
       // vertical side as a second collision.
-      if (body.y >= height - 0.001 || ramp?.block === b) continue
+      if (!atToe && (body.y >= height - 0.001 || ramp?.block === b)) continue
       if (ramp && ramp.leading >= height - 0.001 && joinsCrest(ramp.block, b)) continue
       if (!body.grounded && noseHeight(map, { ...body, y: body.y + lift }, hull, b) >= height - 0.001)
         continue
@@ -133,14 +168,19 @@ function slide(body: Motion, map: Layout, hull: Outline, phase: boolean, origin?
         b.kind === 'ramp' &&
         origin &&
         !body.grounded &&
-        origin.y >= blockTop(b, local(origin, b).z) - 0.01
+        origin.y + lift >= blockTop(b, local(origin, b).z) - 0.01
       ) {
-        body.y = Math.max(body.y, height - lift)
+        if (rampUp(b) < minUp) {
+          stopAscent(body, origin, rampNormal(b, b.yaw * DEG), height - origin.y - lift)
+          pushed = true
+        } else body.y = Math.max(body.y, height - lift)
         continue
       }
-      const { nx, nz, depth } = hit
-      body.x += nx * (depth + 0.00001)
-      body.z += nz * (depth + 0.00001)
+      const { nx, nz } = hit
+      const depth = atToe ? treadDepth(body, origin, hit) : hit.depth + 0.00001
+      if (depth <= 0) continue
+      body.x += nx * depth
+      body.z += nz * depth
       const closing = Math.min(0, body.vx * nx + body.vz * nz)
       body.vx -= closing * nx
       body.vz -= closing * nz
@@ -201,7 +241,7 @@ export function refit(p: Motion, map: Layout, before?: Flight, after?: Flight) {
       p.grounded = p.y <= hullSupport(map, p, hull) + 0.001
     } else unstick(p, map, after)
   }
-  if (before?.agility && !after?.agility) p.surge = 0
+  if (before?.agility && !after?.agility) p.agilityTicks = 0
   if (
     next.r > previous.r ||
     next.length > previous.length ||
@@ -211,18 +251,29 @@ export function refit(p: Motion, map: Layout, before?: Flight, after?: Flight) {
     unstick(p, map, after)
 }
 
+// A steep face still supports a landing. The center of the wheelbase
+// must be on the slope, not just overhanging it from the road or deck.
+function slidingSurface(p: Motion, map: Layout, hull: Outline, minUp: number) {
+  const terrain = map.surface && meshGround(p, hull)
+  if (terrain) return terrain.ny < minUp && p.y > terrain.y0 + 1e-7 ? terrain : undefined
+  const ramp = hullRamp(map, p, hull, 0.025)
+  if (!ramp || rampUp(ramp.block) >= minUp) return
+  const { floor, height } = ramp.block
+  if (p.y > floor + 1e-7 && p.y < floor + height - 1e-7) return rampNormal(ramp.block, ramp.yaw)
+}
+
 // Measure the rise across the vehicle, so the sight transitions at both ends
 // of a ramp. Both renderer and shot creation use this fixed-step pose.
-function alignToGround(p: Motion, map: Layout, hull: Outline) {
+function alignToGround(p: Motion, map: Layout, hull: Outline, minUp: number) {
   const plane = p.grounded ? hullRamp(map, p, hull, 0.025) : undefined
   const terrain = map.surface && p.grounded ? meshGround(p, hull) : undefined
   let pitch = 0,
     bank = 0
-  if (terrain) {
+  if (terrain && (terrain.ny >= minUp || p.y > terrain.y0 + 1e-7)) {
     const { nx, ny, nz } = terrain
     pitch = Math.atan((nz * hull.x - nx * hull.z) / ny)
     bank = Math.atan((-(nx * hull.x + nz * hull.z) * Math.cos(pitch)) / ny)
-  } else if (plane) {
+  } else if (plane && (rampUp(plane.block) >= minUp || p.y > plane.block.floor + 1e-7)) {
     const { block: b, depth: z } = plane
     const reach = Math.max(0.001, plane.span * 0.883333)
     // A tread on a level road beside the ramp carries the chassis until
@@ -267,7 +318,7 @@ export function insideCover(p: Position & Pick<Pilot, 'flag' | 'yaw'>, arena: Ar
 
 export interface DriveSettings {
   flag: string
-  banner: string
+  teamFlag: string
   slow: boolean
 }
 
@@ -312,8 +363,33 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
   if ((driveMod.lock === 'forward' && drive < 0) || (driveMod.lock === 'reverse' && drive > 0)) drive = 0
   if ((driveMod.lock === 'right' && turn < 0) || (driveMod.lock === 'left' && turn > 0)) turn = 0
   if (enclosed) drive = Math.max(0, drive)
+  // BZFlag's setDesiredSpeed compares requests, even in the air or up against
+  // a wall. An active window boosts every request without restarting its clock.
+  drive = Math.max(-tune.reverse, drive)
+  if (driveMod.agility) {
+    const threshold = drive < 0 ? AGILITY.delta / 2 : AGILITY.delta
+    if (!p.agilityTicks && Math.abs(drive - (p.desiredDrive ?? 0)) > threshold + 1e-9)
+      p.agilityTicks = Math.ceil((driveMod.agilityDuration ?? AGILITY.duration) / DT)
+    if (p.agilityTicks > 0) {
+      drive *= driveMod.agilitySpeed ?? AGILITY.speed
+      p.agilityTicks--
+    }
+  } else p.agilityTicks = 0
+  const ratio = (driveMod.speed ?? 1) * (dug ? (driveMod.burrowSpeed ?? 0.52) : 1)
+  p.desiredDrive = clamp(drive * ratio, -tune.reverse, 1)
   const grip = p.grounded ? 1 : (driveMod.air ?? 0)
-  const dash = tune.dashCooldown > 0 && p.grounded && input.dash && p.dashCd === 0 && p.boost === 0 && !p.slow
+  const minUp = minDriveNormal(tune.maxSlope)
+  const acceleration = map.gravity * (driveMod.gravity ?? 1)
+  const sliding =
+    p.grounded && p.y > 0 && !p.zoned ? slidingSurface(p, map, outline(p.yaw, size), minUp) : undefined
+  const dash =
+    !sliding &&
+    tune.dashCooldown > 0 &&
+    p.grounded &&
+    input.dash &&
+    p.dashCd === 0 &&
+    p.boost === 0 &&
+    !p.slow
   if (dash) {
     p.dashCd = tune.dashCooldown / (m.dashRate ?? 1)
     p.boost = 0.32
@@ -335,37 +411,39 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
       driveMod.traction !== undefined || tune.turnAcceleration
         ? approach(p.spin, desired, DT * (tune.turnAcceleration || 2) * traction * grip)
         : p.spin + (desired - p.spin) * grip
-    if (driveMod.agility && !p.surge && p.grounded) {
-      const along = p.vx * Math.sin(p.yaw) - p.vz * Math.cos(p.yaw)
-      const request = Math.max(-tune.reverse, drive)
-      if (Math.abs(request) > 0.12 && (Math.abs(along) < 0.12 || along * request < -2))
-        p.surge = driveMod.agilityDuration ?? 0.53
+    if (sliding) {
+      // Only downhill momentum survives on a face without traction.
+      // Project gravity onto the inclined plane. Support supplies the
+      // vertical component as the wheels follow the changing floor.
+      const { nx, ny, nz } = sliding
+      const momentum = Math.max(0, p.vx * nx + p.vz * nz) / (nx * nx + nz * nz)
+      const downhill = momentum + acceleration * DT * ny
+      p.vx = nx * downhill
+      p.vz = nz * downhill
+    } else {
+      const top =
+        tune.speed *
+        (1 - drag) *
+        ratio *
+        ((observed?.slow ?? !!p.slow) ? 0.52 : 1) *
+        (p.surge ? 1.38 : 1) *
+        ((observed?.teamFlag ?? p.teamFlag) ? tune.carrySpeed : 1)
+      const speed = p.boost ? Math.min(64, top * 2.25 * (m.dashPower ?? 1)) : top * drive
+      // Evaluate heading halfway through the tick for equal left and right arcs.
+      const bearing = p.yaw + p.spin * DT * 0.5
+      const dx = Math.sin(bearing) * speed - p.vx
+      const dz = -Math.cos(bearing) * speed - p.vz
+      const factor =
+        driveMod.accel !== undefined || driveMod.traction !== undefined || tune.acceleration
+          ? Math.min(
+              grip,
+              ((tune.acceleration || 65) * DT * (driveMod.accel ?? 1) * grip * traction) /
+                (Math.hypot(dx, dz) || 1),
+            )
+          : grip
+      p.vx += dx * factor
+      p.vz += dz * factor
     }
-    const top =
-      tune.speed *
-      (1 - drag) *
-      (driveMod.speed ?? 1) *
-      (dug ? (driveMod.burrowSpeed ?? 0.52) : 1) *
-      ((observed?.slow ?? !!p.slow) ? 0.52 : 1) *
-      (p.surge ? (driveMod.agilitySpeed ?? 1.38) : 1) *
-      ((observed?.banner ?? p.banner) ? tune.carrySpeed : 1)
-    const speed = p.boost
-      ? Math.min(64, top * 2.25 * (m.dashPower ?? 1))
-      : top * Math.max(-tune.reverse, drive)
-    // Evaluate heading halfway through the tick for equal left and right arcs.
-    const bearing = p.yaw + p.spin * DT * 0.5
-    const dx = Math.sin(bearing) * speed - p.vx
-    const dz = -Math.cos(bearing) * speed - p.vz
-    const factor =
-      driveMod.accel !== undefined || driveMod.traction !== undefined || tune.acceleration
-        ? Math.min(
-            grip,
-            ((tune.acceleration || 65) * DT * (driveMod.accel ?? 1) * grip * traction) /
-              (Math.hypot(dx, dz) || 1),
-          )
-        : grip
-    p.vx += dx * factor
-    p.vz += dz * factor
   }
   const oldYaw = p.yaw
   if (p.spin) p.yaw = wrap(p.yaw + p.spin * DT)
@@ -420,7 +498,6 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
     p.z = p.phaseZ
     p.vx = p.vz = 0
   }
-  const acceleration = map.gravity * (driveMod.gravity ?? 1)
   let rise = p.vy * DT - 0.5 * acceleration * DT * DT
   // Bound displacement even for an authored dash or a paper-thin hull.
   const stride = map.surface ? Math.min(0.48, Math.max(0.04, Math.min(hull.r, hull.length) * 0.75)) : 0.48
@@ -429,7 +506,7 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
     const before = i ? position(p) : start
     p.x += (p.vx * DT) / steps
     p.z += (p.vz * DT) / steps
-    slide(p, map, hull, phase, phasing ? undefined : before, Math.max(0, rise))
+    slide(p, map, hull, phase, phasing ? undefined : before, Math.max(0, rise), minUp)
   }
   const floor = phase && !through ? 0 : hullSupport(map, p, hull, p.passingFloor)
   // Time a level ledge departure from the last tread contact. Charging a
@@ -477,7 +554,10 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
     }
   p.y += rise
   // Follow descending ramps for a short step. Full drops still become jumps.
-  p.grounded = p.y <= floor + 0.0001 || (p.grounded && p.vy <= 0 && p.y < floor + 0.38)
+  const atFoot =
+    sliding &&
+    (start.y - floor) * sliding.ny <= (p.x - start.x) * sliding.nx + (p.z - start.z) * sliding.nz + 1e-6
+  p.grounded = p.y <= floor + 0.0001 || (p.grounded && p.vy <= 0 && (p.y < floor + 0.38 || !!atFoot))
   if (p.grounded) {
     p.passingFloor = undefined
     if (!wasGrounded) e.land = -p.vy
@@ -523,6 +603,6 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
     }
   p.buried = approach(p.buried, (m.bury ?? 0) * Math.min(1, h / HEIGHT), DT * 3)
   if (!dug && p.buried > 0) e.sink = true
-  alignToGround(p, map, hull)
+  alignToGround(p, map, hull, minUp)
   return e
 }

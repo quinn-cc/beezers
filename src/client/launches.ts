@@ -1,7 +1,15 @@
 import type { ShotMod } from '../shared/content.js'
 import { lerpPos } from '../shared/geometry.js'
 import { aimPoint, visible } from '../shared/vision.js'
-import { launchPlan, pelletOffset, projectile, readySlot, spendSlot, turnFlight } from '../shared/launch.js'
+import {
+  launchPlan,
+  pelletOffset,
+  projectile,
+  readySlot,
+  shotFlag,
+  spendSlot,
+  turnFlight,
+} from '../shared/launch.js'
 import { areaRadius, inheritLaunch, waveRadius } from '../shared/shots.js'
 import { flightLeg, redirect, surfaceEpsilon, SurfaceProgress } from '../shared/surfaces.js'
 import {
@@ -161,7 +169,7 @@ export class LocalLaunches {
   // step supplies its drive velocity, including any simultaneous key release.
   finishTap(request: number, p: Pilot) {
     const flight = this.flights.get(request)
-    if (!flight || flight.flag !== p.flag) return
+    if (!flight || flight.flag !== shotFlag(p, this.arena)) return
     for (const { q, speed, yaw, pitch } of flight.direct) {
       Object.assign(q, { speed, yaw, pitch })
       inheritLaunch(

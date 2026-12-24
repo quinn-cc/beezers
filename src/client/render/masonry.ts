@@ -5,6 +5,7 @@ import { TunnelSigns } from './tunnel-signs.js'
 import { Openings } from './openings.js'
 import { hardware } from './gpu/finishes.js'
 import * as THREE from 'three'
+import { perimeter } from '../../shared/perimeter.js'
 import { DEG, randomSeed } from '../../shared/geometry.js'
 import type { Block, Layout } from '../../shared/content.js'
 import { Batch, box, transform, type V3, type Color } from './shapes.js'
@@ -478,7 +479,7 @@ export class Masonry {
             this.openings.door(mount, [x0, 0.713 * doorWidth + 0.043, depth + 0.195], doorWidth)
             bottom = doorWidth * 1.45 + 1.16
           }
-          // The embroidered banner is centered in the middle bay.
+          // The embroidered team flag is centered in the middle bay.
           const room =
             (middle ? h * 0.858 - Math.min(bay * 0.79, h * 0.402, 6.18) * 1.5 : sill) - bottom - 1.35
           if (room > 3.4) {
@@ -530,32 +531,18 @@ export class Masonry {
       })
   }
 
-  boundary(size: number, distance: number, angle: number) {
-    const base = transform([0, 0, 0], [1, 1, 1], [0, angle, 0])
-    const crown = 1.57,
-      cap = 0.193,
-      height = crown - cap * 0.5
-    this.walls.cuboid(
-      base,
-      [0, height * 0.5, distance + 0.39],
-      [size + 0.8, height, 0.81],
-      this.colors.limestone,
-      8.15,
-      { kind: 'wall' },
-    )
-    this.decks.cuboid(base, [0, crown, distance + 0.41], [size + 0.8, cap, 1.04], this.colors.moulding, 5.6, {
-      kind: 'deck',
-    })
-    const n = Math.ceil(size / 11)
-    for (let j = 0; j < n; j++) {
-      const x = size * (j / n - 0.5)
-      const h = j % 3 === 0 ? 2.88 : 1.87
-      this.walls.cuboid(base, [x, h * 0.5, distance + 0.521], [1.02, h, 1.17], this.colors.limestone, 6.6)
-      this.trim.add(
-        box(),
-        this.colors.moulding,
-        base.clone().multiply(transform([x, h, distance + 0.52], [1.27, 0.234, 1.29])),
-      )
+  boundary() {
+    for (const { angle, stones } of perimeter(this.map)) {
+      const base = transform([0, 0, 0], [1, 1, 1], [0, angle, 0])
+      for (const { part, center, size } of stones) {
+        if (part === 'deck')
+          this.decks.cuboid(base, center, size, this.colors.moulding, 5.6, { kind: 'deck' })
+        else if (part === 'cap')
+          this.trim.add(box(), this.colors.moulding, base.clone().multiply(transform(center, size)))
+        else if (part === 'wall')
+          this.walls.cuboid(base, center, size, this.colors.limestone, 8.15, { kind: 'wall' })
+        else this.walls.cuboid(base, center, size, this.colors.limestone, 6.6)
+      }
     }
   }
   add(root: THREE.Group, low: boolean, sky: Sky) {

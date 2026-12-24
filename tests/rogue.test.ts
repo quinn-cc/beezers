@@ -8,6 +8,7 @@ import { Match } from '../src/server/match.js'
 import { observe } from '../src/server/perception.js'
 import { basePosition } from '../src/shared/layout.js'
 import { awaitingSpawn } from '../src/shared/pilots.js'
+import { shotTint } from '../src/shared/shots.js'
 import { allowsRogues, playableSides, rogue, roguePalette, teamFull } from '../src/shared/teams.js'
 import { HZ, allied, paletteFor, position } from '../src/shared/types.js'
 import { validateDefinitions, validateRules } from '../src/shared/validate.js'
@@ -31,8 +32,8 @@ test('a capture explodes only living defenders and releases flags without combat
   place(shield, 15, 20)
   equip(g, shield, 'shield')
   assert.ok(shield.shield && shield.protected)
-  g.goals.assign(g.frame.banners[0], b)
-  g.goals.assign(g.frame.banners[1], a)
+  g.goals.assign(g.frame.teamFlags[0], b)
+  g.goals.assign(g.frame.teamFlags[1], a)
   b.lock = a.id
   ally.lock = b.id
   place(a, ...g.base(a))
@@ -55,11 +56,11 @@ test('a capture explodes only living defenders and releases flags without combat
     assert.equal(worldCue(e, p, p, g, false)?.cue, 'blast')
     assert.equal(p.hp + p.losses, 0)
     assert.equal(p.respawn, g.catalog.physics.respawn)
-    assert.equal(p.lock + p.flag + p.banner, '')
+    assert.equal(p.lock + p.flag + p.teamFlag, '')
   }
   assert.ok(g.frame.pickups.some((p) => p.flag === 'shield' && p.flight?.path === 'drop'))
-  assert.equal(g.frame.banners[0].flight?.path, 'drop')
-  assert.equal(g.frame.banners[1].owner, '')
+  assert.equal(g.frame.teamFlags[0].flight?.path, 'drop')
+  assert.equal(g.frame.teamFlags[1].owner, '')
   assert.equal(ally.lock, '')
   assert.ok(a.hp && ally.hp && outsider.hp)
   assert.ok(awaitingSpawn(waiting))
@@ -77,7 +78,7 @@ test('capture blasts survive a busy effect queue and the room can opt out', () =
   for (const captureWipe of [true, false]) {
     const { g, a, b } = game({ captureWipe, capacity: 40 })
     for (let i = 0; i < 38; i++) g.add('p' + i, 'Test' + i, b.team, a.model, { selection: 'exact' })
-    g.goals.assign(g.frame.banners[1], a)
+    g.goals.assign(g.frame.teamFlags[1], a)
     place(a, ...g.base(a))
     for (let i = 0; i < 256; i++) g.emit('spark', a, a.id)
     g.goals.update()
@@ -103,6 +104,10 @@ test('Free-for-All strips base slots and caps and uses a room-local neutral pain
   assert.deepEqual(g.frame.scores, {})
   assert.equal(g.catalog.teams[rogue].name, 'Rogue')
   assert.deepEqual(paletteFor(g.catalog, a.team), roguePalette)
+  assert.equal(roguePalette.body, '#969696')
+  assert.equal(roguePalette.hud, '#ffff00')
+  for (const flag of ['', 'laser', 'super-bullet', 'shock-wave'])
+    assert.equal(shotTint(g.catalog, a.team, flag), roguePalette.hud)
   assert.equal(catalog.teams[rogue], undefined)
   assert.equal(catalog.palettes[rogue], undefined)
   assert.match(combatReport({ kind: 'identify', who: 'x', ...position(a) }, g, a), /Human \(Rogue\)/)
@@ -160,23 +165,23 @@ test('Rogues can carry power flags and the crown but cannot take, steal or deliv
   for (const mode of ['capture', 'relay', 'crown'] as const) {
     const { g, a } = game({ mode, rogues: true })
     const guest = g.add('g', 'Guest', rogue, a.model, { selection: 'exact' })
-    const banner = g.frame.banners[0]
-    place(guest, ...banner.home)
+    const teamFlag = g.frame.teamFlags[0]
+    place(guest, ...teamFlag.home)
     g.goals.update()
     if (mode === 'crown') {
-      assert.equal(banner.owner, guest.id)
+      assert.equal(teamFlag.owner, guest.id)
       continue
     }
-    assert.equal(banner.owner, '')
-    g.goals.assign(banner, guest)
-    assert.equal(banner.owner, '')
-    g.goals.assign(banner, a)
+    assert.equal(teamFlag.owner, '')
+    g.goals.assign(teamFlag, guest)
+    assert.equal(teamFlag.owner, '')
+    g.goals.assign(teamFlag, a)
     assert.equal(g.goals.transfer(a, guest), false)
     equip(g, guest, 'thief')
     g.combat.pulse(guest, 1, a, { effect: 'steal', damage: 0 })
     assert.equal(guest.flag, 'thief')
-    assert.equal(banner.owner, a.id)
-    assert.equal(guest.banner, '')
+    assert.equal(teamFlag.owner, a.id)
+    assert.equal(guest.teamFlag, '')
   }
 })
 
@@ -248,7 +253,7 @@ test('public solo joins skip the team chooser and mixed rooms validate Rogue sea
   assert.ok(!ash.messages.some((p) => p.op === 'chat' && p.text === 'Secret'))
   const match = host.rooms.rooms.get(code)!.match
   const driver = match.player(owner.id)!
-  match.goals.assign(match.frame.banners[1], driver)
+  match.goals.assign(match.frame.teamFlags[1], driver)
   Object.assign(driver, basePosition(match.map, 0), { grounded: true })
   match.goals.update()
   const effects = await rival.next('frame', ({ frame }) => frame.events.some((e) => e.info === 'capture'))

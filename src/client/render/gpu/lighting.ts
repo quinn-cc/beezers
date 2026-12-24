@@ -14,6 +14,7 @@ import { SolarDepth } from './solar.js'
 export interface LightingInputs {
   world: THREE.Group
   tanks: Map<string, Tank>
+  reflectionOnly?: Tank
   headlights?: Headlights
   bursts: Fireball[]
   wind: number
@@ -77,7 +78,7 @@ export class Lighting {
     camera: THREE.PerspectiveCamera,
     frame: THREE.WebGLRenderTarget,
     plan: RenderPlan,
-    { world, tanks, wind, headlights }: LightingInputs,
+    { world, tanks, reflectionOnly, wind, headlights }: LightingInputs,
     cover: THREE.Texture | null,
     region: THREE.Vector2,
   ) {
@@ -111,7 +112,7 @@ export class Lighting {
     u.diffuseRays.value = plan.diffuseRays
     u.rayReach.value = plan.rayReach
     u.diffuseReach.value = plan.diffuseReach
-    const count = this.index?.update(tanks, camera.position) ?? 0
+    const count = this.index?.update(tanks, camera.position, reflectionOnly) ?? 0
     const data = renderer.domElement.dataset
     const budget = plan.tracing
       ? plan.specularRays +

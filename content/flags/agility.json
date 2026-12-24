@@ -3,7 +3,7 @@
   "code": "A",
   "name": "Agility",
   "family": "drive",
-  "description": "Get a speed boost when changing direction.",
+  "description": "Change throttle sharply to boost your speed for a second. Braking and reversing count too.",
   "color": "#44e6ca",
   "motion": {
     "agility": true

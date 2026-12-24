@@ -7,13 +7,14 @@ export interface Door {
   from: Position
   to: Position
   start: number
-  /** Arrival at the map boundary can precede the end of the shot lifetime. */
-  stop: number
   expires: number
+  /** Earliest tick disallowed by a custom flag's clear-path rule. */
+  blockedAt?: number
   yaw: number
   eyeHeight: number
 }
 export function aperture(door: Door, tick: number): Position {
-  const fraction = door.stop <= door.start ? 1 : clamp((tick - door.start) / (door.stop - door.start), 0, 1)
+  const lifetime = door.expires - door.start
+  const fraction = lifetime > 0 ? clamp((tick - door.start) / lifetime, 0, 1) : 1
   return lerpPos(door.from, door.to, fraction)
 }

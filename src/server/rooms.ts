@@ -24,10 +24,12 @@ import {
   defaultGoal,
   type JoinRequest,
   type RoomInfo,
+  type RoomView,
   type WorldPreview,
   type ServerPacket,
 } from '../shared/types.js'
 import { encode } from '../shared/wire.js'
+import { identifiesFlags } from '../shared/vision.js'
 import { quickRules, validateRules } from './catalog.js'
 import { Waiting } from './waiting.js'
 import { Match } from './match.js'
@@ -137,8 +139,8 @@ export class Room {
     return this.match.lesson?.power.id ?? ''
   }
   refillAt = 0
-  // A player choosing a team is connected but has no pilot, spectator feed,
-  // vote or command privileges. Only send the public roster to that socket.
+  // A player choosing a team can see the public field, but has no pilot,
+  // observer slot, chat, vote or command privileges.
   readonly clients = new Set<Client>()
   readonly selecting = new Map<Client, string>()
   get occupied() {
@@ -163,6 +165,32 @@ export class Room {
     const observers = this.observers()
     for (const c of this.clients) if (c !== except) c.send({ op: 'observers', observers })
   }
+  view(c: Client): RoomView {
+    const { frame } = this.match
+    return {
+      paced: true,
+      driverPoses: true,
+      settings: this.control.settings(),
+      code: this.code,
+      id: c.id,
+      private: this.unlisted,
+      frame: {
+        ...frame,
+        events: [],
+        reports: undefined,
+        // Both JSON handshakes use the binary frame's public pickup fields.
+        pickups: frame.pickups.map(({ id, x, y, z, cooldown, expires, flight }) => ({
+          id,
+          x,
+          y,
+          z,
+          cooldown,
+          expires,
+          flight,
+        })),
+      },
+    }
+  }
   roster(peer?: Client, error?: string) {
     if (!this.selecting.size) return
     const state = {
@@ -171,7 +199,10 @@ export class Room {
       players: this.match.frame.pilots.map(({ id, team, name, bot }) => ({ id, team, name, bot })),
       error,
     }
-    for (const c of peer ? [peer] : this.selecting.keys()) c.send({ op: 'teams', state })
+    // Idle and waiting rooms have no tick stream to refresh their view.
+    const preview = !error && (peer || this.waiting || !this.clients.size)
+    for (const c of peer ? [peer] : this.selecting.keys())
+      c.send({ op: 'teams', state, preview: preview ? this.view(c) : undefined })
   }
   readonly match: Match
   constructor(
@@ -185,6 +216,15 @@ export class Room {
     readonly quick = false,
   ) {
     this.match = new Match(catalog, { ...rules, teams: [...rules.teams] }, randomInt(0x100000000))
+    this.match.announce = (message, opponentsOf) => {
+      for (const c of this.clients) {
+        if (opponentsOf) {
+          const pilot = !c.watch && this.match.player(c.id)
+          if (!pilot || pilot.team === opponentsOf) continue
+        }
+        c.notice([message], 'highlight')
+      }
+    }
     this.control = new RoomConsole(this, commands)
   }
   info(): RoomInfo {
@@ -222,17 +262,26 @@ export class Room {
     if (!this.clients.size || this.waiting || this.loadingView) return
     this.match.advance()
     if (this.match.frame.tick % BROADCAST_EVERY !== 0) return
-    // Compress one self-contained snapshot per room. Slow receivers can
-    // skip it without invalidating a dictionary or a delta chain.
-    const snapshot = deflateRawSync(encode(this.match.frame), { level: 1 })
+    // Share one public frame with all clients and recordings. Only build
+    // a second snapshot when an active driver is carrying Identify.
+    const compress = (identify: boolean) => deflateRawSync(encode(this.match.frame, identify), { level: 1 })
+    const snapshot = compress(false)
+    let identified: Buffer | undefined
     this.control.frame(snapshot)
-    for (const c of this.clients) {
+    for (const c of this.connected) {
       if (c.socket.bufferedAmount > 2_000_000) {
         c.socket.terminate()
         continue
       }
       if (c.socket.readyState === WebSocket.OPEN && c.socket.bufferedAmount < 125_000) {
-        const packet = this.control.tapes.output(c, snapshot)
+        if (this.selecting.has(c)) {
+          c.socket.send(snapshot)
+          continue
+        }
+        const driver = !c.watch && this.match.player(c.id)
+        const live =
+          driver && identifiesFlags(driver, this.match) ? (identified ??= compress(true)) : snapshot
+        const packet = this.control.tapes.output(c, live)
         if (packet) c.socket.send(packet)
       }
     }
@@ -571,32 +620,12 @@ export class Rooms {
   private welcome(room: Room, c: Client) {
     send(c, {
       op: 'welcome',
-      paced: true,
-      driverPoses: true,
+      ...room.view(c),
       console: room.control.index(c),
-      settings: room.control.settings(),
-      code: room.code,
-      id: c.id,
       watch: c.watch,
       observers: room.observers(),
-      private: room.unlisted,
       quick: room.quick,
       rules: room.match.rules,
-      frame: {
-        ...room.match.frame,
-        events: [],
-        reports: undefined,
-        // Welcome uses JSON. Match the allow-list in the binary frame.
-        pickups: room.match.frame.pickups.map(({ id, x, y, z, cooldown, expires, flight }) => ({
-          id,
-          x,
-          y,
-          z,
-          cooldown,
-          expires,
-          flight,
-        })),
-      },
     })
   }
   connect(socket: WebSocket, identity: ReturnType<CommandPack['peer']>, player?: Actor, allowMods = false) {

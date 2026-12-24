@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { deflateRawSync } from 'node:zlib'
 import { catalog, equip, game, place, step } from './fixture.js'
 import { encode, decode } from '../src/shared/wire.js'
-import { nearestFlag, visible } from '../src/shared/vision.js'
+import { identifiesCarrier, identifiesFlags, visible } from '../src/shared/vision.js'
 import { blockSchema } from '../src/shared/content.js'
 import { HZ, neutral } from '../src/shared/types.js'
 import { move } from '../src/shared/motion.js'
@@ -11,7 +11,7 @@ import { move } from '../src/shared/motion.js'
 test('only the selected short codes ship, with positive flags lasting until released', () => {
   const values = Object.values(catalog.flags)
   const codes =
-    'V QT JP T WG R F L MG GM SW SH CL ST ID BU G OO PZ US MQ A N IB SE SB SR TH IC IM VV DD GK LG HG AV'.split(
+    'V QT JP T WG R F L MG GM SW SH CL ST ID BU G OO PZ US MQ A N IB CB SE SB SR TH IC IM VV DD GK LG HG AV'.split(
       ' ',
     )
   assert.deepEqual(values.map((f) => f.code).sort(), codes.sort())
@@ -61,13 +61,13 @@ test('a carrier cannot acquire a power and the drop command releases the objecti
   const { a, b, g } = game()
   place(a, ...g.base(b))
   step(g, 1)
-  assert.equal(a.banner, b.team)
+  assert.equal(a.teamFlag, b.team)
   g.frame.pickups.push({ id: 1, flag: 'shield', x: a.x, y: a.y, z: a.z, cooldown: 0, expires: 8 })
   step(g, 3)
   assert.equal(a.flag, '')
   step(g, 1, a, { drop: true })
-  assert.equal(a.flag + a.banner, '')
-  assert.equal(g.frame.banners[1].owner, '')
+  assert.equal(a.flag + a.teamFlag, '')
+  assert.equal(g.frame.teamFlags[1].owner, '')
 })
 test('independent shot slots, single press and a one-hit defeat', () => {
   const { a, b, g } = game()
@@ -137,11 +137,18 @@ test('a guided shot requires Use and follows a new selection in flight', () => {
   g.combat.use(a)
   assert.notEqual(a.lock, c.id)
 })
-test('a shield is dropped after absorbing a single hit and a second is decisive', () => {
+test('Shield drops on its third hit, leaving the next hit lethal', () => {
   const { a, b, g } = game()
   equip(g, b, 'shield')
+  for (const left of [2, 1]) {
+    g.combat.pulse(a, 30)
+    assert.equal(b.shield, left)
+    assert.equal(b.flag, 'shield')
+    assert.equal(b.hp, 1)
+  }
   g.combat.fire(a)
   step(g, 16)
+  assert.equal(b.shield, 0)
   assert.equal(b.flag, '')
   assert.equal(g.frame.pickups[0].flag, 'shield')
   assert.equal(b.hp, 1)
@@ -162,19 +169,23 @@ test('optical concealment and radar concealment affect different instruments', (
   g.combat.fire(a)
   assert.equal(b.hp, 0)
 })
-test('identify locates the closest unclaimed flag without revealing its effect', () => {
-  const { a, g } = game()
-  g.frame.pickups = [
-    { id: 1, flag: 'wings', x: 0, y: 0, z: 16, cooldown: 1 },
-    { id: 2, flag: 'shield', x: 0, y: 0, z: 38, cooldown: 0 },
-  ]
-  assert.equal(nearestFlag(a, g.frame, g), undefined)
+test('Identify reveals visible carried powers while respecting stealth and cloaking', () => {
+  const { a, b, g } = game()
+  equip(g, b, 'wings')
+  assert.ok(!identifiesCarrier(a, b, g))
   equip(g, a, 'identify')
-  assert.equal(nearestFlag(a, g.frame, g)?.item.id, 2)
-  g.frame.pickups[0].cooldown = 0
-  assert.equal(nearestFlag(a, g.frame, g)?.item.id, 1)
-  place(a, 180, 180)
-  assert.equal(nearestFlag(a, g.frame, g), undefined)
+  place(b, 0, -140)
+  assert.ok(identifiesFlags(a, g))
+  assert.ok(identifiesCarrier(a, b, g))
+  for (const id of ['stealth', 'cloaking']) {
+    equip(g, b, id)
+    assert.ok(!identifiesCarrier(a, b, g))
+  }
+  a.hp = 0
+  assert.ok(!identifiesFlags(a, g))
+  a.hp = 1
+  g.flags.clear(a)
+  assert.ok(!identifiesFlags(a, g))
 })
 test('drive modifiers scale linear speed, turning and inertia', () => {
   const { a, g } = game()
@@ -217,6 +228,11 @@ test('jump permission, grounding and flight are independent', () => {
   equip(g, a, 'wings')
   step(g, 1, a, { drive: -1, turn: 1, jump: true })
   assert.ok(a.vz > 0 && a.spin > 0 && a.jumps === 1 && a.vy > 18)
+  for (const pump of [2, 3]) {
+    assert.ok(move(a, { ...neutral(), jump: true }, g).jump)
+    assert.equal(a.jumps, pump)
+  }
+  assert.ok(!move(a, { ...neutral(), jump: true }, g).jump)
   g.rules.jump = true
   place(a, 0, 0)
   equip(g, a, 'no-jumping')
@@ -233,13 +249,16 @@ test('rapid and automatic fire use separate timing, hold and release semantics',
   assert.equal(a.slots[0], 1.75)
   assert.equal(g.frame.shots[0].speed, 150)
   equip(g, a, 'machine-gun')
-  step(g, 5, a, { held: true })
+  assert.equal(a.slots.length, 10)
+  step(g, 13, a, { held: true })
   assert.equal(g.frame.shots.length, 1)
-  assert.equal(g.frame.events.filter((e) => e.kind === 'beam' && e.info === 'machine-gun').length, 2)
-  assert.equal(a.slots.filter(Boolean).length, 3)
+  assert.equal(g.frame.events.filter((e) => e.kind === 'beam' && e.info === 'machine-gun').length, 6)
+  assert.ok(Math.abs(a.reload - 0.98 / 3) < 1e-9)
+  assert.equal(a.slots.filter(Boolean).length, 7)
   step(g, 40)
   assert.equal(g.frame.shots.length, 1)
   equip(g, a, 'trigger-happy')
+  assert.equal(a.slots.length, 3)
   step(g, 5)
   assert.equal(a.slots.filter(Boolean).length, 3)
 })

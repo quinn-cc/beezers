@@ -2,7 +2,7 @@
   --rail: clamp(205px, 17vw, 410px);
   --gutter: clamp(16px, 1.8vw, 48px);
   --pad-card: var(--gutter);
-  --type: clamp(16px, 1.12vw, 30px);
+  --type: clamp(16px, calc(1.12 * var(--font-vw, 1vw)), 30px);
   pointer-events: auto;
   outline: none;
   position: absolute;
@@ -28,7 +28,7 @@
   border-bottom: 1px solid #a6c9c33b;
 }
 .directory-heading h1 {
-  font: 700 clamp(25px, 2.3vw, 58px)/1.12 var(--heavy);
+  font: 700 clamp(25px, calc(2.3 * var(--font-vw, 1vw)), 58px)/1.12 var(--heavy);
   margin: 0;
   color: var(--lemon);
 }
@@ -92,7 +92,7 @@
   min-height: 3em;
   padding: 0.7em 0.85em;
   color: #d6e6e5;
-  font: 600 clamp(16px, 1.2vw, 32px)/1.2 var(--font);
+  font: 600 clamp(16px, calc(1.2 * var(--font-vw, 1vw)), 32px)/1.2 var(--font);
   border-radius: 5px;
   background: transparent;
   border: 1px solid transparent;
@@ -149,7 +149,7 @@
   }
   .server-tabs button {
     flex: 1 1 0;
-    font-size: clamp(14px, 2.15vw, 16px);
+    font-size: clamp(14px, calc(2.15 * var(--font-vw, 1vw)), 16px);
     min-height: 2.7em;
     padding: 0.36em;
     justify-content: center;
@@ -169,7 +169,7 @@
     padding-block: 7px;
   }
   .directory-heading h1 {
-    font-size: clamp(19px, 5.4vw, 24px);
+    font-size: clamp(19px, calc(5.4 * var(--font-vw, 1vw)), 24px);
   }
   .directory-heading button.compact {
     min-height: 34px;

@@ -1,6 +1,6 @@
 import { Match } from '../../src/server/match.js'
 import { loadCatalog } from '../../src/server/catalog.js'
-import { blockSchema, MODES, type Catalog, type Mode } from '../../src/shared/content.js'
+import { blockSchema, MODES, type Catalog, type Mode, type Rules } from '../../src/shared/content.js'
 import { angleTo, randomSeed, TAU, wrap } from '../../src/shared/geometry.js'
 import { lineupRules } from '../../src/shared/layout.js'
 import { initialMotion } from '../../src/shared/motion.js'
@@ -167,7 +167,12 @@ export function seedFor(id: number) {
   x = Math.imul(x ^ (x >>> 16), 0x85ebca6b)
   return (x ^ (x >>> 13)) >>> 0
 }
-export function duel(seed: number, banking = false) {
+export function duel(
+  seed: number,
+  banking = false,
+  difficulty: Rules['difficulty'] = 'ace',
+  loadout?: readonly string[],
+) {
   const rnd = randomSeed(seed)
   const stage = banking ? alleys[Math.floor(rnd() * alleys.length)] : school
   const teams = school.defaults.teams.slice(0, 2)
@@ -180,7 +185,7 @@ export function duel(seed: number, banking = false) {
       teams,
       fill: 2,
       flags: 'boosts',
-      difficulty: 'ace',
+      difficulty,
       goal: 1,
       jump: rnd() > 0.09,
     },
@@ -230,7 +235,9 @@ export function duel(seed: number, banking = false) {
     const foot = { x: -radius * Math.sin(theta), y: 0, z: radius * Math.cos(theta) }
     Object.assign(p, initialMotion(foot, heading))
     p.protected = 0
-    if (rnd() < 0.56) g.flags.equip(p, powers[Math.floor(rnd() * powers.length)])
+    if (loadout) {
+      if (loadout[i] !== 'none') g.flags.equip(p, catalog.flags[loadout[i]])
+    } else if (rnd() < 0.56) g.flags.equip(p, powers[Math.floor(rnd() * powers.length)])
     // Start some examples partway through a legal arc. Only the scenario
     // builder sets these initial conditions. Neither controller sees them.
     const m = catalog.flags[p.flag]?.motion
@@ -252,7 +259,14 @@ export function duel(seed: number, banking = false) {
   return g
 }
 
-export function courseMatch(map: string, mode: Mode, seed: number, size = 8, twoTeams = false) {
+export function courseMatch(
+  map: string,
+  mode: Mode,
+  seed: number,
+  size = 8,
+  twoTeams = false,
+  difficulty: Rules['difficulty'] = 'ace',
+) {
   const teams = lineupRules(catalog, catalog.maps[map])
   if (twoTeams) {
     teams.teams = teams.teams.slice(0, 2)
@@ -260,7 +274,7 @@ export function courseMatch(map: string, mode: Mode, seed: number, size = 8, two
   }
   const g = new Match(
     catalog,
-    { ...catalog.defaults, ...teams, map, mode, fill: size, difficulty: 'ace', goal: modeInfo[mode].goal },
+    { ...catalog.defaults, ...teams, map, mode, fill: size, difficulty, goal: modeInfo[mode].goal },
     seed,
   )
   g.fill()
@@ -274,9 +288,10 @@ export function demonstration(index: number, id: number) {
   const mode = MODES[Math.floor(index / trainingMaps.length) % MODES.length]
   return courseMatch(map, mode, seedFor(id))
 }
-export function run(g: Match, seconds: number) {
+export function run(g: Match, seconds: number, afterTick?: () => void) {
   for (let i = 0; i < seconds * HZ && g.frame.stage === 'play'; i++) {
     g.advance()
+    afterTick?.()
     g.drainEvents()
   }
   return g.frame.tick

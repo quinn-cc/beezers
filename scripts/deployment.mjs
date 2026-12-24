@@ -228,7 +228,7 @@ try {
         stream.on('end',()=>{
           const names=['rivet','raven','cedar','river','merlin']
           if(!session.secure||!names.some(n=>session.envelope.rcptTo[0]?.address===n+'@example.test'))return done(new Error('Unexpected delivery'))
-          const pin=text.match(/^Use (\\d{8}) to /m)?.[1]
+          const pin=text.match(/^Use (\\d{6}|\\d{8}) to /m)?.[1]
           if(!pin)return done(new Error('Code missing'))
           fs.writeFileSync('/tmp/pin',pin)
           done()
@@ -284,6 +284,7 @@ try {
   const requested = await send('/api/account/register', pilot)
   assert.equal(requested.status, 200, requested.body.error)
   const verification = docker(['exec', '-T', 'mailbox', 'cat', '/tmp/pin']).trim()
+  assert.match(verification, /^\d{8}$/)
   const signup = await send('/api/account/verify', {
     challenge: requested.body.challenge,
     code: verification,
@@ -337,6 +338,25 @@ try {
   )
   assert.equal(next.frame.pilots.length, 2)
   console.log('Verified restart persistence and two WSS clients in one live game behind Caddy.')
+  const forgot = await send('/api/account/forgot', { email: pilot.email })
+  assert.equal(forgot.status, 200, forgot.body.error)
+  const code = docker(['exec', '-T', 'mailbox', 'cat', '/tmp/pin']).trim()
+  assert.match(code, /^\d{6}$/)
+  const verified = await send('/api/account/verify-reset', { challenge: forgot.body.challenge, code })
+  assert.equal(verified.status, 200, verified.body.error)
+  assert.equal(verified.headers['set-cookie'], undefined)
+  const replacement = bytes()
+  const change = { resetToken: verified.body.resetToken, password: replacement, confirmPassword: replacement }
+  assert.equal((await send('/api/account/reset', { ...change, confirmPassword: password })).status, 400)
+  const reset = await send('/api/account/reset', change)
+  assert.equal(reset.status, 200, reset.body.error)
+  assert.equal(reset.body.player, null)
+  assert.equal((await send('/api/account/session', undefined, web)).body.player, null)
+  assert.equal((await send('/api/account/session', undefined, native, true)).body.player, null)
+  assert.equal((await send('/api/account/reset', change)).status, 410)
+  const login = await send('/api/account/login', { login: pilot.email, password: replacement })
+  assert.equal(login.body.player?.name, pilot.name)
+  console.log('Verified six-digit SMTP reset, matching passwords, session revocation and fresh sign-in.')
   if (desktop) {
     for (const socket of sockets) socket.terminate()
     await driveDesktop(cert)

@@ -1,6 +1,7 @@
 import type { Catalog, Physics, ShotMod } from './content.js'
-import { HZ, paletteFor, SHOT_RADIUS, type Pilot } from './types.js'
+import { HZ, paletteFor, SHOT_RADIUS, type Frame, type Pilot, type Shot } from './types.js'
 import { wrap } from './geometry.js'
+import { rogue } from './teams.js'
 
 // A proximity cascade is resolved once, on a whole simulation tick. Both
 // the expanding dust and the refracted air reach the event radius then.
@@ -19,8 +20,11 @@ const plain: NonNullable<ShotMod['visual']> = Object.freeze({})
 export function shotTint(c: Catalog, team: string, flag: string) {
   const f = c.flags[flag]
   const tint = f?.shot.visual?.tint
-  if (tint === 'paint') return paletteFor(c, team).body
-  if (!tint || tint === 'team') return paletteFor(c, team).hud
+  // Rogue hulls are grey, while their allegiance color is yellow.
+  if (!tint || tint === 'team' || tint === 'paint') {
+    const colors = paletteFor(c, team)
+    return tint === 'paint' && team !== rogue ? colors.body : colors.hud
+  }
   return tint === 'flag' ? f.color : tint
 }
 // Negative counts stay finite over the wire and change on every bank so
@@ -31,6 +35,17 @@ export function rebounds(m: ShotMod | undefined, enabled: boolean) {
 }
 export function onRadar(c: Catalog, flag: string, owner: string, viewer: string, reveal?: boolean) {
   return owner === viewer || !!reveal || !c.flags[flag]?.shot.silent
+}
+export function inSight(c: Catalog, shot: Shot, viewer: string, reveal?: boolean) {
+  return shot.owner === viewer || !!reveal || !c.flags[shot.flag]?.shot.cloaked
+}
+
+// Filter once for all world passes, including trails, portals and moving lights.
+// Instruments and physics continue to use the complete frame.
+export function sceneShots(c: Catalog, frame: Frame, viewer: Pilot): Frame {
+  const reveal = c.flags[viewer.flag]?.sight.reveal
+  if (reveal || !frame.shots.some((q) => !inSight(c, q, viewer.id))) return frame
+  return { ...frame, shots: frame.shots.filter((q) => inSight(c, q, viewer.id)) }
 }
 // The same blueprint determines launch state on the host and the visual
 // lifetime on a browser that receives the event before the next snapshot.

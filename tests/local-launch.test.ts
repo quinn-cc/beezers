@@ -156,6 +156,29 @@ test('beam, tracer, wave, through-wall and guided confirmations never double the
   }
 })
 
+test('beam previews agree with the host beyond the arena and at mirrors', () => {
+  for (const flag of ['machine-gun', 'laser']) {
+    const match = game()
+    place(match.a, 5, -207, 0, 12)
+    const { g, draw, seen, flush } = drive(match, flag)
+    draw({ fire: true })
+    flush()
+    step(g, 3)
+    const local = seen.filter((e) => e.kind === 'beam')
+    const host = snapshot(g.frame).events.filter((e) => e.kind === 'beam')
+    assert.equal(local.length, 1)
+    assert.equal(host.length, 1)
+    assert.ok(local[0].end!.z < -350)
+    assert.ok(Math.abs(local[0].end!.z - host[0].end!.z) < 0.01)
+  }
+  const mirror = blockSchema.parse({ at: [0, 0], size: [16, 2], height: 12, reflect: true })
+  const { draw, seen } = drive(game({}, { blocks: [mirror] }), 'machine-gun')
+  draw({ fire: true })
+  const beams = seen.filter((e) => e.kind === 'beam')
+  assert.equal(beams.length, 1)
+  assert.ok(Math.abs(beams[0].end!.z - 1.09) < 0.001)
+})
+
 test('a confirmed collision clears speculative flight permanently without hiding the server hit', () => {
   const { b, g, seen, draw, flush, receive } = drive()
   place(b, 0, -1)
@@ -188,6 +211,26 @@ test('rejected fire, multiple quick presses and slot reservations obey the host'
   assert.equal(result.shots.length, 0)
   assert.ok(result.pilots[0].slots.every((t) => t > 0 && t < 1))
   assert.equal(g.frame.shots.length, 0)
+})
+
+test('a muzzle at the map edge fires out of bounds on the client and host without a ricochet', () => {
+  for (const flag of ['', 'ricochet', 'super-bullet', 'guided-missile']) {
+    const match = game({ ricochet: true })
+    const edge = match.g.map.size[1] / 2
+    place(match.a, 0, -edge + 3)
+    const { g, draw, flush, seen } = drive(match, flag)
+    let preview = draw({ fire: true })
+    flush()
+    for (let i = 0; i < 8; i++) {
+      step(g, 1)
+      preview = draw()
+    }
+    for (const shot of [preview.shots[0], g.frame.shots[0]]) {
+      assert.ok(shot && shot.z < -edge, flag)
+      assert.equal(shot.yaw, 0)
+    }
+    assert.ok(![...seen, ...g.frame.events].some((e) => e.kind === 'bounce' || e.kind === 'spark'))
+  }
 })
 
 test('near cover uses the same swept launch and reflection on both peers', () => {
@@ -397,7 +440,7 @@ test('holding a repeat blueprint predicts exactly the launch requests the server
       receive()
     }
   }
-  assert.ok(accepted.length > 12)
+  assert.equal(accepted.length, 59)
   assert.deepEqual(accepted, requests)
   assert.deepEqual(
     seen.filter((e) => e.kind === 'fire').map((e) => e.request),

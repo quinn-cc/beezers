@@ -1,9 +1,26 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { world } from '../src/shared/geometry.js'
 import { basePosition, lineupFor } from '../src/shared/layout.js'
 import { at } from '../src/shared/types.js'
 import { navigation } from '../src/server/navigation.js'
 import { catalog } from './fixture.js'
+
+test('bot routing shares the grid across rooms with different slope limits but skips blocked climbs', () => {
+  const map = catalog.maps.ashfall
+  const grid = navigation(map)
+  const start = at(map.relay)
+  const goal = basePosition(map, 0)
+  const ramp = map.blocks.find((b) => b.kind === 'ramp')!
+  const from = { ...world(0, ramp.size[1] / 2 + 3, ramp), y: ramp.floor }
+  const to = { ...world(0, -ramp.size[1] / 2 - 3, ramp), y: ramp.floor + ramp.height }
+  assert.ok(grid.direct(from, to))
+  assert.ok(!grid.direct(from, to, 0))
+  assert.ok(grid.direct(to, from, 0))
+  assert.deepEqual(grid.route(start, goal, 0), [])
+  assert.ok(grid.route(goal, start, 0).length > 0)
+  assert.ok(grid.route(start, goal).length > 0)
+})
 
 for (const key of ['ashfall', 'highcross']) {
   const map = catalog.maps[key]

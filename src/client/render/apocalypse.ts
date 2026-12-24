@@ -1,42 +1,122 @@
 import * as T from 'three'
-import type { Arena } from '../../shared/types.js'
-import { paletteFor } from '../../shared/types.js'
 import { apocalypse, type ApocalypseFace } from '../../shared/apocalypse.js'
-import { randomSeed } from '../../shared/geometry.js'
 import { triangulate } from '../../shared/triangulate.js'
+import { paletteFor, type Arena } from '../../shared/types.js'
+import { isTeamFlagMesh } from './apocalypse-team-flags.js'
+import { dressApocalypse, sculptPiers } from './apocalypse-dressing.js'
+import { ruinedSkyline } from './apocalypse-skyline.js'
 import { foundryMaterial, repeat, type Finish } from './foundry.js'
-import { Planting } from './landscape.js'
+import { grainField } from './gpu/finishes.js'
 
 type Skin = [Finish, string]
 const skins: Record<string, Skin> = {
-  default: ['steel', '#9d816d'],
-  box: ['concrete', '#969a9b'],
-  frame: ['stripe', '#ffb244'],
-  pyramid: ['steel', '#a3afae'],
-  Concrete_Pillars: ['concrete', '#a8acb6'],
-  Cladding_Weathered: ['plate', '#b9a58f'],
-  Black_for_bars_and_awning: ['steel', '#525860'],
-  Roof_Tile: ['deck', '#7bafa0'],
-  Roof_Tile_Red: ['deck', '#bf8981'],
-  Metal_Silver: ['steel', '#c3cccd'],
-  Warning_Stripes: ['stripe', '#53dd96'],
-  Warning_Stripes_Red: ['stripe', '#ff6148'],
-  zero_green: ['plate', '#5acc90'],
-  zero_red: ['plate', '#dc6955'],
-  zero_guns: ['steel', '#535765'],
-  zero_wings: ['steel', '#8b8f95'],
-  Green_for_Flag: ['neon', '#39f790'],
-  Red_for_Flag: ['neon', '#ff533e'],
-  nzone_indicators: ['neon', '#82cce3'],
-  'billboard-frame': ['steel', '#717479'],
-  'fence-chainlink': ['mesh', '#a2acb5'],
-  'fence-barbs': ['mesh', '#88888a'],
-  Fencing_Chain_Link: ['mesh', '#939a9e'],
+  default: ['concrete', '#c0b6cb'],
+  frame: ['stripe', '#ffcf79'],
+  pyramid: ['deck', '#a592b1'],
+  Black_for_bars_and_awning: ['steel', '#5c5362'],
+  Metal_Silver: ['zinc', '#a57e5b'],
+  Warning_Stripes: ['stripe', '#63dda9'],
+  Warning_Stripes_Red: ['stripe', '#ff735e'],
+  zero_green: ['concrete', '#aacbc3'],
+  zero_red: ['concrete', '#d0a3a6'],
+  zero_guns: ['zinc', '#726574'],
+  zero_wings: ['steel', '#8d7580'],
+  'billboard-frame': ['steel', '#8d8176'],
+  'fence-chainlink': ['mesh', '#c1b2a3'],
+  'fence-barbs': ['barbs', '#cab6a5'],
+  Fencing_Chain_Link: ['timber', '#988575'],
 }
 
-// One mesh per finish instead of a draw call for every piece of sheet metal.
-// The source polygons and collision surfaces share indices. Windows, seams
-// and hazard paint are part of the wall texture, with no duplicate planes.
+// Measure in the plane of the wall. The export includes angled bridges,
+// octagonal silos and pitched roofs. Axis projection would squash the iron
+// ribs on diagonals and leave different halves of a bay on adjoining walls.
+function wall(face: ApocalypseFace) {
+  const [nx, , nz] = face.normal
+  const length = Math.hypot(nx, nz) || 1
+  const along = (x: number, z: number) => (x * nz - z * nx) / length
+  let left = Infinity,
+    bottom = Infinity,
+    right = -Infinity,
+    top = -Infinity
+  for (const [x, y, z] of face.vertices) {
+    const u = along(x, z)
+    left = Math.min(left, u)
+    right = Math.max(right, u)
+    bottom = Math.min(bottom, y)
+    top = Math.max(top, y)
+  }
+  const [x, , z] = face.vertices[0]
+  const bay = Math.round(0.37 * left + 0.27 * (x * nx + z * nz) + bottom * 0.18)
+  return { along, left, bottom, width: right - left, height: top - bottom, length, bay }
+}
+type Wall = ReturnType<typeof wall>
+
+// Identically named materials in the BZW serve different purposes. Map the
+// individual pieces of the citadel by group, orientation and proportions.
+function finish(name: string, group: string, side: Wall | undefined, up: boolean): Skin {
+  if (name.startsWith('billboard-') && name !== 'billboard-frame') return ['sign', '#ffffff']
+  if (name === 'box') {
+    if (group !== 'all/extracts') return ['steel', '#b7b5ab']
+    if (!side) return up ? ['deck', '#c0b6bf'] : ['timber', '#86737d']
+    if (side.height <= 2) return ['steel', '#887464']
+    if (side.height < 5) return ['brick', '#e7d5b6']
+    if (side.width <= 10) return ['concrete', '#d4c0b4']
+    if (side.height < 7) return ['brick', '#d6c5c1']
+    return ['facade', '#dbc8d2']
+  }
+  if (name === 'Cladding_Weathered') {
+    if (!side || side.width < 4) return ['steel', '#a29279']
+    if (group === 'all/cage' || side.width < 10) return ['truss', '#f0e3cf']
+    return ['facade', '#f4e5d2']
+  }
+  if (name === 'Concrete_Pillars') {
+    if (side && side.height > 3) {
+      if (group === 'all/tower' && side.height > 40)
+        return side.width >= 5 ? ['truss', '#d8e2db'] : ['steel', '#877365']
+      if (group === 'all/HOJ' || group === 'all/cage')
+        return side.width >= 5 ? ['truss', '#d3b8b4'] : ['concrete', '#c3b4be']
+      if (group === 'all/ricobox') return ['brick', '#ecd7c3']
+    }
+    if (group === 'all/cage' && (!side || side.height <= 2))
+      return side ? ['steel', '#978476'] : ['timber', '#beab98']
+    return ['concrete', '#e8e2d8']
+  }
+  if (name === 'Roof_Tile' || name === 'Roof_Tile_Red') {
+    const green = name === 'Roof_Tile'
+    if (!up) return ['timber', '#89727b']
+    return ['deck', green ? '#a4c6bf' : '#d7adb5']
+  }
+  return skins[name] ?? ['steel', '#b2b5b2']
+}
+
+// Fit whole window bays and friezes. Each rectangular panel in
+// the source is a quad or a pair of triangles sharing these same bounds.
+function uv(kind: Finish, group: string, side: Wall | undefined, x: number, y: number, z: number) {
+  const scale = repeat[kind]
+  if (kind === 'neon')
+    return side
+      ? [side.along(x, z) / scale, (y - side.bottom) / side.height]
+      : [(x - 0.5) / scale, (z - 1) / scale]
+  if (!side)
+    return kind === 'timber' && group === 'all/cage' ? [z / scale, x / scale] : [x / scale, -z / scale]
+  const u = side.along(x, z)
+  if (kind === 'stripe') return [u / scale, ((y - side.bottom) * Math.ceil(side.height / 4)) / side.height]
+  if (kind === 'facade' || kind === 'truss') {
+    const facade = kind === 'facade'
+    const columns = Math.max(1, Math.round(side.width / scale))
+    const rows = Math.max(1, Math.round(side.height / scale))
+    const col = ((u - side.left) * columns) / side.width
+    const row = ((y - side.bottom) * rows) / side.height
+    // Stagger the broken and lit windows by whole bays. Both triangles on
+    // the same wall use the same offset, including its mirrored counterpart.
+    return facade ? [(col + (side.bay & 3)) / 4, (row + ((side.bay >> 2) & 1)) / 2] : [col, row]
+  }
+  if (kind === 'timber') return [y / scale, u / scale]
+  return [u / scale, y / (side.length * scale)]
+}
+
+// Batch by finish. All glazing, ironwork, planks and seams are painted into
+// the original polygons. There are no extra planes to compete in the depth buffer.
 class Surface {
   positions: number[] = []
   colors: number[] = []
@@ -47,24 +127,20 @@ class Surface {
     readonly kind: Finish,
     readonly bothSides: boolean,
   ) {}
-  add(face: ApocalypseFace, tint: string) {
+  add(face: ApocalypseFace, tint: string, group: string, side: Wall | undefined) {
     const first = this.positions.length / 3
     const color = new T.Color(tint)
-    const [nx, ny, nz] = face.normal
-    const horizontal = Math.abs(ny) >= Math.max(Math.abs(nx), Math.abs(nz))
-    const scale = repeat[this.kind]
-    const side = Math.abs(nx) > Math.abs(nz)
+    const ny = face.normal[1]
     const flat = this.kind === 'neon' || this.kind === 'sign'
     for (const [i, point] of face.vertices.entries()) {
       const [x, y, z] = point
       this.positions.push(...point)
       const n = face.normals[i]
       this.normals.push(...(n && Math.hypot(...n) > 0.01 ? n : face.normal))
-      const shade = flat ? 1 : (ny < -0.7 ? 0.84 : 1) * (0.63 + 0.37 * Math.min(1, y * 0.26))
+      const shade = flat ? 1 : (ny < -0.7 ? 0.77 : 1) * (0.63 + 0.37 * Math.min(1, y * 0.26))
       this.colors.push(color.r * shade, color.g * shade, color.b * shade)
       if (this.kind === 'sign' && face.uv[i]) this.uv.push(...face.uv[i])
-      else if (horizontal) this.uv.push(x / scale, z / scale)
-      else this.uv.push((side ? z : x) / scale, y / scale)
+      else this.uv.push(...uv(this.kind, group, side, x, y, z))
     }
     for (const index of triangulate(face)) this.indices.push(first + index)
   }
@@ -80,7 +156,8 @@ class Surface {
     geo.setIndex(this.indices)
     const object = new T.Mesh(geo, foundryMaterial(this.kind, low, this.bothSides))
     object.name = 'Apocalypse · ' + this.kind
-    object.castShadow = this.kind !== 'mesh' && this.kind !== 'neon' && this.kind !== 'sign'
+    object.castShadow = !['mesh', 'barbs', 'neon', 'sign'].includes(this.kind)
+    if (object.castShadow) object.userData.trace = this.kind
     object.receiveShadow = this.kind !== 'neon' && this.kind !== 'sign'
     return object
   }
@@ -119,78 +196,66 @@ export function apocalypseSkins() {
   return visibleFaces
 }
 
-export function apocalypseWorld(root: T.Group, arena: Arena, low: boolean) {
+export function apocalypseBatches(arena: Arena) {
   const w = apocalypse()
-  const { map, catalog, rules } = arena
   const surfaces = new Map<string, Surface>()
   const bases: Record<string, Skin> = {}
-  for (const [i, id] of rules.teams.entries())
-    bases['base-' + (i + 1)] = ['deck', paletteFor(catalog, id).body]
+  for (const [i, id] of arena.rules.teams.entries())
+    bases['base-' + (i + 1)] = ['deck', paletteFor(arena.catalog, id).body]
   for (const { face, bothSides } of apocalypseSkins()) {
     const { material: name } = face
-    let [kind, color] = bases[name] ?? skins[name] ?? ['steel', '#959fa7']
-    if (name.startsWith('billboard-') && name !== 'billboard-frame') {
-      // The export layers five rotating adverts on each sign. Keep a single
-      // local sign per plane so there is neither network access nor z-fighting.
-      kind = 'sign'
-      color = '#ffffff'
-    }
-    if ((name === 'Cladding_Weathered' || name === 'box') && Math.abs(face.normal[1]) < 0.04) {
-      const levels = face.vertices.map((v) => v[1])
-      const span = Math.max(...levels) - Math.min(...levels)
-      if (span >= 5) {
-        kind = 'facade'
-        color = '#fff5e6'
-      }
-    }
+    // The original cloth, seams and poles are handled by the animated pass.
+    if (isTeamFlagMesh(face.mesh)) continue
+    const group = w.meshes[face.mesh].group
+    const side = Math.abs(face.normal[1]) < 0.99 ? wall(face) : undefined
+    const [kind, color]: Skin =
+      name === 'nzone_indicators'
+        ? ['neon', face.vertices[0][0] > 0 ? '#89ffe0' : '#ffac92']
+        : (bases[name] ?? finish(name, group, side, face.normal[1] > 0.99))
     const key = bothSides ? kind + '-two-sided' : kind
     let batch = surfaces.get(key)
     if (!batch) surfaces.set(key, (batch = new Surface(kind, bothSides)))
-    batch.add(face, color)
+    batch.add(face, color, group, side)
   }
-  for (const batch of surfaces.values()) root.add(batch.mesh(low))
+  return surfaces
+}
 
-  // Ground is an unbroken plane at the source datum. A second, much coarser
-  // scale of color keeps the damp concrete from repeating across the valley.
-  const [width, depth] = map.size
+// Break up the repeating paving with windblown ash at the scale of the
+// whole courtyard. The original level floor and extents stay intact.
+export function millGround(width: number, depth: number) {
   const surface = new T.PlaneGeometry(width, depth, 80, 80)
   surface.rotateX(-Math.PI / 2)
   const vertices = surface.attributes.position
   const colors = []
-  const base = new T.Color('#707785')
+  const { sample } = grainField(128, 978)
   for (let i = 0; i < vertices.count; i++) {
     const x = vertices.getX(i),
       z = vertices.getZ(i)
-    const a =
-      0.92 +
-      0.123 * Math.cos(x * 0.073 + z * 0.024) +
-      0.087 * Math.sin(z * 0.114 - x * 0.027) +
-      0.055 * Math.sin(x * 0.55 + z * 0.44)
-    colors.push(a * base.r, a * base.g, a * base.b)
-    surface.attributes.uv.setXY(i, x / repeat.asphalt, z / repeat.asphalt)
+    vertices.setY(i, 0)
+    // The floor grid is spaced ten metres apart. Keep the broad pigments
+    // several cells wide so a worn patch never follows a triangle boundary.
+    const u = 0.91 * x - 0.414 * z,
+      v = 0.414 * x + 0.91 * z
+    const curl = sample(u / 32 + 12, v / 32 + 53, 128)
+    const drift = sample(v / 29 - 17, u / 29 + 74, 128)
+    const ash = sample(x / 69 + curl * 0.32, z / 69 + drift * 0.32, 128)
+    const damp = sample(u / 39 + 31 + drift * 0.23, v / 39 + 39 + curl * 0.23, 128)
+    const dirt = T.MathUtils.smoothstep(damp + ash * 0.28 + curl * 0.15, 0.13, 0.72)
+    const light = 0.72 + 0.62 * ash + 0.25 * damp + 0.14 * drift
+    colors.push(light + 0.67 * dirt, light - 0.19 * dirt, light - 0.24 * dirt)
+    surface.attributes.uv.setXY(i, u / repeat.paving, v / repeat.paving)
   }
   surface.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const floor = new T.Mesh(surface, foundryMaterial('asphalt', low))
-  floor.name = 'Asphalt yard'
+  return surface
+}
+
+export function apocalypseWorld(root: T.Group, arena: Arena, low: boolean) {
+  for (const batch of apocalypseBatches(arena).values()) root.add(batch.mesh(low))
+  const floor = new T.Mesh(millGround(...arena.map.size), foundryMaterial('paving', low))
+  floor.name = 'Apocalypse · ash and flagstones'
   floor.receiveShadow = true
   root.add(floor)
-
-  const tufts = new Planting(12767)
-  const random = randomSeed(978)
-  // Short weeds in the cracks at ground level cannot obscure a tank.
-  for (const mesh of w.meshes) {
-    if (mesh.kind !== 'box' && mesh.kind !== 'pyramid') continue
-    const corner = mesh.vertices.find((p) => Math.abs(p[1]) < 0.01)
-    if (!corner) continue
-    tufts.patch(
-      corner[0] + random() - 0.5,
-      -0.025,
-      corner[2] + random() - 0.5,
-      2.2,
-      low ? 6 : 17,
-      0.34,
-      '#b88261',
-    )
-  }
-  tufts.add(root, low)
+  dressApocalypse(root, low)
+  sculptPiers(root, low)
+  root.add(ruinedSkyline(apocalypse().size / 2, low))
 }

@@ -96,6 +96,17 @@ test('projectile events are heard where they happen, independent of the shooter 
   }
 })
 
+test('distant impacts of our own shots cannot exceed the desktop mixer delay budget', () => {
+  const { g, a } = game({}, { size: [1200, 1200] })
+  place(a, -300, 0)
+  for (const kind of ['bounce', 'spark'] as const) {
+    const impact = { kind, x: 300, y: 1.57, z: 0, who: a.id, shot: 7 }
+    assert.ok(traceSound(g.map, impact, a, a.yaw)[0].delay > 1.5)
+    assert.equal(worldCue(impact, a, a, g), undefined)
+    assert.ok(worldCue({ ...impact, x: a.x + 100 }, a, a, g)?.rays?.length)
+  }
+})
+
 test('height and direction affect both ordinary and traced world playback', () => {
   const { g, a, b } = game()
   place(a, 0, 0)

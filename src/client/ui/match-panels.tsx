@@ -19,6 +19,7 @@ import { byScore, pilotScore } from '../../shared/pilots.js'
 import { rogue } from '../../shared/teams.js'
 import { standings } from '../../shared/vision.js'
 import { invite } from '../profile.js'
+import { localRoomOnly } from './lan.js'
 import type { MatchView as Session } from './contract.js'
 import { Emblem, PilotMark, Popup } from './common.js'
 import { ControlsHelp, Settings } from './options.js'
@@ -65,7 +66,7 @@ export function RoomLink({ code }: { code: string }) {
           ) : (
             <>
               <Copy />
-              {practiceSite() ? 'Copy tab link' : 'Copy invite'}
+              {practiceSite() ? 'Copy tab link' : localRoomOnly() ? 'Copy local link' : 'Copy invite'}
             </>
           )}
         </button>
@@ -215,14 +216,14 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
                     {p.id === w.id && <i>You</i>}
                     {p.bot && <i>Bot</i>}
                     {p.team === rogue && <i class="rogue">Rogue</i>}
-                    {p.banner === '*' ? (
+                    {p.teamFlag === '*' ? (
                       r.mode === 'crown' ? (
                         <Crown size={16} color="#ffdc7a" />
                       ) : (
                         <Route size={16} color="#ffdc7a" />
                       )
                     ) : (
-                      p.banner && <Flag size={16} fill={paletteFor(c, p.banner).hud} />
+                      p.teamFlag && <Flag size={16} fill={paletteFor(c, p.teamFlag).hud} />
                     )}
                   </div>
                 </td>

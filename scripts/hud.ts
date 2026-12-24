@@ -166,6 +166,13 @@ try {
           problems.push('teams ' + teams.bottom + ' vs ' + log.top)
         if (teams.top < toolbar.bottom && toolbar.top < teams.bottom) problems.push('toolbar')
         if (log.right > innerWidth || log.bottom > innerHeight) problems.push('console')
+        const lines = document.querySelector<HTMLElement>('.console-lines')!
+        const style = getComputedStyle(lines)
+        const rows = Math.floor(
+          (lines.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) /
+            parseFloat(style.lineHeight),
+        )
+        if (innerWidth >= 1280 && innerHeight >= 720 && rows < 7) problems.push('console rows ' + rows)
         if (roster && !document.querySelector('.roster-line.mine')) problems.push('self')
         if (roster) {
           const name = document.querySelector('.roster-line.out .callsign span')
@@ -185,7 +192,7 @@ try {
           }
         }
         if (document.documentElement.scrollWidth !== innerWidth) problems.push('overflow')
-        return { problems, count: document.querySelectorAll('.roster-line:not(.heading)').length }
+        return { problems, rows, count: document.querySelectorAll('.roster-line:not(.heading)').length }
       })
       if (n === 24 && w >= 1280 && audit.count !== 24) errors.push(name + ' lost rows')
       if (audit.problems.length) errors.push(name + ' ' + audit.problems.join(', '))
@@ -195,7 +202,7 @@ try {
     await p.keyboard.press('c')
     await p.getByRole('button', { name: 'Match menu' }).waitFor()
     await p.screenshot({ path: out + '/minimal' + i + '.png' })
-    const home = game.frame.banners.find((flag) => flag.team === me.team)!
+    const home = game.frame.teamFlags.find((flag) => flag.team === me.team)!
     const enemy = game.frame.pilots.find((pilot) => pilot.hp && pilot.team !== me.team)!
     game.goals.assign(home, enemy)
     const alert = p.getByRole('alert').filter({ hasText: 'Flag alert!' })

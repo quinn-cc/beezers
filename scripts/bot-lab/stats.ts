@@ -1,4 +1,5 @@
 import { randomSeed } from '../../src/shared/geometry.js'
+import { sumActivity, type Activity } from './activity.js'
 
 export interface Outcome {
   seed: number
@@ -10,6 +11,7 @@ export interface Outcome {
   losses: number[]
   decisions: number[]
   ticks: number
+  activity?: Activity[]
 }
 const plus = (a: number, b: number) => a + b
 export function stats(unsorted: readonly Outcome[]) {
@@ -63,5 +65,6 @@ export function stats(unsorted: readonly Outcome[]) {
     eliminations: totals('kills'),
     deaths: totals('losses'),
     decisions: totals('decisions'),
+    activity: sumActivity(rows),
   }
 }

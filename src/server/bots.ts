@@ -1,8 +1,9 @@
-import { HZ, neutral, type Commands, type Pilot } from '../shared/types.js'
+import { HZ, neutral, type Commands, type Pilot, type Position } from '../shared/types.js'
 import { Controller, memory } from './controller.js'
 import { readDriver, type Driver } from './sensors.js'
 import { ability, Perception } from './perception.js'
 import type { Policy } from './policy.js'
+import type { RunnerPolicy } from './squad.js'
 import { policies } from './network.js'
 import trained from './models/duelist.json' with { type: 'json' }
 import type { State } from './state.js'
@@ -35,7 +36,10 @@ export class Bots {
   private readonly seats = new Map<string, Seat>()
   private controller?: Controller
   private readonly policies = new Map<string, Policy>()
-  constructor(private readonly s: State) {
+  constructor(
+    private readonly s: State,
+    private readonly beams?: () => Iterable<Position>,
+  ) {
     // Public rooms never add bots. Avoid building a large navigation
     // grid for a human-only match.
     if (s.rules.fill) this.controller = this.createController()
@@ -55,9 +59,34 @@ export class Bots {
   setPolicy(id: string, policy: Policy) {
     this.policies.set(id, policy)
   }
+  setRunnerPolicy(team: string, policy: RunnerPolicy) {
+    this.controller ??= this.createController()
+    this.controller.coordinator.setPolicy(team, policy)
+  }
   remove(id: string) {
-    this.seats.delete(id)
+    this.retire(id)
     this.policies.delete(id)
+  }
+  private retire(id: string, lostAt?: number) {
+    const seat = this.seats.get(id)
+    if (seat) this.controller?.coordinator.leave(seat.mind.radio, lostAt)
+    this.seats.delete(id)
+  }
+  // Local lab only. The match frame and network protocol never contain plans.
+  inspect(id: string) {
+    const mind = this.seats.get(id)?.mind
+    if (!mind?.intent) return
+    return structuredClone({
+      style: mind.radio.style,
+      role: mind.intent.role,
+      reason: mind.intent.reason,
+      target: mind.destination,
+      path: mind.path,
+      enemy: mind.enemy,
+      landing: mind.landing,
+      maneuver: mind.maneuver,
+      risks: mind.intent.risks,
+    })
   }
   announcement(p: Pilot, other?: string) {
     const target = other ? this.s.player(other) : undefined
@@ -67,11 +96,15 @@ export class Bots {
   }
   think(p: Pilot): Commands {
     if (p.hp <= 0) {
-      this.seats.delete(p.id)
+      this.retire(p.id, this.s.frame.tick)
       return neutral()
     }
     const tick = this.s.frame.tick
     let seat = this.seats.get(p.id)
+    if (seat && seat.last.team !== p.team) {
+      this.retire(p.id)
+      seat = undefined
+    }
     if (!seat) {
       const last = readDriver(p, 0)
       seat = { sight: new Perception(), mind: memory(last, p.name), last, time: tick }
@@ -83,11 +116,12 @@ export class Bots {
     seat.time = tick + skill.cadence
     const me = readDriver(p, skill.cadence / HZ, seat.last)
     seat.last = me
-    const observed = seat.sight.sample(this.s, p)
+    const observed = seat.sight.sample(this.s, p, this.beams?.())
+    this.controller ??= this.createController()
+    this.controller.coordinator.send(seat.mind.radio, me, tick, observed)
     if (!observed) return neutral()
     const policy =
       this.policies.get(p.id) ?? (difficulty === 'neural' ? neural(this.s.rules.mode) : undefined)
-    this.controller ??= this.createController()
     return this.controller.decide(me, seat.mind, tick, observed, skill, policy)
   }
 }

@@ -12,10 +12,18 @@
 namespace sky {
 namespace {
 // A native cursor follows the compositor even when the scene is frame capped.
+constexpr SDL_Color ink{9, 26, 29, 255}, ivory{255, 251, 227, 255}, gold{255, 189, 54, 255};
+SDL_Cursor* icon(SDL_Color* pixels, int size, int x, int y) {
+  auto* image = SDL_CreateRGBSurfaceWithFormatFrom(pixels, size, size, 32, size * 4, SDL_PIXELFORMAT_RGBA32);
+  if (!image) return nullptr;
+  auto* cursor = SDL_CreateColorCursor(image, x, y);
+  SDL_FreeSurface(image);
+  return cursor;
+}
+
 // Keep the gold pip and the hotspot fixed as the four arms contract on press.
 SDL_Cursor* crosshair(bool pressed) {
   constexpr int center = 11, size = center * 2 + 1;
-  constexpr SDL_Color ink{9, 26, 29, 255}, ivory{255, 251, 227, 255}, gold{255, 189, 54, 255};
   std::array<SDL_Color, size * size> pixels{};
   const int start = pressed ? 3 : 5;
   for (int y = -center; y <= center; ++y) {
@@ -30,12 +38,37 @@ SDL_Cursor* crosshair(bool pressed) {
       }
     }
   }
-  auto* image = SDL_CreateRGBSurfaceWithFormatFrom(pixels.data(), size, size, 32, size * 4,
-                                                   SDL_PIXELFORMAT_RGBA32);
-  if (!image) return nullptr;
-  auto* cursor = SDL_CreateColorCursor(image, center, center);
-  SDL_FreeSurface(image);
-  return cursor;
+  return icon(pixels.data(), size, center, center);
+}
+
+// SDL2 has a pointing hand but no grab / grabbing pair. Both gloves
+// have the same palm hotspot so the image closes around the drag.
+SDL_Cursor* glove(bool closed) {
+  constexpr int size = 24;
+  constexpr std::string_view open[] = {
+      "          ###",        "      ### #o# ###",     "     #ooo##o##ooo#",
+      "     #ooo#ooo#ooo#",   "     #ooo#ooo#ooo# ##", "     #ooo#ooo#ooo##oo#",
+      "     #ooo#ooo#ooo#ooo#", "     #ooo#ooo#ooo#ooo#", "     #ooo#ooo#ooo#ooo#",
+      " ### #ooooooooooooooo#", "#ooo##ooooooooooooooo#", "#oooo#ooooooooooooooo#",
+      " #ooooooooooooooooooo#", "  #oooooooooooooooooo#", "   #oooooooooooooooo#",
+      "    #ooooooooooooooo#", "     #ooooooooooooo#",  "      #ooooooooooo#",
+      "       ###########",   "       #+++++++++#",    "       #+++++++++#",
+      "       ###########"};
+  constexpr std::string_view fist[] = {
+      "", "", "", "", "", "          ###", "      ####ooo####", "     #ooo#ooo#ooo###",
+      "     #ooo#ooo#ooo#oo#", "   ###ooo#ooo#ooo#ooo#", "  #oooooo#ooo#ooo#ooo#",
+      "  #oooooo####o###o###", "  #ooo###ooooooooooo#", "   #oooooooooooooooo#",
+      "   #oooooooooooooooo#", "    #oooooooooooooo#", "     #ooooooooooooo#",
+      "      #ooooooooooo#", "       ###########", "       #+++++++++#",
+      "       #+++++++++#", "       ###########"};
+  static_assert(std::size(open) == std::size(fist) && std::size(open) <= size);
+  std::array<SDL_Color, size * size> pixels{};
+  for (size_t y = 0; y < std::size(open); ++y) {
+    const auto row = closed ? fist[y] : open[y];
+    for (size_t x = 0; x < row.size() && x < size; ++x)
+      if (row[x] != ' ') pixels[y * size + x] = row[x] == '#' ? ink : row[x] == '+' ? gold : ivory;
+  }
+  return icon(pixels.data(), size, 12, 12);
 }
 
 struct Session {
@@ -43,13 +76,18 @@ struct Session {
   std::unique_ptr<Mixer> audio;
   using Cursor = std::unique_ptr<SDL_Cursor, decltype(&SDL_FreeCursor)>;
   Cursor idle{nullptr, SDL_FreeCursor}, pressed{nullptr, SDL_FreeCursor};
+  Cursor hover{nullptr, SDL_FreeCursor}, grab{nullptr, SDL_FreeCursor}, grabbing{nullptr, SDL_FreeCursor};
+  Cursor edit{nullptr, SDL_FreeCursor};
+  std::string pointer;
   void updateCursor() {
     // SDL hides the pointer while steering in relative mode. No second
     // cursor is painted into the WebView, HUD or capture.
     if (!idle || SDL_GetRelativeMouseMode()) return;
-    auto* next = pressed && SDL_GetMouseFocus() == graphics->window && SDL_GetMouseState(nullptr, nullptr)
-                     ? pressed.get()
-                     : idle.get();
+    const bool down = SDL_GetMouseFocus() == graphics->window && SDL_GetMouseState(nullptr, nullptr);
+    auto* next = down && pressed ? pressed.get() : idle.get();
+    if (pointer == "hover" && hover) next = hover.get();
+    if (pointer == "text" && edit) next = edit.get();
+    if (pointer == "grab" && grab) next = down && grabbing ? grabbing.get() : grab.get();
     if (SDL_GetCursor() != next) SDL_SetCursor(next);
   }
   std::unique_ptr<SDL_GameController, decltype(&SDL_GameControllerClose)> gamepad{nullptr,
@@ -75,6 +113,11 @@ struct Session {
   void close() {
     gamepad.reset();
     audio.reset();
+    pointer.clear();
+    edit.reset();
+    grabbing.reset();
+    grab.reset();
+    hover.reset();
     pressed.reset();
     idle.reset();
     graphics.reset();
@@ -185,13 +228,15 @@ napi_value audioLoad(Call& c) {
   return nullptr;
 }
 napi_value audioListen(Call& c) {
-  c.session->mixer().listen(c.real(0), c.signedInt(1), c.flag(c.argv[2]));
+  c.session->mixer().listen(c.real(0), c.signedInt(1), c.flag(c.argv[2]),
+                            c.argc >= 4 && c.flag(c.argv[3]));
   return nullptr;
 }
 napi_value audioPlay(Call& c) {
   return c.boolean(c.session->mixer().play(c.integer(0), c.real(1), c.real(2), c.signedInt(3), c.real(4),
                                            c.argc >= 9 ? c.real(5) : 0, c.argc >= 9 ? c.real(6) : 0,
-                                           c.argc >= 9 ? c.real(7) : 0, c.argc >= 9 ? c.signedInt(8) : -1));
+                                           c.argc >= 9 ? c.real(7) : 0, c.argc >= 9 ? c.signedInt(8) : -1,
+                                           c.argc >= 10 ? c.real(9) : -1));
 }
 napi_value audioLayer(Call& c) {
   auto& mix = c.session->mixer();
@@ -265,6 +310,10 @@ napi_value open(Call& c) {
   if (c.session->graphics->window && !o.hidden) {
     c.session->idle.reset(crosshair(false));
     c.session->pressed.reset(crosshair(true));
+    c.session->hover.reset(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND));
+    c.session->edit.reset(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_IBEAM));
+    c.session->grab.reset(glove(false));
+    c.session->grabbing.reset(glove(true));
     c.session->updateCursor();
   }
   return info(c);
@@ -306,7 +355,8 @@ napi_value render(Call& c) {
                          {c.bytes(10), c.integer(11), c.integer(12), c.integer(13)},
                          c.integer(8),
                          c.flag(c.argv[9]),
-                         c.argc > 14 ? c.integer(14) : 0});
+                         c.argc > 14 ? c.integer(14) : 0,
+                         c.argc > 15 ? c.floats(15) : Floats{}});
   auto out = c.object();
   c.put(out, "width", r.size.width);
   c.put(out, "height", r.size.height);
@@ -353,11 +403,16 @@ napi_value fullscreen(Call& c) {
 // final fraction here so a 4.167 ms refresh never rounds down to 4 ms.
 napi_value waitRemaining(Call& c) {
   const double ms = c.real(0);
-  if (ms > 0. && ms <= 2.1) std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
+  if (ms > 0. && ms <= 3.0) std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(ms));
   return nullptr;
 }
 napi_value multisample(Call& c) {
   c.session->get().multisample(c.flag(c.argv[0]));
+  return nullptr;
+}
+napi_value cursor(Call& c) {
+  c.session->pointer = c.text(c.argv[0]);
+  c.session->updateCursor();
   return nullptr;
 }
 napi_value relative(Call& c) {
@@ -574,6 +629,7 @@ napi_value init(napi_env env, napi_value exports) {
   EXPOSE(capture);
   EXPOSE(poll);
   EXPOSE(relative);
+  EXPOSE(cursor);
   EXPOSE(multisample);
   EXPOSE(waitRemaining);
   EXPOSE(fullscreen);

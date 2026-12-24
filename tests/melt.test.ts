@@ -6,10 +6,10 @@ import type { Tank } from '../src/client/render/tank.js'
 import { blockSchema } from '../src/shared/content.js'
 import { support, world } from '../src/shared/geometry.js'
 import type { GameEvent } from '../src/shared/types.js'
-import { catalog, game, equip } from './fixture.js'
+import { backstop, catalog, game, equip } from './fixture.js'
 
 test('laser penetration and a reflected self-hit all carry the molten defeat', () => {
-  const { g, a, b } = game()
+  const { g, a, b } = game({}, backstop)
   const other = g.add('next', 'Second', b.team, 'osprey')
   Object.assign(other, { x: b.x, y: b.y, z: b.z - 15, team: b.team, protected: 0 })
   equip(g, a, 'laser')

@@ -23,12 +23,16 @@ export function Popup({
   wide = false,
   tag,
   extra = '',
+  overField = false,
+  actions,
 }: PopupProps & {
   title: string
   children: ComponentChildren
   wide?: boolean
   tag?: string
   extra?: string
+  overField?: boolean
+  actions?: ComponentChildren
 }) {
   const box = useRef<HTMLDivElement>(null)
   // Establish dialog focus before the browser can accept typing. A passive
@@ -61,9 +65,9 @@ export function Popup({
   }, [])
   return (
     <div
-      class="scrim"
+      class={overField ? 'scrim over-field' : 'scrim'}
       onPointerDown={(e) => {
-        if (e.target === e.currentTarget) {
+        if (!overField && e.target === e.currentTarget) {
           close()
           menuDismissed()
         }
@@ -80,6 +84,7 @@ export function Popup({
         <div class="pop-head">
           <h2>{title}</h2>
           {tag && <span class="pill">{tag}</span>}
+          {actions}
           <Close close={close} />
         </div>
         <div class="pop-body">{children}</div>

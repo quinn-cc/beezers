@@ -1,5 +1,5 @@
 import { CommandAPI, CommandError, requireValue, allowed, type Rank } from '../../shared/commands.js'
-import { bannerCode, hasTeam, type CommandIndex, type RoomSettings } from '../../shared/types.js'
+import { teamFlagCode, hasTeam, type CommandIndex, type RoomSettings } from '../../shared/types.js'
 import type { Client, Room } from '../rooms.js'
 import type { CommandPack, ServerAPI, ServerContext, HostPolicy } from './pack.js'
 import { users, rankFor } from './users.js'
@@ -193,7 +193,7 @@ export class RoomConsole {
         e.kind === 'grab' || e.kind === 'squall'
           ? catalog.flags[e.info ?? '']?.code
           : e.kind === 'take' && e.team
-            ? bannerCode(catalog, e.team)
+            ? teamFlagCode(catalog, e.team)
             : undefined
       if (!code) continue
       const list = this.history.get(e.who) ?? []

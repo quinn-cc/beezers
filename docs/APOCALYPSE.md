@@ -5,6 +5,21 @@ holds Beezers gameplay and lighting settings. The renderer, radar and physics
 share the cached surface in `src/shared/apocalypse.ts`. The indexed geometry
 stays out of the multiplayer catalog.
 
+The two citadels have 76 power flag sites, including 12 new pairs on
+opposing sides at the same elevation. Both renderers use the same carved
+piers, low rubble, lit lancet windows and eclipse. The new detailing lives
+in the renderer. The distant spires stand outside the field. Tank movement,
+shot bounces, visibility and radar outlines still use the original surface.
+
+## Own Team Geno
+
+Apocalypse enables the built-in `own-team-geno` map plugin in capture
+games. Picking up your own team's flag warns opposing drivers. Shots fired
+while carrying it use the room's Genocide ammunition, even if you return
+or drop the flag before impact. A hostile knockout announces the player
+hit once and uses the ordinary Genocide cascade, including spawn protection.
+Stealing an enemy flag still gives you an ordinary shot.
+
 ## Rebuild or verify
 
 Use the original, locally supplied `apoc.bzw`. Keep it outside the project.
@@ -72,7 +87,7 @@ for the hull and level support at all four corners.
 The server builds its navigation grid when a bot first needs it. Ground and
 roof routes remain separate where they overlap. The roof grid samples the
 30-unit decks and bridges at four-unit intervals. Route shortcuts check for
-walls, gaps and portal crossings. At either factory a bot can jump from the
+walls, gaps and portal crossings. At either citadel a bot can jump from the
 ground to a 13-unit ledge, then to the roof. It turns toward each landing and
 chooses its speed from jump velocity, gravity and the height difference.
 Dropping off the inner edge toward midfield is a one-way route.

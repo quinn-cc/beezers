@@ -1,13 +1,23 @@
 import { readSync } from 'node:fs'
 
-// The 3D view and radar stay at display resolution. Bound the independently
-// composited UI in logical pixels so a high-DPI monitor gets larger controls
-// without repainting a 4K WebView for every button or chat update.
+// Keep the logical layout independent of the display pixel density.
 export function panelSize(width: number, height: number) {
   const scale = Math.max(1, Math.min(width / 1600, height / 900), height / 1000, width / 3200)
   return {
     width: Math.max(1, Math.round(width / scale)),
     height: Math.max(1, Math.round(height / scale)),
+  }
+}
+
+// Paint text at exact drawable dimensions, including odd window sizes.
+// Bound software painting and uploads to a 4K pixel budget on larger screens.
+export function panelRaster(width: number, height: number) {
+  const size = panelSize(width, height)
+  const ratio = Math.min(1, Math.sqrt((3840 * 2160) / (width * height)))
+  return {
+    width: Math.max(1, Math.round(width * ratio)),
+    height: Math.max(1, Math.round(height * ratio)),
+    zoom: Math.max(1, ratio * Math.min(width / size.width, height / size.height)),
   }
 }
 

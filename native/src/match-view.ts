@@ -1,4 +1,4 @@
-import type { Frame, Pilot } from '../../src/shared/types.js'
+import type { Frame, Pilot, WaitingRoom } from '../../src/shared/types.js'
 import { executeShortcut } from '../../src/client/shortcuts.js'
 import type { Shortcut } from '../../src/client/input.js'
 import type { Panel } from '../../src/client/match-console.js'
@@ -12,6 +12,7 @@ export class MatchView {
   private feedId = -1
   private sentCommands = false
   private started = false
+  private entry?: WaitingRoom['state']
   private index
   private readyAt = Infinity
   private switchTime = -Infinity
@@ -26,7 +27,11 @@ export class MatchView {
     this.index = hud.room.commands
     s.change = () => {
       this.next = 0
-      hud.invalidate()
+    }
+    hud.room.onReviewReset = () => {
+      hud.controls.reset()
+      s.field.roam = undefined
+      s.change()
     }
     s.options = desktop.options
     s.takeSnapshot = () => {
@@ -76,6 +81,10 @@ export class MatchView {
   }
   event(e: InputEvent) {
     const { console: s } = this.hud
+    if (s.welcome.entry) {
+      this.desktop.panel.event(e, true)
+      return true
+    }
     const menu = s.panel !== 'race'
     // WebKit handles Escape inside the pause menu. Reserve its next paint
     // now, while leaving the actual panel and input change to its reply.
@@ -109,6 +118,12 @@ export class MatchView {
       this.sentCommands = false
     }
     for (const msg of desktop.poll(true)) {
+      if (room.hello.entry) {
+        if (msg.type === 'leave') this.leave = true
+        if (msg.type === 'client' && msg.packet.op === 'lobby') room.send(msg.packet)
+        if (msg.type === 'shortcut' && msg.key === 'snapshot') this.action(msg.key)
+        continue
+      }
       switch (msg.type) {
         case 'leave':
           this.leave = true
@@ -153,13 +168,15 @@ export class MatchView {
       { panel } = desktop,
       { console: s, room } = hud
     if (!panel.ready || panel.busy || now < this.next) return
-    // Fast instruments use their own worker. Text panels, the scoring table
+    // Fast instruments render with the world. Text panels, the scoring table
     // and settings are composited only when WebKit reports damage.
     this.next = now + (s.panel === 'race' ? 50 : 110)
     const { counter, pacing, canvas } = s.engine
     const { history } = s.timings ?? {}
     const live: Live = {
       frame: { ...frame, shots: [], echoes: [], events: [], reports: undefined },
+      watching: s.watching,
+      review: room.review,
       selected: viewer.id,
       observers: room.observers,
       followingLeader: room.observer.followingLeader,
@@ -167,8 +184,12 @@ export class MatchView {
       group: s.group,
       notice: s.notice && now < s.notice.time ? { ...s.notice, time: s.notice.time - now } : undefined,
       flagAlertMs: s.flagAlertUntil > now ? s.flagAlertUntil - now : undefined,
+      flagNotice:
+        s.flagNotice && now < s.flagNotice.time
+          ? { ...s.flagNotice, time: s.flagNotice.time - now }
+          : undefined,
       lastKnockout: s.lastKnockout,
-      delayed: now - room.lastFrame > 1600,
+      delayed: room.delayed(now),
       pressure: s.scene.adapter.pressure,
       fps: counter.fps,
       peak: counter.peak,
@@ -188,11 +209,20 @@ export class MatchView {
       live.feed = s.feed
       live.chat = s.chat
     }
-    if (!this.started) {
+    const entry = room.hello.entry
+    if (!this.started || (this.entry && !entry)) {
       this.started = true
+      this.sentCommands = false
       this.readyAt = now + 225
+      live.feed = s.feed
+      live.chat = s.chat
       panel.send({ type: 'begin', welcome: room.hello, rules: s.arena.rules, practice: s.practice, live })
-    } else panel.send({ type: 'live', live })
+    } else {
+      if (entry && entry !== this.entry) panel.send({ type: 'waiting', state: entry })
+      panel.send({ type: 'live', live })
+    }
+    this.entry = entry
+    if (entry) return
     if (!this.sentCommands) {
       const { commands } = s
       this.sentCommands = true

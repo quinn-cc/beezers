@@ -173,5 +173,25 @@
     "name": "spree4.wav",
     "size": 381996,
     "sha256": "49ab62a60a16e78ed6bd5bf7aab9562d2492c503c0e0c9683559bb39a538f21c"
+  },
+  "melt": {
+    "name": "melt.wav",
+    "size": 134108,
+    "sha256": "6fe14ed79604fcf53718cd7f3a512eed4a6f290cc524ad0115355b94680465d0"
+  },
+  "mushroom": {
+    "name": "mushroom.wav",
+    "size": 168272,
+    "sha256": "33d15319397466795a96c478c7df29b730a981c4fcffa21137e3bbe613e23efd"
+  },
+  "machineGun": {
+    "name": "machine_gun.wav",
+    "size": 2780,
+    "sha256": "edfca5686ae155a17f0f768512200c783d4ffa5f25524c7466280b45b54a6091"
+  },
+  "absorb": {
+    "name": "shield_absorb.wav",
+    "size": 22976,
+    "sha256": "0782d81ec6cc9c668f14aa1fd1503fa3085f4a880a439472d8f9ed72cdf12a43"
   }
 }

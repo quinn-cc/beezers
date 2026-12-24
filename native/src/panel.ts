@@ -10,7 +10,7 @@ import { portablePanel } from './portable-panel.js'
 import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { closeSync, openSync, ftruncateSync, unlinkSync } from 'node:fs'
-import { panelSize, readPanel, type PanelImage, type Surface } from './panel-surface.js'
+import { panelRaster, readPanel, type PanelImage, type Surface } from './panel-surface.js'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -168,12 +168,15 @@ export class PanelHost {
   private http?: Server
   private fd = -1
   private closed = false
+  private readonly gtk = process.platform === 'linux' && !process.env.BEEZERS_PANEL_RUNTIME
+  private zoom = 1
   private w = 0
   private h = 0
   private pending?: PanelImage & { field: boolean }
   private surface?: Surface
   private field = false
   showingField = false
+  turntable = false
   paintId = 0
   private input: Bounds[] = []
   private over = false
@@ -188,15 +191,16 @@ export class PanelHost {
   async open(endpoint: Endpoint, info: GraphicsInfo) {
     const { server, url } = await localPage(endpoint)
     this.http = server
-    const { width, height } = panelSize(info.width, info.height)
+    const { width, height, zoom } = panelRaster(info.width, info.height)
+    this.zoom = zoom
     this.w = width
     this.h = height
     let child: ChildProcess
     let input: Readable
-    if (process.platform !== 'linux' || process.env.BEEZERS_PANEL_RUNTIME) {
+    if (!this.gtk) {
       this.temp = mkdtempSync(resolve(tmpdir(), 'bee-'))
       this.fd = openSync(resolve(this.temp, 'pixels'), 'wx+', 0o600)
-      const portable = await portablePanel(home, this.temp, url, this.w, this.h)
+      const portable = await portablePanel(home, this.temp, url, this.w, this.h, zoom)
       child = portable.child
       this.output = input = portable.stream
     } else {
@@ -205,7 +209,7 @@ export class PanelHost {
       this.fd = openSync(file, 'wx+', 0o600)
       unlinkSync(file)
       ftruncateSync(this.fd, 8192 * 8192 * 4)
-      child = spawn(resolve(home, 'beezers-ui'), [url, String(this.w), String(this.h)], {
+      child = spawn(resolve(home, 'beezers-ui'), [url, String(this.w), String(this.h), String(zoom)], {
         env: {
           ...process.env,
           GDK_SCALE: '1',
@@ -249,6 +253,10 @@ export class PanelHost {
           case 'painted':
             this.painted = true
             return
+          case 'cursor':
+            this.turntable = message.turntable
+            gpu.cursor(message.cursor)
+            return
           case 'layout':
             this.input = message.boxes
             this.field = message.field
@@ -276,11 +284,12 @@ export class PanelHost {
     return (this.output?.writableLength ?? 0) > 128 * 1024
   }
   resize(width: number, height: number) {
-    const { width: w, height: h } = panelSize(width, height)
-    if (w === this.w && h === this.h) return
+    const { width: w, height: h, zoom } = panelRaster(width, height)
+    if (w === this.w && h === this.h && zoom === this.zoom) return
+    this.zoom = zoom
     this.w = w
     this.h = h
-    this.write('V' + w + ' ' + h)
+    this.write('V' + w + ' ' + h + ' ' + zoom)
   }
   frame() {
     if (this.failure) throw Error(this.failure)

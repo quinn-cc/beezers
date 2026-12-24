@@ -40,7 +40,7 @@ function archive(name: string, files: Record<string, Uint8Array>) {
   console.log(path, (zipped.length / 1048576).toFixed(1) + ' MiB')
 }
 const skyArt = 'artifacts/art/sky'
-const banner =
+const hostSetup =
   [
     "import { createRequire as nodeRequire } from 'node:module'",
     "import { fileURLToPath as localPath } from 'node:url'",
@@ -54,7 +54,6 @@ const host = await build({
   bundle: true,
   format: 'esm',
   external: ['vite', 'bufferutil', 'utf-8-validate'],
-  banner: { js: banner },
   write: false,
 })
 const encode = (v: string) => new TextEncoder().encode(v)
@@ -69,7 +68,7 @@ const validator = await build({
 const files = {
   ...source('dist/web'),
   ...source('content', /\.json$/),
-  'Beezers.mjs': host.outputFiles[0].contents,
+  'Beezers.mjs': encode(hostSetup + host.outputFiles[0].text),
   'mod-worker.cjs': validator.outputFiles[0].contents,
   'Play-RTX.mjs': readFileSync('Play-RTX.mjs'),
   'ACCOUNTS.md': readFileSync('docs/ACCOUNTS.md'),
@@ -103,22 +102,25 @@ const files = {
       '    node Beezers.mjs --lan',
       '',
       'Open the printed Network address on each device.',
-      'For an unlisted match, choose Multiplayer, Private server, add two or more teams, then Create private room.',
-      'Share the six-character room code. Drivers choose Ready up and the host chooses Start match.',
+      'For an unlisted match, choose Multiplayer, Private server. For internet play, select Host on Beezers.io.',
+      'Add two or more teams, then Create private room. Share the invite or the six-character code.',
+      'Room codes work on the same server. In Join by code, paste the full invite or enter the code.',
+      'For online games from a local copy, choose Find room on Beezers.io.',
+      'Drivers choose Ready up and the host chooses Start match.',
       'Choose Multiplayer, LAN & hosts to connect to a server, paste an invite or share a local game on a LAN.',
       '',
       'The camera stays in the cockpit. Move with I J K L, arrows or mouse.',
       'F, E or left click fires. Space jumps. Q or middle click drops a flag.',
       'D uses the flag. R identifies. U or right click spawns and restarts. Hold jump to jump again on landing.',
       'C toggles the console. S toggles scores. Shift + R toggles the radar. H shows or hides radar flags.',
-      'X passes an objective. Esc opens the menu. N and M open room and team chat.',
+      'X passes an objective. Esc opens the menu. F12 returns home. N and M open room and team chat.',
       'Press O to browse commands or / to start one. Try /help, /lagstats and /flaghistory.',
       'Use /debug 4 for performance details and /debug 1 to return to the FPS counter.',
       'Change keys in Controls. Check the active GPU in Settings, Graphics.',
       'High and Ultra use volumetric fire up close on capable devices.',
       'Low uses fixed flags, sprite explosions, fewer sparks and 4K skies.',
       'Sounds are bundled with the game. See dist/web/sounds/NOTICE.txt for credits and licensing.',
-      'Loose white flags reveal their effect on pickup. G refills a practice flag.',
+      'Identify shows flag names and codes. G refills a practice flag.',
       'The Flag Guide offers a test drive for every power.',
       ...(statSync('dist/web/garage.html', { throwIfNoEntry: false })
         ? ['Open http://127.0.0.1:4173/garage.html to inspect and download the animated GLBs.']
@@ -188,6 +190,7 @@ for (const path of [
   'deploy/lightsail/README.md',
   'training/bots/requirements.txt',
   'training/bots/README.md',
+  'training/bots/runner.json',
   'training/bots/train.py',
   'training/bots/combine.py',
   'training/bots/verify.py',

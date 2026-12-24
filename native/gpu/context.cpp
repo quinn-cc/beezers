@@ -377,7 +377,7 @@ void Renderer::releasePrograms() {
     p = {};
   };
   for (auto p :
-       {&sun, &opaque, &opaqueDouble, &translucent, &additive, &skyDome, &finish, &prelight, &march,
+       {&sun, &opaque, &opaqueDouble, &translucent, &additive, &skyDome, &finish, &instruments, &prelight, &march,
         &gateSky, &gateOpaque, &gateDouble, &gateTranslucent, &gateAdd, &gateSurface})
     release(*p);
   for (auto& p : effects) release(p);

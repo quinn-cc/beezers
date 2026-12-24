@@ -18,7 +18,7 @@
   flex-direction: column;
   gap: 7px;
   color: #f7f7eb;
-  font: 700 clamp(15px, 2.4vw, 20px) var(--display);
+  font: 700 clamp(15px, calc(2.4 * var(--font-vw, 1vw)), 20px) var(--display);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   box-shadow: 0 2px 0 #05121650;
@@ -356,7 +356,7 @@ button.link svg {
 }
 @media (max-width: 660px) {
   .guide .pop-head h2 {
-    font-size: min(6.5vw, 29px);
+    font-size: min(calc(6.5 * var(--font-vw, 1vw)), 29px);
   }
   .guide-list {
     grid-template-columns: 1fr;
@@ -519,7 +519,7 @@ button.link svg {
     margin-top: 1.2vh;
   }
   .garage-list h2 {
-    font-size: min(4.4vh, 34px);
+    font-size: min(calc(4.4 * var(--font-vh, 1vh)), 34px);
   }
   .garage-list h3 {
     margin: 2vh 0 1vh;
@@ -598,7 +598,7 @@ button.link svg {
   }
   .quick .map-cards button span {
     padding: 6px;
-    font-size: clamp(14px, 1.22vw, 16px);
+    font-size: clamp(14px, calc(1.22 * var(--font-vw, 1vw)), 16px);
     min-height: 2.9em;
   }
 }
@@ -659,7 +659,7 @@ button.link svg {
 .garage-list .tank-terms,
 .tank-info p {
   min-height: 0;
-  font-size: clamp(13px, 1.62vh, 16px);
+  font-size: clamp(13px, calc(1.62 * var(--font-vh, 1vh)), 16px);
   margin-top: 0.6em;
 }
 .garage-list .tank-terms {
@@ -690,7 +690,7 @@ button.link svg {
   overflow-wrap: anywhere;
   margin-top: 7px;
   gap: 6px;
-  font-size: clamp(13px, 1.64vh, 16px);
+  font-size: clamp(13px, calc(1.64 * var(--font-vh, 1vh)), 16px);
   color: var(--yellow);
 }
 .tank-buttons {
@@ -728,7 +728,7 @@ button.link svg {
   }
   .garage-list .vehicle-grid button {
     height: clamp(33px, 5.18vh, 44px);
-    font-size: clamp(15px, 2.32vh, 19px);
+    font-size: clamp(15px, calc(2.32 * var(--font-vh, 1vh)), 19px);
   }
   .garage-list .team-pick svg {
     height: 30px;
@@ -748,7 +748,7 @@ button.link svg {
   }
   .garage-list .vehicle-grid button {
     gap: 3px;
-    font-size: clamp(13px, 3.5vw, 16px);
+    font-size: clamp(13px, calc(3.5 * var(--font-vw, 1vw)), 16px);
   }
   .garage-list .vehicle-grid button span {
     display: none;

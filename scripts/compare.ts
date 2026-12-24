@@ -117,7 +117,7 @@ const scenes = [
     'farLamps',
     'Distant lamps',
     'Across the courtyard',
-    'Look beneath the far banner. The glass glows on both sides of the comparison. Turning on local lighting reveals the warm spill across the masonry.',
+    'Look beneath the far team flag. The glass glows on both sides of the comparison. Turning on local lighting reveals the warm spill across the masonry.',
     'Lights off',
     'Lights on',
   ],
@@ -137,7 +137,7 @@ const scenes = [
     'facade',
     'Architecture',
     'Stone, glass and cloth',
-    'Look at the glass reflections, separate arch stones and folds between the six banner rings. The windows and doors leave the collision surface in place.',
+    'Look at the glass reflections, separate arch stones and folds between the six team flag rings. The windows and doors leave the collision surface in place.',
   ],
   [
     'brass',

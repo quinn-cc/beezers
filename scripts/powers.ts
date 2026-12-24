@@ -8,7 +8,7 @@ const output = [
   '',
   'These ' +
     flags.length +
-    ' power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. White flags on the field stay anonymous until pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.',
+    ' power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. Identify shows names and codes on visible flags. Other drivers discover white flags on pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.',
   '',
   'This index comes from the [content pack](../content/flags/). Regenerate it with `npm run powers` after editing the pack.',
 ]

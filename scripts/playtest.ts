@@ -20,6 +20,9 @@ for (const map of Object.keys(catalog.maps))
       catalog,
       {
         ...catalog.defaults,
+        // Public rooms can run indefinitely. The lab needs a finite
+        // deadline to exercise standings, including scoreless draws.
+        minutes: catalog.defaults.minutes || 4,
         mode,
         map,
         difficulty,
@@ -39,9 +42,9 @@ for (const map of Object.keys(catalog.maps))
       for (const p of game.frame.pilots) {
         assert(Number.isFinite(p.x + p.y + p.z + p.yaw + p.vx + p.vy + p.vz))
         assert(Math.abs(p.x) <= game.map.size[0] / 2 && Math.abs(p.z) <= game.map.size[1] / 2 && p.y >= 0)
-        if (p.banner) assert(game.frame.banners.some((b) => b.team === p.banner && b.owner === p.id))
+        if (p.teamFlag) assert(game.frame.teamFlags.some((b) => b.team === p.teamFlag && b.owner === p.id))
       }
-      for (const b of game.frame.banners) if (b.owner) assert.equal(game.player(b.owner)?.banner, b.team)
+      for (const b of game.frame.teamFlags) if (b.owner) assert.equal(game.player(b.owner)?.teamFlag, b.team)
       for (const e of game.frame.events) {
         if (e.kind === 'hit') hits++
         if (e.kind === 'grab') grabs++

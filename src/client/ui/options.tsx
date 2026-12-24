@@ -255,8 +255,7 @@ export function Settings({
     ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
   const power =
     p.quality === 'auto' && gpu.pressure > 0
-      ? 'Auto adjusted for frame rate. ' +
-        (plan.low ? 'Basic lighting.' : Math.round(plan.scale * 100) + '% render scale.')
+      ? 'Auto reduced ' + (plan.low ? 'lighting and effects' : 'effects') + ' for frame rate.'
       : plan.low
         ? 'Low uses static flags, fewer particles and sprite explosions.'
         : plan.ultra
@@ -661,7 +660,11 @@ export function Settings({
               />
             </Row>
             <Row title="Radar flags">
-              <Switch label="Radar flags" on={p.radarFlags} toggle={(radarFlags) => update({ radarFlags })} />
+              <Switch
+                label="Loose flags on radar"
+                on={p.radarFlags}
+                toggle={(radarFlags) => update({ radarFlags })}
+              />
             </Row>
             <Row title="World flags">
               <Switch label="World flags" on={p.worldFlags} toggle={(worldFlags) => update({ worldFlags })} />

@@ -120,7 +120,7 @@ export type Driver = Pick<
   Pilot,
   | 'team'
   | 'flag'
-  | 'banner'
+  | 'teamFlag'
   | 'grounded'
   | 'jumps'
   | 'zoned'
@@ -129,6 +129,7 @@ export type Driver = Pick<
   | 'buried'
   | 'shield'
   | 'protected'
+  | 'marked'
   | 'cooldown'
   | 'vx'
   | 'vy'
@@ -143,7 +144,7 @@ export function readDriver(p: Pilot, seconds: number, prev?: Position): Driver {
   return {
     team: p.team,
     flag: p.flag,
-    banner: p.banner,
+    teamFlag: p.teamFlag,
     grounded: p.grounded,
     jumps: p.jumps,
     zoned: p.zoned,
@@ -155,6 +156,7 @@ export function readDriver(p: Pilot, seconds: number, prev?: Position): Driver {
     buried: quant(p.buried, 0.05),
     shield: p.shield,
     protected: Number(p.protected > 0),
+    marked: Number(p.marked > 0),
     cooldown: Number(!p.slots.some((t) => t <= 1 / HZ)),
     vx: prev && dt ? quant((x - prev.x) / dt, 0.5) : 0,
     vz: prev && dt ? quant((z - prev.z) / dt, 0.5) : 0,

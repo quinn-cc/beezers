@@ -78,6 +78,8 @@ test(
     await staleGuest()
     assert.equal(endpoint.auth, first)
     await request('forgot')
+    assert.equal(await request('verify-reset'), 200)
+    assert.equal(await request('reset'), 200)
     assert.equal(endpoint.auth, first)
     const signedIn = await suspend()
     await request('logout')

@@ -10,7 +10,7 @@ import { blockSchema, flagSchema } from '../src/shared/content.js'
 import { cueFor } from '../src/client/cues.js'
 import { Beams } from '../src/client/render/gpu/beams.js'
 import { Match } from '../src/server/match.js'
-import { bannerCode, paletteFor } from '../src/shared/types.js'
+import { teamFlagCode, paletteFor } from '../src/shared/types.js'
 import { encode, decode } from '../src/shared/wire.js'
 import { activeGroups, flagGroup, flagLimits } from '../src/shared/flag-guide.js'
 
@@ -63,9 +63,10 @@ test('both rays resolve on the host immediately with independent colors, cores, 
     assert.equal(cueFor(fired, catalog), key)
     assert.equal(cueFor(first, catalog), undefined)
     assert.equal(b.hp, 1)
-    assert.equal(b.flag, '')
     const steal = key === 'thief'
-    assert.equal(a.shield, steal ? 1 : 0)
+    assert.equal(b.flag, steal ? '' : 'shield')
+    assert.equal(b.shield, steal ? 0 : 2)
+    assert.equal(a.shield, steal ? 3 : 0)
     assert.equal(a.flag, steal ? 'shield' : key)
     const beams = new Beams()
     try {
@@ -113,14 +114,14 @@ test('a cyan transfer ray can take a cloaking power and can retrieve a teammateâ
   const match = game()
   place(match.b, ...match.g.base(match.a))
   step(match.g, 1)
-  assert.equal(match.b.banner, match.a.team)
+  assert.equal(match.b.teamFlag, match.a.team)
   place(match.b, 0, -20)
   equip(match.g, match.a, 'thief')
   match.g.combat.fire(match.a)
-  assert.equal(match.b.banner, '')
+  assert.equal(match.b.teamFlag, '')
   assert.equal(match.a.flag, '')
-  assert.equal(match.a.banner, match.a.team)
-  assert.equal(match.g.frame.banners[0].reset, 0)
+  assert.equal(match.a.teamFlag, match.a.team)
+  assert.equal(match.g.frame.teamFlags[0].reset, 0)
   assert.equal(match.a.assists, 1)
 })
 test('reflection segments stop at each wall, map gates leave no ray across the gap and a volley sounds once', () => {
@@ -210,7 +211,7 @@ test('a pack can replace every flag, team and palette with composed data and ret
   assert.equal(a.flag, f.id)
   g.combat.fire(a)
   assert(b.marked > 0 && b.hp === 1)
-  assert.equal(bannerCode(pack, b.team), 'K*')
+  assert.equal(teamFlagCode(pack, b.team), 'K*')
   assert.equal(shotTint(pack, a.team, f.id), '#dd7700')
   assert.equal(shotTint(pack, a.team, ''), '#bbffcc')
   assert.equal(onRadar(pack, f.id, a.id, b.id), false)

@@ -6,7 +6,7 @@ layout(set=0,binding=2) uniform sampler2DShadow sunFar;
 layout(set=0,binding=3) uniform sampler2D picture;
 layout(set=0,binding=5) uniform sampler2D overlay;
 layout(set=0,binding=6) uniform sampler2D moltenAir;
-layout(set=0,binding=15) uniform sampler2D menus;
+#include "menus.glsl"
 layout(location=0) in vec2 coord;
 layout(location=0) out vec4 target;
 vec4 frameColor(vec2 p){return texture(picture,bottomUp(p));}
@@ -32,19 +32,19 @@ float rawDepth(vec2 p){return (1.-range.x/max(viewDistance(p),range.x))/(1.-rang
 #define waveMotion g.fx.z
 #include "lens.glsl"
 
+#include "shadow-blend.glsl"
 // Each point in the air looks up through the same shadow cascades as
 // the stone and glass. A deterministic start offset hides sample bands.
 float sunlightAt(vec3 p) {
   vec3 nearUV=(g.light[0]*vec4(p,1.)).xyz*vec3(.5,-.5,.5)+.5;
-  float edge=max(abs(nearUV.x-.5),abs(nearUV.y-.5));
-  nearUV.z-=.00002;
-  float inner=edge<.498?textureLod(sunNear,nearUV,0.):1.;
-  if(edge<.395)return inner;
+  float blend=remoteShadowWeight(nearUV);
+  nearUV.z-=.000018;
+  float inner=blend<1.?textureLod(sunNear,nearUV,0.):1.;
+  if(blend<=0.)return inner;
   vec3 farUV=(g.light[1]*vec4(p,1.)).xyz*vec3(.5,-.5,.5)+.5;
-  farUV.z-=.00009;
-  float outer=textureLod(sunFar,farUV,0.);
-  outer=mix(outer,1.,smoothstep(.45,.499,max(abs(farUV.x-.5),abs(farUV.y-.5))));
-  return mix(inner,outer,smoothstep(.395,.493,edge));
+  farUV.z-=.000045;
+  float outer=mix(1.,textureLod(sunFar,farUV,0.),shadowCoverage(farUV));
+  return mix(inner,outer,blend);
 }
 vec3 lightShafts(vec2 uv,float depth){
   vec3 v=(inverseLens*vec4(uv*2.-1.,1.,1.)).xyz;
@@ -152,21 +152,11 @@ void main(){
   if(g.wind.x>.5)c=clamp(c,0.,1.);
   else c=silverEdge(film(c*g.options.y*dark),cracked);
   c=mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(vec3(.0031308),c));
-  vec4 ui=texture(overlay,bottomUp(coord));
-  vec2 menuPoint=bottomUp(coord);
-  vec4 panel=texture(menus,menuPoint).bgra;
-  vec4 fold=g.reserved[0];
-  if(all(greaterThanEqual(menuPoint,fold.xy))&&all(lessThan(menuPoint,fold.zw)))panel=vec4(0.);
   if(phaseLens.x+phaseLens.w>0.)c=phaseDisplay(c,coord,fringe);
-  vec3 cockpit=c*(1.-ui.a)+ui.rgb;
-  // Match the browser HUD's top and bottom tint without repainting a
-  // fullscreen gradient in the software panel on every dialog change.
-  vec4 edge=g.hudStops;
-  if(edge.z>0. && textureSize(menus,0).x>1){
-    float top=(1.-menuPoint.y/edge.z)*edge.x;
-    float bottom=((menuPoint.y-edge.w)/(1.-edge.w))*edge.y;
-    cockpit=mix(cockpit,g.hudTint.rgb,max(0.,max(top,bottom)));
+  vec2 point=bottomUp(coord);
+  if(g.reserved[1].x==0.){
+    vec4 ui=texture(overlay,point);
+    c=c*(1.-ui.a)+ui.rgb;
   }
-  target=vec4(cockpit*(1.-panel.a)+panel.rgb,1.);
+  target=vec4(withPanel(c,point),1.);
 }
-

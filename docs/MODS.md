@@ -44,6 +44,7 @@ Use the following keys inside `rules.world`. Omitted fields inherit the physics 
 | Controls | Keys and units |
 | --- | --- |
 | Driving | `speed` in m/s, `turn` in rad/s, `reverse` as a fraction of top speed |
+| Slopes | `maxSlope` in degrees from 0 to 90, default 30. Gold radar arrows point uphill on climbable slopes. Tanks landing on steeper faces slide downhill under gravity. |
 | Momentum | `acceleration` in m/s², `turnAcceleration` in rad/s². Zero gives immediate response on normal ground. |
 | Jump and dash | `gravity` as positive m/s², `jump` in m/s, `dashCooldown` in seconds. Zero disables dash. |
 | Weapons | `shotSpeed` in m/s, `shotRange` and `shotRadius` in meters, `slots` for concurrent reloads, `reload` in seconds, `inheritVertical` to add the pilot’s vertical velocity to ordinary shots |

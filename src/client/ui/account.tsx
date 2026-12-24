@@ -6,13 +6,24 @@ import {
   accountNameHelp,
   accountNamePattern,
   minPasswordLength,
+  registrationCodeLength,
+  resetCodeLength,
   type AccountResult,
   type AccountState,
   type CodeRequest,
   type PlayerAccount,
+  type VerifiedReset,
 } from '../../shared/community.js'
 import './account.css'
 export { nativeMenu }
+class AccountError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
 export async function request<T>(action: string, body?: unknown): Promise<T> {
   const response = await fetch('/api/' + action, {
     method: body === undefined ? 'GET' : 'POST',
@@ -28,18 +39,19 @@ export async function request<T>(action: string, body?: unknown): Promise<T> {
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const value = await response.json()
-  if (!response.ok) throw Error(value.error || 'The server could not complete that request.')
+  if (!response.ok)
+    throw new AccountError(value.error || 'The server could not complete that request.', response.status)
   return value as T
 }
 // Survives closing a dialog, but stays in the current server's in-memory
 // provider. Passwords, verification digits and session tokens never live here.
-interface Verification {
-  mode: 'verify' | 'reset'
-  challenge: string
+type Verification = {
   email: string
-  resendAt: number
   expiresAt: number
-}
+} & (
+  | { mode: 'verify' | 'verify-reset'; challenge: string; resendAt: number }
+  | { mode: 'reset'; resetToken: string }
+)
 interface Access {
   account: AccountState | null
   pending?: Verification
@@ -117,6 +129,7 @@ const labels: Record<Action, string> = {
   login: 'Sign in',
   forgot: 'Send reset code',
   verify: 'Verify email',
+  'verify-reset': 'Verify code',
   reset: 'Reset password',
 }
 export function AccountForm({
@@ -136,14 +149,39 @@ export function AccountForm({
   const [name, setName] = useState(initialName)
   const [email, setEmail] = useState(pending?.email ?? '')
   const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [resetComplete, setResetComplete] = useState(false)
   const [login, setLogin] = useState('')
   const [code, setCode] = useState('')
-  const challenge = pending?.challenge
+  const verification = pending?.mode === 'reset' ? undefined : pending
+  const challenge = verification?.challenge
   const [busy, working] = useState(false)
   const [error, report] = useState('')
-  const until = pending?.resendAt ?? 0
+  const until = verification?.resendAt ?? 0
   const [time, tick] = useState(Date.now())
-  const confirm = mode === 'verify' || mode === 'reset'
+  const confirm = !!verification
+  const digits = mode === 'verify-reset' ? resetCodeLength : registrationCodeLength
+  const reset = mode === 'reset'
+  const form = useRef<HTMLFormElement>(null)
+  const expires = useRef(0)
+  useEffect(() => {
+    if (pending) {
+      setEmail(pending.email)
+      expires.current = pending.expiresAt
+    } else {
+      if (expires.current && Date.now() >= expires.current && !resetComplete && method !== 'login') {
+        setCode('')
+        setPassword('')
+        setConfirmation('')
+        report('Verification expired. Request a new code.')
+      }
+      expires.current = 0
+    }
+  }, [pending])
+  useEffect(() => {
+    if (confirm || reset || resetComplete)
+      form.current?.querySelector<HTMLInputElement>(resetComplete ? 'input[type=password]' : 'input')?.focus()
+  }, [mode, resetComplete])
   useEffect(() => {
     if (!until) return
     const timer = setInterval(() => {
@@ -158,6 +196,8 @@ export function AccountForm({
     change(next)
     setCode('')
     setPassword('')
+    setConfirmation('')
+    setResetComplete(false)
     remember()
   }
   async function perform(resend = false) {
@@ -177,24 +217,46 @@ export function AccountForm({
         remember({
           challenge: details.challenge,
           email: pending?.email ?? email,
-          mode: mode === 'forgot' || mode === 'reset' ? 'reset' : 'verify',
+          mode: mode === 'forgot' || mode === 'verify-reset' ? 'verify-reset' : 'verify',
           resendAt: now + details.resendIn * 1000,
           expiresAt: now + details.validFor * 1000,
         })
         setPassword('')
+        setConfirmation('')
         setCode('')
         tick(now)
         return
       }
+      if (!player && confirm && code.length !== digits)
+        throw Error('Enter the ' + digits + ' digits in your email.')
+      if (!player && pending?.mode === 'verify-reset') {
+        const details = await request<VerifiedReset>('account/verify-reset', { challenge, code })
+        setCode('')
+        remember({
+          mode: 'reset',
+          email: pending.email,
+          resetToken: details.resetToken,
+          expiresAt: Date.now() + details.validFor * 1000,
+        })
+        return
+      }
+      if (!player && pending?.mode === 'reset') {
+        if (password.length < minPasswordLength)
+          throw Error('Use at least ' + minPasswordLength + ' characters for your new password.')
+        if (password !== confirmation) throw Error('The passwords do not match. Enter them again.')
+        await request('account/reset', {
+          resetToken: pending.resetToken,
+          password,
+          confirmPassword: confirmation,
+        })
+        switchTo('login')
+        setLogin(pending.email)
+        setResetComplete(true)
+        return
+      }
       const data = await request<AccountResult>(
         'account/' + (player ? 'logout' : mode),
-        player
-          ? {}
-          : mode === 'login'
-            ? { login, password }
-            : mode === 'verify'
-              ? { challenge, code }
-              : { challenge, code, password },
+        player ? {} : mode === 'login' ? { login, password } : { challenge, code },
       )
       setPlayer(data.player)
       setName('')
@@ -203,6 +265,7 @@ export function AccountForm({
       switchTo('login')
       done?.()
     } catch (error) {
+      if (reset && error instanceof AccountError && error.status === 410) switchTo('forgot')
       report(error instanceof Error ? error.message : 'Could not connect to the account service.')
     } finally {
       working(false)
@@ -253,19 +316,25 @@ export function AccountForm({
       </div>
     )
   const remaining = Math.max(0, Math.ceil((until - time) / 1000))
-  const reset = mode === 'reset'
   const registering = mode === 'register'
   const hasMail = account.delivery !== 'off'
   const passwordInput = mode === 'login' || registering || reset
   return (
     <form
+      ref={form}
       class="account-form"
+      noValidate={confirm || reset}
       onSubmit={(e) => {
         e.preventDefault()
         void perform()
       }}
     >
-      {mode === 'login' && <p>Sign in to use your reserved pilot name.</p>}
+      {mode === 'login' &&
+        (resetComplete ? (
+          <p role="status">Password reset. Sign in with your new password.</p>
+        ) : (
+          <p>Sign in to use your reserved pilot name.</p>
+        ))}
       {registering && <p>Verify your email to reserve a pilot name on this server.</p>}
       {mode === 'forgot' && <p>Enter the email you registered with to request a new password.</p>}
       {confirm && (
@@ -273,10 +342,13 @@ export function AccountForm({
           <Mail />
           <div>
             <strong>Check your email</strong>
-            <p>Look for an eight-digit code at {pending?.email}. It expires in 10 minutes.</p>
+            <p>
+              Enter the {digits}-digit code sent to {pending?.email}. It expires in 10 minutes.
+            </p>
           </div>
         </div>
       )}
+      {reset && <p role="status">Code verified. Choose a new password for {pending?.email}.</p>}
       {nativeMenu() && (
         <p class="auth-host">
           Server · {document.querySelector<HTMLMetaElement>('meta[name="game-server"]')?.content}
@@ -329,9 +401,9 @@ export function AccountForm({
             inputMode="numeric"
             autoComplete="one-time-code"
             required
-            minLength={8}
-            maxLength={8}
-            pattern="[0-9]{8}"
+            minLength={digits}
+            maxLength={digits}
+            pattern={'[0-9]{' + digits + '}'}
             value={code}
             onInput={(e) => {
               setCode((e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '')))
@@ -354,13 +426,26 @@ export function AccountForm({
           {mode !== 'login' && <small>Use at least {minPasswordLength} characters.</small>}
         </label>
       )}
-      {account.delivery === 'local' && mode !== 'login' && (
+      {reset && (
+        <label class="form-label">
+          Confirm new password
+          <input
+            type="password"
+            autoComplete="new-password"
+            required
+            maxLength={128}
+            value={confirmation}
+            onInput={(e) => setConfirmation(e.currentTarget.value)}
+          />
+        </label>
+      )}
+      {account.delivery === 'local' && mode !== 'login' && !reset && (
         <p class="mail-note">
           Local test server · Find the message in the <b>local-mail</b> folder in your Beezers data directory.
           No email leaves this computer.
         </p>
       )}
-      {!hasMail && (
+      {!hasMail && !pending && (
         <p class="mail-note">
           Registration and password resets need a mail server. Ask the host to configure email delivery.
         </p>
@@ -370,7 +455,7 @@ export function AccountForm({
           {error}
         </p>
       )}
-      <button class="primary" type="submit" disabled={busy || (!hasMail && mode !== 'login')}>
+      <button class="primary" type="submit" disabled={busy || (!hasMail && !pending && mode !== 'login')}>
         {registering ? <UserPlus /> : confirm ? <BadgeCheck /> : <KeyRound />}
         {busy ? 'Please wait…' : labels[mode]}
       </button>
@@ -405,7 +490,7 @@ export function AccountForm({
               <button
                 class="link"
                 type="button"
-                disabled={!!remaining || busy}
+                disabled={!hasMail || !!remaining || busy}
                 onClick={() => void perform(true)}
               >
                 {remaining ? 'Resend in ' + remaining + 's' : 'Resend code'}

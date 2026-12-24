@@ -55,7 +55,7 @@ Save as `teams/owls.json`. The team refers to a palette and an emblem. `order` c
 }
 ```
 
-A team is available for private rooms as soon as it loads. The optional team code abbreviates the banner in the HUD, for example `D*`. To use it in Quick Play, include it in `defaults.teams`. The team at index zero gets the first base, and so on. Preferred colors are subject to player balancing. See the [team schema](schemas/teams.json).
+A team is available for private rooms as soon as it loads. The optional team code abbreviates the team flag in the HUD, for example `D*`. To use it in Quick Play, include it in `defaults.teams`. The team at index zero gets the first base, and so on. Preferred colors are subject to player balancing. See the [team schema](schemas/teams.json).
 
 The stock host offers four colors drawn from the team files. A room can assign names without changing the pack. For example, these properties of `defaults` give Blue a custom name and keep Red Team as the first side.
 
@@ -69,7 +69,7 @@ The stock host offers four colors drawn from the team files. A room can assign n
 }
 ```
 
-Every palette must match its team in the same slot. Color and name must each be unique in a room. `teamDesigns` is optional. When omitted, names come from the team files. The solid color follows the tank, banner, base and hull markings.
+Every palette must match its team in the same slot. Color and name must each be unique in a room. `teamDesigns` is optional. When omitted, names come from the team files. The solid color follows the tank, team flag, base and hull markings.
 
 ## 3. Model
 
@@ -134,7 +134,7 @@ The [flag schema](schemas/flags.json) contains the full ranges and enum values. 
 | Object | Controls |
 | --- | --- |
 | `motion` | Multipliers for `speed`, `turn`, `accel`, `traction`, `gravity`, `lift`, `dashRate` and `dashPower`. Set `air` for air control, `jumps` for extra jumps and `size` or `width` for the vehicle. `bounce`, `invert`, `lock` and `phaseDash` alter control or traversal. Use `bury` from 0.15 to 1.25 to lower the turret without moving the treads below ground. `height` overrides scaling on the vertical axis. Set `traverse` to `forward` for crossing obstacles while driving ahead or `gate` for a gate-controlled zone. |
-| `shot` | Set `kind` to `bolt`, `beam`, `wave` or `pod`. Multipliers include `speed`, `range` and `cooldown`. Other fields include `damage`, `count`, `spread` in degrees, `bounces`, `through` for walls, `pierce` for targets, `seek`, `radius` for area effects, `silent` for radar and `automatic`. `repeat` keeps firing while the trigger is held. Effects include `slow`, `swap`, `steal`, `drain`, `push`, `jam` and `mark`. `crossZone` can reach zoned targets, `teamCascade` propagates a defeat to teammates and `defeat` selects the breakup effect. |
+| `shot` | Set `kind` to `bolt`, `beam`, `wave` or `pod`. Multipliers include `speed`, `range` and `cooldown`. Other fields include `damage`, `count`, `spread` in degrees, `bounces`, `through` for walls, `pierce` for targets, `seek`, `radius` for area effects, `silent` to hide radar trails, `cloaked` to hide projectiles from the world view and `automatic`. `repeat` keeps firing while the trigger is held. Effects include `slow`, `swap`, `steal`, `drain`, `push`, `jam` and `mark`. `crossZone` can reach zoned targets, `teamCascade` propagates a defeat to teammates and `defeat` selects the breakup effect. |
 | `shot.visual` | Choose a bolt `body` of `orb`, `flare` or `filament`. Set its `trail` length and `smoke` independently. Set `sparks` to an integer from 0 to 160 for tinted particles per second. The default is 0. Beams take a `hot`, `soft`, `hollow` or `tracer` core and a duration in `seconds`. Optional `refraction` from 0 to 1 bends the scene around a beam or a travelling bolt’s head. Reduced Motion suppresses the bend and travelling particles. Set `flash` from 0 to 3 to control the size and intensity of the firing light independently of beam width. Every shape accepts a `width` multiplier and `brightness`, including a wave shell and the pulse a pod produces. A `tint` of `team` (HUD), `paint` (hull), `flag` or a hex color is shared by the radar, scene lights, impacts and the corresponding shot or expanding shell. |
 | `use` | The Use action defaults to D. Set `kind` to `lock` with a seeking shot, `door` with optional `speedScale`, `inheritVertical` and `through`, or `descend` with `motion.traverse` set to `forward`. Descend ignores only the floor under the tank at the instant of the press. |
 | `appearance` | A kit can replace a turret or hull, change the chassis silhouette or animate an attachment. `transition` is in seconds. Set `flightOnly` for hardware that deploys on takeoff and retracts before touchdown. |
@@ -147,13 +147,15 @@ A duration of zero keeps the flag until it is lost, dropped or spent. The suppli
 
 Set `shot.defeat` or `chassis.ramDefeat` to `blast`, `incinerate`, `fracture`, `melt` or `mushroom`. The host sends the selected effect with the defeat event. A normal blast disperses model parts through fire and smoke. Incineration burns through the hull to hot ash. Fracture breaks it into pieces and dust without flames. Laser melts the hull into a glowing pool. Gruesome Killer raises a mushroom cloud. The visuals are independent of damage.
 
-With `use.kind` set to `door`, the portal lives for `physics.shotRange / physics.shotSpeed` seconds. Its travel speed can be a multiplier (`speedScale`) or a fixed value (`speed`). `through` ignores all buildings, `inheritVertical` adds the launcher's vertical speed to its horizontal inheritance, and `range` optionally caps travel. The stock multiplier is 2.5. With a stationary launcher this is 250 m/s for 3.5 seconds. The map edge and ground stop travel without extending the countdown. A blocked destination leaves the portal active. `radius` sets the visual size in meters and `glow` sets its light intensity. See [Dimension Door](../content/flags/dimension-door.json).
+With `use.kind` set to `door`, a portal flies for `physics.shotRange / physics.shotSpeed` seconds. A custom `range` can shorten its lifetime to the time needed to travel that distance. Set its speed with a multiplier (`speedScale`) or a fixed value (`speed`). The stock multiplier of 2.5 gives a stationary launcher 250 m/s for 3.5 seconds. `inheritVertical` adds the launcher’s vertical speed to its horizontal inheritance. The portal continues through buildings, ground and the map edge. Set `through` to true to allow a warp through buildings. The destination must still fit the tank and be clear of other players. A second press consumes the portal even if the warp fails. `radius` sets the visual size in meters and `glow` sets its light intensity. See [Dimension Door](../content/flags/dimension-door.json).
 
-Use `shot.cascadeRadius` for proximity damage. Each lethal hit, including a reflected self-hit, schedules a single range check after 11 host ticks. The blast carries its own center, radius and owner even after the shooter loses the power. The stock radius is 18 meters. A shield can absorb the hit. Every target is checked at most once per chain after entering range. `teamCascade` and `cascadeRadius` are mutually exclusive. A moving bolt can copy the vehicle’s launch velocity vertically with `inheritVertical`.
+Use `shot.cascadeRadius` for proximity damage. Each lethal hit, including a reflected self-hit, schedules a single range check after 11 host ticks. The blast carries its own center, radius and owner even after the shooter loses the power. The stock radius is 36 meters. A shield can absorb the hit. Every target is checked at most once per chain after entering range. `teamCascade` and `cascadeRadius` are mutually exclusive. A moving bolt can copy the vehicle’s launch velocity vertically with `inheritVertical`.
 
 The guide reads limits from the pack. A flag with three shield hits, two uses and a timer displays all three limits. In the cockpit, the shield shows hits left and the lightning bolt shows uses left. The guide groups flags that have `sticky` set under **Sticky**, independent of their family. It hides empty groups. Search includes the shot kind and effect. Try **beam** to compare both stock rays or **steal** to find the transfer effect.
 
-With room ricochets on, shots reflect until their range runs out. Use `shot.reflectionLimit` to set a limit only in those rooms. Set `shot.bounces` to override the room rule entirely. Both fields accept `-1` for unlimited reflections or a positive count. Setting `shot.bounces` to `0` prevents even mirror reflections. Super Bullet always passes through buildings and ends at the world boundary.
+Use `shot.slots` to set how many shots the tank can have reloading while it holds a power. `shot.interval` sets the minimum time between launches in seconds. Each slot still reloads independently at the world’s reload time multiplied by `shot.cooldown`. Machine Gun defaults to ten slots, 30 launches per second and a range of 157.5 meters. Each slot reloads in about 327 ms at the default world setting.
+
+Shots travel beyond the map boundary until their range runs out. With room ricochets on, they can reflect off solid map objects and the ground inside the arena. Use `shot.reflectionLimit` to set a limit only in those rooms. Set `shot.bounces` to override the room rule entirely. Both fields accept `-1` for unlimited reflections or a positive count. Setting `shot.bounces` to `0` prevents even mirror reflections. Machine Gun and Super Bullet never ricochet. Super Bullet passes through buildings. The movement boundary applies only to tanks. Shots can keep flying above the perimeter walls until their range runs out.
 
 For a moving bolt, `speed` and `range` set the time a shot remains in play. For an instant beam, `range` sets the distance along the whole path, including segments after a bounce or gate. `shot.visual.seconds` controls the image and radar afterglow. The host makes every contact decision on the firing tick.
 
@@ -185,7 +187,7 @@ const filament: Traits = {
 const result = defineFlag(
   {
     id: 'thief', name: 'Thief', code: 'TH', family: 'signal', color: '#d7b3ff',
-    description: 'Drive a smaller, faster tank. A short cyan ray trades your flag for another tank’s power or banner.'
+    description: 'Drive a smaller, faster tank. A short cyan ray trades your flag for another tank’s power or team flag.'
   },
   transfer, filament, { motion: { size: 0.5, height: 1, speed: 1.15 } },
   { practice: { turn: 12, distance: 25, hold: 10, carry: 'shield' } }

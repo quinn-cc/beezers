@@ -16,7 +16,7 @@ import {
 import { countLabel } from '../../shared/flag-guide.js'
 import {
   HZ,
-  bannerCode,
+  teamFlagCode,
   canCarryObjective,
   goalLabel,
   individual,
@@ -24,15 +24,17 @@ import {
   paletteFor,
   type Pilot,
 } from '../../shared/types.js'
-import { angleTo, dist, wrap } from '../../shared/geometry.js'
-import { captureRecord, nearestFlag, standings } from '../../shared/vision.js'
+import { dist } from '../../shared/geometry.js'
+import { captureRecord, standings } from '../../shared/vision.js'
 import type { Group } from '../match-console.js'
+import { consoleParts } from '../console-text.js'
 import type { MatchView as Session } from './contract.js'
 import { wantsTouch, silenced, toggleAudio } from '../profile.js'
 import { hudEdges, hudFont, panelLayout, scoreLayout } from '../render/instruments.js'
 import { clock, PilotMark } from './common.js'
 import { Chat, MatchPanels, type MatchProps } from './match-panels.js'
 import { Touch } from './touch.js'
+import { ReadyRoom } from './ready.js'
 import { FlagArt } from './flag-art.js'
 
 const edgeColor = hudEdges.color.join(', ')
@@ -43,7 +45,7 @@ const shading = `linear-gradient(180deg, rgba(${edgeColor}, ${hudEdges.top}),
 type Props = { s: Session }
 function held(s: Session, p: Pilot) {
   const c = s.arena.catalog
-  return p.banner ? bannerCode(c, p.banner) : (c.flags[p.flag]?.code ?? '')
+  return p.teamFlag ? teamFlagCode(c, p.teamFlag) : (c.flags[p.flag]?.code ?? '')
 }
 
 function Scores({ s }: { s: Session }) {
@@ -71,6 +73,7 @@ function Roster({ s, slots }: Props & { slots: number }) {
     arena: { catalog: c },
   } = s
   const rows = f.pilots.slice().sort(byScore)
+  const choosing = !!s.welcome.entry
   const observers = s.observers
   const capacity = s.watching
     ? rows.length
@@ -86,12 +89,12 @@ function Roster({ s, slots }: Props & { slots: number }) {
       <div class="roster-line heading">
         <span>Score</span>
         <span>W / L</span>
-        <span>Vs</span>
+        {!choosing && <span>Vs</span>}
         <span aria-label="Account status" />
         <span>Callsign</span>
       </div>
       {visible.map((v) => {
-        const same = v.id === p?.id
+        const same = !choosing && v.id === p?.id
         const style = { color: paletteFor(c, v.team).hud }
         const line = 'roster-line' + (same ? ' mine' : '') + (!v.hp ? ' out' : '')
         const cells = (
@@ -101,9 +104,11 @@ function Roster({ s, slots }: Props & { slots: number }) {
               {v.kills}/{v.losses}
               {v.teamKills > 0 ? ' [' + v.teamKills + ']' : ''}
             </span>
-            <span>
-              {same ? v.versus[v.id] || '·' : (p?.versus[v.id] ?? 0) + '/' + (v.versus[p?.id] ?? 0)}
-            </span>
+            {!choosing && (
+              <span>
+                {same ? v.versus[v.id] || '·' : (p?.versus[v.id] ?? 0) + '/' + (v.versus[p?.id] ?? 0)}
+              </span>
+            )}
             <PilotMark badge={v.badge} />
             <span class="callsign">
               <span>{v.name}</span>
@@ -111,7 +116,7 @@ function Roster({ s, slots }: Props & { slots: number }) {
             </span>
           </>
         )
-        return s.watching ? (
+        return s.watching && !choosing ? (
           <button
             key={v.id}
             class={line}
@@ -287,19 +292,19 @@ function Tools({ s }: Props) {
   const p = s.viewer
   const { catalog: c, rules } = s.arena
   const current = p && c.flags[p.flag]
-  const image = !p?.banner && current && c.art?.[current.id]
+  const image = !p?.teamFlag && current && c.art?.[current.id]
   const { prefs } = s.engine
   const docked =
     (prefs.showConsole || s.panel === 'chat') &&
     !panelLayout(innerWidth, innerHeight, prefs, s.watching).compact
-  const name = p?.banner
-    ? p.banner === '*'
+  const name = p?.teamFlag
+    ? p.teamFlag === '*'
       ? rules.mode === 'relay'
         ? 'Baton'
         : 'Crown'
-      : c.teams[p.banner].name
+      : c.teams[p.teamFlag].name + ' flag'
     : current?.name
-  const hue = p?.banner ? paletteFor(c, p.banner).hud : current?.color
+  const hue = p?.teamFlag ? paletteFor(c, p.teamFlag).hud : current?.color
   return (
     <>
       {prefs.showFps && (
@@ -329,7 +334,7 @@ function Tools({ s }: Props) {
         </span>
         <span
           class="flag-status"
-          aria-label={p?.banner === '*' ? 'Current objective' : name ? 'Current flag' : undefined}
+          aria-label={p?.teamFlag === '*' ? 'Current objective' : name ? 'Current flag' : undefined}
           style={{ color: hue }}
         >
           {name ? (
@@ -419,12 +424,17 @@ function Console({ s, retained }: Props & { retained: boolean }) {
       s.feed
         .filter((e) => (e.group !== 'chat' || chat) && (group === 'all' || e.group === group))
         .map((e) => (
-          <div key={e.id} style={{ color: e.prefix ? '#fffaef' : e.color }}>
-            {e.prefix && <b style={{ color: e.color }}>{e.prefix} </b>}
-            {e.text}
+          <div key={e.id} style={{ color: e.color }}>
+            {consoleParts(e).map((part) =>
+              typeof part === 'string' ? (
+                part
+              ) : (
+                <b style={{ color: paletteFor(c, part.team).hud }}>{part.name}</b>
+              ),
+            )}
           </div>
         )),
-    [s.feed, end, group, chat],
+    [s.feed, end, group, chat, c],
   )
   useLayoutEffect(() => {
     const node = element.current!
@@ -450,7 +460,6 @@ function Console({ s, retained }: Props & { retained: boolean }) {
     if (!scrolled.current) node.scrollTop = node.scrollHeight
   }, [end])
   const flag = p && c.flags[p.flag]
-  const nearby = p && nearestFlag(p, s.frame, s.arena)
   const hint = () => {
     if (!p) return 'Waiting for players'
     if (s.watching)
@@ -462,20 +471,10 @@ function Console({ s, retained }: Props & { retained: boolean }) {
         : touch
           ? 'Tap to restart'
           : 'Restart with ' + key('restart') + ' or right click'
-    if (nearby) {
-      const bearing = wrap(angleTo(p, nearby.item) - p.yaw)
-      const cue =
-        Math.abs(bearing) < 0.07
-          ? 'ahead'
-          : Math.abs(bearing) > 3
-            ? 'behind'
-            : Math.round((Math.abs(bearing) * 180) / Math.PI) + '° ' + (bearing > 0 ? 'right' : 'left')
-      return 'Nearest flag   ·   ' + Math.round(nearby.distance) + ' m   ·   ' + cue
-    }
     if (
       p.flag &&
       canCarryObjective(p.team, r.mode) &&
-      s.frame.banners.some((b) => !b.owner && dist(b, p) < 10)
+      s.frame.teamFlags.some((b) => !b.owner && dist(b, p) < 10)
     )
       return flag.sticky
         ? 'Sticky flag blocks pickup.'
@@ -486,10 +485,10 @@ function Console({ s, retained }: Props & { retained: boolean }) {
         '   ' +
         (flag.sticky ? 'Sticky' : touch ? 'Tap × to drop' : key('drop') + ' to drop')
       )
-    if (p.banner) {
-      if (p.banner === p.team) return 'Carrying your team flag. Bring it home to return it.'
+    if (p.teamFlag) {
+      if (p.teamFlag === p.team) return 'Carrying your team flag. Bring it home to return it.'
       if (r.mode === 'crown') return 'Keep possession to score.'
-      if (r.mode === 'relay' && !s.frame.banners[0].charged)
+      if (r.mode === 'relay' && !s.frame.teamFlags[0].charged)
         return touch
           ? 'Visit a beacon. Tap the arrow to pass.'
           : 'Visit a beacon. Use ' + key('pass') + ' to pass.'
@@ -545,6 +544,27 @@ function Console({ s, retained }: Props & { retained: boolean }) {
         </div>
       )}
     </section>
+  )
+}
+function FlagUpdates({ s }: Props) {
+  const now = performance.now()
+  const alert = s.flagAlertUntil > now
+  const note = s.flagNotice && s.flagNotice.time > now ? s.flagNotice : undefined
+  if (!alert && !note) return null
+  return (
+    <div class="flag-updates">
+      {alert && (
+        <div class="flag-alert" role="alert">
+          Flag alert!
+        </div>
+      )}
+      {note && (
+        <div class={note.warning ? 'flag-alert' : 'flag-message'} role={note.warning ? 'alert' : 'status'}>
+          {note.text}
+          {note.detail && <small>{note.detail}</small>}
+        </div>
+      )}
+    </div>
   )
 }
 function Intro({ s }: Props) {
@@ -632,10 +652,17 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
     s.left = leave
     s.change = () => tick((t) => (t + 1) % 1000)
     const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || e.isComposing || s.panel === 'race') return
+      if (
+        e.key !== 'Escape' ||
+        e.repeat ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        (s.panel === 'race' && !s.welcome.entry)
+      )
+        return
       e.preventDefault()
       e.stopPropagation()
-      if (s.error) leave()
+      if (s.error || s.welcome.entry) leave()
       else s.show(s.panel === 'controls' || s.panel === 'settings' ? 'menu' : 'race')
       menuDismissed()
     }
@@ -662,6 +689,36 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
     '--opacity': prefs.opacity,
     '--hud-font': hudFont(innerWidth, innerHeight, prefs) + 'px',
   }
+  const entry = s.welcome.entry
+  if (entry && !s.error) {
+    const { map, rules, catalog } = s.arena
+    return (
+      <>
+        {'players' in entry && (
+          <main class="hud entry-hud" style={style}>
+            <div class="entry-world">
+              <b>{map.name}</b>
+              <span>
+                {entry.title ?? 'Private match'} · {modeInfo[rules.mode].name}
+              </span>
+              {s.frame.stage === 'over' ? (
+                <span>Round over</span>
+              ) : (
+                rules.minutes > 0 && <time>{clock(s.frame.remaining)}</time>
+              )}
+            </div>
+            <Scores s={s} />
+          </main>
+        )}
+        <ReadyRoom
+          overField
+          catalog={catalog}
+          close={leave}
+          waiting={{ state: entry, send: (action) => s.send({ op: 'lobby', action }) }}
+        />
+      </>
+    )
+  }
   return (
     <>
       <main
@@ -680,11 +737,7 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
         {(showLog || retained) && <Console s={s} retained={retained} />}
         {me && s.frame.stage !== 'over' && (
           <>
-            {!watch && s.flagAlertUntil > performance.now() && (
-              <div class="flag-alert" role="alert">
-                Flag alert!
-              </div>
-            )}
+            {!watch && <FlagUpdates s={s} />}
             <Intro s={s} />
             {touch && racing && !watch && !!me.hp && <Touch session={s} />}
             {s.practice && (

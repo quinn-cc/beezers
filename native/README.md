@@ -14,7 +14,7 @@ The title bar shows **Beezers - MAJOR.MINOR.PATCH**. The installed game starts i
 
 ## Public multiplayer and bots
 
-Open **Multiplayer** to browse the [public lobby](https://beezers.io/?multiplayer). Pick a room and team, then press **U** or right-click to spawn. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Connecting to the public host is optional.
+Open **Multiplayer** to browse the [public lobby](https://beezers.io/?multiplayer). Pick a room and team, then press **U** or right-click to spawn. Press **F12** to quit immediately, including from a menu or match. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Connecting to the public host is optional.
 
 For a local Neural match, open the strip below **Flag Guide**, select **Neural** and choose **Play now**. From the command line, use `./Beezers --quick --difficulty neural`. The [server-side bot](../docs/BOTS.md) works without Python or a GPU for inference.
 
@@ -36,7 +36,9 @@ On startup Beezers looks for a compatible local host at `http://127.0.0.1:4173`.
 
 Quick Play gives you an isolated game with bots and full room permissions. Use `/set _randomSpawn 0` to use team bases. `/set _respawnTime 2` sets both the camera flight and restart delay in seconds.
 
-Open **Multiplayer → LAN & hosts** to search the local network or enter an invite. **Share on LAN** opens a listener for the selected private interface until you stop sharing or close the embedded server. Friends can use a browser or Vulkan. **Private server** starts a code-only lobby by default. Invite friends using the code, choose **Ready up** as a driver, then have the host press **Start match**. Public listings are set up by [server operators](../docs/MODS.md).
+Open **Multiplayer → LAN & hosts** to search the local network or enter an invite. **Share on LAN** opens a listener for the selected private interface until you stop sharing or close the embedded server. Friends can use a browser or Vulkan.
+
+For internet games, choose **Multiplayer → Private server → Host on Beezers.io**. Friends can enter your six-character code in **Join by code** and select **Find room on Beezers.io** if they started locally. For LAN games, paste the full invite there and confirm the address with **Connect**. Codes are specific to a server. **This computer only** keeps a room on the host computer. Drivers choose **Ready up**, then the host presses **Start match**. Public listings are set up by [server operators](../docs/MODS.md).
 
 Choose **Sign in → Create account** to reserve your pilot name. The local game uses test mail under `~/.local/share/Beezers/local-mail`. Real email verification and account sharing require the same HTTPS game server. Open its `/community/` in a browser to manage play groups, admin groups or forums.
 

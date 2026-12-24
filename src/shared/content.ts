@@ -1,8 +1,13 @@
 import { armingDelay, areaLife } from './shots.js'
 import { cueIds } from './samples.js'
+import { defaultMaxSlope } from './slopes.js'
 import { z } from 'zod'
 import type { Extension } from './mod-effects.js'
 import type { modSoundEvents } from './mod-audio.js'
+
+// Browser windows and practice workers run under a strict script policy.
+// Skip Zod's dynamic compilation probe before constructing the first schema.
+if (typeof self !== 'undefined') z.config({ jitless: true })
 
 // Blueprints are data. Mod scripts are parsed into a closed set of gameplay actions.
 export const id = z.string().regex(/^[a-z][a-z0-9-]{0,31}$/)
@@ -291,7 +296,10 @@ export const audioSchema = z.strictObject({
 })
 export const defeatSchema = z.enum(['blast', 'incinerate', 'fracture', 'melt', 'mushroom'])
 export type Defeat = z.infer<typeof defeatSchema>
+const shotSlots = z.int().min(1).max(12)
 export const shotSchema = z.strictObject({
+  slots: shotSlots.optional(),
+  interval: z.number().min(0).max(5).optional(),
   defeat: defeatSchema.optional(),
   teamCascade: z.boolean().optional(),
   cascadeRadius: z.number().min(1).max(80).optional(),
@@ -320,6 +328,7 @@ export const shotSchema = z.strictObject({
   repeat: z.boolean().optional(),
   effect: z.enum(['slow', 'swap', 'steal', 'drain', 'push', 'jam', 'mark']).optional(),
   silent: z.boolean().optional(),
+  cloaked: z.boolean().optional(),
   automatic: z.boolean().optional(),
 })
 
@@ -573,6 +582,9 @@ export const mapSchema = z.strictObject({
   // A reference to geometry compiled into the clients and host. World
   // settings and downloaded maps cannot inject meshes or asset URLs.
   surface: z.literal('apocalypse').optional(),
+  // Map plugins select built-in rules shared with prediction. Maps never
+  // provide executable code.
+  plugins: z.array(z.literal('own-team-geno')).max(1).optional(),
   bases: z.array(point).min(2).max(6), // first two are the primary pair
   basePlatforms: z.array(basePlatform).min(2).max(6).optional(),
   lineup: z.array(id).min(2).max(6).optional(),
@@ -625,7 +637,7 @@ export const worldFields = {
   turn: z.number().min(0.2).max(5),
   jump: z.number().min(5).max(24),
   dashCooldown: z.number().min(0).max(15),
-  slots: z.int().min(1).max(12),
+  slots: shotSlots,
   manualRestart: z.boolean(),
   respawn: z.number().min(1).max(12),
   protection: z.number().min(0).max(8),
@@ -637,6 +649,11 @@ export const worldFields = {
   health: z.int().min(1).max(8),
   returnTime: z.number().min(3).max(60),
   carrySpeed: z.number().min(0.5).max(1.5),
+  maxSlope: z
+    .number()
+    .min(0)
+    .max(90)
+    .describe('Maximum climb angle in degrees. Steeper slopes cause sliding.'),
 }
 const worldSchema = z.strictObject(worldFields)
 const settingId = id.refine((s) => s !== 'constructor')
@@ -687,6 +704,7 @@ export const configSchema = z.strictObject({
     dashCooldown: worldFields.dashCooldown.default(0),
     slots: worldFields.slots.default(3),
     manualRestart: worldFields.manualRestart.default(true),
+    maxSlope: worldFields.maxSlope.default(defaultMaxSlope),
   }),
 })
 export type Mode = (typeof MODES)[number]

@@ -1,4 +1,5 @@
 import { apocalypse, type ApocalypseFace } from '../../shared/apocalypse.js'
+import { meshFloorNormal, minDriveNormal } from '../../shared/slopes.js'
 import { HEIGHT } from '../../shared/types.js'
 
 // Bases and gates have their own, always legible markers. The ad boards sit
@@ -41,10 +42,11 @@ export function chartSurfaces() {
 // pillars underneath the bridges. In a concave wall a cut can cross more
 // than two edges. Sort crossings along the intersection line and pair them
 // to leave the gaps between wall sections open.
-export function chartSection(y: number) {
+export function chartSection(y: number, minUp = minDriveNormal()) {
   const edges: number[] = []
+  const climbable = Math.max(meshFloorNormal, minUp)
   for (const { face, low, high } of chartSurfaces()) {
-    if (low > y || high <= y || face.driveThrough) continue
+    if (low > y || high <= y || face.driveThrough || face.normal[1] >= climbable) continue
     const hits: [number, number][] = []
     let a = face.vertices[face.vertices.length - 1]
     for (const b of face.vertices) {
@@ -63,10 +65,44 @@ export function chartSection(y: number) {
   return edges
 }
 
+// Point uphill, opposite the horizontal component of the face normal.
+// The projected area scales the chevron to fit both large and small ridges.
+type ChartPath = Pick<Path2D, 'moveTo' | 'lineTo' | 'closePath'>
+export interface ChartPen {
+  createPath?(): ChartPath
+  save(): void
+  restore(): void
+  lineWidth: number
+  lineJoin: CanvasLineJoin
+  strokeStyle: CanvasRenderingContext2D['strokeStyle']
+  fillStyle: CanvasRenderingContext2D['fillStyle']
+  stroke(path?: ChartPath): void
+  fill(path?: ChartPath): void
+}
+
+function arrow(path: ChartPath, face: ApocalypseFace, area: number) {
+  let x = 0,
+    z = 0
+  for (const v of face.vertices) {
+    x += v[0]
+    z += v[2]
+  }
+  x /= face.vertices.length
+  z /= face.vertices.length
+  const [nx, , nz] = face.normal
+  const scale = (Math.sqrt(Math.abs(area) * 0.5) * 0.24) / Math.hypot(nx, nz)
+  const dx = nx * scale,
+    dz = nz * scale
+  path.moveTo(x + dx - dz, z + dz + dx)
+  path.lineTo(x - dx, z - dz)
+  path.lineTo(x + dx + dz, z + dz - dx)
+}
+
 // Batch roof polygons once by height. During play the map moves under the
 // existing radar transform, exactly like ordinary obstacles and team bases.
-function roofs() {
-  const paths = new Map<number, Path2D>()
+function roofs(minUp: number, pathFor: () => ChartPath) {
+  const paths = new Map<number, { roof: ChartPath; ramps?: ChartPath; arrows?: ChartPath }>()
+  const climbable = Math.max(meshFloorNormal, minUp)
   for (const { face, high } of chartSurfaces()) {
     if (face.normal[1] <= 0.01) continue
     // Omit the tiny bevels and pin heads that otherwise accumulate into
@@ -76,8 +112,13 @@ function roofs() {
     for (let i = 0, j = v.length - 1; i < v.length; j = i++) area += v[i][0] * v[j][2] - v[j][0] * v[i][2]
     if (Math.abs(area) < 10) continue
     const level = Math.round(high)
-    let path = paths.get(level)
-    if (!path) paths.set(level, (path = new Path2D()))
+    let layer = paths.get(level)
+    if (!layer) paths.set(level, (layer = { roof: pathFor() }))
+    let path = layer.roof
+    if (!face.driveThrough && face.normal[1] >= climbable && face.normal[1] < 1 - 1e-6) {
+      path = layer.ramps ??= pathFor()
+      arrow((layer.arrows ??= pathFor()), face, area)
+    }
     path.moveTo(v[0][0], v[0][2])
     for (let i = 1; i < v.length; i++) path.lineTo(v[i][0], v[i][2])
     path.closePath()
@@ -85,25 +126,42 @@ function roofs() {
   return [...paths].sort(([a], [b]) => a - b)
 }
 let layers: ReturnType<typeof roofs> | undefined
-const slices = new Map<number, Path2D>()
-export function drawApocalypseRadar(c: CanvasRenderingContext2D, height: number, k: number) {
-  layers ??= roofs()
+let lastLimit: number
+const slices = new Map<number, ChartPath>()
+const canvasPath = () => new Path2D()
+let lastPen: ChartPen['createPath']
+export function drawApocalypseRadar(c: ChartPen, height: number, k: number, minUp = minDriveNormal()) {
+  const pathFor = c.createPath ?? canvasPath
+  if (!layers || minUp !== lastLimit || pathFor !== lastPen) {
+    lastPen = pathFor
+    layers = roofs(minUp, pathFor)
+    slices.clear()
+    lastLimit = minUp
+  }
   c.save()
   c.lineWidth = 0.55 / k
   c.lineJoin = 'round'
-  for (const [level, path] of layers) {
+  for (const [level, { roof, ramps, arrows }] of layers) {
     const below = level < height - 0.25
     c.fillStyle = below ? '#5e858957' : level < 22 ? '#61838791' : level <= 31 ? '#7c9e9fa6' : '#97b3afa8'
     c.strokeStyle = below ? '#92bcbc39' : '#bddbd454'
-    c.fill(path)
-    if (k > 0.27) c.stroke(path)
+    c.fill(roof)
+    if (k > 0.27) c.stroke(roof)
+    if (ramps && arrows) {
+      c.fillStyle = below ? '#5e858964' : '#908766ca'
+      c.fill(ramps)
+      c.lineWidth = 1 / k
+      c.strokeStyle = '#f1dfb7dd'
+      c.stroke(arrows)
+      c.lineWidth = 0.55 / k
+    }
   }
   // One cut per whole unit of height, shared across jumps and respawns.
   const slice = Math.max(1, Math.min(Math.round(height + HEIGHT / 2), layers.at(-1)![0] + 1))
   let walls = slices.get(slice)
   if (!walls) {
-    const edges = chartSection(slice)
-    walls = new Path2D()
+    const edges = chartSection(slice, minUp)
+    walls = pathFor()
     for (let i = 0; i < edges.length; i += 4) {
       walls.moveTo(edges[i], edges[i + 1])
       walls.lineTo(edges[i + 2], edges[i + 3])

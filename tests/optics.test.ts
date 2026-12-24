@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fieldCamera } from '../src/client/render/camera.js'
 import { DEG } from '../src/shared/geometry.js'
+import { KeyDrive } from '../src/client/input.js'
 import { cockpitZoom } from '../src/shared/vision.js'
 
 function lens(aspect: number, zoom = 1) {
@@ -24,6 +25,21 @@ test('the driver gets a horizontal 60° view through 16:9, with more peripheral 
     assert.equal(a.v, b.v)
     assert.equal(b.v, c.v)
   }
+})
+test('only the keyboard turn axis follows the sight angle, including while already turning', () => {
+  const keys = new KeyDrive()
+  keys.press('ArrowRight', 'right')
+  keys.press('ArrowUp', 'forward')
+  let zoom = 1
+  for (let angle = 60; angle >= 15; angle--) {
+    assert.deepEqual(keys.step(false, 'direct', Infinity, zoom), { drive: 1, turn: angle / 60 })
+    zoom = cockpitZoom(zoom, 'zoomIn')
+  }
+  assert.deepEqual(keys.step(true, 'direct', Infinity, zoom), { drive: 0.5, turn: 0.125 })
+  keys.release('ArrowRight')
+  keys.press('ArrowLeft', 'left')
+  assert.equal(keys.step(false, 'direct', Infinity, zoom).turn, -0.25)
+  assert.equal(keys.step(false, 'direct', Infinity, cockpitZoom(zoom, 'binoculars')).turn, -1)
 })
 test('zoom takes one-degree steps with no drift and a 15° binocular toggle', () => {
   let z = 1

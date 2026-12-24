@@ -7,7 +7,7 @@
   "color": "#aee8b4",
   "motion": {
     "air": 1,
-    "jumps": 1,
+    "jumps": 3,
     "lift": 1
   },
   "audio": {

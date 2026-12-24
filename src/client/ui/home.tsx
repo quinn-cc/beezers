@@ -2,8 +2,7 @@ import { donationUrl } from '../../shared/support.js'
 import { arenaData, practiceSite, phoneApp } from '../transport.js'
 import { gameVersion } from '../../shared/version.mjs'
 import { useAccount, nativeMenu } from './account.js'
-import { lineupRules } from '../../shared/layout.js'
-import { matchSides, rogue } from '../../shared/teams.js'
+import { quickRequest } from '../join.js'
 import { useEffect, useState } from 'preact/hooks'
 import {
   UserRound,
@@ -29,8 +28,8 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-preact'
-import type { Catalog, Rules } from '../../shared/content.js'
-import { defaultGoal, modeInfo, PROTOCOL, type JoinRequest } from '../../shared/types.js'
+import type { Catalog } from '../../shared/content.js'
+import { modeInfo, type JoinRequest } from '../../shared/types.js'
 import { ordered, silenced, toggleAudio, type Prefs, type Update } from '../profile.js'
 import { Carousel, Emblem, TankIcon } from './common.js'
 import { canDrive, tankOffer, tankPrice } from '../../shared/garage.js'
@@ -63,32 +62,6 @@ export interface MenuProps {
   switchServer?: (url: string, code: string, view?: ServerView) => void
   inviteCode?: string
   serverView?: ServerView
-}
-export function joinPrefs(p: Prefs, c: Catalog) {
-  return {
-    op: 'join',
-    version: PROTOCOL,
-    revision: c.revision,
-    name: p.name,
-    team: p.team,
-    model: p.model,
-  } as const
-}
-export function newRules(p: Prefs, c: Catalog): Rules {
-  const mode = p.mode
-  const goal = defaultGoal(c.defaults, mode)
-  return {
-    ...c.defaults,
-    difficulty: p.difficulty,
-    mode,
-    goal,
-    map: p.map,
-    ...lineupRules(c, c.maps[p.map]),
-  }
-}
-export function quickRequest(p: Prefs, c: Catalog): JoinRequest {
-  const rules = matchSides(newRules(p, c))
-  return { ...joinPrefs(p, c), team: rules.mode === 'solo' ? rogue : p.team, action: 'quick', rules }
 }
 function Connection() {
   const { account } = useAccount()

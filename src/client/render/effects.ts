@@ -9,7 +9,7 @@ import { Bolts } from './gpu/bolts.js'
 import type { EffectPlan } from './gpu/profile.js'
 import { Blasts } from './blast.js'
 import * as THREE from 'three'
-import { TAU, rampContact } from '../../shared/geometry.js'
+import { TAU, cast, rampContact } from '../../shared/geometry.js'
 import {
   paletteFor,
   type Arena,
@@ -30,6 +30,7 @@ interface Fleck extends Position {
   life: number
   age: number
   smoke: boolean
+  carry?: THREE.Vector3
   swirl?: number
   front?: Position
 }
@@ -173,6 +174,7 @@ export class Effects {
     speed: number,
     life: number,
     smoke = false,
+    carry?: Position,
   ) {
     for (let i = 0; i < count; i++) {
       const a = Math.random() * TAU,
@@ -190,6 +192,7 @@ export class Effects {
         life: life * (0.66 + Math.random() * 0.5),
         age: 0,
         smoke,
+        carry: carry && new THREE.Vector3().copy(carry),
       })
     }
     if (this.bits.length > 2940) this.bits.splice(0, this.bits.length - 2940)
@@ -292,7 +295,8 @@ export class Effects {
           break
         }
         if (e.defeat === 'incinerate') {
-          this.puff(e, '#6e6258', reduced ? 4 : 13, 1.17, 1.54, 2.34, true)
+          // Light wisps travel with the ash. The heavier soot marks the burn site.
+          this.puff(e, '#6e6258', reduced ? 4 : 13, 1.17, 1.54, 2.34, true, e.velocity)
           this.puff(e, '#403b3c', reduced ? 3 : 9, 1.25, 2.15, 1.73, true)
           break
         }
@@ -401,6 +405,20 @@ export class Effects {
         b.x = b.front.x + b.vx * advance
         b.z = b.front.z + b.vz * advance
         b.y = Math.max(0, b.front.y + b.vy * advance) + 0.19 * advance + b.g * b.age
+      } else if (b.carry) {
+        const decay = Math.exp(-5 * dt)
+        point.set(b.x + b.vx * dt, b.y + b.vy * dt, b.z + b.vz * dt).addScaledVector(b.carry, (1 - decay) / 5)
+        b.carry.multiplyScalar(decay)
+        const hit = cast(this.arena.map, b, point, 0.035)
+        if (hit) {
+          direction.set(hit.nx, hit.ny, hit.nz)
+          point.lerp(b, 1 - hit.t).addScaledVector(direction, 0.01)
+          b.carry.reflect(direction).multiplyScalar(0.2)
+        }
+        b.x = point.x
+        b.z = point.z
+        b.y = point.y
+        b.vy += (0.91 - b.vy) * (1 - decay)
       } else {
         b.x += b.vx * dt
         b.z += b.vz * dt

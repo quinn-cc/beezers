@@ -7,7 +7,14 @@
 3. Enter the eight digits from the message within ten minutes. You can request a fresh code after one minute. The old code works until the server sends a replacement or the code expires. If you close the dialog, reopen **Sign in** on the same server to finish. Reloading the page or quitting the app clears the pending request.
 4. Sign in with the name or address when you return. A verified name takes precedence over guest names and local profile settings. Names are case insensitive. Signing out keeps your reservation. If your guest name is reserved, choose **Sign in to play** or **Change pilot name** on the join screen.
 
-An account belongs to the service that verified it. You can join different hosts’ matches on the same service. A separately deployed server has its own directory. To use the same account on desktop, connect to the same address, for example with `Beezers --server https://play.example.org`. The desktop game keeps the token in memory until you quit or sign out. The website uses an HttpOnly cookie. Sessions last up to 30 days. **Forgot password?** sends a new one-time code. Setting a new password ends existing sessions.
+An account belongs to the service that verified it. You can join different hosts’ matches on the same service. A separately deployed server has its own directory. To use the same account on desktop, connect to the same address, for example with `Beezers --server https://play.example.org`. The desktop game keeps the token in memory until you quit or sign out. The website uses an HttpOnly cookie. Sessions last up to 30 days.
+
+## Reset your password
+
+1. Open **Sign in → Forgot password?** on the server where you registered. Enter your email and choose **Send reset code**.
+2. Enter the six digits from the email and choose **Verify code** within ten minutes. If you request a replacement, use the newest code.
+3. Enter a new password of at least 15 characters and confirm it within ten minutes of verification. Choose **Reset password**. This signs you out of existing sessions.
+4. When the confirmation appears, sign in with your new password. The email field is already filled in.
 
 ## Groups, forums and feedback in a browser
 

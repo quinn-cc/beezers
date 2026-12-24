@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { catalog, equip, game, place, step } from './fixture.js'
-import { blockSchema, flagSchema } from '../src/shared/content.js'
+import { blockSchema, flagSchema, type Block } from '../src/shared/content.js'
 import { defineFlag } from '../src/shared/blueprints.js'
 import { aperture } from '../src/shared/door.js'
 import { dist } from '../src/shared/geometry.js'
@@ -134,7 +134,19 @@ test('an input edge opens just one door, even if the server keeps using the last
     false,
   )
 })
-test('a portal crosses all buildings, waits at the map boundary, refits the heading and cancels on death', () => {
+function expectPortalBlocked(g: ReturnType<typeof game>['g'], a: ReturnType<typeof game>['a']) {
+  const { door, ...before } = structuredClone(a)
+  assert.ok(door)
+  g.combat.use(a)
+  assert.deepEqual(a, before, 'a blocked attempt consumes only the portal')
+  const blocked = g.frame.events.at(-1)!
+  assert.equal(blocked.kind, 'door')
+  assert.equal(blocked.who, a.id)
+  assert.equal(blocked.info, 'blocked')
+  assert.equal(cueFor(blocked, g.catalog), undefined)
+  assert.ok(!g.frame.events.some((e) => e.kind === 'warp'))
+}
+test('a portal flies through buildings and the boundary until used, expired or cancelled on death', () => {
   for (const blocks of [[], [blockSchema.parse({ at: [0, 0], height: 9, size: [20, 1] })]]) {
     const { a, b, g } = game({}, { blocks, size: [100, 100] })
     place(a, 0, 35)
@@ -142,17 +154,16 @@ test('a portal crosses all buildings, waits at the map boundary, refits the head
     equip(g, a, 'dimension-door')
     g.combat.use(a)
     assert.ok(a.door)
-    const end = a.door.to
+    const door = a.door
+    near(door.to.z, door.from.z - 875)
     step(g, 180)
+    assert.equal(a.door, door)
+    near(aperture(door, g.frame.tick).z, door.from.z - 750)
     a.yaw = Math.PI * 0.21
-    g.combat.use(a)
-    assert.ok(!a.door)
-    assert.ok(dist(end, a) < 1)
-    assert.ok(a.z < -46 && a.z >= -47)
-    assert.ok(hullClear(g.map, a, outline(a.yaw, extents())))
-    place(a, 0, 35)
+    expectPortalBlocked(g, a)
     step(g, 1, a, { use: true })
     assert.ok(a.door)
+    assert.equal(a.door.start, g.frame.tick)
     g.combat.eliminate(a)
     assert.equal(a.door, undefined)
   }
@@ -174,18 +185,14 @@ test('a portal crosses a wall at the barrel and can warp after leaving thick cov
   assert.deepEqual(a.slots, [0, 0, 0])
   step(g, 5)
   near(aperture(portal, g.frame.tick).z, portal.from.z - (250 * 5) / HZ)
+  expectPortalBlocked(g, a)
   g.combat.use(a)
-  assert.equal(a.z, 4)
-  assert.equal(a.door, portal)
-  assert.equal(g.frame.events.at(-1)?.info, 'blocked')
-  step(g, 8)
-  const at = aperture(portal, g.frame.tick)
+  step(g, 13)
+  const at = aperture(a.door!, g.frame.tick)
   place(b, 0, at.z)
+  expectPortalBlocked(g, a)
   g.combat.use(a)
-  assert.equal(g.frame.events.at(-1)?.info, 'blocked')
-  assert.equal(a.door, portal)
-  assert.equal(a.z, 4)
-  step(g, 3)
+  step(g, 16)
   g.combat.use(a)
   near(a.z, portal.from.z - (250 * 16) / HZ)
   assert(!a.door)
@@ -199,6 +206,7 @@ test('Dimension Door follows shot updates, adds three-axis tank velocity once an
     [100, 350, 16],
     [60, 219, -9],
     [150, 340, 0],
+    [80, 351, 3],
   ]) {
     const { a, b, g } = game({}, { size: [2000, 2000] })
     Object.assign(g.catalog.physics, { shotSpeed, shotRange })
@@ -210,7 +218,7 @@ test('Dimension Door follows shot updates, adds three-axis tank velocity once an
     g.combat.use(a)
     const d = a.door!
     assert(d)
-    assert.equal(d.expires - d.start, Math.ceil(HZ * ordinary.life - 1e-7))
+    near(d.expires - d.start, HZ * ordinary.life)
     const origin = shotOrigin(a, g)
     assert.deepEqual(d.from, origin.tip)
     const time = 0.213,
@@ -219,7 +227,7 @@ test('Dimension Door follows shot updates, adds three-axis tank velocity once an
     near((point.y - d.from.y) / time, vy)
     near((point.z - d.from.z) / time, -2.5 * ordinary.speed * Math.cos(origin.yaw) + 7)
     Object.assign(a, { vx: 1, vz: 3, vy: 0, yaw: -1 })
-    step(g, d.expires - d.start - 1)
+    step(g, Math.ceil(d.expires - d.start) - 1)
     assert.equal(a.door, d)
     step(g, 1)
     assert.equal(a.door, undefined)
@@ -242,38 +250,54 @@ test('a falling door stays on its launch vector when the tank will land on a low
   const mid = aperture(d, d.start + HZ / 6)
   near(mid.y, d.from.y - 1)
   near(mid.z, d.from.z - 250 / 6)
-  near(d.to.y, d.eyeHeight)
-  g.frame.tick = d.expires - 1
+  near(d.to.y, d.from.y - 6 * 3.5)
+  g.frame.tick = d.start + HZ / 3
   g.combat.use(a)
   assert(!a.door)
   near(a.y, 1)
   near(a.vy, -6)
   assert(hullClear(g.map, a, outline(a.yaw, extents())))
 })
-test('a shallow approach to the map edge leaves a reachable portal even after turning', () => {
-  const { a, b, g } = game({}, { size: [100, 100] })
-  place(b, 0, 0)
-  place(a, 44, 35, 0.13)
+test('a descending portal keeps flying underground and cannot warp back onto the surface', () => {
+  const { a, g } = game({}, { size: [2000, 2000] })
+  place(a, 0, 0, 0, 2)
+  Object.assign(a, { vy: -10, grounded: false })
   equip(g, a, 'dimension-door')
   g.combat.use(a)
   const d = a.door!
-  g.frame.tick = d.expires - 1
-  a.yaw = Math.PI / 2
-  g.combat.use(a)
-  assert(!a.door)
-  assert(hullClear(g.map, a, outline(a.yaw, extents())))
-  assert(dist(a, d.to) <= extents().radius)
-  near(a.z, d.to.z)
+  g.frame.tick = d.start + HZ
+  const at = aperture(d, g.frame.tick)
+  near(at.y, d.from.y - 10)
+  near(at.z, d.from.z - 250)
+  assert.ok(at.y < 0 && d.to.y < at.y)
+  expectPortalBlocked(g, a)
 })
-test('a parked door stays usable for one normal shot lifetime and the next press launches another', () => {
+test('an in-bounds portal cannot fit an overhanging hull by nudging the landing inwards', () => {
+  const { a, b, g } = game({}, { size: [100, 100] })
+  place(b, 0, 0)
+  const size = extents()
+  place(a, 50 - (size.r + size.length) / 2, 35)
+  equip(g, a, 'dimension-door')
+  g.combat.use(a)
+  const d = a.door!
+  g.frame.tick = d.start + 5
+  const at = aperture(d, g.frame.tick)
+  assert.ok(hullClear(g.map, at, outline(0, size)))
+  // Keep the player clear of the edge, then turn so the destination no longer fits.
+  a.x = 0
+  a.yaw = Math.PI / 2
+  assert.ok(!hullClear(g.map, at, outline(a.yaw, size)))
+  expectPortalBlocked(g, a)
+})
+test('a door still moves on its final tick and the next press launches another', () => {
   const { a, g } = game({}, { size: [100, 100] })
   equip(g, a, 'dimension-door')
   step(g, 1, a, { use: true })
   const d = a.door!
   assert.equal(d.expires - d.start, 210)
-  assert(d.stop < d.expires)
   step(g, 209)
   assert.equal(a.door, d)
+  near(aperture(d, g.frame.tick).z, d.to.z + 250 / HZ)
   step(g, 1, a, { use: true })
   assert.equal(a.door?.start, g.frame.tick)
   assert.equal(g.frame.events.filter((e) => e.kind === 'door').length, 2)
@@ -281,6 +305,24 @@ test('a parked door stays usable for one normal shot lifetime and the next press
     g.frame.events.some((e) => e.kind === 'warp'),
     false,
   )
+})
+test('a clear-path custom door flies through the wall but forbids warping through it', () => {
+  const wall = blockSchema.parse({ at: [0, 0], height: 9, size: [20, 1] })
+  for (const z of [4, 35]) {
+    const { a, g } = game({}, { blocks: [wall] })
+    place(a, 0, z)
+    g.catalog.flags.custom = flagSchema.parse({
+      ...g.catalog.flags['dimension-door'],
+      id: 'custom',
+      use: { kind: 'door', speed: 200, through: false },
+    })
+    equip(g, a, 'custom')
+    g.combat.use(a)
+    const d = a.door!
+    g.frame.tick = d.start + HZ / 2
+    near(aperture(d, g.frame.tick).z, d.from.z - 100)
+    expectPortalBlocked(g, a)
+  }
 })
 test('both held and active Phantom Zone opt out of ricochets, even on reflective walls', () => {
   const wall = blockSchema.parse({ at: [0, 0], height: 9, size: [16, 1], reflect: true })
@@ -294,6 +336,8 @@ test('both held and active Phantom Zone opt out of ricochets, even on reflective
     step(g, 11)
     assert.equal(g.frame.shots.length, zone ? 1 : 0)
     step(g, 40)
+    if (zone) assert.ok(g.frame.shots[0].z < -g.map.size[1] / 2)
+    step(g, 180)
     assert.equal(g.frame.shots.length, 0)
     assert.equal(
       g.frame.events.some((e) => e.kind === 'bounce'),
@@ -301,8 +345,8 @@ test('both held and active Phantom Zone opt out of ricochets, even on reflective
     )
   }
 })
-function reaction() {
-  const { a, b, g } = game({ mode: 'skirmish' })
+function reaction(blocks: Block[] = []) {
+  const { a, b, g } = game({ mode: 'skirmish' }, { blocks })
   const add = (x: number, z: number, friend = false) => {
     const id = 'p' + g.frame.pilots.length
     const p = g.add(id, id, friend ? a.team : b.team, a.model)
@@ -316,10 +360,12 @@ function reaction() {
 }
 test('a chain travels across a formation with a delay, preserving attribution and at most one defeat per tank', () => {
   const { a, b, g, add } = reaction()
-  const next = add(13, -12),
-    last = add(26, -12)
+  const radius = g.catalog.flags[a.flag].shot.cascadeRadius!
+  const gap = radius * 0.75
+  const next = add(gap, b.z),
+    last = add(2 * gap, b.z)
   const friend = add(9, -17, true),
-    far = add(45, -12),
+    far = add(2 * gap + radius + 1, b.z),
     phase = add(12, -23)
   const invincible = add(13, -3)
   invincible.protected = 1.3
@@ -343,14 +389,14 @@ test('a chain travels across a formation with a delay, preserving attribution an
     blasts.map((e) => e.who),
     [b.id, next.id, last.id],
   )
-  assert.ok(blasts.every((e) => e.defeat === 'mushroom' && e.other === a.id && e.value === 18))
+  assert.ok(blasts.every((e) => e.defeat === 'mushroom' && e.other === a.id && e.value === radius))
 })
 test('a reflected knockout starts the same chain at the shooter, including while waiting to respawn', () => {
-  const { g, a, b, add } = reaction()
+  const wall = blockSchema.parse({ at: [0, 0], size: [16, 1], height: 9, reflect: true })
+  const { g, a, b, add } = reaction([wall])
   const radius = g.catalog.flags[a.flag].shot.cascadeRadius!
-  assert.equal(radius, 18)
-  const edge = g.map.size[1] / 2
-  place(a, 0, -edge + 12)
+  assert.equal(radius, 36)
+  place(a, 0, 12)
   place(b, radius, a.z)
   const next = add(2 * radius, a.z),
     friend = add(-8, a.z, true),
@@ -399,7 +445,7 @@ test('a shield absorbs a single overlapping chain and a nonlethal hit cannot sta
   g.combat.fire(a)
   step(g, 60)
   assert.equal(mirror.hp + c.hp, 0)
-  assert.equal(shielded.shield, 0)
+  assert.equal(shielded.shield, 2)
   assert.equal(shielded.hp, 1)
   assert.equal(g.frame.events.filter((e) => e.kind === 'block').length, 1)
 })
@@ -417,6 +463,11 @@ test('new effects assemble by trait, including under unrelated flag and team nam
   g.combat.use(a)
   assert.ok(a.door)
   near(dist(a.door.to, a.door.from), 18)
+  near(a.door.expires - a.door.start, (18 / 55) * HZ)
+  step(g, 19)
+  near(dist(aperture(a.door, g.frame.tick), a.door.from), (55 * 19) / HZ)
+  step(g, 1)
+  assert.equal(a.door, undefined)
   for (const bad of [
     { ...f, use: { kind: 'door', speed: 0, range: 30 } },
     { ...f, use: { kind: 'lock' } },
@@ -445,12 +496,16 @@ test('team cues distinguish winning, losing and unrelated objectives even at zer
   assert.equal(listen(b, 'return', b.team), undefined)
   assert.equal(listen(b, 'take', a.team), 'alert')
   assert.equal(listen(b, 'score', b.team, a.team), 'lost')
-  assert.equal(listen(a, 'take', b.team), 'take')
+  assert.equal(listen(a, 'take', b.team), 'pickup')
+  assert.equal(listen(a, 'take', a.team), 'pickup')
+  assert.equal(listen(mate, 'take', a.team), undefined)
+  assert.equal(listen(b, 'take', b.team), undefined)
   assert.equal(listen(mate, 'take', other.team), 'take')
   assert.equal(listen(mate, 'score', a.team, b.team), 'score')
   assert.equal(listen(mate, 'score', a.team, '*'), 'score')
   assert.equal(listen(other, 'take', '*'), undefined)
-  assert.equal(listen(a, 'take', '*'), 'take')
+  assert.equal(listen(a, 'take', '*'), 'pickup')
+  assert.equal(listen(mate, 'take', '*'), undefined)
 })
 test('proximity damage reaches the indicated edge once on the shared cascade tick', () => {
   const { g, a, b, add } = reaction()
@@ -508,6 +563,14 @@ test('the visible portal, radar clock and point lamp track the same small apertu
   const lamp = scene.children[0] as import('three').PointLight
   near(lamp.position.z, pos.z)
   assert(lamp.intensity > 0)
+  f.presentationTick = HZ
+  visual.update(f, camera.position, a, false, 0)
+  assert.ok(mat[2] < -g.map.size[1] / 2)
+  const beyond = mat[2]
+  f.presentationTick += 0.5
+  visual.update(f, camera.position, a, false, 0)
+  near(beyond - mat[2], 250 / HZ / 2, 1e-4)
+  near(mat[3], 0.9)
   f.presentationTick = marker.expires
   visual.update(f, camera.position, a, false, 0)
   lamps.update(f, camera, 0.01, true, false, 1)

@@ -68,8 +68,7 @@ export class Meshes {
   private eye = new T.Vector3()
   private skip?: T.Mesh
   private views: readonly ExitView[] = []
-  private gateMask = new Map<Mesh, number>()
-  private invisible = new Set<Mesh>()
+  private viewMask = new Map<Mesh, number>()
   constructor(readonly materials: Materials) {}
   private geometry(o: Mesh) {
     const g = o.geometry
@@ -102,23 +101,33 @@ export class Meshes {
   private quads = new WeakMap<T.Points, T.InstancedMesh>()
   private sprite(o: T.Points) {
     let quad = this.quads.get(o)
+    const { position, launch, drift } = o.geometry.attributes
     if (!quad) {
-      const { position, drift } = o.geometry.attributes
       quad = new T.InstancedMesh(new T.PlaneGeometry(), o.material, position.count)
+      quad.count = 0
       quad.frustumCulled = false
       quad.renderOrder = o.renderOrder
       this.quads.set(o, quad)
-      const data = quad.instanceMatrix.array
-      for (let i = 0; i < position.count; i++) {
-        point.fromBufferAttribute(position, i)
-        point.toArray(data, 16 * i)
-        if (drift) point.fromBufferAttribute(drift, i).toArray(data, 16 * i + 4)
+    }
+    // Ash appends swept paths as the burn advances. The first two columns
+    // and the fourth are per-point data, the third holds the world anchor.
+    const data = quad.instanceMatrix.array
+    const count = Math.min(position.count, o.geometry.drawRange.count)
+    for (let i = quad.count; i < count; i++) {
+      point.fromBufferAttribute(position, i).toArray(data, 16 * i)
+      if (launch && drift) {
+        point.fromBufferAttribute(drift, i).toArray(data, 16 * i + 4)
+        data[16 * i + 7] = drift.getW(i)
+        point.fromBufferAttribute(launch, i).toArray(data, 16 * i + 12)
+        data[16 * i + 15] = launch.getW(i)
       }
     }
+    quad.count = count
     quad.matrixWorld.copy(o.matrixWorld)
     return quad
   }
-  private collect = (o: T.Object3D) => {
+  private collectExit = (o: T.Object3D) => this.collect(o, true)
+  private collect = (o: T.Object3D, exitOnly = false) => {
     if (o instanceof T.Points) o = this.sprite(o)
     if (
       !(o instanceof T.Mesh) ||
@@ -131,19 +140,24 @@ export class Meshes {
     const mesh = o as Mesh
     if (Array.isArray(o.material)) throw Error('Unbatched surface: ' + o.name)
     const check = o.frustumCulled && !multi(mesh) && !(mesh instanceof T.SkinnedMesh)
+    // drawList uses 4 for shadows, 16 to skip the cockpit and 512 << i
+    // for each portal tile. A reflected driver must never shadow the camera.
     let mask = 0
+    let flags = exitOnly ? 16 : o.castShadow ? 4 : 0
     if (check) {
       const g = o.geometry
       if (!g.boundingSphere) g.computeBoundingSphere()
       const b = this.sphere.copy(g.boundingSphere!).applyMatrix4(o.matrixWorld)
       for (let i = 0; i < this.views.length; i++)
         if (this.views[i].frustum.intersectsSphere(b)) mask |= 512 << i
-      if (!this.frustum.intersectsSphere(b)) {
+      if (exitOnly) {
+        if (!mask) return
+      } else if (!this.frustum.intersectsSphere(b)) {
         if (!o.castShadow && !mask) return
-        this.invisible.add(mesh)
+        flags |= 16
       }
     } else mask = ((1 << this.views.length) - 1) << 9
-    if (mask) this.gateMask.set(mesh, mask)
+    if (flags || mask) this.viewMask.set(mesh, flags | mask)
     if (o.material.transparent) {
       this.depth.set(mesh, this.eye.distanceToSquared(point.setFromMatrixPosition(o.matrixWorld)))
       this.transparent.push(mesh)
@@ -224,13 +238,7 @@ export class Meshes {
     cmd[k + 1] = paint.id
     cmd[k + 2] = begin
     cmd[k + 3] = count
-    cmd[k + 4] =
-      paint.flags |
-      (this.gateMask.get(o) ?? 0) |
-      (rigid ? 128 : 0) |
-      (wave ? 256 : 0) |
-      (o.castShadow ? 4 : 0) |
-      (this.invisible.has(o) ? 16 : 0)
+    cmd[k + 4] = paint.flags | (this.viewMask.get(o) ?? 0) | (rigid ? 128 : 0) | (wave ? 256 : 0)
     cmd[k + 5] = start + (stream ? this.points : 0)
     cmd[k + 6] = length
     if (stream) {
@@ -246,17 +254,26 @@ export class Meshes {
     fillMaterial(cmd, k + 8, mat, paint.kind)
     this.count++
   }
-  gather(scene: T.Scene, camera: T.Camera, sky?: T.Mesh, views: readonly ExitView[] = []) {
-    this.gateMask.clear()
+  gather(
+    scene: T.Scene,
+    camera: T.Camera,
+    sky?: T.Mesh,
+    views: readonly ExitView[] = [],
+    reflectionOnly?: T.Group,
+  ) {
+    this.viewMask.clear()
     this.views = views
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.projection)
     this.opaque.length = this.transparent.length = this.count = this.actors = this.points = 0
-    this.invisible.clear()
     this.depth.clear()
     this.eye.copy(camera.position)
     this.skip = sky
     scene.traverseVisible(this.collect)
+    // Bypass only the cockpit's hidden root. Individual meshes still respect
+    // their own visibility, attachment deployment and exit frustum.
+    if (views.length && reflectionOnly && !reflectionOnly.visible)
+      for (const part of reflectionOnly.children) part.traverseVisible(this.collectExit)
     this.transparent.sort((a, b) => a.renderOrder - b.renderOrder || this.depth.get(b)! - this.depth.get(a)!)
     for (const o of this.opaque) this.draw(o)
     for (const o of this.transparent) this.draw(o)

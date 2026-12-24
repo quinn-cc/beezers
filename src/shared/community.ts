@@ -17,6 +17,9 @@ export interface AccountState {
   modReviewer?: boolean
 }
 export type CodeRequest = { challenge: string; validFor: number; resendIn: number }
+export type VerifiedReset = { resetToken: string; validFor: number }
+export const resetCodeLength = 6
+export const registrationCodeLength = 8
 export type AccountResult = { player: PlayerAccount | null }
 export type GroupRole = 'player' | 'admin'
 export type GroupLink = 'member' | 'operator'

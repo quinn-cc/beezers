@@ -4,7 +4,7 @@
 
 namespace sky {
 namespace {
-constexpr uint32_t maxInstances = 19, maxFaces = 220000;
+constexpr uint32_t maxInstances = RayFrame::capacity, maxFaces = 220000;
 constexpr auto bottom = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
 constexpr auto top = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
 constexpr auto buildStage = VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
@@ -187,6 +187,9 @@ void Renderer::traceFrame(VkCommandBuffer cmd, Frame& frame, Floats w) {
     f.instances = buffer(maxInstances * sizeof(VkAccelerationStructureInstanceKHR), inputBuffer);
   require(w[1060] >= 0 && w[1060] <= maxInstances, "Invalid reflection instance count");
   rayInstances = uint32_t(w[1060]);
+  // A one-instance world can contain only a moving driver. Compare actual
+  // poses and meshes per frame slot before reusing its acceleration tree.
+  bool changed = f.count != rayInstances;
   for (uint32_t i = 0; i < rayInstances; i++) {
     const auto* v = w.data() + 1064 + i * 16;
     require(v[15] >= 0 && v[15] < rt.meshes.size(), "Unknown reflection mesh");
@@ -197,7 +200,10 @@ void Renderer::traceFrame(VkCommandBuffer cmd, Frame& frame, Floats w) {
     node.mask = i == 0 ? 1 : 2;
     node.flags = VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
     node.accelerationStructureReference = mesh.address;
-    f.instances.assign(&node, sizeof(node), i * sizeof(node));
+    if (changed || std::memcmp(&node, &f.previous[i], sizeof(node))) {
+      f.previous[i] = node;
+      changed = true;
+    }
   }
   VkAccelerationStructureGeometryKHR shape{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};
   shape.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
@@ -217,14 +223,15 @@ void Renderer::traceFrame(VkCommandBuffer cmd, Frame& frame, Floats w) {
     f.scene = acceleration(top, size.accelerationStructureSize);
     f.scratch = buffer(size.buildScratchSize + rt.alignment, scratchUsage, true, false);
   }
-  if (!f.populated || rayInstances > 1) {
+  if (changed) {
+    f.instances.assign(f.previous.data(), rayInstances * sizeof(f.previous[0]));
     b.dstAccelerationStructure = f.scene.handle;
     b.scratchData.deviceAddress = scratchAddress(f.scratch);
     const VkAccelerationStructureBuildRangeInfoKHR range{rayInstances};
     const auto* ranges = &range;
     rt.build(cmd, 1, &b, &ranges);
     completeBuild(cmd, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-    f.populated = rayInstances == 1;
+    f.count = rayInstances;
   }
   VkWriteDescriptorSetAccelerationStructureKHR scene{
       VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR};

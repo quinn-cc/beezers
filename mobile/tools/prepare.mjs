@@ -50,14 +50,9 @@ const adapter = await build({
   target: ['ios17', 'chrome119'],
   write: false,
   define: { HOST_SCRIPT: 'workerURL', SharedWorker: 'undefined' },
-  banner: {
-    js:
-      'const workerURL=URL.createObjectURL(new Blob([' +
-      JSON.stringify(body) +
-      '],{type:"text/javascript"}));',
-  },
 })
-const module = adapter.outputFiles[0].contents
+const workerSetup = 'const workerURL=URL.createObjectURL(new Blob([' + JSON.stringify(body) + '],{type:"text/javascript"}));\n'
+const module = Buffer.from(workerSetup + adapter.outputFiles[0].text)
 const link = 'link-' + sha(module).slice(0, 12) + '.js'
 put('Game/' + link, module)
 for (const path of ['assets', 'sounds', 'art', 'crest.svg', 'beezers.svg', 'sky-worker.js'])

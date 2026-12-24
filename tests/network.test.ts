@@ -305,7 +305,7 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   anonymous((await observer.next('welcome')).frame)
   for (const client of [a, observer]) anonymous((await client.next('frame')).frame)
   await a.spawn(welcome.id)
-  const site = g.frame.pickups.find((s) => !catalog.flags[s.flag].sticky)!
+  const site = g.frame.pickups.find((s) => !catalog.flags[s.flag].sticky && !catalog.flags[s.flag].sight.identify)!
   const driver = g.player(welcome.id)!
   Object.assign(driver, { x: site.x, z: site.z, y: site.y })
   assert.equal(g.frame.stage, 'play')
@@ -313,7 +313,7 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   anonymous(view.frame)
   assert.ok(view.frame.events.some((e) => e.kind === 'grab' && e.info === site.flag))
   const report = (verb: string) => [
-    { team: driver.team, text: driver.name + ' ' + verb + ' ' + catalog.flags[site.flag].name + ' flag' },
+    { team: driver.team, nameLength: driver.name.length, text: driver.name + ' ' + verb + ' ' + catalog.flags[site.flag].name + ' flag' },
   ]
   assert.deepEqual(view.frame.reports, report('grabbed'))
   const watched = await observer.next('frame', ({ frame }) => frame.events.some((e) => e.kind === 'grab'))
@@ -326,4 +326,16 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   const released = await a.next('frame', ({ frame }) => frame.events.some((e) => e.kind === 'drop'))
   assert.deepEqual(released.frame.reports, dropped.frame.reports)
   assert.equal(g.frame.pickups.at(-1)!.flag, site.flag)
+
+  g.flags.equip(driver, catalog.flags.identify)
+  const revealed = await a.next('frame', ({ frame }) => frame.pilots[0].flag === 'identify')
+  const active = revealed.frame.pickups.filter((s) => !s.cooldown)
+  assert.ok(active.length > 1)
+  for (const item of active)
+    assert.equal(item.flag, g.frame.pickups.find((s) => s.id === item.id)?.flag)
+  assert.equal(revealed.frame.pickups.find((s) => s.id === site.id)?.flag, undefined, 'waiting replacement')
+  assert.equal(revealed.frame.pickups.at(-1)?.flag, site.flag, 'airborne drop')
+  anonymous((await observer.next('frame', ({ frame }) => frame.tick === revealed.frame.tick)).frame)
+  g.flags.clear(driver)
+  anonymous((await a.next('frame', ({ frame }) => frame.tick > revealed.frame.tick && !frame.pilots[0].flag)).frame)
 })

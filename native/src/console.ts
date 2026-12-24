@@ -40,7 +40,7 @@ export class ConsolePort extends MatchConsole implements CommandSurface {
   }
   options = () => {}
   get watching() {
-    return this.room.hello.watch
+    return this.room.watching
   }
   get welcome() {
     return this.room.hello
@@ -92,7 +92,7 @@ export class ConsolePort extends MatchConsole implements CommandSurface {
   }
   diagnostics(level: number) {
     this.timings = level > 1 ? (this.timings ?? { history: new FrameHistory() }) : undefined
-    this.room.prediction.onCorrection = level === 4 ? this.timings?.history.corrected : undefined
+    this.room.live.onCorrection = level === 4 ? this.timings?.history.corrected : undefined
   }
   measure(time: number, submit: number, result: Stats) {
     const { canvas, counter, pacing } = this.engine

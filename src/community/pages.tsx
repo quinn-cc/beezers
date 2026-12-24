@@ -120,7 +120,7 @@ export function Updates() {
         <h3>In the cockpit</h3>
         <p>
           Steer with the keyboard until you move the mouse. Hold Space for consecutive jumps. Radar shows flag
-          carriers and relative height. Carry your own banner home or protect it on the move. Only a Seer can
+          carriers and relative height. Carry your own team flag home or protect it on the move. Only a Seer can
           identify a pilot using Stealth or Cloaking.
         </p>
         <p>

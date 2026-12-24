@@ -11,6 +11,9 @@ import { createHost } from '../src/server/host.js'
 import { supporterTanks, tankPrice } from '../src/shared/garage.js'
 import { launchBrowser } from './chromium.js'
 import { defineFlag, defineTeam } from '../src/shared/blueprints.js'
+import { initialMotion, relocate } from '../src/shared/motion.js'
+import { rebounds } from '../src/shared/shots.js'
+import { pos } from '../src/shared/types.js'
 import { loadCatalog } from '../src/server/catalog.js'
 import { expansion } from '../tests/expansion.js'
 
@@ -134,6 +137,32 @@ async function previewTanks(p: Page) {
 }
 async function lobby(p: Page) {
   await snap(p, 'home')
+  const playButton = button(p, 'Quick Play')
+  await p.setViewportSize({ width: 1367, height: 769 })
+  const label = () =>
+    playButton.evaluate((button) => {
+      const style = getComputedStyle(button)
+      const bounds = button.getBoundingClientRect()
+      return {
+        size: style.fontSize,
+        x: bounds.x,
+        width: bounds.width,
+        transform: style.transform,
+        menu: getComputedStyle(button.closest('.menu')!).transform,
+      }
+    })
+  const rest = await label()
+  assert.equal(rest.menu, 'none')
+  assert.equal(rest.transform, 'none')
+  await playButton.hover()
+  await p.waitForTimeout(180)
+  assert.deepEqual(await label(), rest, 'Hover must leave the text at its native size and position')
+  await p.mouse.down()
+  await p.waitForTimeout(180)
+  assert.deepEqual(await label(), rest, 'Pressing a menu button must not scale its text')
+  await p.mouse.move(1, 1)
+  await p.mouse.up()
+  await p.setViewportSize({ width: 1280, height: 720 })
   await audio(p)
   await press(p, 'Edit pilot')
   const callsign = p.getByLabel('Call sign')
@@ -326,7 +355,11 @@ async function lobby(p: Page) {
       button(p, 'Done').boundingBox(),
     ])
   const initial = await positions()
-  assert.ok(initial[0]!.width >= 700 && initial[0]!.height >= 600)
+  const { width, height } = initial[0]!
+  assert.ok(
+    width >= 670 && width <= 700 && height >= 580 && height <= 600,
+    'Settings at 720p: ' + width + ' × ' + height,
+  )
   for (const name of ['Graphics', 'HUD', 'Audio', 'Gameplay']) {
     const tab = button(p, name)
     await tab.click()
@@ -362,6 +395,7 @@ async function multi(p: Page) {
   await press(p, 'LAN & hosts')
   await directory.getByText('Harbor League').first().waitFor()
   await press(p, 'Private server')
+  await press(p, 'This computer only')
   await p.getByLabel('Map', { exact: true }).selectOption('red-rock')
   const mode = p.getByLabel('Mode', { exact: true })
   await mode.selectOption('capture')
@@ -418,6 +452,11 @@ async function multi(p: Page) {
   await snap(p, 'private')
   await press(p, 'Create private room')
   await button(p, 'Join Pacific').waitFor()
+  await p.locator('.entry-hud .field-teams').waitFor()
+  assert.equal(await p.locator('.home, .directory, .hud-buttons').count(), 0)
+  await press(p, 'Hide teams')
+  assert.ok(await button(p, 'Join Pacific').isHidden())
+  await press(p, 'Show teams')
   assert.ok(await button(p, 'Join Rogue').isEnabled())
   await chooseTeam(p)
   await press(p, 'Start match')
@@ -444,6 +483,13 @@ async function multi(p: Page) {
   await press(p, 'Resume')
   const friend = await open('?room=' + code, 980, 640)
   await press(friend, 'Join')
+  await friend
+    .locator('.entry-hud .field-roster')
+    .getByText(m.humans[0].name, { exact: true })
+    .first()
+    .waitFor()
+  assert.equal(m.humans.length, 1)
+  await snap(friend, 'choose-team')
   await chooseTeam(friend, 'rays')
   await play(friend)
   const viewer = await open('', 980, 640)
@@ -640,6 +686,17 @@ async function practice(p: Page) {
   await p.locator('.flag-status b').filter({ hasText: /^V$/ }).waitFor()
   await p.keyboard.press('q')
   await until(() => !me.flag, 'flag drop')
+  await p
+    .locator('.console-lines')
+    .getByText(me.name + ' dropped High Speed flag', { exact: true })
+    .waitFor()
+  assert.equal(
+    await p
+      .locator('.notice')
+      .filter({ hasText: /^Flag dropped$/i })
+      .count(),
+    0,
+  )
   await p.keyboard.press('g')
   await until(() => me.flag === 'high-speed', 'practice refill')
   await snap(p, 'high-speed')
@@ -680,6 +737,7 @@ async function rayPractice() {
     const partner = g.frame.pilots.find((q) => g.lesson?.resting(q))
     assert.ok(partner?.bot)
     assert.equal(partner.flag, power.practice?.carry ?? '')
+    const charges = partner.shield
     await p
       .locator('.console-lines')
       .getByText(/waits ahead/)
@@ -694,8 +752,9 @@ async function rayPractice() {
       await line.waitFor()
       assert.equal(await line.count(), 1)
     } else {
-      await until(() => me.shield === 1 && !partner.flag, 'practice transfer')
-      await p.locator('.flag-hits[aria-label="1 shield hit left"]').waitFor()
+      assert.equal(charges, 3)
+      await until(() => me.shield === charges && !partner.flag, 'practice transfer')
+      await p.locator('.flag-hits[aria-label="3 shield hits left"]').waitFor()
       assert.equal(partner.hp, 1)
     }
     await snap(p, 'ray-' + id)
@@ -746,6 +805,7 @@ async function phone() {
         await button(p, 'Preview Apocalypse').tap()
         await p.locator('.room-preview image').waitFor()
         await press(p, 'Private server')
+        await press(p, 'This computer only')
         await checkFit(p)
         await press(p, 'Create team')
         await press(p, 'Green')
@@ -766,11 +826,16 @@ async function phone() {
   assert.ok(training.frame.pilots.some((p) => p.bot))
   training.rules.fill = 0
   for (const bot of training.frame.pilots.filter((p) => p.bot)) training.remove(bot.id)
+  // Face open ground at Windward's north edge. A random spawn can face a
+  // reflecting building and kill the driver between the fire and jump taps.
+  const me = training.humans[0]
+  const edge = -training.map.size[1] / 2
+  training.flags.clear(me)
+  relocate(me, initialMotion(pos(15, edge + 24), 0))
   await checkFit(p)
   await snap(p, 'phone-match')
   await p.setViewportSize({ width: 844, height: 390 })
   await p.waitForTimeout(300)
-  const me = roomOf().match.humans[0]
   const stick = await p.locator('.stick').boundingBox()
   assert.ok(stick)
   const x = stick.x + stick.width / 2,
@@ -784,6 +849,14 @@ async function phone() {
   await p.mouse.up()
   await button(p, 'Fire').tap()
   await until(() => me.fired < 1, 'touch fire')
+  await until(
+    () =>
+      training.frame.shots.some(
+        (q) =>
+          q.owner === me.id && q.z < edge - 5 && q.bounces === rebounds(undefined, training.rules.ricochet),
+      ),
+    'touch shot beyond the north boundary',
+  )
   await button(p, 'Jump').tap()
   await until(() => !me.grounded, 'touch jump')
   await button(p, 'Identify').tap()
@@ -804,6 +877,7 @@ async function guideExpansion() {
     assert.equal(await p.locator('.model-name strong').textContent(), 'Glider')
     await press(p, 'Multiplayer')
     await press(p, 'Private server')
+    await press(p, 'This computer only')
     await p.getByLabel('Map', { exact: true }).selectOption('sundial')
     await press(p, 'Create team')
     await press(p, 'Blue')

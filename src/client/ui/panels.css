@@ -202,7 +202,7 @@ select.frame-cap {
    page scrolls or repaints when the player switches settings. */
 @media (min-width: 860px) and (min-height: 560px) {
   .popup:is(.options, .help, .match-menu, .score-popup) {
-    --panel-type: clamp(18px, min(1.5vw, 2.2vh), 28px);
+    --panel-type: clamp(18px, min(calc(1.5 * var(--font-vw, 1vw)), calc(2.2 * var(--font-vh, 1vh))), 28px);
     --pad-card: 1.45em;
     font-size: var(--panel-type);
     max-height: min(91dvh, 50em);
@@ -346,7 +346,12 @@ select.frame-cap {
   width: clamp(90px, 20vw, 155px);
   margin: 0;
   accent-color: var(--yellow);
-  cursor: pointer;
+}
+input[type='range'] {
+  cursor: grab;
+}
+input[type='range']:active {
+  cursor: grabbing;
 }
 .form-label {
   display: flex;
@@ -422,6 +427,10 @@ kbd {
   backdrop-filter: none;
   text-align: center;
 }
+.arena-loading > button {
+  position: absolute;
+  bottom: max(6vh, 20px);
+}
 .arena-loading > div {
   width: min(26rem, 85vw);
 }
@@ -432,7 +441,7 @@ kbd {
 }
 .arena-loading h2 {
   margin: 0.18em 0 0.6em;
-  font: 700 clamp(2.1rem, 6vw, 3.6rem)/1.1 var(--display);
+  font: 700 clamp(2.1rem, calc(6 * var(--font-vw, 1vw)), 3.6rem)/1.1 var(--display);
 }
 .loader {
   height: 6px;
@@ -542,7 +551,7 @@ kbd {
 }
 @media (max-width: 360px) {
   .pop-head h2 {
-    font-size: 6.5vw;
+    font-size: calc(6.5 * var(--font-vw, 1vw));
   }
   .scrim {
     --pad-card: 14px;

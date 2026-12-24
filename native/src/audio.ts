@@ -1,6 +1,11 @@
 import { audibleGain, earLag, type Arrival } from '../../src/client/propagation.js'
 import { CoverAudio } from '../../src/client/cover-audio.js'
-import { listeningSpace, RecentSounds } from '../../src/client/acoustics.js'
+import {
+  listeningSpace,
+  RecentSounds,
+  reflectionPriority,
+  voicePriority,
+} from '../../src/client/acoustics.js'
 import type { Playback } from '../../src/client/cues.js'
 import { FlagSounds } from '../../src/client/flag-sounds.js'
 import { cueIds, type Cue } from '../../src/shared/samples.js'
@@ -39,6 +44,7 @@ export class Audio {
   })
   private ready = false
   private lastRoom = -1
+  private lastZone = false
   private gain = -1
   private recent = new RecentSounds()
   private muted = false
@@ -64,21 +70,32 @@ export class Audio {
     this.muted = muted
     this.listen(this.lastRoom)
   }
-  private listen(space: number) {
+  private listen(space: number, zoned = false) {
     if (!this.ready) return
     const gain = this.muted || this.prefs.muted ? 0 : this.prefs.volume
-    if (this.lastRoom === space && this.gain === gain) return
+    if (this.lastRoom === space && this.lastZone === zoned && this.gain === gain) return
     if (!gain) this.recent.clear()
-    gpu.audioListen(gain, space, !gain)
+    gpu.audioListen(gain, space, !gain, zoned)
+    this.lastZone = zoned
     this.gain = gain
     this.lastRoom = space
   }
-  play(cue: Cue, volume = 1, pan = 0, space = -1, rate = 1, rays?: Arrival[], sample?: string) {
+  play(
+    cue: Cue,
+    volume = 1,
+    pan = 0,
+    space = -1,
+    rate = 1,
+    rays?: Arrival[],
+    sample?: string,
+    distanceGain?: number,
+  ) {
     if (!this.ready || this.gain <= 0 || volume < audibleGain) return
     const custom = this.flags.get(sample)
     const index = custom ?? cueIds.indexOf(cue)
+    const priority = voicePriority(space, volume, rays, distanceGain, cue)
     if (space < 0 || !rays?.length) {
-      if (!gpu.audioPlay(index, volume, clamp(pan, -1, 1), space, rate)) return
+      if (!gpu.audioPlay(index, volume, clamp(pan, -1, 1), space, rate, 0, 0, 0, -1, priority)) return
     }
     if (rays)
       for (const r of rays) {
@@ -93,6 +110,7 @@ export class Audio {
           r.cutoff,
           earLag(r.pan),
           r.order,
+          r.order ? reflectionPriority(priority, r.gain) : priority,
         )
         if (!started && !r.order) return
       }
@@ -100,15 +118,22 @@ export class Audio {
   update(f: Frame, me: Pilot) {
     const { arena } = this.room
     const space = listeningSpace(me, arena)
-    this.listen(space)
-    const ambience =
-      this.gain > 0 && !this.room.hello.watch && me.hp > 0 && f.stage === 'play'
-        ? arena.catalog.flags[me.flag]?.audio
-        : undefined
+    const cockpit = !this.room.watching && me.hp > 0 && f.stage === 'play'
+    this.listen(space, cockpit && me.zoned)
+    const ambience = this.gain > 0 && cockpit ? arena.catalog.flags[me.flag]?.audio : undefined
     this.cover.update(ambience?.cover, space, me.zoned ? ambience?.zoneHum : undefined)
   }
   event(sound: Playback) {
     if (!this.recent.accept(sound)) return
-    this.play(sound.cue, sound.volume, sound.pan, sound.space, sound.rate, sound.rays, sound.sample)
+    this.play(
+      sound.cue,
+      sound.volume,
+      sound.pan,
+      sound.space,
+      sound.rate,
+      sound.rays,
+      sound.sample,
+      sound.distanceGain,
+    )
   }
 }

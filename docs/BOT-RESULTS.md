@@ -1,6 +1,135 @@
 # Beezers bot evaluation
 
-## Beezers 2.4
+## Squad tactics and evasive driving
+
+The comparison uses the local source immediately before the strategy changes. Both sides run on the same simulation and content revision `cc2f5d7cc7b35e84`. The [combat weights](../src/server/models/duelist.json) are unchanged. All tests use simulated players. They cannot measure how opponents experience the difficulty.
+
+### Playing against the earlier bots
+
+The [match harness](../scripts/bot-lab/evaluate.ts) played the final Neural bots against the earlier Neural bots on all 11 maps. Each mode used ten seeds per map, each played twice with the seats swapped. Eight bots played up to 90 seconds per game. In individual modes, the highest scoring driver on each side determines the result. A win earns one point and a draw earns half a point. The intervals resample whole seat pairs within each map and mode.
+
+| Mode | Wins | Losses | Draws | Points share | 95% interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Capture | 73 | 50 | 97 | 55.2% | 50.9–59.5% |
+| Relay | 68 | 63 | 89 | 51.1% | 46.4–55.9% |
+| Team Battle | 127 | 82 | 11 | 60.2% | 53.9–66.6% |
+| Free-for-All | 91 | 96 | 33 | 48.9% | 43.4–54.5% |
+| Crown Run | 117 | 94 | 9 | 55.2% | 50.0–60.7% |
+| **All map matches** | **476** | **385** | **239** | **54.1%** | **51.7–56.5%** |
+
+The new side delivered 144 flags against 122 in Capture and 110 batons against 96 in Relay. It returned its own flag 213 times against 170. The largest advantage came in Team Battle. Free-for-All had five more losses than wins. Its interval includes even play.
+
+Across all five modes, takeoffs fell from 15,640 to 13,325. The earlier side landed more than a metre higher on 1,220 of 10,682 landings (11.4%). The new side did so on 2,942 of 9,436 (31.2%). With Guided Missile equipped at takeoff, the counts were 16 of 186 takeoffs and 341 of 418 respectively. Combat deaths within a second of landing fell from 19.5% to 13.7% of landings. These descriptive counts include different encounters and loadouts on each side.
+
+The new drivers spent slightly longer in one place. The fraction of live samples within two metres of the same anchor for at least four seconds rose from 0.57% to 0.69%. This includes working sniper positions, guards and drivers stuck on obstacles. Separate seven-second challenges yielded 49.8% of points in 4,400 open duels (49.0–50.5%) and 54.8% in 1,600 bank-shot trials (53.2–56.3%).
+
+### Jumping on Windward
+
+The [landing check](../scripts/bot-lab/landings.ts) runs 12 fixed seeds on Ace and again on Neural. Each game is two minutes of four-on-four Capture with the ordinary opening and pickups. Each column uses the same driver for all eight seats. The drivers make different choices, so later encounters and power availability can differ even on paired seeds.
+
+| Event across 24 matches | Earlier | Squad tactics |
+| --- | ---: | ---: |
+| Takeoffs excluding lift pads and extra flaps | 1,014 | 801 |
+| Combat deaths before landing | 296 | 181 |
+| Completed landings | 653 | 583 |
+| Landings more than 1 m higher | 48 | 126 |
+| Deaths within one second after landing | 82 | 62 |
+| Guided Missile takeoffs | 22 | 49 |
+| Guided Missile landings more than 1 m higher | 3 | 42 |
+| Captures | 37 | 37 |
+
+Airborne deaths fell from 29.2% to 22.6% of takeoffs. The share of completed landings followed by a combat death within one second fell from 12.6% to 10.6%. These are counts over the observed match window. A capture wipe can interrupt a jump and the last second can truncate the follow-up. Neither a capture wipe nor a moderator removal counts as a combat death. A height gain can include a raised deck or ramp. The [scripted scenarios](../tests/bot-strategy.test.ts) check actual roof landings and a successful guided shot from the edge.
+
+### Neural runner selection
+
+The [training recipe](../training/bots/README.md#train-the-runner-selector) ran 640 simulated matches with 34,843 training decisions and 9,704 validation decisions. The selected checkpoint was pass 24. Mean squared error on validation was 0.0955 against 0.1294 for a constant estimate. The export has SHA-256 `37d4c197f4b65bb0bb7ff25ec1d4ab09fb1a82bfb8e20de013d878e184069d7b`.
+
+In the controlled test, both sides used the new tactics and identical combat weights. Only the candidate used the [runner network](../training/bots/runner.json). The 704 Capture and Relay games produced 200 wins, 223 losses and 281 draws for that candidate. It earned 48.4% of the points with a paired 95% interval of 46.6–50.2%. It took 2,428 objectives against 2,427 and delivered 363 against 410. Predicting whether the chosen driver will get to the flag was insufficient evidence for choosing that driver over a teammate. The network remains in the lab. Every playable level uses the rules for assigning roles.
+
+Against the earlier bots, enabling the experimental selector on the same 1,100 games gave 492 wins, 386 losses and 222 draws (54.8%, interval 52.4–57.2%). Its 274 deliveries exceeded the default configuration's 254 in that comparison. The effect depends on the opposition. The direct test above gave no clear winning advantage to the additional model.
+
+### Cost of a 24-bot match
+
+The [local benchmark](../scripts/bot-lab/timing.ts) used 24 Neural drivers on every combination of 11 maps and five modes on an Intel Core Ultra 9 275HX. Each game ran for five warm-up seconds followed by eight timed seconds. Mean simulation time per tick rose from 1.02 to 1.11 ms. The 95th percentile rose from 3.11 to 3.54 ms and the 99th percentile from 4.83 to 5.83 ms. Both runs had 11 of 26,400 ticks over the 16.67 ms budget. This check excludes startup, rendering and networking. Timing varies by host and load.
+
+### Running the checks
+
+`previous` below points to the earlier driver saved in the local evaluation directory. This directory is outside version control. On another checkout, point the variable at a saved source tree with its dependencies available. The old tree is only needed for the comparison. The route and timing scripts run in the current checkout. The 264 isolated Ace runs on Capture and Relay all scored within three minutes. Mean time was 39.0 seconds.
+
+```sh
+previous=artifacts/checks/squad-strategy/previous
+node --import tsx scripts/bot-lab/landings.ts
+node --import tsx scripts/bot-lab/landings.ts --previous "$previous"
+node --import tsx scripts/bot-lab/routes.ts
+node --import tsx scripts/bot-lab/timing.ts --size 24 --seconds 8
+npm run bots:evaluate -- --candidate neural --opponent previous-neural --previous "$previous" --out artifacts/squad-comparison --maps all --rounds 10 --start 2064100 --seconds 90 --duels 2200 --banks 800 --workers 4
+```
+
+## Earlier development work with 37 powers on 11 maps
+
+The local build includes the shared driving, objective and firing changes. It keeps the previously verified neural weights (`932be91d5748b7a5a40e6a13c6564f36b1d76472fee90d14710a40a3ab8f37d4`). The new training runs produced experimental candidates. The extended multiplayer comparison stopped when the focus shifted to local play. The completed tests below cover navigation, specific weapon interactions and earlier development builds.
+
+### What the development games revealed
+
+* **Getting stuck.** A tank can turn without driving, and its corner can catch on a wall. Checking throttle alone missed those cases. In 50 eight-player Neural self-play games on the ten development maps, 6.77% of live samples had stayed within two metres of a fixed point for at least four seconds. That reached 10.17% in Capture. A first pass at movement recovery and flag handling brought those figures to 0.43% and 0.12% on the same seeds. This measure also counts intentional pauses.
+* **Finding the objective.** A clipped radar marker could make a flag at home look closer than its known pedestal. Another failure came from carrying a dropped home flag in circles inside its base. Returning it requires crossing back onto the base. A route trial with no enemies separated those mistakes from combat. With a 65-second limit the earlier driver finished 61 of 80 routes and the revised driver finished 70. A steering experiment inspired by [regulated pure pursuit](https://arxiv.org/abs/2305.20026) finished 67, so the shipping controller kept its existing steering. Neither driver could finish Apocalypse that quickly. The complete route test allows three minutes.
+* **Firing too early.** Making the network more willing to shoot across the board gave little benefit. Adding 2 or 5 to its fire output left open-duel points near 50.2% on the same 3,600 games. Adding 15 dropped that to 44.2%. A more selective launch-speed change helped close exchanges but initially cost 13 hits on 220 falling targets. The final rule preserves the original speed plan for vertical movement and waits for better overlap with a descending target.
+* **Holding the trigger.** The regular tap-fire pause could interrupt a Machine Gun burst even with the target still aligned. With just the trigger rule changed, Ace scored 716 wins, 413 losses and 271 draws across 1,400 Machine Gun versus Shield duels. Each driver took both seats. That is 60.8% of the points, with a paired 95% interval of 59.6–62.1%. In the Machine Gun mirror matchup each side won 700 games.
+
+These were development checks on successive builds. Each comparison uses the same balance for both entrants. The [design notes](BOTS.md) explain the observations and the [training guide](../training/bots/README.md) gives replay commands.
+
+### What training changed
+
+Navigation failures often happened while the driver had no opponent in view. The combat network would have had no opportunity to correct them. The route changes therefore live in the shared controller. The experimental elimination readout affects only Team Battle and Free-for-All.
+
+The lab ran five CPU searches with [mirrored evolution strategies](https://arxiv.org/abs/1703.03864). Each positive and negative perturbation encountered identical opponents and starting conditions. Only the match result contributed to the update. Pickups, deliveries, time spent stationary and shot counts were diagnostics. The shared hidden layers and objective readout remained frozen.
+
+| Search | Generations | Directions per generation | Games per direction and sign | Simulated games |
+| --- | ---: | ---: | ---: | ---: |
+| Initial search | 90 | 30 | 96 | 518,400 |
+| Follow-up with more open duels | 110 | 32 | 96 | 675,840 |
+| Follow-up with more banks | 90 | 30 | 96 | 518,400 |
+| Updated weapon settings | 100 | 30 | 96 | 576,000 |
+| Updated weapon and door rules | 100 | 30 | 96 | 576,000 |
+
+The 2,864,640 games include both signs and repeated seeds. The two follow-ups began at generation 60 of the first search. The last two searches restarted from the previously shipped elimination readout and reused the same schedule. The final search tested 32 bank arenas and 64 open duels per direction and sign, splitting each set equally between Ace and a frozen copy of the starting network.
+
+**Isolating the weights.** On the fourth build, a generation-80 candidate faced the original weights with the same controller on both sides. It took 51.46% of the points on 6,800 open games (95% interval 50.82–52.07%) and 53.75% on 3,400 bank games (52.49–55.07%). These were development scenarios starting at episode 84,000,000. They measure short exchanges. The candidate has no completed all-map comparison under the final rules.
+
+### Earlier multiplayer checks
+
+Both rows use 440 eight-driver games on all 11 maps, four seat-swapped pairs per map and mode, with episodes beginning at 91,004,800. This development catalog (`047b7f85b5a3c07f`) predates the final Machine Gun, Wings, Shield and door changes and the last bridge fixes. Paired counts show the candidate first. Deliveries combine Capture and Relay. Stationary time counts live samples after four seconds within two metres, including deliberate pauses.
+
+| Level | Wins / losses / draws | Points | 95% interval | Deliveries | Returns | Stationary time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Pilot | 274 / 137 / 29 | 65.6% | 62.6–68.8% | 325 / 130 | 230 / 47 | 0.84% / 6.88% |
+| Rookie | 274 / 139 / 27 | 65.3% | 62.4–68.3% | 334 / 170 | 248 / 51 | 0.62% / 7.22% |
+
+The advantage varied by mode. Pilot scored 80.7% in Capture and 72.2% in Relay, but only 44.3% in Team Battle (36.4–51.1%). Its overall score should not be read as a gain in every mode.
+
+### Test design
+
+The control uses the decision code and policy at `4451dc0`, with the team flag fields renamed to match the current simulation. Both entrants use the same public map, movement rules, equipment, cockpit visibility and delayed observations. The test catalog `ea280f803f691ce8` includes Cloaked Bullet, the 36 m Gruesome Killer radius, three-hit Shield, three Wings pumps and the ten-slot Machine Gun.
+
+Castle Scarwall stayed out of neural training. It did appear in a navigation diagnostic, where a driver stopped on a bridge directly above the relay pickup. A radar marker lacks altitude, so a driver above a cross overlapping the public neutral spawn now tries the ground-level route. Related failures on Ashfall and Midnight motivated a bounded search for clear deck edges. The final route and match tests use fresh seeds. Scarwall results measure behavior on a map outside the training set, with its public layout available to both drivers.
+
+Scores count a draw as half a point. Both seat assignments use the same starting seed. Team modes compare teams of four. Free-for-All and Crown compare the best individual in each group of four alternating seats. A game ends at its goal or 180 seconds. Short open duels and bank arenas run for at most seven seconds. They use disjoint seeds.
+
+The intervals use 4,000 [bootstrap resamples](https://proceedings.neurips.cc/paper/2021/hash/f514cec81cb148559cf475e7426eed5e-Abstract.html) of whole seed pairs within each map and mode. A range crossing 50% leaves superiority uncertain. These intervals describe the sampled scenarios for a fixed controller. They exclude variation from retraining. A bot-versus-bot result cannot establish a human win rate.
+
+### Routes without opponents
+
+The [route test](../scripts/bot-lab/routes.ts) gives an Ace a normal spawn, disables power pickups and measures delivery at home. Each direction on every map has six runs per mode, beginning at episode 95,700,000. Failed runs count as 180 seconds in the mean.
+
+| Objective | Current completed | Control completed | Current mean | Control mean |
+| --- | ---: | ---: | ---: | ---: |
+| Capture | 132/132 | 123/132 | 41.38 s | 53.23 s |
+| Relay | 132/132 | 108/132 | 36.49 s | 64.40 s |
+| Combined | 264/264 | 231/264 | 38.94 s | 58.82 s |
+
+The largest change was in Relay, which requires navigating to a beacon and returning home. An opponent can block the route, steal the baton or force a detour in a real game. Completing all sampled routes gives no guarantee for every spawn or custom map.
+
+## Beezers 2.4 archive
 
 Both current drivers scored markedly better against their 2.3 counterparts in map games. Neural's small lead over the new Ace falls within the uncertainty of this test. Both benefit from better scripted aiming and evasion, so comparing releases does not isolate the effect of learning.
 

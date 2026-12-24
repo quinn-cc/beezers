@@ -6,6 +6,7 @@ import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import { gpu, type GraphicsInfo } from './gpu.js'
 import { DesktopUpdates } from './updates.js'
 import { PanelHost } from './panel.js'
+import { quitsGame } from './controls.js'
 import { DisplayPacer } from './cadence.js'
 import { AudioOutput } from './output.js'
 import { Terrace } from './garage.js'
@@ -248,7 +249,7 @@ export class Desktop {
           // Coalesce only adjacent absolute menu movements. Always deliver a
           // press or release at its own point, including during a drag.
           if (ev.type === 'move' && events[index + 1]?.type === 'move') continue
-          if (ev.type === 'quit') {
+          if (quitsGame(ev)) {
             this.quit = true
             break
           }
@@ -257,11 +258,12 @@ export class Desktop {
             minimized = false
             lastSurface = -1
           }
-          if ('x' in ev && (this.screen === 'garage' || this.screen === 'home')) {
-            terrace.place.pointer(
-              ev.type === 'press' ? 'start' : ev.type === 'release' ? 'end' : 'move',
-              ev.x * info.width,
-            )
+          if (ev.type === 'blur' || ev.type === 'release') terrace.place.pointer('end', 0)
+          if (
+            (ev.type === 'move' || (ev.type === 'press' && panel.turntable)) &&
+            (this.screen === 'garage' || this.screen === 'home')
+          ) {
+            terrace.place.pointer(ev.type === 'press' ? 'start' : 'move', ev.x * info.width)
           }
           panel.event(ev, true)
           // A click or keyboard activation can replace Home on the next

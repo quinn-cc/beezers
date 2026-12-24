@@ -41,7 +41,10 @@ async function simulateReset(page: Page) {
 }
 
 async function test(engine: string, browser: Browser) {
-  const page = await browser.newPage({ viewport: { width: 1040, height: 585 } })
+  const page = await browser.newPage({
+    viewport: { width: 1040, height: 584 },
+    deviceScaleFactor: Number(process.env.DENSITY ?? 1.25),
+  })
   const errors: string[] = []
   page.setDefaultTimeout(45000)
   page.on('pageerror', (e) => {
@@ -62,6 +65,24 @@ async function test(engine: string, browser: Browser) {
     page.evaluate(async () => {
       for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame)
     })
+  async function fullResolution(menu = false) {
+    const { expected, scene, hud } = await page.evaluate(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-engine]')!
+      const gl = canvas.getContext('webgl2')!
+      const hud = document.querySelector<HTMLCanvasElement>('canvas.instruments')
+      return {
+        expected: [innerWidth, innerHeight].map((n) => Math.floor(n * devicePixelRatio)),
+        scene: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+        hud: hud && [hud.width, hud.height],
+      }
+    })
+    assert.ok(
+      scene.every((value, i) => value >= expected[i]),
+      `Expected at least ${expected}, got ${scene}`,
+    )
+    if (!menu) assert.deepEqual(hud, expected)
+    console.log(engine, menu ? 'Garage' : 'Match', 'display', expected, 'scene', scene, 'HUD', hud)
+  }
   const snap = async (label: string) => {
     await waitFrames()
     const file = out + '/' + engine + '-' + label + '.png'
@@ -83,8 +104,15 @@ async function test(engine: string, browser: Browser) {
   console.log(engine, browser.version(), 'started')
   if (forced && engine === 'chromium') await simulateReset(page)
   await snap('garage')
+  await fullResolution(true)
   await click('Settings')
   await click('Graphics')
+  const quality = page.getByRole('group', { name: 'Quality', exact: true })
+  assert.equal(
+    await quality.getByRole('button', { name: 'Low', exact: true }).getAttribute('aria-pressed'),
+    'true',
+  )
+  await choose('Quality', 'Auto')
   await click('Advanced')
   const gpu = await page.getByLabel('Graphics device').innerText()
   const capable = (await page.getByRole('group', { name: 'Ray tracing' }).count()) > 0
@@ -97,6 +125,7 @@ async function test(engine: string, browser: Browser) {
   const match = Array.from(host.rooms.rooms.values()).find((g) => g.match.humans.length)!.match
   const pilot = match.humans[0]
   await snap('auto')
+  await fullResolution()
   await click('Match menu')
   await click('Settings')
   await click('Graphics')
@@ -104,6 +133,23 @@ async function test(engine: string, browser: Browser) {
   await choose('Quality', 'Low')
   await rays(false)
   await fireMode('particles')
+  await fullResolution()
+  if (engine === 'chromium') {
+    // Move to a different pixel density without changing CSS width or height.
+    const session = await page.context().newCDPSession(page)
+    const size = page.viewportSize()!
+    const original = await page.evaluate(() => devicePixelRatio)
+    for (const density of [original === 3 ? 1.25 : 3, original]) {
+      await session.send('Emulation.setDeviceMetricsOverride', {
+        ...size,
+        deviceScaleFactor: density,
+        mobile: false,
+      })
+      await waitFrames()
+      await fullResolution()
+    }
+    await session.detach()
+  }
   const effect = page.getByRole('switch', { name: 'Raymarched explosions' })
   assert.equal(await effect.count(), 0)
   match.emit('blast', { x: pilot.x, y: pilot.y, z: pilot.z - 12 }, 'test', { team: pilot.team })
@@ -114,6 +160,7 @@ async function test(engine: string, browser: Browser) {
   })
   assert.deepEqual(lowFire, { plumes: '0', fireMarch: 'off' })
   await choose('Quality', 'Medium')
+  await fullResolution()
   await rays(false)
   await fireMode('volume')
   await effect.click()
@@ -124,6 +171,7 @@ async function test(engine: string, browser: Browser) {
   await waitFrames()
   await choose('Quality', 'High')
   await waitFrames()
+  await fullResolution()
   await choose('Quality', 'Ultra')
   const volume = gpu.includes('HDR lighting')
   if (volume) {
@@ -151,11 +199,25 @@ async function test(engine: string, browser: Browser) {
   await click('Done')
   await click('Resume')
   if (forced && engine === 'chromium') {
+    // Leave a disassembled hull in view while its joint texture is resident.
+    const wreck = match.frame.pilots.find((p) => p.id !== pilot.id && p.hp) ?? pilot
+    match.emit(
+      'blast',
+      {
+        x: pilot.x + Math.sin(pilot.yaw) * 15,
+        y: pilot.y,
+        z: pilot.z - Math.cos(pilot.yaw) * 15,
+      },
+      wreck.id,
+      { team: wreck.team, defeat: 'blast' },
+    )
+    await page.waitForTimeout(220)
     await simulateReset(page)
     await rays(capable)
     console.log(engine, 'garage and match context restored')
   }
   await snap('ultra')
+  await fullResolution()
   assert.equal(match.humans[0], pilot, 'preserve the live room and pilot')
   const status = await page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('canvas[data-engine]')!

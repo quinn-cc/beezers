@@ -129,14 +129,14 @@ test('endurance stays private and travels with a drop. A spent power leaves thro
     assert.equal(catalog.flags[id].release?.grabs ?? 4, limit)
   }
 })
-test('manual banner drops arc over the release point and friends can only touch them after landing', () => {
+test('manual team flag drops arc over the release point and friends can only touch them after landing', () => {
   const { g, a, b } = game()
   place(a, ...g.base(b))
   step(g, 1)
   place(a, 18, 13)
   place(b, 18, 13)
   step(g, 1, a, { drop: true })
-  const flag = g.frame.banners[1]
+  const flag = g.frame.teamFlags[1]
   assert.ok(flag.flight)
   step(g, 90)
   assert.ok(flag.y > 12 && flag.y < 12.1)

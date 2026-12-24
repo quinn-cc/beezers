@@ -22,6 +22,18 @@ const tremors = mod('tremors')
 const mirage = mod('mirage')
 const { defaults } = catalog
 
+test('every built-in lobby world inherits the server flag defaults, including worlds with mods', () => {
+  const { servers } = loadLobby(catalog, 64)
+  assert.ok(servers.size)
+  for (const { code, rules, catalog: content } of servers.values()) {
+    assert.equal(rules.flags, defaults.flags, code)
+    assert.deepEqual(rules.flagSettings, defaults.flagSettings, code)
+    const match = new Match(content, rules)
+    assert.deepEqual({ ...match.catalog.flags }, { ...catalog.flags }, code)
+    assert.deepEqual({ ...activeCatalog(content, rules).flags }, { ...catalog.flags }, code)
+  }
+})
+
 test('the hosting guide examples load and apply world, flag and mod settings', (t) => {
   const root = mkdtempSync(path(tmpdir(), 'beezers-worlds-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -52,6 +64,7 @@ test('every stock world and mode opens without time or score limits', () => {
 })
 
 test('native world values stay sparse and local, and live operator changes override them', () => {
+  assert.equal(catalog.physics.maxSlope, 30)
   const world = { gravity: 5, speed: 16, slots: 7, manualRestart: false, protection: 0, shotRadius: 1 }
   const rules = validateRules(catalog, { ...defaults, world })
   assert.deepEqual(rules.world, world)
@@ -75,7 +88,15 @@ test('native world values stay sparse and local, and live operator changes overr
   assert.equal(g.map.blocks, catalog.maps[rules.map].blocks)
   assert.equal(catalog.maps[rules.map].gravity, 9.8)
   assert.equal(catalog.physics.speed, 25)
-  for (const bad of [{ gravity: 0 }, { speed: 36 }, { slots: 2.5 }, { health: 100 }, { arbitrary: true }])
+  for (const bad of [
+    { gravity: 0 },
+    { maxSlope: -1 },
+    { maxSlope: 90.1 },
+    { speed: 36 },
+    { slots: 2.5 },
+    { health: 100 },
+    { arbitrary: true },
+  ])
     assert.throws(() => validateRules(catalog, { ...defaults, world: bad }))
 })
 
@@ -99,15 +120,15 @@ test('Shield hits, Wings flaps and High Speed affect the tank only while that fl
   const { g, a, b } = game({
     world: { speed: 16 },
     flagSettings: {
-      shield: { chassis: { shield: 3 } },
-      wings: { motion: { jumps: 3, gravity: 0.5 } },
+      shield: { chassis: { shield: 2 } },
+      wings: { motion: { jumps: 2, gravity: 0.5 } },
       'high-speed': { motion: { speed: 2 } },
       laser: { enabled: false },
     },
   })
   assert.ok(!g.flags.enabled.some((f) => f.id === 'laser'))
   equip(g, a, 'shield')
-  for (const remaining of [2, 1, 0]) {
+  for (const remaining of [1, 0]) {
     g.combat.pulse(b, 30)
     assert.equal(a.hp, 1)
     assert.equal(a.shield, remaining)
@@ -118,13 +139,13 @@ test('Shield hits, Wings flaps and High Speed affect the tank only while that fl
   assert.equal(a.vz, -32)
   equip(g, a, 'wings')
   place(a, 0, 12)
-  for (let n = 0; n < 4; n++) {
+  for (let n = 0; n < 3; n++) {
     assert.ok(move(a, { ...neutral(), jump: true }, g).jump)
     assert.equal(a.jumps, n)
   }
   assert.ok(!move(a, { ...neutral(), jump: true }, g).jump)
-  assert.equal(catalog.flags.shield.chassis.shield, 1)
-  assert.equal(catalog.flags.wings.motion.jumps, 1)
+  assert.equal(catalog.flags.shield.chassis.shield, 3)
+  assert.equal(catalog.flags.wings.motion.jumps, 3)
   assert.equal(catalog.flags['high-speed'].motion.speed, 1.5)
 })
 
@@ -135,11 +156,11 @@ test('only fields supported by installed flags can be tuned, including mod flags
   const control = flagControls(flag).find((f) => f.key === 'shield')!
   const patch = editFlag(undefined, control, 2)
   assert.equal(settingValue(patch, control), 2)
-  assert.deepEqual(editFlag(patch, control, 1), {})
+  assert.deepEqual(editFlag(patch, control, 3), {})
   const rules = { ...defaults, flagSettings: { crystal: patch } }
   const room = activeCatalog(base, validateRules(base, rules))
   assert.equal(room.flags.crystal.chassis.shield, 2)
-  assert.equal(base.flags.crystal.chassis.shield, 1)
+  assert.equal(base.flags.crystal.chassis.shield, 3)
   assert.throws(() => validateRules(catalog, rules), /Unknown flag/)
   for (const flagSettings of [
     { shield: { chassis: { shield: 50 } } },
@@ -241,7 +262,7 @@ test('creation verifies settings against the requested digests and publishes the
     rules: {
       ...defaults,
       fill: 0,
-      world: { gravity: 6.75, speed: 19 },
+      world: { gravity: 6.75, speed: 19, maxSlope: 24.5 },
       flagSettings: { shield: { chassis: { shield: 2 } } },
       modSettings: { tremors: { radius: 20 } },
     },
@@ -260,6 +281,7 @@ test('creation verifies settings against the requested digests and publishes the
   const first = await peer.next('welcome')
   assert.equal(first.settings?.gravity, 6.75)
   assert.equal(first.settings?.physics.speed, 19)
+  assert.equal(first.settings?.physics.maxSlope, 24.5)
   assert.equal(host.rooms.lookup(first.code)?.world.gravity, 6.75)
   assert.equal(host.rooms.rooms.get(first.code)?.match.catalog.flags.shield.chassis.shield, 2)
   const watcher = await join({ ...pilot, action: 'watch', mods: request.mods, code: first.code })
@@ -269,17 +291,21 @@ test('creation verifies settings against the requested digests and publishes the
   const client = activeCatalog(applyMods(catalog, [tremors.pack]), second.rules, second.settings)
   assert.equal(client.flags.shield.chassis.shield, 2)
   assert.equal(client.maps[second.rules.map].gravity, 6.75)
+  assert.equal(client.physics.maxSlope, 24.5)
   const { control } = host.rooms.rooms.get(first.code)!
   control.variables.prepare('_tankSpeed', '23')()
   control.variables.prepare('_gravity', '-4')()
+  control.variables.prepare('_maxSlope', '45')()
   control.variables.prepare('_inheritVertical', 'on')()
   assert.equal((await watcher.next('settings')).rules.world?.speed, 23)
   assert.equal((await watcher.next('settings')).rules.world?.gravity, 4)
+  assert.equal((await watcher.next('settings')).physics.maxSlope, 45)
   const changed = await watcher.next('settings')
-  assert.deepEqual(changed.rules.world, { gravity: 4, speed: 23, inheritVertical: true })
+  assert.deepEqual(changed.rules.world, { gravity: 4, speed: 23, maxSlope: 45, inheritVertical: true })
   assert.deepEqual(host.rooms.lookup(first.code)?.rules.world, changed.rules.world)
   control.variables.prepare('*')()
   const restored = await watcher.next('settings')
+  assert.equal(restored.physics.maxSlope, 24.5)
   assert.deepEqual(restored.rules.world, request.rules.world)
   assert.deepEqual(host.rooms.lookup(first.code)?.rules.world, request.rules.world)
 })

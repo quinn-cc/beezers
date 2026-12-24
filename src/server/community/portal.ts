@@ -378,12 +378,17 @@ export class Portal {
         return send(res, 200, await auth.request(data, ip, 'reset'))
       case '/api/account/resend':
         return send(res, 200, await auth.resend(data, ip))
-      case '/api/account/verify':
+      case '/api/account/verify-reset':
+        return send(res, 200, auth.verifyReset(data, ip))
       case '/api/account/reset':
+        await auth.resetPassword(data, ip)
+        this.changed()
+        return send(res, 200, { player: null })
+      case '/api/account/verify':
       case '/api/account/login': {
         const result = path.endsWith('/login')
           ? await auth.signIn(data, ip, agent)
-          : await auth.finish(data, ip, path.endsWith('/reset') ? 'reset' : 'register', agent)
+          : auth.finishRegistration(data, ip, agent)
         auth.logout(me)
         if (agent === 'web') this.cookie(res, ctx, result.token)
         this.changed()

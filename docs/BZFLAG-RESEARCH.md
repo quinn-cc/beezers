@@ -109,7 +109,7 @@ The [official index](https://www.bzflag.org/documentation/flags/) and [release r
 
 | Code | Name | Effect and edge cases |
 | --- | --- | --- |
-| A | Agility | A sufficiently abrupt change in requested speed opens a short burst of extra speed. |
+| A | Agility | A [change in requested speed](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/bzflag/LocalPlayer.cxx#L1091-L1172) above 0.3 of normal speed triggers a one-second 2.25× burst. The threshold halves when requesting reverse. An active burst cannot restart. [Defaults](https://github.com/BZFlag-Dev/bzflag/blob/v2.4.32/src/common/global.cxx#L18-L20) |
 | BU | Burrow | Drops the hull below ordinary fire, sacrifices steering and speed underground and exposes it to crushing by other vehicles. |
 | V | High Speed | Multiplies the drive speed, including the reduced reverse rate. |
 | JP | Jumping | Provides a jump on a server where ordinary tanks cannot jump. Air control remains constrained. |

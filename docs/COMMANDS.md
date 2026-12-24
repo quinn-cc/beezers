@@ -20,6 +20,8 @@ Stock worlds run continuously. Room owners can add a five-minute clock with `/se
 
 Use `/set` to inspect available [world settings](MODS.md#world-fields). To slow a tank and give it longer jumps, try `/set _tankSpeed 18` and `/set _gravity -6.5`. The command uses a signed vertical acceleration, while the editor shows the positive magnitude. Owners can also change `_reverseSpeed`, `_tankAcceleration`, `_turnAcceleration`, `_shotRadius` and `_inheritVertical`. Run `/reset _gravity` for one value or `/reset *` to restore the room's original preset.
 
+Use `/set _maxSlope 30` to limit climbing to slopes of 30 degrees or less. Setting it to 45 also allows driving up the pyramids on Apocalypse.
+
 ## Who can do what
 
 - **Player** is the usual public room role. Local actions change this browser. Silencing someone locally hides their chat on your screen. A server mute affects the room.

@@ -1,6 +1,6 @@
 # Beezers power flags
 
-These 36 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. White flags on the field stay anonymous until pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
+These 37 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. Identify shows names and codes on visible flags. Other drivers discover white flags on pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
 
 This index comes from the [content pack](../content/flags/). Regenerate it with `npm run powers` after editing the pack.
 
@@ -8,7 +8,7 @@ This index comes from the [content pack](../content/flags/). Regenerate it with 
 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
-| A | [Agility](../content/flags/agility.json) | Held | Get a speed boost when changing direction. |
+| A | [Agility](../content/flags/agility.json) | Held | Change throttle sharply to boost your speed for a second. Braking and reversing count too. |
 | BU | [Burrow](../content/flags/burrow.json) | Held | Sink underground to dodge shots. |
 | DD | [Dimension Door](../content/flags/dimension-door.json) | Held | Fire a portal and warp to it. |
 | HG | [High Gravity](../content/flags/high-gravity.json) | Held | Jump lower and fall faster. |
@@ -22,10 +22,11 @@ This index comes from the [content pack](../content/flags/). Regenerate it with 
 | T | [Tiny](../content/flags/tiny.json) | Held | Shrink your tank. |
 | WG | [Wings](../content/flags/wings.json) | Held | Steer and flap in midair. |
 
-## Shot · 11
+## Shot · 12
 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
+| CB | [Cloaked Bullet](../content/flags/cloaked-bullet.json) | Held | Shots show only on radar. |
 | G | [Genocide](../content/flags/genocide.json) | Held | Knockouts hit the victim’s whole team. |
 | GK | [Gruesome Killer](../content/flags/gruesome-killer.json) | Held | Knockouts trigger chain explosions. |
 | GM | [Guided Missile](../content/flags/guided-missile.json) | Held | Missiles chase your locked target. |
@@ -43,7 +44,7 @@ This index comes from the [content pack](../content/flags/). Regenerate it with 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
 | AV | [Avenger](../content/flags/avenger.json) | Held | Return hits from flag carriers. |
-| SH | [Shield](../content/flags/shield.json) | 1 hit | Absorb incoming hits. |
+| SH | [Shield](../content/flags/shield.json) | 3 hits | Absorb incoming hits. |
 | SR | [Steamroller](../content/flags/steamroller.json) | Held | Crush nearby tanks. |
 
 ## Signal · 9
@@ -51,7 +52,7 @@ This index comes from the [content pack](../content/flags/). Regenerate it with 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
 | CL | [Cloaking](../content/flags/cloaking.json) | Held | Hide your tank from sight. |
-| ID | [Identify](../content/flags/identify.json) | Held | Locate the nearest power flag. |
+| ID | [Identify](../content/flags/identify.json) | Held | See flag names and codes in view. |
 | IM | [Imposter](../content/flags/imposter.json) | Held | Copy enemy colors in sight and on radar. |
 | IC | [Incognito](../content/flags/incognito.json) | Held | Show friendly colors on enemy radar. |
 | MQ | [Masquerade](../content/flags/masquerade.json) | Held | Your tank wears the enemy’s colors. |

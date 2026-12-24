@@ -8,6 +8,6 @@
   "practice": { "distance": 48, "turn": 4, "hold": 13, "neighbors": 2 },
   "shot": {
     "defeat": "mushroom",
-    "cascadeRadius": 18
+    "cascadeRadius": 36
   }
 }

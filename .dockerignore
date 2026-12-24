@@ -40,6 +40,7 @@ native/panel-runtime/node_modules/
 !deploy/lightsail/
 !training/bots/*.py
 !training/bots/requirements.txt
+!training/bots/runner.json
 !training/bots/README.md
 !.vscode/settings.json
 !Dockerfile

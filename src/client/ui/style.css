@@ -65,6 +65,13 @@ body {
 .garage-menu {
   pointer-events: none;
 }
+/* Lay out and rasterize menus at the requested size. The HUD has its own
+   pixel layout shared with the radar and the Vulkan compositor. */
+@media (min-width: 680px) and (min-height: 466px) and (pointer: fine) {
+  #ui > :is(.home, .garage-menu, .directory, .scrim, .local-session) {
+    zoom: 0.9;
+  }
+}
 button,
 a,
 input,
@@ -96,7 +103,6 @@ button {
   padding: 0;
   transition:
     filter 0.15s,
-    transform 0.15s,
     background-color 0.15s,
     box-shadow 0.15s;
 }
@@ -104,7 +110,7 @@ button:hover {
   filter: brightness(1.16);
 }
 button:active {
-  transform: translateY(2px) scale(0.977);
+  filter: brightness(0.94);
 }
 button:disabled {
   opacity: 0.52;
@@ -212,7 +218,7 @@ strong {
   overflow: auto;
 }
 .garage-list h2 {
-  font-size: clamp(26px, 2.65vw, 44px);
+  font-size: clamp(26px, calc(2.65 * var(--font-vw, 1vw)), 44px);
   margin-top: -0.06em;
 }
 .garage-list h3 {
@@ -359,12 +365,13 @@ strong {
   opacity: 1;
 }
 .menu {
-  font-size: clamp(12px, min(1.22vw, 2vh), 25px);
+  font-size: clamp(12px, min(calc(1.22 * var(--font-vw, 1vw)), calc(2 * var(--font-vh, 1vh))), 25px);
   position: absolute;
-  top: 47.5%;
+  inset-block: 0 5%;
+  height: max-content;
+  margin-block: auto;
   left: 5.35%;
   width: clamp(245px, min(25.1vw, 44.5vh), 582px);
-  transform: translateY(-50%);
   isolation: isolate;
 }
 .menu h1 {
@@ -393,7 +400,7 @@ strong {
   color: #fff9e7;
   letter-spacing: 0.027em;
   transition:
-    transform 0.15s ease,
+    border-color 0.15s ease,
     background-color 0.15s ease;
 }
 .bar svg:first-child {
@@ -433,10 +440,11 @@ strong {
 }
 .bar:hover {
   border-color: #ffeaaf;
-  transform: translateX(0.32em);
+  filter: none;
+  outline: 1px solid #ffeaaf;
+  outline-offset: -2px;
 }
 .bar:active {
-  transform: translate(0.22em, 1px);
   filter: brightness(0.98);
 }
 .match-select {
@@ -494,7 +502,7 @@ strong {
   bottom: calc(100% + 6px);
   padding: 2px 7px 3px;
   border-radius: 3px;
-  font-size: clamp(12px, 1.54vh, 16px);
+  font-size: clamp(12px, calc(1.54 * var(--font-vh, 1vh)), 16px);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
   color: #fff3d6;
@@ -508,7 +516,7 @@ strong {
   gap: 0.65em;
   padding: 0 1em;
   height: 2.55em;
-  font-size: clamp(13px, 1.66vh, 18px);
+  font-size: clamp(13px, calc(1.66 * var(--font-vh, 1vh)), 18px);
 }
 .online svg {
   color: #a2edbd;
@@ -530,7 +538,7 @@ strong {
   gap: 1em;
   align-items: center;
   background: linear-gradient(90deg, transparent, #071f24bc 21%, #071f24bd 79%, transparent);
-  font-size: clamp(12px, 1.73vh, 20px);
+  font-size: clamp(12px, calc(1.73 * var(--font-vh, 1vh)), 20px);
   color: #fff6df;
 }
 .nav-arrow {
@@ -579,7 +587,7 @@ strong {
 /* Keep the turntable arrows in place when a price appears beside the name. */
 .home .carousel {
   width: clamp(254px, min(30vw, 40vh), 420px);
-  font-size: clamp(12px, min(1.45vw, 1.82vh), 19px);
+  font-size: clamp(12px, min(calc(1.45 * var(--font-vw, 1vw)), calc(1.82 * var(--font-vh, 1vh))), 19px);
   gap: 0.5em;
   background: linear-gradient(90deg, transparent, #071f24d9 20%, #071f24d9 80%, transparent);
 }
@@ -640,7 +648,7 @@ strong {
 @media (max-aspect-ratio: 1/1) {
   .home .carousel {
     width: clamp(256px, min(85vw, 39vh), 394px);
-    font-size: clamp(12px, 1.53vh, 17px);
+    font-size: clamp(12px, calc(1.53 * var(--font-vh, 1vh)), 17px);
   }
   .home .nav-arrow {
     height: clamp(36px, 5vh, 48px);
@@ -681,7 +689,7 @@ strong {
   .menu {
     left: 4.6%;
     width: max(200px, min(27vw, 49vh));
-    font-size: clamp(10px, min(1.37vw, 2.22vh), 15px);
+    font-size: clamp(10px, min(calc(1.37 * var(--font-vw, 1vw)), calc(2.22 * var(--font-vh, 1vh))), 15px);
   }
   .menu h1 {
     margin-bottom: 8%;
@@ -754,8 +762,8 @@ strong {
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
   .menu {
     width: min(31vw, 56vh);
-    font-size: clamp(9px, 2.66vh, 13px);
-    top: 45%;
+    font-size: clamp(9px, calc(2.66 * var(--font-vh, 1vh)), 13px);
+    bottom: 10%;
   }
   .menu h1 {
     width: 94%;
@@ -811,7 +819,7 @@ strong {
   .home .menu .bar {
     gap: 0.45em;
     padding-inline: 0.62em;
-    font-size: clamp(11px, 2.97vw, 13px);
+    font-size: clamp(11px, calc(2.97 * var(--font-vw, 1vw)), 13px);
   }
   .home .match-select {
     gap: 0.4em;
@@ -880,15 +888,14 @@ strong {
   .menu {
     width: 100%;
     height: 100%;
-    top: 0;
+    inset-block: 0;
     left: 0;
-    transform: none;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: end;
     padding-bottom: calc(var(--safe-bottom) + 5.2vh);
-    font-size: min(3.56vw, 1.87vh);
+    font-size: min(calc(3.56 * var(--font-vw, 1vw)), calc(1.87 * var(--font-vh, 1vh)));
   }
   .menu h1 {
     position: absolute;
@@ -926,7 +933,7 @@ strong {
     bottom: calc(var(--safe-bottom) + 5.2vh + 31vh);
   }
   .carousel {
-    font-size: clamp(9px, 1.43vh, 16px);
+    font-size: clamp(9px, calc(1.43 * var(--font-vh, 1vh)), 16px);
   }
   .corner-left,
   .corner-right {
@@ -969,7 +976,7 @@ strong {
     padding: clamp(13px, 2vh, 20px);
   }
   .garage-list h2 {
-    font-size: clamp(19px, 3.1vh, 29px);
+    font-size: clamp(19px, calc(3.1 * var(--font-vh, 1vh)), 29px);
   }
   .garage-list h3 {
     margin: 1vh 0 0.8vh;
@@ -1068,7 +1075,7 @@ a.download-client {
   display: inline-flex;
   align-items: center;
   gap: 0.85em;
-  font: 600 clamp(13px, 1.62vh, 19px)/1.12 var(--font);
+  font: 600 clamp(13px, calc(1.62 * var(--font-vh, 1vh)), 19px)/1.12 var(--font);
   border: 1px solid #f1cf87;
   border-radius: 4px;
   background: linear-gradient(110deg, #142e32fa, #122329ef);

@@ -243,7 +243,7 @@ footer {
 .back {
   color: var(--gold);
 }
-.banner {
+.site-notice {
   position: relative;
   background:
     linear-gradient(90deg, rgba(10, 24, 31, 0.89), rgba(12, 33, 39, 0.38) 58%, rgba(12, 33, 39, 0.05)),
@@ -251,7 +251,7 @@ footer {
     url('/downloads/highland.jpg') center 43% / cover;
   border-block: 1px solid #445459;
 }
-.banner .wrap {
+.site-notice .wrap {
   display: flex;
   align-items: center;
   min-height: clamp(122px, 18vh, 202px);
@@ -585,7 +585,7 @@ footer span {
     gap: 5px;
     font-size: 15px;
   }
-  .banner .wrap {
+  .site-notice .wrap {
     min-height: 105px;
   }
   .sections .wrap {

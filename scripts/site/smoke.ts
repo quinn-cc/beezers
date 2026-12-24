@@ -118,16 +118,15 @@ try {
     live.close()
     const rooms = await (await api.arenaData('/api/rooms')).json()
     const catalog = await (await api.arenaData('/api/catalog')).json()
-    const flags = Object.keys(catalog.flags)
     return {
       rooms,
-      count: flags.length,
+      cloaked: catalog.flags['cloaked-bullet'].shot.cloaked,
       maps: Object.keys(catalog.maps),
       door: catalog.flags['dimension-door'].use,
       revision: catalog.revision,
     }
   })
-  assert.equal(result.count, 36)
+  assert.equal(result.cloaked, true)
   assert.ok(
     result.maps.includes('midnight') && result.maps.includes('estuary'),
     'Both new maps are available',

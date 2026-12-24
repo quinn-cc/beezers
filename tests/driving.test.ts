@@ -410,3 +410,14 @@ test('Current keys and custom actions survive a full settings round trip', () =>
   save(fresh, storage)
   assert.deepEqual(readPrefs(catalog, storage), fresh)
 })
+
+test('fast quit reserves F12 and keeps unrelated saved bindings', () => {
+  const keys = defaultBindings()
+  assert.ok(changeBinding(keys, 'jump', 0, 'F12').error)
+  keys.jump = ['F12', '']
+  keys.fire = ['F21', '']
+  const loaded = parseBindings(keys)
+  assert.deepEqual(loaded.fire, keys.fire)
+  assert.equal(actionFor(loaded, 'F12'), undefined)
+  assert.equal(actionFor(loaded, 'Space'), 'jump')
+})

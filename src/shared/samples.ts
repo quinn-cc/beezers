@@ -35,6 +35,10 @@ export const samples = {
   spree2: 'spree2',
   spree3: 'spree3',
   spree4: 'spree4',
+  melt: 'melt',
+  mushroom: 'mushroom',
+  machineGun: 'machine_gun',
+  absorb: 'shield_absorb',
 } as const
 export type Cue = keyof typeof samples
 export const cueIds = Object.keys(samples) as Cue[]

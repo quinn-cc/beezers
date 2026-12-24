@@ -158,7 +158,7 @@ export function roadSpeed(me: Driver, arena: Arena) {
     (1 - drag) *
     (mod?.speed ?? 1) *
     (me.buried ? 0.52 : 1) *
-    (me.banner ? arena.catalog.physics.carrySpeed : 1)
+    (me.teamFlag ? arena.catalog.physics.carrySpeed : 1)
   )
 }
 

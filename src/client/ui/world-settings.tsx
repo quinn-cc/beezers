@@ -13,6 +13,7 @@ const labels: Record<NumberField, [string, string?]> = {
   gravity: ['Gravity', 'm/s²'],
   jump: ['Jump speed', 'm/s'],
   speed: ['Tank speed', 'm/s'],
+  maxSlope: ['Maximum slope', '°'],
   turn: ['Turn speed', 'rad/s'],
   reverse: ['Reverse speed', '×'],
   acceleration: ['Acceleration', 'm/s²'],

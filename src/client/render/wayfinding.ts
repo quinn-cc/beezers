@@ -112,7 +112,7 @@ function fittings(low: boolean) {
 }
 // Bake the five corners and their atlas coordinates once. Without the
 // animated crest attribute both renderers use the ordinary opaque pass.
-function fixedBanners(sheet: THREE.Texture, transforms: THREE.Matrix4[], attributes: number[]) {
+function fixedTeamFlags(sheet: THREE.Texture, transforms: THREE.Matrix4[], attributes: number[]) {
   const positions: number[] = [],
     uv: number[] = [],
     triangles: number[] = []
@@ -141,7 +141,7 @@ function fixedBanners(sheet: THREE.Texture, transforms: THREE.Matrix4[], attribu
   return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: sheet, side: THREE.DoubleSide }))
 }
 
-function fabricBanners(
+function fabricTeamFlags(
   sheet: THREE.Texture,
   transforms: THREE.Matrix4[],
   attributes: number[],
@@ -271,9 +271,9 @@ export function wayfinding({ map, catalog, rules }: Arena, low: boolean, time: T
     }
   }
   const mesh = low
-    ? fixedBanners(sheet, transforms, attributes)
-    : fabricBanners(sheet, transforms, attributes, time)
-  mesh.name = 'Woven district banners'
+    ? fixedTeamFlags(sheet, transforms, attributes)
+    : fabricTeamFlags(sheet, transforms, attributes, time)
+  mesh.name = 'Woven district flags'
   const hardwareModel = fittings(low)
   const mounts = new THREE.InstancedMesh(hardwareModel.geometry, hardwareModel.material, transforms.length)
   mounts.name = 'Brass poles, brackets and eyelets'

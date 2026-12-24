@@ -54,19 +54,38 @@ test('email verification reserves names only after confirmation and rejects reus
   )
   const f = await call('forgot', { email: user.email })
   const pin = inbox.get(user.email)
-  const bad = pin === '00000000' ? '11111111' : '00000000'
+  assert.match(pin ?? '', /^\d{6}$/)
+  const bad = pin === '000000' ? '111111' : '000000'
   for (let i = 0; i < 5; i++)
-    assert.equal((await call('reset', { challenge: f.data.challenge, code: bad, password })).status, 400)
-  assert.equal((await call('reset', { challenge: f.data.challenge, code: pin, password })).status, 400)
+    assert.equal((await call('verify-reset', { challenge: f.data.challenge, code: bad })).status, 400)
+  assert.equal((await call('verify-reset', { challenge: f.data.challenge, code: pin })).status, 400)
   advance(61000)
   const next = await call('resend', { challenge: f.data.challenge })
   assert.equal(next.status, 200)
-  const updated = await call('reset', {
-    challenge: next.data.challenge,
-    code: inbox.get(user.email),
-    password: password + '!',
-  })
+  const credentials = { challenge: next.data.challenge, code: inbox.get(user.email) }
+  assert.match(credentials.code ?? '', /^\d{6}$/)
+  assert.equal((await call('reset', { ...credentials, password })).status, 400)
+  const verified = await call('verify-reset', credentials)
+  assert.equal(verified.status, 200)
+  assert.equal(verified.key, '')
+  assert.equal(verified.data.validFor, 600)
+  const { resetToken } = verified.data
+  assert.match(resetToken, /^[\w-]{43}$/)
+  assert.notEqual(resetToken, credentials.challenge)
+  assert.equal((await call('verify-reset', credentials)).status, 400)
+  assert.equal((await call('resend', { challenge: resetToken })).status, 400)
+  const change = { resetToken, password: password + '!', confirmPassword: password + '!' }
+  assert.equal((await call('reset', { ...change, resetToken: credentials.challenge })).status, 410)
+  assert.equal((await call('reset', { resetToken, password })).status, 400)
+  const mismatch = await call('reset', { ...change, confirmPassword: password })
+  assert.equal(mismatch.status, 400)
+  assert.match(mismatch.data.error, /do not match/)
+  assert.equal((await call('reset', { resetToken, password: 'tiny', confirmPassword: 'tiny' })).status, 400)
+  assert.equal((await call('session', undefined, accepted.cookie)).data.player.name, user.name)
+  const updated = await call('reset', change)
   assert.equal(updated.status, 200)
+  assert.equal(updated.key, '')
+  assert.equal((await call('reset', change)).status, 410)
   assert.equal((await call('session', undefined, accepted.cookie)).data.player, null)
   assert.equal(
     (await call('session', undefined, '', { 'X-Beezers-Native': '1', Authorization: 'Bearer ' + bearer }))
@@ -216,10 +235,9 @@ test('verification is sent over real SMTP to a loopback test mailbox', async (t)
   const pin = message.match(/^Use (\d{8}) to /m)?.[1]
   assert(pin)
   assert(!message.includes(password))
-  const result = await portal.accounts.finish(
+  const result = portal.accounts.finishRegistration(
     { challenge: request.challenge, code: pin },
     '127.0.0.1',
-    'register',
     'web',
   )
   assert.equal(result.player.name, 'MailTest')
@@ -272,7 +290,7 @@ test('a failed replacement message keeps the original code usable only until a n
       async send(_address, _subject, text) {
         now += 2500
         if (fail) throw Error('Service unavailable')
-        code = text.match(/\b[0-9]{8}\b/)?.[0] ?? ''
+        code = text.match(/\b(?:\d{6}|\d{8})\b/)?.[0] ?? ''
       },
     },
   })
@@ -285,26 +303,16 @@ test('a failed replacement message keeps the original code usable only until a n
   now += 60000
   fail = true
   await assert.rejects(auth.resend({ challenge: first.challenge }, ip), /deliver/)
-  const stillActive = await auth.finish(
-    { challenge: first.challenge, code: original },
-    ip,
-    'register',
-    'native',
-  )
+  const stillActive = auth.finishRegistration({ challenge: first.challenge, code: original }, ip, 'native')
   assert.equal(stillActive.player.name, 'Rowan')
   fail = false
   const reset = await auth.request({ email: 'rowan@example.test' }, ip, 'reset')
   const pin = code
   now += 60000
   const replacement = await auth.resend({ challenge: reset.challenge }, ip)
-  await assert.rejects(
-    auth.finish({ challenge: reset.challenge, code: pin, password }, ip, 'reset', 'web'),
-    /expired/,
-  )
-  assert.equal(
-    (await auth.finish({ challenge: replacement.challenge, code, password }, ip, 'reset', 'web')).player.name,
-    'Rowan',
-  )
+  assert.throws(() => auth.verifyReset({ challenge: reset.challenge, code: pin }, ip), /expired/)
+  const { resetToken } = auth.verifyReset({ challenge: replacement.challenge, code }, ip)
+  await auth.resetPassword({ resetToken, password, confirmPassword: password }, ip)
   assert.equal(auth.describe(stillActive.token, 'native'), undefined)
 })
 test('only the exact reserved name and verified address can claim ownership and grant live public admin rights', async (t) => {
@@ -480,4 +488,28 @@ test('feedback distinguishes public bug reports and feature requests and reserve
   assert.equal(thread.posts[1].body, 'Same here.')
   assert.equal((await call('community/feedback?status=Open')).data.topics.length, 1)
   assert.equal((await call('community/feedback?status=In%20progress')).data.topics[0].id, ticket)
+})
+
+test('verified resets expire, are superseded by fresh mail and cannot be used concurrently', async (t) => {
+  const { host, call, inbox, register, advance } = await fixture()
+  t.after(() => host.close())
+  const old = await register('Gull')
+  const email = 'gull@beezers.test'
+  async function verified() {
+    const request = await call('forgot', { email })
+    assert.equal(request.status, 200)
+    const result = await call('verify-reset', { challenge: request.data.challenge, code: inbox.get(email) })
+    assert.equal(result.status, 200)
+    return { resetToken: result.data.resetToken, password, confirmPassword: password }
+  }
+  const expired = await verified()
+  advance(600000)
+  assert.equal((await call('reset', expired)).status, 410)
+  const replaced = await verified()
+  advance(61000)
+  const current = await verified()
+  assert.equal((await call('reset', replaced)).status, 410)
+  assert.equal((await call('session', undefined, old)).data.player.name, 'Gull')
+  const results = await Promise.all([call('reset', current), call('reset', current)])
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 410])
 })

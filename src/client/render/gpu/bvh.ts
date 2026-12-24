@@ -47,9 +47,11 @@ export function eachRayTriangle(
   })
 }
 
-export function reflectedTanks(tanks: Map<string, Tank>, eye: THREE.Vector3) {
+export function reflectedTanks(tanks: Map<string, Tank>, eye: THREE.Vector3, reflectionOnly?: Tank) {
   return Array.from(tanks.values())
-    .filter((t) => t.root.visible && t.root.position.distanceToSquared(eye) < 160 * 160)
+    .filter(
+      (t) => (t.root.visible || t === reflectionOnly) && t.root.position.distanceToSquared(eye) < 160 * 160,
+    )
     .sort((a, b) => a.root.position.distanceToSquared(eye) - b.root.position.distanceToSquared(eye))
     .slice(0, maxReflectedTanks)
 }
@@ -147,7 +149,7 @@ export class SceneIndex {
     this.uniforms.worldEnd.value = this.environment.end
     this.count = this.environment.faces
   }
-  update(tanks: Map<string, Tank>, eye: THREE.Vector3) {
+  update(tanks: Map<string, Tank>, eye: THREE.Vector3, reflectionOnly?: Tank) {
     const start = this.atlas.numbers.length
     // Index compact hulls once at entry. The atlas is shared by all instances
     // of a model, even as the visual mesh changes at close range.
@@ -157,7 +159,7 @@ export class SceneIndex {
       this.models.set(tank.rayVariant, tree)
       this.count += tree.faces
     }
-    const nearby = reflectedTanks(tanks, eye)
+    const nearby = reflectedTanks(tanks, eye, reflectionOnly)
     let count = 0
     for (const tank of nearby) {
       const id = tank.rayVariant

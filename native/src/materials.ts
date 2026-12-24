@@ -25,6 +25,7 @@ type Painted = T.Material &
       | 'roughness'
       | 'metalness'
       | 'emissive'
+      | 'emissiveMap'
       | 'emissiveIntensity'
     >
   >
@@ -161,7 +162,10 @@ export class Materials {
     const flags =
       (mat.transparent ? 1 : 0) |
       (mat.blending === T.AdditiveBlending ? 2 : 0) |
-      (mat.side === T.DoubleSide ? 8 : 0)
+      (mat.side === T.DoubleSide ? 8 : 0) |
+      // Bits 9 through 12 are reserved for portal visibility.
+      (mat.map?.userData.flagCode ? 8192 : 0) |
+      (mat.map && mat.emissiveMap === mat.map ? 16384 : 0)
     const key = ids.join('/')
     let id = this.descriptors.get(key)
     if (id === undefined) {

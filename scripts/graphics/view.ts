@@ -7,6 +7,7 @@ import { take } from './take.js'
 import { preparePlume } from '../../src/client/render/gpu/plume.js'
 import { effectCounts } from './effect-counts.js'
 import { verifyParts } from './parts.js'
+import { verifyIdentify } from './identify.js'
 import { rayProof } from './proof.js'
 import * as THREE from 'three'
 import { wetViews, nightViews, abbeyViews, crossingViews, terrainView } from './terrain.js'
@@ -110,11 +111,7 @@ async function sample({
   if (field && initialPlan.volumes && !(await preparePlume())) throw Error('Missing 3D field')
   draw()
   sync()
-  if (field && scene === 'flagPrint') {
-    const texture = field.flagPrints.get(frame.pilots[1].flag)
-    const tank = field.tanks.get(frame.pilots[1].id)
-    if (!texture || tank?.pennants[0]?.mesh.material.map !== texture) throw Error('Missing printed pennant')
-  }
+  if (field && scene === 'flagPrint') await verifyIdentify(field, frame, () => draw(0))
   if ((scene.startsWith('portal') || scene === 'scarPortal') && !field?.gateways.active.length)
     throw Error('No live exit view')
   const cold = Math.round(performance.now() - start)

@@ -937,6 +937,16 @@
       "default": {},
       "type": "object",
       "properties": {
+        "slots": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
         "defeat": {
           "allOf": [
             {
@@ -1157,6 +1167,9 @@
         "silent": {
           "type": "boolean"
         },
+        "cloaked": {
+          "type": "boolean"
+        },
         "automatic": {
           "type": "boolean"
         }
@@ -1292,7 +1305,11 @@
         "spree1",
         "spree2",
         "spree3",
-        "spree4"
+        "spree4",
+        "melt",
+        "mushroom",
+        "machineGun",
+        "absorb"
       ]
     },
     "__schema51": {

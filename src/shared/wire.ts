@@ -1,4 +1,4 @@
-import type { Pilot, Frame, Pickup, Shot, ServerPacket } from './types.js'
+import type { Combatant, Pilot, Frame, Pickup, Shot, ServerPacket } from './types.js'
 import { inflateSync } from 'fflate'
 
 // A field order error is a protocol change. Enforce that every required key
@@ -53,7 +53,7 @@ const pilots = columns<Pilot>()([
   'charges',
   'shield',
   'repair',
-  'banner',
+  'teamFlag',
   'handoff',
   'ramCd',
   'fired',
@@ -70,6 +70,8 @@ const pilots = columns<Pilot>()([
   'badge',
   'headlights',
   'placement',
+  'desiredDrive',
+  'agilityTicks',
 ] as const)
 const shots = columns<Shot>()([
   'id',
@@ -92,7 +94,16 @@ const shots = columns<Shot>()([
   'request',
   'pellet',
 ] as const)
-const pickups = columns<Pickup>()(['id', 'cooldown', 'x', 'y', 'z', 'expires', 'flight'] as const)
+const pickups = columns<Omit<Pickup, 'flag'>>()([
+  'id',
+  'cooldown',
+  'x',
+  'y',
+  'z',
+  'expires',
+  'flight',
+] as const)
+const identifiedPickups = columns<Pickup>()([...pickups, 'flag'] as const)
 
 function rows<T>(items: T[], keys: readonly (keyof T)[]) {
   return items.map((item) =>
@@ -109,12 +120,22 @@ function unpack<T>(data: unknown[][], keys: readonly (keyof T)[]) {
   return data.map((row) => {
     const result = {} as T
     keys.forEach((k, i) => {
-      if (row[i] !== null) result[k] = row[i] as T[keyof T]
+      if (row[i] != null) result[k] = row[i] as T[keyof T]
     })
     return result
   })
 }
-export function encode(frame: Frame) {
+export function encode(frame: Frame, identify = false) {
+  const sites = rows(frame.pickups, pickups)
+  if (identify) {
+    // Append only materialized effects. A replacement waiting for its
+    // portal must not reveal the next power early.
+    for (let i = 0; i < sites.length; i++) {
+      const item = frame.pickups[i]
+      if (item.flag && (!item.cooldown || (item.flight && frame.tick >= item.flight.start)))
+        sites[i].push(item.flag)
+    }
+  }
   return JSON.stringify({
     op: 'frame',
     frame: {
@@ -122,10 +143,17 @@ export function encode(frame: Frame) {
       remaining: Math.round(frame.remaining * 1000) / 1000,
       pilots: rows(frame.pilots, pilots),
       shots: rows(frame.shots, shots),
-      pickups: rows(frame.pickups, pickups),
+      pickups: sites,
     },
   })
 }
+// The public 2.5.0 host also speaks protocol 15. Its welcome packet and
+// event sources use named fields. Packed pilots kept the same column order.
+function readCarrier(person: Combatant & { banner?: string }) {
+  person.teamFlag ??= person.banner ?? ''
+  delete person.banner
+}
+
 const utf8 = new TextDecoder()
 export function decode(data: string | ArrayBuffer | Uint8Array): ServerPacket {
   const packet = JSON.parse(
@@ -133,11 +161,19 @@ export function decode(data: string | ArrayBuffer | Uint8Array): ServerPacket {
       ? data
       : utf8.decode(inflateSync(data instanceof Uint8Array ? data : new Uint8Array(data))),
   )
-  if (packet.op === 'frame') {
-    const f = packet.frame
-    f.pilots = unpack<Pilot>(f.pilots, pilots)
-    f.shots = unpack<Shot>(f.shots, shots)
-    f.pickups = unpack<Pickup>(f.pickups, pickups)
+  if (packet.op !== 'welcome' && packet.op !== 'frame') return packet
+  const f = packet.frame
+  if (!Array.isArray(f?.teamFlags)) {
+    if (!Array.isArray(f?.banners))
+      return { op: 'depart', reason: 'The server sent an incompatible match snapshot without team flags.' }
+    f.teamFlags = f.banners
+    delete f.banners
+    if (packet.op === 'welcome') for (const pilot of f.pilots) readCarrier(pilot)
+    for (const event of f.events) if (event.source) readCarrier(event.source)
   }
+  if (packet.op === 'welcome') return packet
+  f.pilots = unpack<Pilot>(f.pilots, pilots)
+  f.shots = unpack<Shot>(f.shots, shots)
+  f.pickups = unpack<Pickup>(f.pickups, identifiedPickups)
   return packet
 }

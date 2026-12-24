@@ -209,22 +209,32 @@ export function cast(
   mode: 'solid' | 'shot' | 'boundary' = 'solid',
 ) {
   let best: Intersection | null = null
-  const ex = map.size[0] / 2 - margin,
-    ez = map.size[1] / 2 - margin
-  if (Math.abs(to.x) > ex)
-    best = {
-      t: clamp((Math.sign(to.x) * ex - from.x) / (to.x - from.x || 1), 0, 1),
-      nx: -Math.sign(to.x),
-      ny: 0,
-      nz: 0,
+  const cx = (from.x + to.x) / 2,
+    cz = (from.z + to.z) / 2
+  const hx = Math.abs(from.x - to.x) / 2 + margin,
+    hz = Math.abs(from.z - to.z) / 2 + margin
+  if (mode === 'solid') {
+    // Movement stays inside the play area at every altitude.
+    const ex = map.size[0] / 2 - margin,
+      ez = map.size[1] / 2 - margin
+    if (Math.abs(to.x) > ex)
+      best = {
+        t: clamp((Math.sign(to.x) * ex - from.x) / (to.x - from.x || 1), 0, 1),
+        nx: -Math.sign(to.x),
+        ny: 0,
+        nz: 0,
+      }
+    if (Math.abs(to.z) > ez) {
+      const t = clamp((Math.sign(to.z) * ez - from.z) / (to.z - from.z || 1), 0, 1)
+      if (!best || t < best.t) best = { t, nx: 0, ny: 0, nz: -Math.sign(to.z) }
     }
-  if (Math.abs(to.z) > ez) {
-    const t = clamp((Math.sign(to.z) * ez - from.z) / (to.z - from.z || 1), 0, 1)
-    if (!best || t < best.t) best = { t, nx: 0, ny: 0, nz: -Math.sign(to.z) }
   }
+  // The play-area limit and its decorative rim constrain tanks only.
+  // Shots can leave at any height and only hit ground inside the map.
   if (to.y < margin) {
     const t = clamp((from.y - margin) / (from.y - to.y || 1), 0, 1)
-    if (!best || t < best.t) best = { t, nx: 0, ny: 1, nz: 0 }
+    if ((!best || t < best.t) && (mode === 'solid' || inside(map, lerpPos(from, to, t), -margin)))
+      best = { t, nx: 0, ny: 1, nz: 0 }
   }
   if (mode === 'boundary') return best
   if (map.surface) {
@@ -232,10 +242,6 @@ export function cast(
     // Some authored reflectors are exactly flush with the world edge.
     if (hit && (!best || hit.t < best.t || (hit.reflect && hit.t <= best.t + 1e-9))) best = hit
   }
-  const cx = (from.x + to.x) / 2,
-    cz = (from.z + to.z) / 2
-  const hx = Math.abs(from.x - to.x) / 2 + margin,
-    hz = Math.abs(from.z - to.z) / 2 + margin
   for (const b of map.blocks) {
     if (
       (mode === 'shot' && b.shootThrough) ||
@@ -246,7 +252,7 @@ export function cast(
     const bound = (b.size[0] + b.size[1]) * 0.5
     if (Math.abs(cx - b.at[0]) > hx + bound || Math.abs(cz - b.at[1]) > hz + bound) continue
     const hit = intersectBlock(from, to, b, margin)
-    if (hit && (!best || hit.t < best.t)) best = hit
+    if (hit && (!best || hit.t < best.t || (b.reflect && hit.t <= best.t + 1e-9))) best = hit
   }
   return best
 }

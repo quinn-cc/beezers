@@ -40,12 +40,12 @@ test('radar projects onto a rotated square and clips the objective before quanti
   const { a, b, g } = game()
   place(a, 0, -189)
   place(b, 0, 96)
-  const flag = g.frame.banners[0]
+  const flag = g.frame.teamFlags[0]
   g.goals.assign(flag, b)
   flag.z = b.z
   const one = observe(g, a)
   assert.equal(one.contacts.length, 0)
-  const cross = one.banners.find((v) => v.team === flag.team)!
+  const cross = one.teamFlags.find((v) => v.team === flag.team)!
   assert.ok(cross.taken && cross.z > 0 && cross.z < 30)
   for (const secret of ['owner', 'vx', 'vy', 'vz', 'reset', 'flight', 'home']) assert.ok(!(secret in cross))
   b.z = 190
@@ -54,7 +54,7 @@ test('radar projects onto a rotated square and clips the objective before quanti
   flag.vx = 17
   assert.deepEqual(observe(g, a), one)
   a.jam = 1
-  assert.ok(!observe(g, a).banners.some((v) => v.team === flag.team))
+  assert.ok(!observe(g, a).teamFlags.some((v) => v.team === flag.team))
   a.jam = 0
   place(a, 0, 0)
   place(b, 185, 185)
@@ -279,8 +279,8 @@ test('a jump needs clearance, a legal impulse and an actual threat', () => {
   a.vy = 4
   assert.ok(!canLeap(a, g))
   a.vy = -4
-  assert.ok(canLeap(a, g))
-  a.jumps = 1
+  const pumps = g.catalog.flags.wings.motion.jumps!
+  for (a.jumps = 0; a.jumps < pumps; a.jumps++) assert.ok(canLeap(a, g))
   assert.ok(!canLeap(a, g))
   a.grounded = true
   equip(g, a, 'burrow')

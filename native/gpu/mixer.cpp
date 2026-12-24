@@ -2,6 +2,9 @@
 
 #include <cmath>
 #include <memory>
+#if defined(__SSE2__)
+#include <xmmintrin.h>
+#endif
 
 namespace sky {
 namespace {
@@ -18,7 +21,7 @@ Mixer::Mixer(float cutoff, float seconds) {
   request.freq = hz;
   request.format = AUDIO_F32SYS;
   request.channels = 2;
-  request.samples = 512;
+  request.samples = callbackFrames;
   request.callback = callback;
   request.userdata = this;
   device = SDL_OpenAudioDevice(nullptr, 0, &request, nullptr, 0);
@@ -85,7 +88,7 @@ void Mixer::load(uint32_t id, Bytes encoded) {
   for (auto& x : data) x = std::isfinite(x) ? std::clamp(x, -1.f, 1.f) : 0.f;
   replace(std::move(data));
 }
-void Mixer::listen(float volume, int space, bool clear) {
+void Mixer::listen(float volume, int space, bool clear, bool zoned) {
   require(volume >= 0 && volume <= 1, "Invalid volume");
   {
     DeviceLock lock(device);
@@ -93,8 +96,11 @@ void Mixer::listen(float volume, int space, bool clear) {
     room = space;
     if (clear) {
       voices.fill({});
+      phase = {};
       level = 0;
     }
+    if (zoned && !phase.enabled) phase.filter.tune(620);
+    phase.enabled = zoned && volume > 0;
   }
   if (!active) {
     active = true;
@@ -103,31 +109,40 @@ void Mixer::listen(float volume, int space, bool clear) {
   }
 }
 bool Mixer::play(uint32_t id, float volume, float pan, int space, float rate, float delay, float cutoff,
-                 float lag, int order) {
+                 float lag, int order, float rank) {
   if (id >= clips.size() || clips[id].empty() || !active) return false;
   require(volume >= 0 && volume <= 3 && pan >= -1 && pan <= 1 && rate > .02f && rate <= 4,
           "Invalid playback");
-  DeviceLock lock(device);
-  require(delay >= 0 && delay <= 1.5 && cutoff >= 0 && cutoff <= 22000 && lag >= 0 && lag <= .0015 &&
-              order >= -1 && order <= 2,
+  require(delay >= 0 && std::isfinite(delay) && cutoff >= 0 && cutoff <= 22000 && lag >= 0 && lag <= .0015 &&
+              order >= -1 && order <= 2 && rank >= -1 && rank < 8,
           "Invalid acoustic path");
-  // Cockpit feedback outranks direct world arrivals, then reflections.
-  // Volume is capped at 3, so each tier has room for all its gains.
-  const float priority = volume + (space < 0 ? 8.f : order > 0 ? 0.f : 4.f);
+  // A valid impact can be more than 514.5 m from the listener. Decline
+  // the distant voice instead of ending the match if it reaches the mixer.
+  if (delay > 1.5f) return false;
+  // Shared client ranks are independent of playback level. Unranked
+  // previews come straight from the desktop menus. An echo never gets
+  // to replace a direct arrival, even when the parent cue is local.
+  if (rank < 0) rank = space < 0 ? 6.f + std::min(1.f, volume) : volume;
+  const float priority = rank + (order > 0 ? 0.f : 8.f);
+  DeviceLock lock(device);
   Voice* slot = nullptr;
-  for (size_t i = order > 0 ? 36 : 0; i < worldVoices; i++) {
+  for (size_t i = order > 0 ? directVoices : 0; i < worldVoices; i++) {
     auto& candidate = voices[i];
     if (!candidate.data) {
       slot = &candidate;
       break;
     }
-    if (!slot || candidate.priority < slot->priority) slot = &candidate;
+    if (!slot || candidate.priority < slot->priority ||
+        (candidate.priority == slot->priority && candidate.started < slot->started))
+      slot = &candidate;
   }
-  if (!slot || (slot->data && space >= 0 && priority <= slot->priority)) return false;
+  if (!slot || (slot->data && (priority < slot->priority || (order > 0 && priority == slot->priority))))
+    return false;
   Voice& voice = *slot;
   voice = {};
   voice.length = uint32_t(clips[id].size() / 2);
   voice.data = clips[id].data();
+  voice.started = ++sequence;
   voice.space = space;
   voice.priority = priority;
   voice.wet = room > 0 && space >= 0 && room != space;
@@ -140,7 +155,7 @@ bool Mixer::play(uint32_t id, float volume, float pan, int space, float rate, fl
     voice.lag[pan > 0 ? 0 : 1] = double(hz) * lag * rate;
     voice.left = volume * .77f * std::sqrt(.5f * (1 - pan));
     voice.right = volume * .77f * std::sqrt(.5f * (1 + pan));
-    filter(voice, cutoff);
+    voice.filter.tune(cutoff);
   }
   if (order > 0)
     returns++;
@@ -149,14 +164,44 @@ bool Mixer::play(uint32_t id, float volume, float pan, int space, float rate, fl
   return true;
 }
 
-void Mixer::filter(Voice& v, float cutoff) {
+void Mixer::Lowpass::tune(float cutoff) {
   if (cutoff <= 0) return;
   const double k = std::tan(3.141592653589793 * cutoff / hz);
   const double z = 1. / (1. + std::sqrt(2.) * k + k * k);
-  v.c0 = k * k * z;
-  v.c1 = 2 * v.c0;
-  v.d1 = 2 * (k * k - 1) * z;
-  v.d2 = (1 - std::sqrt(2.) * k + k * k) * z;
+  c0 = k * k * z;
+  c1 = 2 * c0;
+  d1 = 2 * (k * k - 1) * z;
+  d2 = (1 - std::sqrt(2.) * k + k * k) * z;
+}
+float Mixer::Lowpass::apply(float sample, int c) {
+  const float x = c0 * sample + lp1[c];
+  lp1[c] = c1 * sample + lp2[c] - d1 * x;
+  lp2[c] = c0 * sample - d2 * x;
+  return x;
+}
+void Mixer::Phase::mix(float* out, const float* world, int frames, float slew) {
+  // Match the two Web Audio delay modulators. Both ears use the same
+  // 4–20 ms tap, preserving the direction and arrival order of each ray.
+  constexpr double tau = 6.283185307179586;
+  for (int i = 0; i < frames; i++) {
+    const double delay = hz * (.012 + .006 * std::sin(tau * .87 * seconds) +
+                               .002 * std::sin(tau * 3.63 * seconds));
+    seconds += 1. / hz;
+    if (seconds >= 100.) seconds -= 100.;
+    const size_t n = size_t(delay);
+    const float fraction = float(delay - n);
+    const auto& a = ring[(cursor - n) % ring.size()];
+    const auto& b = ring[(cursor - n - 1) % ring.size()];
+    amount += (float(enabled) - amount) * slew;
+    for (int c = 0; c < 2; c++) {
+      const float dry = world[2 * i + c];
+      ring[cursor][c] = filter.apply(dry, c);
+      const float shifted = a[c] + fraction * (b[c] - a[c]);
+      out[2 * i + c] += dry + amount * (.9f * shifted - dry);
+    }
+    cursor = (cursor + 1) % ring.size();
+  }
+  if (!enabled && amount < .00003f) *this = {};
 }
 void Mixer::stopLayer(uint32_t slot) {
   require(slot < 3, "Invalid cockpit layer");
@@ -199,7 +244,7 @@ bool Mixer::layer(uint32_t slot, uint32_t id, float gain, float rate, float fini
     v.fade = std::min(v.fade, std::max(1, v.remain * 3 / 5));
     v.increment = 1.f / std::max(1, std::min(hz * 7 / 1000, v.remain / 5));
   }
-  filter(v, cutoff);
+  v.filter.tune(cutoff);
   ++layers;
   ++played;
   return true;
@@ -209,14 +254,35 @@ void Mixer::callback(void* self, Uint8* data, int bytes) {
   static_cast<Mixer*>(self)->mix(reinterpret_cast<float*>(data), bytes / (sizeof(float) * 2));
 }
 void Mixer::mix(float* out, int size) {
+  const bool shifting = phase.enabled || phase.amount > 0;
+  if (shifting && size > callbackFrames) {
+    for (int i = 0; i < size; i += callbackFrames)
+      mix(out + 2 * i, std::min(callbackFrames, size - i));
+    return;
+  }
+#if defined(__SSE2__)
+  // A low-pass tail decays into subnormal numbers during recorded silence.
+  // Flush them only on this callback. They are many orders below audibility.
+  const auto saved = _mm_getcsr();
+  _mm_setcsr(saved | _MM_FLUSH_ZERO_ON);
+#endif
   std::fill(out, out + 2 * size, 0.f);
+  std::array<float, 2 * callbackFrames> world;
+  if (shifting) std::fill_n(world.begin(), 2 * size, 0.f);
   bool wet = false;
   for (auto& v : voices) {
     if (!v.data) continue;
+    float* bus = shifting && v.space >= 0 ? world.data() : out;
     const float target = room > 0 && v.space >= 0 && room != v.space;
     if (v.wrap && v.remain < 0) loopFrames.fetch_add(size, std::memory_order_relaxed);
     wet |= target > 0;
-    for (int i = 0; i < size; i++) {
+    // Skip complete propagation delays without walking their silent samples.
+    int begin = 0;
+    if (v.cursor < 0) {
+      begin = std::min(size, int(std::ceil(-v.cursor / v.rate)));
+      v.cursor += double(begin) * v.rate;
+    }
+    for (int i = begin; i < size; i++) {
       if (v.layered) {
         if (!v.remain) {
           v.data = nullptr;
@@ -229,10 +295,6 @@ void Mixer::mix(float* out, int size) {
         }
         v.envelope = std::clamp(v.envelope + v.increment, 0.f, 1.f);
         v.rate += v.ramp;
-      }
-      if (v.cursor < 0) {
-        v.cursor += v.rate;
-        continue;
       }
       if (v.cursor - std::max(v.lag[0], v.lag[1]) + 1 >= v.length) {
         v.data = nullptr;
@@ -249,21 +311,20 @@ void Mixer::mix(float* out, int size) {
         if (v.spatial || v.layered) {
           const float u = .5f * (p[0] + p[1]), w = .5f * (p[2] + p[3]);
           const float sample = v.layered ? p[c] + (p[c + 2] - p[c]) * f : u + (w - u) * f;
-          x = v.c0 * sample + v.lp1[c];
-          v.lp1[c] = v.c1 * sample + v.lp2[c] - v.d1 * x;
-          v.lp2[c] = v.c0 * sample - v.d2 * x;
+          x = v.filter.apply(sample, c);
         } else
           x = p[c] + (p[c + 2] - p[c]) * f;
         if (v.layered) x *= v.envelope;
         const float filtered = b0 * x + v.a[c];
         v.a[c] = b1 * x + v.b[c] - a1 * filtered;
         v.b[c] = b0 * x - a2 * filtered;
-        out[2 * i + c] += (x + (filtered * .89f - x) * v.wet) * (c ? v.right : v.left);
+        bus[2 * i + c] += (x + (filtered * .89f - x) * v.wet) * (c ? v.right : v.left);
       }
       v.cursor += v.rate;
     }
   }
-  if (wet) filtered.fetch_add(size, std::memory_order_relaxed);
+  if (shifting) phase.mix(out, world.data(), size, slew);
+  if (wet || shifting) filtered.fetch_add(size, std::memory_order_relaxed);
   float loudest = 0;
   for (int i = 0; i < size; i++) {
     level += (master - level) * slew;
@@ -277,5 +338,8 @@ void Mixer::mix(float* out, int size) {
   }
   meter.store(std::max(loudest, meter.load(std::memory_order_relaxed) * .84f), std::memory_order_relaxed);
   peak.store(std::max(loudest, peak.load(std::memory_order_relaxed)), std::memory_order_relaxed);
+#if defined(__SSE2__)
+  _mm_setcsr(saved);
+#endif
 }
 }  // namespace sky

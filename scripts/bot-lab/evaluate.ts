@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Match } from '../../src/server/match.js'
 import { players } from './players.js'
+import { activity } from './activity.js'
 import { MODES } from '../../src/shared/content.js'
 import { stats, type Outcome } from './stats.js'
 import { individual, type Pilot } from '../../src/shared/types.js'
@@ -19,6 +20,24 @@ const start = integer('start', 7000000),
   rounds = integer('rounds', 1),
   seconds = integer('seconds', 90, 1, 300)
 const split = arg('maps', 'all')
+// A fixed pair of open-field powers tests a particular interaction. Seat
+// swaps give each controller a turn with each power and each starting pose.
+const loadout = arg('loadout') ? arg('loadout').split(',') : undefined
+if (
+  loadout &&
+  (loadout.length !== 2 ||
+    !duels ||
+    banks ||
+    rounds ||
+    loadout.some((id) => id !== 'none' && !Object.hasOwn(catalog.flags, id)))
+)
+  throw Error('Use --loadout <flag>,<flag> with open duels only (--rounds 0 --banks 0)')
+const difficulty = arg('difficulty', 'ace')
+if (difficulty !== 'ace' && difficulty !== 'pilot' && difficulty !== 'rookie')
+  throw Error('Invalid --difficulty')
+// The bundled network and Ace use the same senses. All seats in a
+// lower-level comparison use the chosen scripted difficulty.
+const level = difficulty
 const courses =
   split === 'all'
     ? maps
@@ -28,9 +47,14 @@ const courses =
         ? [heldOut]
         : []
 if (!courses.length) throw Error('Unknown --maps split')
-const games = rounds * courses.length * MODES.length
-const left = arg('candidate', 'ace'),
-  right = arg('opponent', 'ace')
+const selected = arg('modes', MODES.join(',')).split(',')
+const modes = MODES.filter((m) => selected.includes(m))
+if (!modes.length || modes.length !== selected.length) throw Error('Unknown or repeated --modes entry')
+const games = rounds * courses.length * modes.length
+const left = arg('candidate', level === 'ace' ? 'ace' : 'scripted'),
+  right = arg('opponent', level === 'ace' ? 'ace' : 'previous')
+if (level !== 'ace' && (left !== 'scripted' || right !== 'previous'))
+  throw Error('For lower difficulties use --candidate scripted --opponent previous')
 const legacy = arg('previous')
 const stem = (id: number) => join(out, 'part-' + id + '.json')
 const {
@@ -42,13 +66,14 @@ function play(index: number, swap: boolean): Outcome {
   const course = index - practice
   const game =
     index < practice
-      ? duel(seed, index >= duels)
+      ? duel(seed, index >= duels, level, loadout)
       : courseMatch(
           courses[course % courses.length],
-          MODES[Math.floor(course / courses.length) % MODES.length],
+          modes[Math.floor(course / courses.length) % modes.length],
           seed,
           8,
           true,
+          level,
         )
   const solo = individual(game.rules.mode)
   const seats = [[] as Pilot[], [] as Pilot[]]
@@ -61,7 +86,8 @@ function play(index: number, swap: boolean): Outcome {
       decisions[side]++
     })
   }
-  const ticks = run(game, index < practice ? 7 : seconds)
+  const trace = index < practice && !loadout ? undefined : activity(game, seats)
+  const ticks = run(game, index < practice ? 7 : seconds, trace?.sample)
   return {
     seed,
     map: game.rules.map,
@@ -72,6 +98,7 @@ function play(index: number, swap: boolean): Outcome {
     kills: seats.map((group) => group.reduce((s, p) => s + p.kills, 0)),
     losses: seats.map((group) => group.reduce((s, p) => s + p.losses, 0)),
     decisions,
+    activity: trace?.totals,
   }
 }
 function score(game: Match, group: Pilot[]) {
@@ -98,11 +125,13 @@ if (shard < 0) {
     seconds,
     rounds,
     split,
+    difficulty: level,
+    loadout,
     duels: stats(all.filter((r) => r.mode === 'duel')),
     banks: stats(all.filter((r) => r.mode === 'banks')),
     courses: stats(coursesOnly),
     heldOut: stats(coursesOnly.filter((r) => r.map === heldOut)),
-    modes: Object.fromEntries(MODES.map((m) => [m, stats(coursesOnly.filter((r) => r.mode === m))])),
+    modes: Object.fromEntries(modes.map((m) => [m, stats(coursesOnly.filter((r) => r.mode === m))])),
     ticks: all.reduce((sum, r) => sum + r.ticks, 0),
   }
   writeFileSync(join(out, 'report.json'), JSON.stringify(info, null, 2) + '\n')

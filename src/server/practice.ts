@@ -99,20 +99,22 @@ export class TestDrive {
         this.partner = bot
         this.formation.clear()
         this.formation.add(bot)
-        const gap = (this.power.shot.cascadeRadius ?? 12) * 0.78
+        const radius = this.power.shot.cascadeRadius ?? 12
         // Use real bot slots and ordinary collision tests for a chain demo.
         // A staggered line puts the last target outside the first blast.
         let previous = point
         for (const extra of frame.pilots) {
           if (this.formation.size > (setup.neighbors ?? 0)) break
           if (!extra.bot || extra === bot || !alive(extra)) continue
+          placement: for (const fraction of [0.78, 0.62, 0.94]) {
+          const gap = radius * fraction
           for (const turn of [1.32, -1.32, 0.79, -0.79, 1.8, -1.8, 0.46, -0.46]) {
             const spot = {
               x: previous.x + Math.sin(yaw + turn) * gap,
               z: previous.z - Math.cos(yaw + turn) * gap,
               y: point.y,
             }
-            if (dist(point, spot) < gap * (this.formation.size - 0.25)) continue
+            if (this.formation.size > 1 && dist(point, spot) <= radius) continue
             if (
               !hullClear(map, spot, outline(yaw, extents())) ||
               Math.abs(support(map, spot) - spot.y) > 0.01
@@ -125,7 +127,8 @@ export class TestDrive {
             Object.assign(extra, initialMotion(spot, wrap(yaw + Math.PI)), { protected: 0, lock: '' })
             this.formation.add(extra)
             previous = spot
-            break
+            break placement
+          }
           }
         }
         const ready = frame.stage === 'ready' ? frame.remaining : 0

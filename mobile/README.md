@@ -20,6 +20,8 @@ The product identifier is `io.beezers.game`. The Android debug package uses an e
 
 ## GitHub Actions
 
+The [Beezers phones workflow](../.github/workflows/mobile.yml) builds and tests Android and iOS together each Sunday at 09:41 UTC. This run is unsigned. Daily desktop builds skip both phone jobs.
+
 On **Actions → Beezers → Run workflow** select **all**, **mobile**, **android** or **ios** to include the desired targets. Version tags run both phones. The mobile jobs upload private `android` and `ios` artifacts plus separate smoke-test diagnostics. They stay off the public desktop download page.
 
 To prepare a signed store artifact, create the protected `mobile-signing` GitHub environment. Restrict it to the trusted main branch, choose required reviewers and store only that environment's signing credentials there. The two signing jobs run only after their respective emulator tests. Do not put secrets into a fork, a build parameter, the source tree or a downloadable package.

@@ -102,7 +102,10 @@ function input(line) {
     return
   }
   const [a, b, c] = value.split(' ')
-  if (tag === 'V') return window.setContentSize(Number(a), Number(b), false)
+  if (tag === 'V') {
+    wc.setZoomFactor(Number(c))
+    return window.setContentSize(Number(a), Number(b), false)
+  }
   if (tag === 'K' || tag === 'U') {
     const flags = Number(b)
     const modifiers = [
@@ -158,6 +161,7 @@ app
       skipTaskbar: true,
       webPreferences: {
         offscreen: true,
+        zoomFactor: Number(process.env.BEEZERS_PANEL_ZOOM || 1),
         backgroundThrottling: false,
         devTools: false,
         contextIsolation: true,

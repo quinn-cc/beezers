@@ -194,8 +194,14 @@ void key(bool pressed, const char* name, unsigned modifiers) {
   auto* e = event(pressed ? GDK_KEY_PRESS : GDK_KEY_RELEASE, true);
   auto& k = e->key;
   k.time = stamp();
-  k.hardware_keycode = entries[0].keycode;
-  k.group = entries[0].group;
+  // SDL sends the base key and modifiers separately. GDK returns every
+  // keyboard layout in hardware order, so Shift+7 on another layout can
+  // precede the dedicated slash key. Match the base key before applying Shift.
+  const auto* base = std::min_element(entries, entries + n, [](const auto& a, const auto& b) {
+    return a.level != b.level ? a.level < b.level : a.group < b.group;
+  });
+  k.hardware_keycode = base->keycode;
+  k.group = base->group;
   k.state = modifiers | buttons;
   if (!gdk_keymap_translate_keyboard_state(map, k.hardware_keycode, GdkModifierType(k.state), k.group,
                                            &k.keyval, nullptr, nullptr, nullptr))
@@ -236,7 +242,9 @@ void dispatch(char* line) {
       buttons = 0;
       break;
     case 'V':
-      if (std::sscanf(line + 1, "%d %d", &a, &b) == 2 && a > 0 && b > 0 && a <= side && b <= side) {
+      if (std::sscanf(line + 1, "%d %d %lf", &a, &b, &x) == 3 && a > 0 && b > 0 && a <= side && b <= side &&
+          x >= 1 && x <= 10) {
+        webkit_web_view_set_zoom_level(view, x);
         lastWidth = lastHeight = 0;
         // GtkOffscreenWindow retains its initial default as a minimum. A
         // smaller request alone can leave the old layout stretched to fit.
@@ -289,7 +297,7 @@ WebKitHardwareAccelerationPolicy menuPolicy(int width, int height) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 4 || !g_str_has_prefix(argv[1], "http://127.0.0.1:")) return 2;
+  if (argc != 5 || !g_str_has_prefix(argv[1], "http://127.0.0.1:")) return 2;
   int width = std::clamp(std::atoi(argv[2]), 1, side), height = std::clamp(std::atoi(argv[3]), 1, side);
   target = static_cast<unsigned char*>(mmap(nullptr, capacity, PROT_READ | PROT_WRITE, MAP_SHARED, 3, 0));
   if (target == MAP_FAILED) return 3;
@@ -333,6 +341,7 @@ int main(int argc, char** argv) {
   g_io_channel_set_encoding(pipe, nullptr, nullptr);
   g_io_channel_set_flags(pipe, GIOFlags(g_io_channel_get_flags(pipe) | G_IO_FLAG_NONBLOCK), nullptr);
   g_io_add_watch(pipe, GIOCondition(G_IO_IN | G_IO_HUP | G_IO_ERR), input, nullptr);
+  webkit_web_view_set_zoom_level(view, std::atof(argv[4]));
   webkit_web_view_load_uri(view, argv[1]);
   gtk_main();
   g_io_channel_unref(pipe);

@@ -4,9 +4,12 @@ import {
   accountNamePattern,
   accountNameHelp,
   minPasswordLength,
+  registrationCodeLength,
+  resetCodeLength,
   normalizeCallsign,
   type CodeRequest,
   type PlayerAccount,
+  type VerifiedReset,
 } from '../../shared/community.js'
 import { digest, id, Limits, Problem, secret, Store } from './db.js'
 import type { Delivery } from './mail.js'
@@ -45,14 +48,18 @@ const password = z
   .min(minPasswordLength, 'Use at least ' + minPasswordLength + ' characters.')
   .max(128, 'Use up to 128 characters.')
 const challenge = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
-const code = z
-  .string()
-  .trim()
-  .regex(/^\d{8}$/, 'Enter the eight digits in your email.')
+const code = (digits: number) =>
+  z
+    .string()
+    .trim()
+    .regex(new RegExp('^[0-9]{' + digits + '}$'), 'Enter the ' + digits + ' digits in your email.')
 const join = z.strictObject({ email, name, password })
 const beginReset = z.strictObject({ email })
-const verify = z.strictObject({ challenge, code })
-const reset = verify.extend({ password })
+const verify = z.strictObject({ challenge, code: code(registrationCodeLength) })
+const verifyReset = z.strictObject({ challenge, code: code(resetCodeLength) })
+const reset = z
+  .strictObject({ resetToken: challenge, password, confirmPassword: z.string().max(128) })
+  .refine((data) => data.password === data.confirmPassword, 'The passwords do not match.')
 const signin = z.strictObject({
   login: z.string().trim().min(1).max(254),
   password: z.string().min(1).max(128),
@@ -210,7 +217,8 @@ export class Accounts {
     if (previous && now - previous.created < minute)
       throw new Problem('Wait a minute before requesting another code.', 429)
     const exists = !!this.db.one('SELECT id FROM accounts WHERE email=?', address)
-    const pin = String(randomInt(100000000)).padStart(8, '0')
+    const digits = kind === 'reset' ? resetCodeLength : registrationCodeLength
+    const pin = String(randomInt(10 ** digits)).padStart(digits, '0')
     const deliver = kind === 'register' ? !exists : exists
     const codeDigest = deliver ? checkCode(key, pin) : secret()
     this.db.atomic(() => {
@@ -257,6 +265,8 @@ export class Accounts {
         return null
       }
       this.db.run('DELETE FROM challenges WHERE email=? AND kind=? AND hash<>?', address, kind, latest.hash)
+      if (kind === 'reset')
+        this.db.run("DELETE FROM challenges WHERE email=? AND kind='reset-ready'", address)
       return {
         challenge: key,
         validFor: Math.floor((challengeLife - elapsed) / 1000),
@@ -286,7 +296,7 @@ export class Accounts {
     const key = z.strictObject({ challenge }).parse(input).challenge
     this.limits.take('mail:' + ip, 12, 15 * minute)
     const row = this.db.one<Challenge>(
-      'SELECT * FROM challenges WHERE hash=? AND expires>?',
+      "SELECT * FROM challenges WHERE hash=? AND kind IN ('register','reset') AND expires>?",
       digest(key),
       this.now(),
     )
@@ -312,46 +322,79 @@ export class Accounts {
     }
     return row
   }
-  async finish(input: unknown, ip: string, kind: Challenge['kind'], agent: Agent) {
+  finishRegistration(input: unknown, ip: string, agent: Agent) {
     this.limits.take('verify:' + ip, 30, 10 * minute)
-    const data = kind === 'register' ? { ...verify.parse(input), kind } : { ...reset.parse(input), kind }
-    const entry = this.validated(data.challenge, data.code, kind)
-    const salt = secret()
-    const replacement = data.kind === 'reset' ? await this.hash(data.password, salt) : ''
+    const data = verify.parse(input)
+    const entry = this.validated(data.challenge, data.code, 'register')
     return this.db.atomic(() => {
-      // A concurrent reset, resend or successful verification consumes the old code.
       const used = this.db.run(
-        'DELETE FROM challenges WHERE hash=? AND expires>? AND attempts<5',
+        "DELETE FROM challenges WHERE hash=? AND kind='register' AND expires>? AND attempts<5",
         entry.hash,
         this.now(),
       )
       if (!used.changes) throw new Problem('That code is no longer valid.')
-      const account = this.db.one<Account>('SELECT id,name FROM accounts WHERE email=?', entry.email)
-      let user
-      if (kind === 'reset') {
-        if (!account) throw new Problem('That code is no longer valid.')
-        this.db.run('UPDATE accounts SET password=?,salt=? WHERE id=?', replacement, salt, account.id)
-        this.db.run('DELETE FROM sessions WHERE user=?', account.id)
-        user = account
-      } else {
-        const owner = this.checkClaim(entry.name, entry.email)
-        if (account || this.find(entry.name))
-          throw new Problem('That name or email was just registered. Sign in or try another.', 409)
-        user = { name: owner ? this.claim!.name : entry.name, id: id() }
-        this.db.run(
-          'INSERT INTO accounts VALUES(?,?,?,?,?,?,?)',
-          user.id,
-          user.name,
-          normalizeCallsign(user.name),
-          entry.email,
-          entry.salt,
-          entry.password,
-          this.now(),
-        )
-        if (owner) this.db.run('INSERT INTO site_owner(slot,user) VALUES (1,?)', user.id)
-      }
+      const owner = this.checkClaim(entry.name, entry.email)
+      if (this.db.one('SELECT 1 FROM accounts WHERE email=?', entry.email) || this.find(entry.name))
+        throw new Problem('That name or email was just registered. Sign in or try another.', 409)
+      const user = { name: owner ? this.claim!.name : entry.name, id: id() }
+      this.db.run(
+        'INSERT INTO accounts VALUES(?,?,?,?,?,?,?)',
+        user.id,
+        user.name,
+        normalizeCallsign(user.name),
+        entry.email,
+        entry.salt,
+        entry.password,
+        this.now(),
+      )
+      if (owner) this.db.run('INSERT INTO site_owner(slot,user) VALUES (1,?)', user.id)
       this.db.run('DELETE FROM challenges WHERE email=?', entry.email)
       return this.login(user, agent)
+    })
+  }
+  verifyReset(input: unknown, ip: string): VerifiedReset {
+    this.limits.take('verify:' + ip, 30, 10 * minute)
+    const data = verifyReset.parse(input)
+    const entry = this.validated(data.challenge, data.code, 'reset')
+    // Exchange the code for a one-use password change. Neither the original
+    // challenge nor the reset token can be reused to verify or resend mail.
+    const resetToken = secret()
+    const now = this.now()
+    const changed = this.db.run(
+      "UPDATE challenges SET kind='reset-ready',hash=?,code='',expires=? WHERE hash=? AND kind='reset' AND expires>? AND attempts<5",
+      digest(resetToken),
+      now + challengeLife,
+      entry.hash,
+      now,
+    )
+    if (!changed.changes) throw new Problem('That code is no longer valid. Request another code.')
+    return { resetToken, validFor: challengeLife / 1000 }
+  }
+  async resetPassword(input: unknown, ip: string) {
+    this.limits.take('verify:' + ip, 30, 10 * minute)
+    const { resetToken, password } = reset.parse(input)
+    const hash = digest(resetToken)
+    const entry = this.db.one<{ id: string; email: string }>(
+      "SELECT a.id,a.email FROM challenges c JOIN accounts a ON a.email=c.email WHERE c.hash=? AND c.kind='reset-ready' AND c.expires>?",
+      hash,
+      this.now(),
+    )
+    const expired = new Problem('This password reset has expired. Request a new code.', 410)
+    if (!entry) throw expired
+    const salt = secret()
+    const replacement = await this.hash(password, salt)
+    this.db.atomic(() => {
+      // Recheck after hashing. Another reset or a newly delivered code may
+      // have consumed the grant while this request was awaiting scrypt.
+      const used = this.db.run(
+        "DELETE FROM challenges WHERE hash=? AND kind='reset-ready' AND expires>?",
+        hash,
+        this.now(),
+      )
+      if (!used.changes) throw expired
+      this.db.run('UPDATE accounts SET password=?,salt=? WHERE id=?', replacement, salt, entry.id)
+      this.db.run('DELETE FROM sessions WHERE user=?', entry.id)
+      this.db.run('DELETE FROM challenges WHERE email=?', entry.email)
     })
   }
 }

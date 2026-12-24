@@ -32,8 +32,8 @@ for (const power of [
     assert.equal(g.frame.scores[b.team], 1)
   })
 }
-test('Avenger checks carried flags at impact including a team banner', () => {
-  for (const carrier of ['picked up', 'dropped', 'none', 'banner']) {
+test('Avenger checks carried flags at impact including a team flag', () => {
+  for (const carrier of ['picked up', 'dropped', 'none', 'teamFlag']) {
     const { g, a, b } = game()
     if (carrier === 'dropped') equip(g, a, 'high-speed')
     equip(g, b, 'avenger')
@@ -42,15 +42,15 @@ test('Avenger checks carried flags at impact including a team banner', () => {
     assert.equal(g.frame.shots.length, 1)
     if (carrier === 'picked up') equip(g, a, 'high-speed')
     if (carrier === 'dropped') g.flags.clear(a)
-    if (carrier === 'banner') {
-      a.banner = b.team
-      g.frame.banners.find((f) => f.team === b.team)!.owner = a.id
+    if (carrier === 'teamFlag') {
+      a.teamFlag = b.team
+      g.frame.teamFlags.find((f) => f.team === b.team)!.owner = a.id
     }
     step(g, 16)
-    const returned = carrier === 'picked up' || carrier === 'banner'
+    const returned = carrier === 'picked up' || carrier === 'teamFlag'
     assert.equal(a.losses, Number(returned), carrier)
     assert.equal(b.losses, Number(!returned), carrier)
-    assert.equal(a.banner, '')
+    assert.equal(a.teamFlag, '')
     assert.equal(b.kills, Number(returned), carrier)
   }
 })

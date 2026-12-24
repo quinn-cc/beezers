@@ -48,14 +48,14 @@ test('shot bars sit beside the right rail and stay centered for one to twelve sh
 test('square radar and adjacent console obey panel scaling, visibility and phone bounds', () => {
   const prefs = { panelScale: 1, showRadar: true, touch: 'never' } as Prefs
   const panel = panelLayout(1600, 1000, prefs, false)
-  assert.equal(panel.side, 315)
-  assert.equal(panel.height, 248)
+  assert.equal(panel.side, 283)
+  assert.equal(panel.height, 223)
   const sizes = Array.from({ length: 31 }, (_, radarSize) =>
     panelLayout(1600, 1000, { ...prefs, radarSize }, false),
   )
-  assert.equal(sizes[0].side, 181)
+  assert.equal(sizes[0].side, 163)
   assert.equal(sizes[8].side, panel.side)
-  assert.equal(sizes[30].side, 681)
+  assert.equal(sizes[30].side, 613)
   assert.ok(
     sizes.every(
       (s, i) => s.height === panel.height && s.x === s.side + s.gap * 2 && (!i || s.side > sizes[i - 1].side),

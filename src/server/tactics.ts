@@ -1,4 +1,5 @@
 import { bankAim } from './bank.js'
+import { guidedLane } from './perch.js'
 import { closestThreat, evade } from './evasion.js'
 export { closestThreat, evade, type Danger } from './evasion.js'
 import { angleTo, cast, clamp, dist, support, travelGate, wrap } from '../shared/geometry.js'
@@ -61,6 +62,7 @@ export function trackTarget(
   age: number,
   skill: Skill,
   arena: Arena,
+  preferred?: Contact,
 ) {
   const m = arena.catalog.flags[me.flag]?.shot
   const wave = m?.kind === 'wave'
@@ -68,7 +70,7 @@ export function trackTarget(
     chosen: Contact | undefined
   for (const c of rivals) {
     if (c.shielded) continue
-    if (m?.effect === 'steal' && c.seen && !c.banner && !c.carrying) continue
+    if (m?.effect === 'steal' && c.seen && !c.teamFlag && !c.carrying) continue
     const bearing = future(c, age * skill.aim)
     const r = dist(me, bearing)
     if (r > skill.range + 12) continue
@@ -88,8 +90,16 @@ export function trackTarget(
     let value = r + delta * 39 + (c.seen || wave ? 0 : 18)
     if (obstructed) value += 39
     if (c.id === focus) value -= 14
-    if (c.marked) value -= c.banner === me.team ? 95 : 39
+    if (c.marked) value -= c.teamFlag === me.team ? 95 : 39
     const threat = recognized(c, arena)
+    if (c === preferred) value -= 95
+    if (
+      (c.beam || threat?.shot.passCloaked) &&
+      !me.marked &&
+      arena.catalog.flags[me.flag]?.sight.cloak === 'always'
+    )
+      value -= 350
+    if (m?.seek && c.locked) value -= 45
     if (threat?.shot.kind === 'wave' && r < areaRadius(threat.shot) + 18) value -= 33
     if (threat?.chassis.ram && r < 35) value -= 24
     if (threat?.shot.seek || threat?.shot.pierce) value -= 11
@@ -195,11 +205,25 @@ export function estimateAim(
   const separation = Math.hypot(range, eye.y - bottom - 1)
   const obstructed =
     !area &&
-    ((!mod.through && !me.zoned && !!cast(map, eye, point, 0.09, 'shot')) || !!travelGate(map, eye, point, 0))
+    (tracking && foe.seen
+      ? !guidedLane(me, { ...predicted, y: bottom + foe.height * 0.65 }, arena)
+      : (!mod.through && !me.zoned && !!cast(map, eye, point, 0.09, 'shot')) ||
+        !!travelGate(map, eye, point, 0))
   const bank =
     obstructed && skill.aim >= 0.9
       ? bankAim(me, eye, foe, allies, age, arena, mod, start, speed, reach)
       : undefined
+  // A short flight against a nearly steady bearing leaves less time
+  // for a target to change course. Keep the tighter margin for banks,
+  // radar-only contacts, narrow hulls and shots requiring a large lead.
+  const closeShot =
+    skill.aim >= 0.9 &&
+    !area &&
+    !bank &&
+    !guided &&
+    range < 53 &&
+    Math.abs(rate) < 0.26 &&
+    Math.abs(foe.vy) < 0.8
   const safe = area
     ? !hard || !allies.some((a) => dist(me, future(a, age)) < areaRadius(mod) + 3)
     : horizon <= reach / baseSpeed + 0.02 &&
@@ -224,7 +248,8 @@ export function estimateAim(
         (foe.seen ? elevationAt(foe, age + bank.t, arena, skill.cadence / HZ) : me.y) -
         foe.height * 0.5
       : vertical,
-    width,
+    width: closeShot && foe.seen && !size.blade ? Math.min(4, size.radius * 0.86) : width,
+    closeShot,
     safe: !!bank || safe,
     area,
     separation,
@@ -239,6 +264,10 @@ export type Aim = ReturnType<typeof estimateAim>
 export function canRelease(a: Aim, foe: Contact, skill: Skill) {
   if (!a.safe) return false
   if (a.bank && Math.abs(Math.sin(a.error) * a.distance) >= a.width * 0.88) return false
+  // On descent, a bolt that just grazes the predicted underside can
+  // arrive before touchdown. Wait for a deeper overlap with the hull.
+  if (skill.aim >= 0.9 && foe.seen && foe.vy < -0.8 && !a.area && !a.tracking && a.vertical < -foe.height / 8)
+    return false
   return !(skill.aim >= 0.9 && foe.samples < 2 && !a.tracking && a.t > 0.36)
 }
 

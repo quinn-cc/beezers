@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { flagSchema } from '../src/shared/content.js'
+import { blockSchema, flagSchema } from '../src/shared/content.js'
 import { loadCatalog } from '../src/server/catalog.js'
 import { Match } from '../src/server/match.js'
 import type { Layout, Rules } from '../src/shared/content.js'
@@ -23,6 +23,10 @@ const empty: Layout = {
     [0, 60],
     [0, -60],
   ],
+}
+// A real reflector behind the second pilot for laser return tests.
+export const backstop = {
+  blocks: [blockSchema.parse({ at: [0, -45], size: [16, 1], height: 8, reflect: true })],
 }
 export function game(rules: Partial<Rules> = {}, layout: Partial<Layout> = {}) {
   const map = Object.keys(layout).length ? { ...empty, ...layout } : empty

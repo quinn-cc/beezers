@@ -10,7 +10,7 @@ import { catalog, game, step, place, equip } from './fixture.js'
 
 test('every arena, mode and default restart has the full non-penalty roster', () => {
   const ids = Object.keys(catalog.flags)
-  assert.equal(ids.length, 36)
+  assert.ok(ids.includes('cloaked-bullet'))
   assert.equal(catalog.defaults.flags, 'boosts')
   assert.ok(Object.values(catalog.flags).every((f) => !f.sticky))
   for (const mode of MODES)

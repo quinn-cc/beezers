@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { build } from 'vite'
 import { launchBrowser } from './chromium.js'
 import { createHost } from '../src/server/host.js'
+import { aperture } from '../src/shared/door.js'
 import { initialMotion, relocate } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 
@@ -189,12 +190,12 @@ try {
   await page.keyboard.press('d')
   await until(() => !!a.door, 'launch portal')
   const marker = a.door!
-  await until(() => g.frame.tick >= marker.stop, 'park portal')
+  await until(() => aperture(marker, g.frame.tick).z < -g.map.size[1] / 2, 'portal beyond map')
   await page
     .locator('.flag-status')
     .getByText(/to warp/)
     .waitFor()
-  // This flight parks outside the default radar range. Its solid cyan
+  // This flight continues outside the default radar range. Its solid cyan
   // marker must remain visible at the edge, without a hollow center.
   const dot = await page.locator('canvas.instruments').evaluate((canvas: HTMLCanvasElement) => {
     const w = canvas.width,
@@ -223,6 +224,12 @@ try {
   })
   assert.ok(dot?.filled && dot.width <= 6 && dot.height <= 6, JSON.stringify(dot))
   await snap('duel-portal')
+  await page.keyboard.press('d')
+  await until(() => !a.door, 'consume blocked portal')
+  assert.equal(a.z, 120)
+  await page.locator('.notice', { hasText: 'Portal blocked' }).waitFor()
+  await page.keyboard.press('d')
+  await until(() => !!a.door && aperture(a.door, g.frame.tick).z < -100, 'new portal in flight')
   await page.keyboard.press('d')
   await until(() => !a.door && a.z < -100, 'enter portal')
   assert.ok(a.slots.every((t) => t === 0))

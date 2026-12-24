@@ -5,7 +5,14 @@ import { randomUUID } from 'node:crypto'
 import { createServer, type Socket } from 'node:net'
 import { once } from 'node:events'
 import { join } from 'node:path'
-export async function portablePanel(home: string, temp: string, url: string, w: number, h: number) {
+export async function portablePanel(
+  home: string,
+  temp: string,
+  url: string,
+  w: number,
+  h: number,
+  zoom: number,
+) {
   const binary =
     process.env.BEEZERS_PANEL_RUNTIME ||
     (process.platform === 'win32'
@@ -25,6 +32,7 @@ export async function portablePanel(home: string, temp: string, url: string, w: 
       BEEZERS_PANEL_PIPE: pipe,
       BEEZERS_PANEL_HOME: temp,
       BEEZERS_PANEL_URL: url,
+      BEEZERS_PANEL_ZOOM: String(zoom),
       BEEZERS_PANEL_SIZE: w + 'x' + h,
     },
   })

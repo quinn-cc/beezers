@@ -23,6 +23,7 @@ try {
     'src/shared/version.mjs',
     'src/shared/version.d.mts',
     'src/shared/build.json',
+    'training/bots/runner.json',
     'deploy/lightsail/site.caddy',
     'mobile/android/gradlew',
     'mobile/tools/android.sh',
@@ -148,7 +149,7 @@ try {
     const c = await get('/api/catalog').then((r) => r.json())
     assert.equal(health.revision, c.revision)
     assert.deepEqual(Object.keys(c.maps).sort(), Object.keys(loadCatalog().catalog.maps).sort())
-    assert.equal(Object.keys(c.flags).length, 36)
+    assert.equal(c.flags['cloaked-bullet']?.code, 'CB')
     const ws = new WebSocket('ws://127.0.0.1:' + port + '/arena')
     try {
       await once(ws, 'open', { signal })

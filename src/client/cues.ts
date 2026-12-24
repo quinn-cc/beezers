@@ -7,14 +7,12 @@ import { spaceAt } from './acoustics.js'
 import type { Catalog, Defeat, FlagSound } from '../shared/content.js'
 import type { Cue } from '../shared/samples.js'
 export type { Cue }
-// Keep the existing beam sound continuously audible through a melt. Replaying
-// the beam from the victim on each reflected path creates a second attack.
-export const defeatCues: Record<Defeat, Cue | undefined> = {
+export const defeatCues: Record<Defeat, Cue> = {
   blast: 'blast',
-  mushroom: 'blast',
+  mushroom: 'mushroom',
   fracture: 'roller',
   incinerate: 'wave',
-  melt: undefined,
+  melt: 'melt',
 }
 const events: Partial<Record<EventKind, Cue>> = {
   fire: 'fire',
@@ -24,13 +22,12 @@ const events: Partial<Record<EventKind, Cue>> = {
   bounce: 'ricochet',
   spark: 'hit',
   wave: 'wave',
-  block: 'hit',
   grab: 'pickup',
   heal: 'pickup',
   squall: 'pickup',
   drop: 'drop',
   clean: 'drop',
-  take: 'take',
+  take: 'pickup',
   return: 'drop',
   score: 'score',
   charge: 'score',
@@ -55,8 +52,17 @@ export function cueFor(e: GameEvent, catalog?: Catalog): Cue | undefined {
   switch (e.kind) {
     case 'blast':
       return defeatCues[e.defeat ?? (e.info === 'contact' ? 'fracture' : 'blast')]
+    case 'block':
+      // A counterattack identifies its flag. An absorbed hit is still
+      // a shield event after the last charge has cleared the hull.
+      return e.info ? 'hit' : 'absorb'
     case 'hit':
-      return e.defeat ? undefined : 'hit'
+      // Lethal hits have a matching blast event. In multi-health rooms
+      // the launch snapshot also identifies a surviving laser hit.
+      if (e.defeat) return
+      return e.info !== 'contact' && e.source?.flag && catalog?.flags[e.source.flag]?.shot.defeat === 'melt'
+        ? 'melt'
+        : 'hit'
     case 'sink':
       return audio?.sink
     case 'door':
@@ -83,10 +89,13 @@ export function cueFor(e: GameEvent, catalog?: Catalog): Cue | undefined {
   }
 }
 
-// A take reports the banner's color. The carrier's actual side determines
-// whether this is a theft or a friendly recovery, including Thief transfers.
-export function isFlagAlert(e: GameEvent, self: Pilot, actor: Pilot | undefined) {
-  return e.kind === 'take' && e.team === self.team && !!actor && actor.team !== self.team
+// A take names the flag's side. Only another teammate taking a rival's
+// flag earns the team cue. Personal pickups always use the ordinary sound.
+function flagPickup(e: GameEvent, self: Pilot, actor: Pilot | undefined, arena: Arena) {
+  if (self.id && e.who === self.id) return 'pickup'
+  if (!actor || !e.team || e.team === '*' || e.team === actor.team) return
+  if (e.team === self.team) return 'alert'
+  if (allied(self, actor, arena.rules.mode)) return 'take'
 }
 
 export function guidedThreat(viewer: Pilot, frame: Frame, arena: Arena) {
@@ -109,6 +118,8 @@ export type Playback = {
   cue: Cue
   sample?: string
   emitter?: string
+  /** Spreading loss before the clip's own level or any obstruction. */
+  distanceGain?: number
   volume: number
   pan: number
   space: number
@@ -124,22 +135,14 @@ export function worldCue(
 ): Playback | undefined {
   const mine = !!self.id && e.who === self.id
   const global = e.kind === 'take' || e.kind === 'score' || e.kind === 'charge'
-  // 'take' names the stolen banner, not the carrier's team. 'score'
-  // carries the scoring team in team and the captured banner in info.
-  // Use true allegiances even if a radar or paint disguise is active.
-  if (global && !mine) {
-    const involved =
-      e.kind === 'take'
-        ? e.team === self.team || (!!actor && allied(self, actor, arena.rules.mode))
-        : e.team === self.team || (e.kind === 'score' && e.info === self.team)
-    if (!involved) return
-  }
+  // A score carries the scoring side in team and the captured flag in info.
+  if (!mine && e.team !== self.team && (e.kind === 'charge' || (e.kind === 'score' && e.info !== self.team)))
+    return
   if (e.kind === 'return' && !mine && e.team !== self.team) return
   if (!mine && (e.kind === 'identify' || e.kind === 'clean')) return
   // Also play cleanly against older hosts that announce the automatic release.
   if ((e.kind === 'drop' || e.kind === 'clean' || e.kind === 'hit') && actor?.hp === 0) return
-  let cue = cueFor(e, arena.catalog)
-  if (isFlagAlert(e, self, actor)) cue = 'alert'
+  let cue = e.kind === 'take' ? flagPickup(e, self, actor, arena) : cueFor(e, arena.catalog)
   if (e.kind === 'score' && e.info === self.team) cue = 'lost'
   if (
     e.kind === 'blast' &&
@@ -158,11 +161,14 @@ export function worldCue(
     e.kind === 'bounce' ||
     e.kind === 'spark' ||
     ((e.kind === 'warp' || e.kind === 'wave') && e.shot !== undefined)
-  const internal = global || (mine && !remoteShot && e.kind !== 'door' && e.kind !== 'wave')
+  // Each melted hull is a separate source at its impact position, even
+  // when the same beam hits multiple tanks or reflects back to its owner.
+  const internal = global || (mine && !remoteShot && e.kind !== 'door' && e.kind !== 'wave' && cue !== 'melt')
   const ear = aimPoint(self, arena)
   const height = e.kind === 'blast' ? 1.23 : e.kind === 'fire' || e.kind === 'door' || remoteShot ? 0 : 0.61
   const source = { x: e.x, y: e.y + height, z: e.z }
-  let volume = internal ? 1 : worldGain(source, ear)
+  const distanceGain = internal ? 1 : worldGain(source, ear)
+  let volume = distanceGain
   if (e.kind === 'land') volume *= clamp((e.value ?? 19) / 19, 0.42, 1.11)
   if (e.kind === 'hit') volume *= 0.62
   if (e.kind === 'spark') volume *= 0.33
@@ -172,11 +178,19 @@ export function worldCue(
   const burn = e.kind === 'blast' && e.defeat === 'incinerate'
   if (burn) volume *= 0.84
   if (volume < audibleGain) return
+  // Predicted and confirmed launches share a request number. A small
+  // pitch variation keeps a held burst from repeating the same attack.
+  let rate = burn ? 0.59 : e.kind === 'blast' && e.defeat === 'mushroom' ? 0.73 : 1
+  if (cue === 'machineGun' && e.kind === 'fire') {
+    const shot = e.request || e.shot || 0
+    rate = 1 + (Math.imul(shot, 0x9e3779b1) / 0x80000000) * 0.034
+  }
   const playback: Playback = {
     cue,
+    distanceGain,
     volume,
     pan: internal ? 0 : panFrom(source, ear, self.yaw),
-    rate: burn ? 0.59 : e.kind === 'blast' && e.defeat === 'mushroom' ? 0.73 : 1,
+    rate,
     space: internal ? -1 : spaceAt(source, arena),
   }
   if (!internal && e.who) playback.emitter = e.kind + ':' + e.who + ':' + (e.shot ?? '')

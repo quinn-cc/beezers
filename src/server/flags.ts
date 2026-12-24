@@ -1,4 +1,5 @@
 import type { Flag } from '../shared/content.js'
+import { fitShotSlots } from '../shared/launch.js'
 import { airTime, warpHeight } from '../shared/flag-flight.js'
 import { clear, dist, support, TAU } from '../shared/geometry.js'
 import { tickDown, refit, insideCover } from '../shared/motion.js'
@@ -97,6 +98,9 @@ export class Flags {
         break
       }
     }
+    // Lock in the effect before the cloth appears. Identify must read
+    // the same power in flight that the driver collects on landing.
+    if (!map.balancedPickups) item.flag = this.s.choose(this.sets[item.id]).id
     item.flight = { path: 'arrive', altitude: warpHeight, landing: item.y, start: frame.tick + wait * HZ }
     item.cooldown = wait + duration
   }
@@ -115,8 +119,8 @@ export class Flags {
         }
       }
       if (item.cooldown > 0) {
-        if (item.flight) {
-          const flight = item.flight
+        const flight = item.flight
+        if (flight) {
           item.cooldown = Math.max(
             0,
             airTime(this.s.map.gravity, flight.altitude) - (frame.tick - flight.start) / HZ,
@@ -129,7 +133,7 @@ export class Flags {
             }
           }
         } else item.cooldown = tickDown(item.cooldown)
-        if (!this.s.map.balancedPickups && item.cooldown === 0 && item.expires === undefined)
+        if (!flight && !this.s.map.balancedPickups && item.cooldown === 0 && item.expires === undefined)
           item.flag = this.s.choose(this.sets[item.id]).id
       }
     }
@@ -140,12 +144,13 @@ export class Flags {
     this.carries.delete(from)
   }
   equip(p: Pilot, f: Flag) {
-    if (p.banner) return
+    if (p.teamFlag) return
     delete p.door
     p.lock = ''
     const previous = this.s.catalog.flags[p.flag]
     this.carries.set(p, f.release?.grabs ?? 4)
     p.flag = f.id
+    fitShotSlots(p, this.s)
     if (f.sight.noBlip || f.sight.cloak === 'always')
       for (const other of this.s.frame.pilots) if (other.lock === p.id) other.lock = ''
     p.duration = f.duration
@@ -178,7 +183,9 @@ export class Flags {
     if (!id) return
     const { map, frame, catalog } = this.s
     const from = { x: p.x, z: p.z, y: p.y }
+    const spentShield = catalog.flags[id].chassis.shield && !p.shield
     p.flag = ''
+    fitShotSlots(p, this.s)
     delete p.door
     p.lock = ''
     p.duration = 0
@@ -217,14 +224,14 @@ export class Flags {
       for (const site of frame.pickups)
         if (site.expires === undefined && site.cooldown && dist(p, site) <= grabReach(p, this.s))
           this.released.set(site, p)
-      // An automatic release on defeat gets a line, but no second sound.
+      // Defeat and the last shield charge already have their own sound.
       this.s.report(p, 'dropped ' + catalog.flags[id].name + ' flag')
-      if (p.hp) this.s.emit('drop', p, p.id)
+      if (p.hp && !spentShield) this.s.emit('drop', p, p.id)
     } else if (p.hp) this.s.emit('clean', p, p.id, { info: id })
   }
   update(p: Pilot, wantsDrop: boolean, wash: boolean) {
     const { catalog, frame } = this.s
-    if (!alive(p) || p.banner || p.handoff > 0) return
+    if (!alive(p) || p.teamFlag || p.handoff > 0) return
     const f = catalog.flags[p.flag]
     if (f) {
       p.duration = tickDown(p.duration)

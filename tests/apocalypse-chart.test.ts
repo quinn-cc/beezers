@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { apocalypse } from '../src/shared/apocalypse.js'
-import { chartSection, chartSurfaces } from '../src/client/render/apocalypse-chart.js'
+import { minDriveNormal } from '../src/shared/slopes.js'
+import { chartSection, chartSurfaces, drawApocalypseRadar } from '../src/client/render/apocalypse-chart.js'
 import { mapProjection } from '../src/client/map-projection.js'
 
 test('Apocalypse charts retain solid buildings but exclude hidden and dynamic scenery', () => {
@@ -37,6 +38,55 @@ test('Apocalypse cuts distinguish driving under, into and on top of the bridge',
   assert.equal(bridgeEdge(31), false)
   assert.ok(chartSection(80).length > 0)
   assert.deepEqual(chartSection(230), [])
+})
+
+test('pyramids change from obstacles to uphill arrows when the room permits 45° climbs', (t) => {
+  class Path {
+    points: number[][] = []
+    moveTo(x: number, z: number) {
+      this.points.push([x, z])
+    }
+    lineTo(x: number, z: number) {
+      this.points.push([x, z])
+    }
+    closePath() {}
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'Path2D')
+  Object.defineProperty(globalThis, 'Path2D', { value: Path, configurable: true })
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'Path2D', previous)
+    else Reflect.deleteProperty(globalThis, 'Path2D')
+  })
+  for (const limit of [30, 45, 30]) {
+    const minUp = minDriveNormal(limit)
+    const arrows: number[][] = []
+    const pen = {
+      strokeStyle: '',
+      save() {},
+      restore() {},
+      fill() {},
+      stroke(path: Path) {
+        if (this.strokeStyle === '#f1dfb7dd') arrows.push(...path.points)
+      },
+    }
+    drawApocalypseRadar(pen as unknown as CanvasRenderingContext2D, 0, 1, minUp)
+    const onPyramid = (x: number, z: number) => Math.abs(x - 210) < 12 && Math.abs(z + 330) < 12
+    const marks = arrows.filter(([x, z]) => onPyramid(x, z))
+    // This pyramid has overlapping faces in the source map. Count each
+    // distinct point on the chart once (four three-point arrows).
+    assert.equal(new Set(marks.map((p) => p.join(','))).size, limit === 45 ? 12 : 0)
+    // Each three-point arrow aims at the peak.
+    const distance = ([x, z]: number[]) => Math.hypot(x - 210, z + 330)
+    for (let i = 0; i < marks.length; i += 3) {
+      assert.ok(distance(marks[i + 1]) < distance(marks[i]))
+      assert.ok(distance(marks[i + 1]) < distance(marks[i + 2]))
+    }
+    const cut = chartSection(1, minUp)
+    assert.equal(
+      cut.some((x, i) => i % 2 === 0 && onPyramid(x, cut[i + 1])),
+      limit < 45,
+    )
+  }
 })
 
 test('Apocalypse thumbnail and live SVG use the same map scale and orientation', () => {

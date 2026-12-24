@@ -9,7 +9,7 @@ import { gpu, open, type Stats } from './gpu.js'
 import { endpoint, connect, requestFor, type Room, type Endpoint } from './network.js'
 import { Scene, saveScreen } from './scene.js'
 import { Audio } from './audio.js'
-import { Controls } from './controls.js'
+import { Controls, quitsGame } from './controls.js'
 import { Hud } from './hud.js'
 import { Profile, profileSnapshot, launchFullscreen } from './preferences.js'
 import { FrameBudget } from '../../src/client/render/gpu/profile.js'
@@ -127,6 +127,8 @@ async function run() {
     console.log('VULKAN ' + JSON.stringify(info))
     if (o.info) return
     e = await endpoint(o.server)
+    // The lobby can switch to a public host while the embedded one stays open.
+    const embeddedHost = e.local ? e.url : undefined
     const cat = e.catalog,
       profile = new Profile(cat, snapshot),
       p = profile.prefs
@@ -205,7 +207,7 @@ async function run() {
             code: room.hello.code,
             id: room.hello.id,
             map: room.arena.map.id,
-            localHost: e.local,
+            localHost: e.url === embeddedHost,
           }),
       )
       const audio = new Audio(p, room)
@@ -232,12 +234,13 @@ async function run() {
       const timing: number[] = [],
         frames: Stats[] = []
       let previousPresent = 0
+      let lastSample = last
       let drawn = false,
         checkpoint = last
       const input = () => {
         ui.poll()
         for (const ev of gpu.poll()) {
-          if (ev.type === 'quit') {
+          if (quitsGame(ev)) {
             closing = true
             break
           }
@@ -267,12 +270,14 @@ async function run() {
           port.engine.pacing.hz = info.hz ?? 0
         }
         const elapsed = time - last
-        const dt = clamp(elapsed * 0.001, 0.00001, 0.1)
+        const sampled = pacer.sample(time)
+        const dt = clamp((sampled - lastSample) * 0.001, 0.00001, 0.1)
         last = time
+        lastSample = sampled
         const { f, viewer } = room.sample(
-          time,
+          sampled,
           dt,
-          (t, down, grounded) => controls.sample(t, down, width, height, grounded),
+          (t, down, grounded) => controls.sample(t, down, width, height, grounded, port.zoom),
           controls.firePending,
         )
         if (!viewer || minimized) {
@@ -297,7 +302,7 @@ async function run() {
         ui.update(time, f, viewer)
         const waitForUi = o.capture && target && rendered === target - 1 && !ui.settled(time)
         const shot = ui.snapshot || (!waitForUi && rendered === target - 1 ? o.capture : '')
-        const overlay = await hud.draw(time, f, viewer, width, height, !!shot)
+        const overlay = hud.draw(sampled, f, viewer, width, height)
         // Drain completed panel paints that arrived during simulation and
         // scene setup before committing the overlay for this frame.
         if (desktop.panel.ready) await nextFrame()
@@ -385,10 +390,10 @@ async function run() {
             }
             if (desktop.quit || closing || ui.leave) break
             if (left > 1.65) await sleep(Math.floor(left - 0.6))
+            await nextFrame()
             const tail = deadline - performance.now()
             if (tail > 0.06) gpu.waitRemaining(tail - 0.052)
-          }
-          await nextFrame()
+          } else await nextFrame()
         } else await sleep(25)
       }
       if (room.ended && target && !closing) throw Error(room.ended)
@@ -429,7 +434,7 @@ async function run() {
       const reason = ui.leave ? undefined : room.ended || undefined
       room.leave()
       audio.close()
-      await hud.dispose()
+      hud.dispose()
       hud = undefined
       scene.dispose()
       scene = undefined
@@ -439,7 +444,7 @@ async function run() {
     }
   } finally {
     room?.leave()
-    await hud?.dispose()
+    hud?.dispose()
     scene?.dispose()
     await desktop?.close()
     gpu.close()

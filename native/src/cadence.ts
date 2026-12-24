@@ -31,6 +31,13 @@ export class DisplayPacer {
   get budget() {
     return Math.max(this.hz ? (1000 * this.divisor) / this.hz : 0, this.frameCap ? 1000 / this.frameCap : 0)
   }
+  // A late wake-up should not speed up this turn and slow down the next
+  // one. Use the planned time for small timer errors. After a real stall
+  // honor elapsed time and start a fresh grid to avoid catch-up bursts.
+  sample(now: number) {
+    const tolerance = Math.min(2.8, this.budget * 0.18)
+    return Math.abs(now - this.next) <= tolerance ? this.next : now
+  }
   reset() {
     this.mode = undefined
     this.frameCap = 0
@@ -79,10 +86,9 @@ export class DisplayPacer {
       this.divisor = mode === 'half' ? 2 : 1
       this.next = start
     }
+    const sampled = this.sample(start)
     this.adapt(work)
-    const period = this.budget
-    const missed = Math.max(1, Math.floor((start - this.next) / period) + 1)
-    this.next += missed * period
+    this.next = sampled + this.budget
     return this.next
   }
 }

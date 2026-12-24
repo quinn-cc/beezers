@@ -77,6 +77,8 @@
     "bots:collect": "tsx scripts/bot-lab/collect.ts",
     "bots:evaluate": "tsx scripts/bot-lab/evaluate.ts",
     "bots:evolve": "tsx scripts/bot-lab/evolve.ts",
+    "bots:runners": "tsx scripts/bot-lab/runners.ts",
+    "bots:watch": "tsx scripts/bot-lab/watch.ts",
     "package": "npm run build && tsx scripts/package.ts",
     "check:package": "tsx scripts/check-package.ts",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/*.ts\" \"scripts/**/*.{ts,css}\" vite.config.ts index.html",

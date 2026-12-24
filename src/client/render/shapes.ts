@@ -24,6 +24,28 @@ export const hoop = (tube = 0.04, steps = 32) =>
 export function soft(size: V3, radius: number, steps = 2) {
   return new RoundedBoxGeometry(...size, steps, radius)
 }
+// Batch discards the source UVs. For rounded panels the corner normals and
+// winding are constant at a given subdivision, so generate them just once
+// and move each corner's centre to match the requested size.
+export function roundedPanel([w, h, d]: V3, radius: number, steps: number) {
+  const unit = cached('panel' + steps, () => soft([1, 1, 1], 0.125, steps))
+  const { position, normal } = unit.attributes
+  const p = position.array,
+    n = normal.array
+  const r = Math.min(w / 2, h / 2, d / 2, radius)
+  const x = w / 2 - r,
+    y = h / 2 - r,
+    z = d / 2 - r
+  const vertices = new Float32Array(p.length)
+  for (let i = 0; i < p.length; i += 3) {
+    vertices[i] = Math.sign(p[i]) * x + n[i] * r
+    vertices[i + 1] = Math.sign(p[i + 1]) * y + n[i + 1] * r
+    vertices[i + 2] = Math.sign(p[i + 2]) * z + n[i + 2] * r
+  }
+  return new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.BufferAttribute(vertices, 3))
+    .setAttribute('normal', normal)
+}
 export function transform(at: V3, size: V3 = [1, 1, 1], rot: V3 = [0, 0, 0]) {
   return new THREE.Matrix4().compose(
     new THREE.Vector3(...at),
@@ -103,6 +125,12 @@ export function texture(
   tex.anisotropy = 8
   return tex
 }
+// Low quality relies on this contact mark alone. Fade it once the tank is
+// small on screen and keep the same apparent size threshold when zoomed.
+export function contactOpacity(offset: number, distance: number, zoom: number) {
+  const strength = Math.max(0.1, 0.72 - 0.08 * Math.abs(offset))
+  return strength * (1 - THREE.MathUtils.smoothstep(distance / zoom, 220, 520))
+}
 export function groundShade(w: number, d: number, intensity = 0.75) {
   const tex = texture(128, 128, (c) => {
     const shadow = c.createRadialGradient(64, 64, 11, 64, 64, 64)
@@ -138,6 +166,9 @@ export function release(root: THREE.Object3D, resetting = false) {
         for (const texture of Object.values(mat))
           if (texture instanceof THREE.Texture && (resetting || !texture.userData.keep)) seen.add(texture)
       }
+      // Wreckage skinning stores joint transforms in a GPU texture outside
+      // the material. Three recreates it on the first restored draw.
+      if (resetting && obj instanceof THREE.SkinnedMesh) obj.skeleton?.dispose()
       if (obj instanceof THREE.InstancedMesh) obj.dispose()
     }
     if (obj instanceof THREE.DirectionalLight) {

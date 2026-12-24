@@ -3,17 +3,20 @@ import { aperture } from '../../shared/door.js'
 import { radarRange, sceneTeam, radarTeam } from '../../shared/vision.js'
 import { onRadar, shotTint } from '../../shared/shots.js'
 import { cast, clamp, DEG, TAU } from '../../shared/geometry.js'
+import { extents } from '../../shared/motion.js'
+import { minDriveNormal, rampUp } from '../../shared/slopes.js'
 import { alive, BASE_RADIUS, paletteFor, type Frame, type Pilot } from '../../shared/types.js'
 import { aimPoint, silhouettes, visible } from '../../shared/vision.js'
 import { wantsTouch, defaultRadarSize, type Prefs } from '../profile.js'
 import { steeringBox, type Controls } from '../input.js'
 import type { Field } from './arena.js'
-import { drawApocalypseRadar } from './apocalypse-chart.js'
+import { drawApocalypseRadar, type ChartPen } from './apocalypse-chart.js'
 
 const white = '#fbfff3',
   gold = '#ffe6a0',
   ink = '#0c1e24',
   aqua = '#91eee1'
+const uiScale = 0.9
 // Shared by the browser HUD and the desktop display compositor.
 export const hudEdges = {
   color: [6, 23, 36],
@@ -44,13 +47,13 @@ export function panelLayout(w: number, h: number, prefs: Prefs, observer: boolea
   // zoom and console height. Compact layouts also reserve space for touch.
   const side = compact
     ? clamp((Math.min(w * 0.29, h * 0.26) * (14 + size)) / 22, 64, Math.min(h * 0.46, w * 0.45))
-    : Math.round(Math.min((h * (14 + size)) / 60 - gap * 2, w * 0.61))
+    : Math.round(Math.min((h * (14 + size)) / 60 - gap * 2, w * 0.61) * uiScale)
   const left = gap
   const bottom = compact ? h - Math.round(side) - (h < 480 ? 42 : 56) : gap
   const x = compact ? gap : prefs.showRadar ? side + gap * 2 : gap
   const height = compact
     ? Math.round(clamp(h * 0.123, 70, 100))
-    : Math.round(Math.min(h * 0.3 * prefs.panelScale - gap * 2, h * 0.32))
+    : Math.round(Math.min(h * 0.3 * prefs.panelScale - gap * 2, h * 0.32) * uiScale)
   return { gap, side: Math.round(side), left, bottom, x, height, compact, touch }
 }
 
@@ -59,7 +62,7 @@ export function panelLayout(w: number, h: number, prefs: Prefs, observer: boolea
 export function hudFont(w: number, h: number, prefs: Prefs) {
   const size =
     w >= 960 && h >= 540 ? Math.min(w * 0.017, clamp(h * 0.0215, 15, 36)) : clamp(h * 0.018, 12, 23)
-  return size * prefs.hudScale
+  return Math.max(12, size * uiScale) * prefs.hudScale
 }
 
 // Anchor to the score text, not the edge of the translucent backing.
@@ -102,6 +105,21 @@ export function elevationMarker(delta: number, radius: number, unit: number) {
   }
 }
 
+// Keep a faint bearing even when a flag is many decks away.
+export function radarFlagOpacity(delta: number) {
+  return 0.16 + 0.84 * 2 ** (-Math.abs(delta) / 12)
+}
+
+// A round blip covers the footprint of the hull without revealing its
+// heading. Blend in a small readable minimum at long range.
+export function radarTank(size: Pick<ReturnType<typeof extents>, 'length' | 'r'>, k: number, unit: number) {
+  return {
+    radius: Math.hypot(2.4 * unit, Math.sqrt((4 * size.length * size.r) / Math.PI) * k),
+    halfLength: Math.hypot(4.5 * unit, size.length * k),
+    halfWidth: Math.hypot(3.1 * unit, size.r * k),
+  }
+}
+
 // Intersect a bearing with the square radar, leaving space for the complete arrow.
 export function radarEdge(x: number, y: number, r: number, inset: number) {
   const reach = Math.max(Math.abs(x), Math.abs(y))
@@ -121,13 +139,47 @@ export function lockAnchor(
   return { x: clamp(projected.x, 0, 1) * w, y: clamp(projected.y, 0, 1) * h }
 }
 
-export type InstrumentView = Pick<Field, 'arena' | 'project'> & {
+export type InstrumentView = Pick<Field, 'arena' | 'project' | 'flagLabels'> & {
+  knockout?: Pick<Field['knockout'], 'radar'>
   camera: Pick<Field['camera'], 'position' | 'getEffectiveFOV' | 'aspect'>
   fx: { beams: Pick<Field['fx']['beams'], 'segments'> }
 }
+// Both renderers consume the same drawing commands. Only the browser
+// needs a DOM element. The desktop records these paths for the live frame.
+export interface InstrumentPen
+  extends
+    ChartPen,
+    Pick<
+      CanvasRenderingContext2D,
+      | 'arc'
+      | 'beginPath'
+      | 'clearRect'
+      | 'closePath'
+      | 'fillRect'
+      | 'font'
+      | 'globalAlpha'
+      | 'lineCap'
+      | 'lineTo'
+      | 'moveTo'
+      | 'rect'
+      | 'rotate'
+      | 'scale'
+      | 'shadowBlur'
+      | 'shadowColor'
+      | 'shadowOffsetY'
+      | 'strokeRect'
+      | 'textAlign'
+      | 'textBaseline'
+      | 'translate'
+      | 'fillText'
+      | 'strokeText'
+    > {
+  setTransform(a: number, b: number, c: number, d: number, x: number, y: number): void
+  clip(): void
+}
 export class Instruments {
-  private canvas: HTMLCanvasElement
-  private c: CanvasRenderingContext2D
+  private canvas?: HTMLCanvasElement
+  private c: InstrumentPen
   private mounted: boolean
   private w = 1
   private h = 1
@@ -135,11 +187,15 @@ export class Instruments {
   private scale = 1
   constructor(
     private field: InstrumentView,
-    canvas?: HTMLCanvasElement,
+    canvas?: HTMLCanvasElement | InstrumentPen,
   ) {
+    this.mounted = !canvas
+    if (canvas && !('getContext' in canvas)) {
+      this.c = canvas
+      return
+    }
     this.canvas = canvas ?? document.createElement('canvas')
     this.c = this.canvas.getContext('2d')!
-    this.mounted = !canvas
     if (canvas) return
     this.canvas.className = 'instruments'
     this.canvas.setAttribute('aria-hidden', 'true')
@@ -147,16 +203,17 @@ export class Instruments {
     document.querySelector('#ui')!.before(this.canvas)
   }
   resize(w: number, h: number) {
-    const ratio = clamp(window.devicePixelRatio, 1, 2)
-    // A change in 3D render scale alone must not clear the 2D instruments.
+    const ratio = this.canvas ? Math.max(window.devicePixelRatio, 1) : 1
     if (this.w === w && this.h === h && this.pixelRatio === ratio) return false
     this.w = w
     this.h = h
     this.pixelRatio = ratio
-    this.canvas.width = w * ratio
-    this.canvas.height = h * ratio
+    if (this.canvas) {
+      this.canvas.width = w * ratio
+      this.canvas.height = h * ratio
+    }
     this.c.setTransform(ratio, 0, 0, ratio, 0, 0)
-    this.scale = clamp(Math.min(h / 850, w / 1240), 0.72, 1.6)
+    this.scale = clamp(Math.min(h / 850, w / 1240) * uiScale, 0.72, 1.6)
     return true
   }
   private line(x: number, y: number, u: number, v: number, color: string, width = 1) {
@@ -184,9 +241,12 @@ export class Instruments {
     this.line(x - d, y, x + d, y, color, weight)
     this.line(x, y - d, x, y + d, color, weight)
   }
-  private powerCross(x: number, y: number, reach: number, unit: number) {
+  private powerCross(x: number, y: number, reach: number, unit: number, delta = 0) {
+    const alpha = this.c.globalAlpha
+    this.c.globalAlpha = alpha * radarFlagOpacity(delta)
     this.cross(x, y, reach, ink, 3.6 * unit)
     this.cross(x, y, reach, white, 1.8 * unit)
+    this.c.globalAlpha = alpha
   }
   private pennant(x: number, y: number, unit: number, color: string) {
     const c = this.c
@@ -239,6 +299,8 @@ export class Instruments {
     const span = Math.max(...map.size)
     const range = radarRange(span, prefs.radar, sight)
     const k = r / range
+    const tank = (p: Pilot) => radarTank(extents(catalog.flags[p.flag]?.motion), k, unit)
+    const self = tank(me)
     const color = (team: string) => paletteFor(catalog, team).hud
     const cos = Math.cos(me.yaw),
       sin = Math.sin(me.yaw)
@@ -298,7 +360,8 @@ export class Instruments {
       c.restore()
     }
     c.strokeRect(-map.size[0] / 2, -map.size[1] / 2, ...map.size)
-    if (map.surface === 'apocalypse') drawApocalypseRadar(c, me.y, k)
+    const minUp = minDriveNormal(catalog.physics.maxSlope)
+    if (map.surface === 'apocalypse') drawApocalypseRadar(c, me.y, k, minUp)
     for (const b of map.blocks) {
       c.save()
       c.translate(...b.at)
@@ -306,19 +369,14 @@ export class Instruments {
       const w = b.size[0],
         h = b.size[1]
       const level = b.height + b.floor - me.y
+      const climbable = b.kind === 'ramp' && rampUp(b) >= minUp
       c.fillStyle =
-        level < -0.25
-          ? '#5e858964'
-          : b.kind === 'ramp'
-            ? '#908766ca'
-            : b.shootThrough
-              ? '#619da08c'
-              : '#718e8fcb'
+        level < -0.25 ? '#5e858964' : climbable ? '#908766ca' : b.shootThrough ? '#619da08c' : '#718e8fcb'
       c.strokeStyle = level < -0.25 ? '#92bcbc65' : '#bad3cdad'
       c.lineWidth = 0.75 / k
       c.fillRect(-w / 2, -h / 2, w, h)
       c.strokeRect(-w / 2, -h / 2, w, h)
-      if (b.kind === 'ramp') {
+      if (climbable) {
         for (const s of [-1, 1]) this.line(0, -h * 0.31, s * w * 0.33, h * 0.2, '#f1dfb7dd', 1 / k)
       }
       c.restore()
@@ -350,11 +408,12 @@ export class Instruments {
         c.stroke()
       }
     c.restore()
+    // H hides only loose powers. Team flags and carrier marks stay visible.
     if (prefs.radarFlags)
       for (const item of f.pickups) {
         if (item.cooldown) continue
         const p = offset(item.x, item.z)
-        this.powerCross(p.x, p.y, 3.6 * unit, unit)
+        this.powerCross(p.x, p.y, 3.6 * unit, unit, item.y - me.y)
       }
     for (const beam of this.field.fx.beams.segments) {
       if (!onRadar(catalog, beam.flag, beam.owner, me.id, sight?.reveal)) continue
@@ -384,19 +443,24 @@ export class Instruments {
     }
     // A carried flag shares its carrier's interpolated bearing. Draw all
     // crosses before tanks so the team-colored center remains readable.
-    for (const b of f.banners) {
-      const carrier = b.owner && f.pilots.find((p) => p.id === b.owner)
+    for (const b of f.teamFlags) {
+      const carrier = b.owner === me.id ? me : b.owner && f.pilots.find((p) => p.id === b.owner)
       const at = carrier || b
       const { x, y } = offset(at.x, at.z)
       const tint = color(b.team)
-      if (this.bearing(x, y, r, unit, tint)) continue
-      const d = b.owner ? Math.max(9 * unit, Math.min(7, 1.5 * k) + 4) : 6 * unit
-      this.cross(x, y, d, ink, 3.7)
-      this.cross(x, y, d, tint, 2.2)
-      // Only neutral objectives (baton and crown) keep the extra icon.
-      if (b.owner && b.team === '*') this.pennant(x + d * 0.8, y - 2 * unit, unit, tint)
+      c.save()
+      c.globalAlpha *= radarFlagOpacity(at.y - me.y)
+      if (!this.bearing(x, y, r, unit, tint)) {
+        const reach = carrier === me ? self.halfLength : carrier ? tank(carrier).radius : 0
+        const d = b.owner ? Math.max(9 * unit, reach + 4 * unit) : 6 * unit
+        this.cross(x, y, d, ink, 3.7)
+        this.cross(x, y, d, tint, 2.2)
+        // Only neutral objectives (baton and crown) keep the extra icon.
+        if (b.owner && b.team === '*') this.pennant(x + d * 0.8, y - 2 * unit, unit, tint)
+      }
+      c.restore()
     }
-    const carried = me.banner && f.banners.find((b) => b.owner === me.id)
+    const carried = me.teamFlag && f.teamFlags.find((b) => b.owner === me.id)
     if (carried && (rules.mode === 'capture' || rules.mode === 'relay')) {
       const charging = rules.mode === 'relay' && !carried.charged
       const target = charging
@@ -411,11 +475,10 @@ export class Instruments {
     }
     for (const p of silhouettes(f, me, arena)) {
       if (p.id === me.id || !visible(me, p, arena, 'radar')) continue
-      const { x, y } = offset(p.x, p.z),
-        d = Math.max(1.9 * unit, Math.min(7, 1.5 * k))
+      const { x, y } = offset(p.x, p.z)
       const paint = color(radarTeam(me, p, catalog))
-      if (p.id === me.lock && !p.banner && this.bearing(x, y, r, unit, paint, 1)) continue
-      const radius = Math.max(d, 2.8 * unit)
+      if (p.id === me.lock && !p.teamFlag && this.bearing(x, y, r, unit, paint, 1)) continue
+      const { radius } = tank(p)
       const level = elevationMarker(p.y - me.y, radius, unit)
       if (level) {
         const { direction, half, tip, strength } = level
@@ -444,7 +507,7 @@ export class Instruments {
         c.fill()
         c.restore()
       }
-      if (prefs.radarFlags && p.flag) this.powerCross(x, y, radius + 3.8 * unit, unit)
+      if (p.flag) this.powerCross(x, y, radius + 3.8 * unit, unit, p.y - me.y)
       c.beginPath()
       c.arc(x, y, radius, 0, TAU)
       c.strokeStyle = ink
@@ -455,7 +518,8 @@ export class Instruments {
       if (p.id === me.lock) {
         c.strokeStyle = gold
         c.lineWidth = 1.4
-        c.strokeRect(x - 6, y - 6, 12, 12)
+        const half = Math.max(6, radius + 2 * unit)
+        c.strokeRect(x - half, y - half, 2 * half, 2 * half)
       }
     }
     if (me.door) {
@@ -472,15 +536,16 @@ export class Instruments {
         c.fill()
       }
     }
-    if (prefs.radarFlags && me.flag && alive(me)) this.powerCross(0, 0, 9 * unit, unit)
+    const { halfLength, halfWidth } = self
+    if (me.flag && alive(me)) this.powerCross(0, 0, halfLength + 4 * unit, unit)
     c.fillStyle = alive(me) ? white : '#b7cccc'
     c.strokeStyle = ink
     c.lineWidth = 1.6
     c.beginPath()
-    c.moveTo(0, -7 * unit)
-    c.lineTo(4 * unit, 5 * unit)
-    c.lineTo(0, 3 * unit)
-    c.lineTo(-4 * unit, 5 * unit)
+    c.moveTo(0, -halfLength)
+    c.lineTo(halfWidth, halfLength)
+    c.lineTo(0, halfLength * 0.55)
+    c.lineTo(-halfWidth, halfLength)
     c.closePath()
     c.stroke()
     c.fill()
@@ -491,6 +556,33 @@ export class Instruments {
     c.restore()
   }
 
+  private powerNames(prefs: Prefs) {
+    const { flagLabels, camera, arena } = this.field
+    if (!flagLabels.length) return
+    const size = Math.max(12, Math.round(15 * this.scale * prefs.hudScale))
+    const step = Math.ceil(size * 1.28)
+    const placed: { x: number; y: number; half: number }[] = []
+    for (const { point, name, color, carried } of flagLabels) {
+      const v = this.field.project(point)
+      if (!v.front || v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1) continue
+      // Check the fabric, not a floating label that might peek over a wall.
+      const cloth = { x: point.x, y: point.y - 0.3, z: point.z }
+      if (cast(arena.map, camera.position, cloth)) continue
+      const half = Math.min(this.w / 2, (name.length * 0.31 + 0.5) * size)
+      const x = clamp(v.x * this.w, half, this.w - half)
+      const base = v.y * this.h - step * (carried && prefs.labels ? 1.8 : 0.8)
+      let y = Math.max(step / 2, base)
+      // A row of distant flags can otherwise draw names on top of each other.
+      for (let i = 0; i < placed.length; i++) {
+        if (!placed.some((p) => Math.abs(x - p.x) < half + p.half && Math.abs(y - p.y) < step - 0.5)) break
+        if (y < 1.5 * step) break
+        y -= step
+      }
+      if (y < base - 0.5) this.line(x, y + 0.5 * step, v.x * this.w, base + 0.4 * step, '#f8f6e877')
+      this.text(name, x, y, color ?? gold, size)
+      placed.push({ x, y, half })
+    }
+  }
   private labels(me: Pilot, f: Frame, prefs: Prefs) {
     const a = this.field.arena,
       { catalog } = a
@@ -632,7 +724,7 @@ export class Instruments {
       this.h,
       r,
       slots.length,
-      prefs.hudScale,
+      prefs.hudScale * (compact ? 1 : uiScale),
       compact,
     )
     c.shadowBlur = 0
@@ -663,12 +755,14 @@ export class Instruments {
       return
     }
     this.labels(me, f, prefs)
+    this.powerNames(prefs)
     if (alive(me) && f.stage === 'play') this.sight(me, prefs, pointer, watch)
-    if (prefs.showRadar) this.radar(me, f, prefs, t, watch)
+    if (prefs.showRadar) this.radar(this.field.knockout?.radar(me) ?? me, f, prefs, t, watch)
     if (this.mounted)
       document.body.classList.toggle('color-wash', !!this.field.arena.catalog.flags[me.flag]?.sight.colorWash)
   }
   save(view: HTMLCanvasElement) {
+    if (!this.canvas) return
     const frame = document.createElement('canvas')
     frame.width = view.width
     frame.height = view.height
@@ -686,7 +780,7 @@ export class Instruments {
   }
   dispose() {
     if (!this.mounted) return
-    this.canvas.remove()
+    this.canvas?.remove()
     document.body.classList.remove('color-wash')
   }
 }

@@ -195,6 +195,7 @@ try {
   await click(web, 'Join')
   await checkPrompt()
   await click(web, 'Private server')
+  await click(web, 'This computer only')
   assert.equal(await web.locator('.select-mods').count(), 0)
   assert.equal(await web.getByLabel('Time limit', { exact: true }).inputValue(), '0')
   assert.equal(await web.getByLabel(/Goal ·/).inputValue(), '0')

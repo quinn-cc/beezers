@@ -16,7 +16,7 @@ if not d.value:
     raise RuntimeError("Cannot open test display")
 
 
-def check_cursor(x, y):
+def check_cursor(action, x, y):
     """Read the OS cursor, which is deliberately absent from Vulkan screenshots."""
     class Image(c.Structure):
         _fields_ = [
@@ -34,8 +34,7 @@ def check_cursor(x, y):
         try:
             pos = image.contents
             assert (pos.x, pos.y) == (x, y), "The hotspot moved"
-            assert pos.width == pos.height == pos.hot_x * 2 + 1 == pos.hot_y * 2 + 1
-            return pos.pixels[:pos.width * pos.height]
+            return (pos.width, pos.height, pos.hot_x, pos.hot_y), pos.pixels[:pos.width * pos.height]
         finally:
             x11.XFree(image)
 
@@ -52,7 +51,20 @@ def check_cursor(x, y):
 
     xtest.XTestFakeMotionEvent(d, 0, x, y, 0)
     x11.XSync(d, False)
-    idle = pixels()
+    # The offscreen panel posts cursor changes after hit testing in WebKit.
+    deadline = time.monotonic() + 3
+    while True:
+        idle = pixels()
+        size, colors = idle
+        if action == "hover" and size not in ((24, 24, 12, 12), (23, 23, 11, 11)):
+            assert any(colors)
+            return
+        if action == "grab" and size == (24, 24, 12, 12):
+            break
+        if action == "cursor" and size == (23, 23, 11, 11):
+            break
+        assert time.monotonic() < deadline, (action, size)
+        time.sleep(0.01)
     try:
         button(True)
     finally:
@@ -61,8 +73,8 @@ def check_cursor(x, y):
 
 for key in sys.argv[1:]:
     action, name = key.split(":", maxsplit=1)
-    if action == "cursor":
-        check_cursor(*map(int, name.split(",")))
+    if action in ("cursor", "grab", "hover"):
+        check_cursor(action, *map(int, name.split(",")))
         continue
     if action == "resize":
         # Xvfb has no window manager. Find the game under the pointer.

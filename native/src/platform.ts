@@ -5,6 +5,7 @@ import { resolve, join } from 'node:path'
 import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 
+if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Beezers loaded the application bundle.')
 export const bundled = isSea() || !!process.env.BEEZERS_BUNDLE
 export const home = unpack()
 export const assets = bundled ? join(home, 'web') : resolve('public')

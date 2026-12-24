@@ -41,13 +41,19 @@ function setInvite(value?: LanStatus) {
   else delete document.documentElement.dataset.beezersLan
 }
 export function useInviteAddress() {
+  // A direct link can open the host form before the LAN status arrives.
+  // Refresh the form when the host's reachable address becomes available.
+  const [, updateAddress] = useState('')
   useEffect(() => {
     let active = true
     setInvite()
     if (canSearch() && !practiceSite()) {
       void lan({ kind: 'status' })
         .then((value) => {
-          if (active) setInvite(value)
+          if (active) {
+            setInvite(value)
+            updateAddress(value.addresses[0] ?? '')
+          }
         })
         .catch(() => {})
     }
@@ -55,6 +61,46 @@ export function useInviteAddress() {
       active = false
     }
   }, [])
+}
+export function localRoomOnly() {
+  return (
+    !practiceSite() &&
+    localHost(new URL(currentServer()).hostname) &&
+    !document.documentElement.dataset.beezersLan
+  )
+}
+export function openRoomServer(url: string, code: string, switchServer: MenuProps['switchServer']) {
+  if (switchServer) switchServer(url, code, { screen: 'code' })
+  else location.assign(url + (code ? '/?room=' + code : '/?multiplayer=code'))
+}
+function hostOnline(switchServer: MenuProps['switchServer']) {
+  if (switchServer) switchServer(publicArena, '', { screen: 'host' })
+  else location.assign(publicArena + '/?multiplayer=host')
+}
+export function HostLocation({
+  switchServer,
+  local,
+  network,
+}: Pick<MenuProps, 'switchServer'> & { local: () => void; network: () => void }) {
+  return (
+    <div class="empty-state host-location">
+      <Globe2 />
+      <h3>Where will you play?</h3>
+      <p>
+        For friends on other networks, create a private room on Beezers.io. Your friends can enter your code
+        there or follow your invite link.
+      </p>
+      <button class="primary" onClick={() => hostOnline(switchServer)}>
+        Host on Beezers.io <ArrowRight />
+      </button>
+      <button class="secondary" onClick={network}>
+        <Network /> Set up LAN sharing
+      </button>
+      <button class="link" onClick={local}>
+        This computer only
+      </button>
+    </div>
+  )
 }
 export function HostedGarage({ switchServer, model }: Pick<MenuProps, 'switchServer'> & { model: string }) {
   if (practiceSite() || publicHost() || !canSearch()) return null
@@ -73,26 +119,32 @@ export function HostedGarage({ switchServer, model }: Pick<MenuProps, 'switchSer
 export function RoomHost({
   switchServer,
   screen,
-}: Pick<MenuProps, 'switchServer'> & { screen: 'host' | 'code' }) {
+  code = '',
+}: Pick<MenuProps, 'switchServer'> & { screen: 'host' | 'code'; code?: string }) {
   if (practiceSite() || phoneApp()) return null
   const official = publicHost()
+  const local = localRoomOnly()
+  const address = document.documentElement.dataset.beezersLan || currentServer()
+  const complete = code.length === 6
   return (
     <div class="subhead room-sources">
       <span class="small">
         {screen === 'code' ? 'Looking up rooms on ' : 'Hosting on '}
-        <b>{official ? 'Beezers.io' : new URL(currentServer()).host}</b>
+        <b>{official ? 'Beezers.io' : local ? 'this computer only' : new URL(address).host}</b>
       </span>
-      {!official && (
+      {!official && screen === 'host' && (
+        <button class="link" type="button" onClick={() => hostOnline(switchServer)}>
+          <Globe2 />
+          Use Beezers.io
+        </button>
+      )}
+      {!official && screen === 'code' && (
         <button
           class="link"
           type="button"
-          onClick={() => {
-            if (switchServer) switchServer(publicArena, '', { screen })
-            else location.assign(publicArena + '/?multiplayer=' + screen)
-          }}
+          onClick={() => openRoomServer(publicArena, complete ? code : '', switchServer)}
         >
-          <Globe2 />
-          Use Beezers.io
+          <Globe2 /> {complete ? 'Find room on Beezers.io' : 'Use Beezers.io'}
         </button>
       )}
     </div>
@@ -240,8 +292,8 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
           {status.sharing ? (
             <>
               <p class="small">
-                Share this address with friends, then choose Create. They can join from Browse or use your
-                room code.
+                Choose Private server and create a room. Friends on this network can follow your invite or
+                open this address and enter your room code.
               </p>
               {status.addresses.map((url) => (
                 <input

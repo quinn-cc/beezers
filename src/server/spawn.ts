@@ -35,7 +35,7 @@ function openGround(s: State, others: Pilot[], random: () => number) {
       continue
     if (frame.pickups.some((q) => Math.abs(q.y - point.y) < 1 && dist(q, point) < FLAG_RADIUS + radius + 1))
       continue
-    if (frame.banners.some((q) => dist(q, point) < FLAG_RADIUS + radius + 1)) continue
+    if (frame.teamFlags.some((q) => dist(q, point) < FLAG_RADIUS + radius + 1)) continue
     if (
       others.some((p) => Math.abs(p.y - point.y) < 5 && dist(p, point) < (attempt < 48 ? 24 : 2.7 * radius))
     )

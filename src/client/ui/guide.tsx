@@ -11,7 +11,8 @@ import {
   type FlagGroup,
 } from '../../shared/flag-guide.js'
 import { Picker, Popup, type PopupProps } from './common.js'
-import { joinPrefs, type MenuProps } from './home.js'
+import { joinPrefs } from '../join.js'
+import type { MenuProps } from './home.js'
 import { FlagArt } from './flag-art.js'
 
 type Kind = FlagGroup | 'all'

@@ -21,7 +21,7 @@ test('nightly naming is shared by the installed app, host and title without chan
     env: {
       NIGHTLY: 'true',
       GITHUB_REF: 'refs/heads/main',
-      GITHUB_REPOSITORY: 'quinn-cc/bzflag3',
+      GITHUB_REPOSITORY: 'quinn-cc/beezers',
       GITHUB_EVENT_NAME: 'schedule',
       GITHUB_SHA: 'a'.repeat(40),
       GITHUB_RUN_NUMBER: '523',

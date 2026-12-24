@@ -1,4 +1,4 @@
-.server-panel .server-current,
+.server-current,
 .server-input,
 .lan-row,
 .lan-enabled {
@@ -6,7 +6,7 @@
   align-items: center;
   gap: 12px;
 }
-.server-panel .server-current {
+.server-current {
   background: #0a1a1f9c;
   border: 1px solid var(--edge);
   border-radius: 5px;
@@ -25,6 +25,16 @@
 .server-current p {
   font-size: 15px;
   color: var(--muted);
+}
+.host-location p {
+  max-width: 46ch;
+  color: var(--muted);
+}
+.host-location button {
+  width: min(100%, 320px);
+}
+.host-location .link {
+  padding: 10px;
 }
 .room-sources {
   flex-wrap: wrap;
@@ -65,7 +75,7 @@
   .server-tabs button svg {
     display: none;
   }
-  .server-panel .server-current,
+  .server-current,
   .server-input,
   .lan-row {
     flex-wrap: wrap;

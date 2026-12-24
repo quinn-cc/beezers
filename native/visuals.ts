@@ -13,6 +13,7 @@ import { initialMotion } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 import { flagPortalView } from '../scripts/graphics/flag-portal.js'
 import { effectCounts } from '../scripts/graphics/effect-counts.js'
+import { verifyIdentify } from '../scripts/graphics/identify.js'
 import { flagPrintView, printedCatalog, printedFlag } from '../scripts/graphics/flag-print.js'
 
 const env = process.env
@@ -136,6 +137,7 @@ try {
   assert.ok(print)
   const cloth = () => scene.field.tanks.get(target.id)?.pennants[0]?.mesh.material.map
   assert.equal(cloth(), print)
+  await verifyIdentify(scene.field, g.frame, (name) => draw(0, name))
   target.flag = 'high-speed'
   await draw(0)
   assert.ok(cloth() && cloth() !== print, 'A stock flag retained the custom image')
@@ -150,7 +152,8 @@ try {
   prefs.tracing = 'on'
   const on = (await draw(0, 'windows'))!
   if (info.rayQuery) {
-    assert.equal(gpu.info().rayInstances, 3)
+    // Arena, cockpit driver and both remote hulls.
+    assert.equal(gpu.info().rayInstances, 4)
     assert.ok(gpu.info().rayTriangles > 1000)
     let changed = 0
     for (let i = 0; i < on.length; i += 4) {
@@ -437,7 +440,7 @@ try {
     await draw(0.016, 'pair-' + a)
     assert.equal(scene.field.tanks.get(target.id)!.rayVariant, target.model + '/' + a)
     assert.equal(scene.field.tanks.get(pal.id)!.rayVariant, pal.model + '/' + b)
-    if (info.rayQuery) assert.equal(gpu.info().rayInstances, 3)
+    if (info.rayQuery) assert.equal(gpu.info().rayInstances, 4)
   }
   await draw(0.016, 'fitted')
   const fitted = (id: string) => scene.field.tanks.get(id)!.rayVariant
@@ -478,7 +481,7 @@ try {
     if (shot || i % 4 === 0) await draw(0.08, shot)
     else scene.advance(g.frame, pilot, 0.08, height)
     assert.equal(scene.volumeCount, 0)
-    if (info.rayQuery) assert.equal(gpu.info().rayInstances, i < 3 ? 3 : 2)
+    if (info.rayQuery) assert.equal(gpu.info().rayInstances, i < 3 ? 4 : 3)
   }
   scene.field.event({ x: pilot.x, y: 0, z: pilot.z - 90, who: 'far', kind: 'blast' }, pilot, prefs)
   await draw(0.04, 'far')
@@ -500,7 +503,7 @@ try {
     await draw(0.76 / frames, shot)
     assert.equal(scene.volumeCount, 2)
     assert.ok(scene.marchSteps >= 48)
-    if (info.rayQuery) assert.equal(gpu.info().rayInstances, 1)
+    if (info.rayQuery) assert.equal(gpu.info().rayInstances, 2)
   }
   const body = scene.field.fx.root.children.find((o) => o.name.startsWith('Separated '))
     ?.children[0] as import('three').SkinnedMesh<

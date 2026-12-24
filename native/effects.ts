@@ -63,7 +63,10 @@ const table: [Source, string?][] = [
   [flameSurface(), '#define swirl effectImage'],
   [smoke],
   [shellMaterial(), '#define seconds m.emission.x\n#define energy m.emission.y\n#define push m.color.xyz'],
-  [flakeMaterial(), '#define seconds m.emission.x\n#define energy m.emission.y\n#define push m.color.xyz'],
+  [
+    flakeMaterial(),
+    '#define seconds m.emission.x\n#define energy m.emission.y\n#define push m.color.xyz\n#define launch instanceMatrix[3]\n#define drift instanceMatrix[1]',
+  ],
   [
     wind,
     '#define time m.emission.x\n#define lens m.emission.y\n#define sun g.sunDir.xyz\n#define arena g.terrain.xy\n#define roofs effectImage',
@@ -116,7 +119,7 @@ export function effectPrograms() {
         text += inputs
         if (solid) text += '#define color pigment.xyz\n'
         text += points
-          ? '#define position instanceMatrix[0].xyz\n#define drift instanceMatrix[1].xyz\nlayout(location=12) out vec2 spriteUV;\nfloat pixelsAcross=0.;\n'
+          ? '#define position instanceMatrix[0].xyz\nlayout(location=12) out vec2 spriteUV;\nfloat pixelsAcross=0.;\n'
           : '#define position quadVertex\n'
         text +=
           '#define modelViewMatrix ' +

@@ -213,6 +213,7 @@ test('forecasts agree with the match tick by tick on mixed geometry and asymmetr
     {
       size: [150, 156],
       blocks: [
+        slab(0, 64, 120, 2),
         slab(-14, 18, 18, 2, 24),
         { ...slab(26, 0, 19, 2, 62), reflect: true },
         { ...slab(-14, -25, 34, 2), shootThrough: true },

@@ -5,12 +5,12 @@ import { UpgradeDialog } from './upgrade-dialog.js'
 import type { UpgradeState } from './ipc.js'
 import { Lobby } from '../../src/client/ui/lobby.js'
 import { menuDismissed, mountMenuSounds } from '../../src/client/ui/menu-sounds.js'
-import { afterPaint, Loading } from '../../src/client/ui/loading.js'
+import { afterPaint, Loading, quickLoading, type LoadingState } from '../../src/client/ui/loading.js'
 import { Hud } from '../../src/client/ui/hud.js'
 import type { Screen, ServerView } from '../../src/client/ui/home.js'
 import type { MatchView } from '../../src/client/ui/contract.js'
 import type { Group } from '../../src/client/match-console.js'
-import type { Live, ToView, Bounds } from './ipc.js'
+import type { Live, ToView, Bounds, PointerIcon } from './ipc.js'
 import { commandName, type CommandInfo } from '../../src/shared/commands.js'
 import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import type { Update } from '../../src/client/profile.js'
@@ -37,7 +37,7 @@ let disconnected = false,
   screen: Screen = 'home'
 let session: MatchView | undefined
 let waiting: WaitingRoom | undefined
-let loading = ''
+let loading: LoadingState | undefined
 let inviteCode = ''
 let serverView: ServerView | undefined
 let upgrade: UpgradeState | null = null
@@ -70,6 +70,7 @@ function show(next: Screen) {
   refresh()
 }
 function cancel() {
+  loading = undefined
   if (pending) tell({ type: 'cancel' })
   disconnected = false
   pending = false
@@ -84,6 +85,7 @@ function launch(request: JoinRequest, gameCatalog = app.catalog) {
   if (pending) return
   error = ''
   pending = true
+  loading = quickLoading(request, gameCatalog, cancel)
   tell({ type: 'join', request })
   refresh()
 }
@@ -94,17 +96,21 @@ function leave() {
 
 function live(data: Live) {
   app.gpu.pressure = data.pressure
+  const now = performance.now()
   const me = data.frame.pilots.find((v) => v.id === data.selected) ?? data.frame.pilots[0]
   return {
     frame: data.frame,
+    watching: data.watching,
+    review: data.review,
     viewer: me,
     observers: data.observers,
     followingLeader: data.followingLeader,
     ping: data.ping,
     delayed: data.delayed,
     lastKnockout: data.lastKnockout,
-    notice: data.notice ? { ...data.notice, time: performance.now() + data.notice.time } : undefined,
-    flagAlertUntil: data.flagAlertMs ? performance.now() + data.flagAlertMs : 0,
+    notice: data.notice ? { ...data.notice, time: now + data.notice.time } : undefined,
+    flagAlertUntil: data.flagAlertMs ? now + data.flagAlertMs : 0,
+    flagNotice: data.flagNotice ? { ...data.flagNotice, time: now + data.flagNotice.time } : undefined,
     timings: data.timings
       ? { history: { columns: data.timings.columns, summary: () => data.timings!.stats } }
       : undefined,
@@ -162,7 +168,6 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
     },
     welcome,
     practice,
-    watching: welcome.watch,
     observe: (id) => tell({ type: 'observe', id }),
     left: leave,
     change: () => {},
@@ -189,7 +194,7 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
 }
 function refresh() {
   if (!app) return
-  if (loading) render(<Loading map={loading} />, root)
+  if (loading && !(waiting && loading.cancel)) render(<Loading {...loading} />, root)
   else if (session) {
     session.engine.prefs = app.prefs
     session.engine.gpu = app.gpu
@@ -235,6 +240,60 @@ function refresh() {
   }
   scheduleLayout()
 }
+// The offscreen document knows what is clickable. SDL owns the visible
+// cursor and closes the grab hand synchronously on mouse down.
+let mouse: { x: number; y: number } | undefined
+let icon: PointerIcon | undefined,
+  turntable = false,
+  dragging = false
+function updateCursor() {
+  if (dragging) return
+  const target = mouse && document.elementFromPoint(mouse.x, mouse.y)
+  const background = !target || target === document.body || target === document.documentElement
+  const rotate =
+    background &&
+    !session &&
+    !pending &&
+    !error &&
+    !waiting &&
+    !loading &&
+    !showUpgrade() &&
+    (screen === 'home' || screen === 'garage')
+  let cursor: PointerIcon = rotate ? 'grab' : 'aim'
+  if (target && !background && !target.closest(':disabled, [aria-disabled="true"], [inert]')) {
+    const css = getComputedStyle(target).cursor
+    if (css === 'grab' || css === 'grabbing') cursor = 'grab'
+    else if (
+      css === 'pointer' ||
+      target.closest('button, a, select, [role="button"], input[type=checkbox], input[type=radio]')
+    )
+      cursor = 'hover'
+    else if (css === 'text' || target.closest('input, textarea')) cursor = 'text'
+  }
+  if (icon === cursor && turntable === rotate) return
+  icon = cursor
+  turntable = rotate
+  tell({ type: 'cursor', cursor, turntable })
+}
+function point(e: MouseEvent) {
+  mouse = { x: e.clientX, y: e.clientY }
+  if (e.type === 'mouseup') dragging = false
+  updateCursor()
+  if (e.type === 'mousedown' && icon === 'grab') dragging = true
+}
+for (const event of ['mouseover', 'mousedown', 'mouseup'] as const)
+  document.addEventListener(event, point, true)
+document.addEventListener(
+  'mousemove',
+  (e) => {
+    mouse = { x: e.clientX, y: e.clientY }
+  },
+  true,
+)
+window.addEventListener('blur', () => {
+  dragging = false
+  updateCursor()
+})
 let lastLayout = '',
   scheduled = false
 function scheduleLayout() {
@@ -242,6 +301,7 @@ function scheduleLayout() {
   scheduled = true
   requestAnimationFrame(() => {
     scheduled = false
+    updateCursor()
     const boxes: Bounds[] = []
     if (session?.panel === 'race') {
       const selectors = 'button, input, select, a, [role="button"], .stick-zone, .stick, .joystick'
@@ -310,7 +370,10 @@ window.onNativePacket = (msg) => {
       sound.status = msg.status
       break
     case 'waiting':
-      if (pending) {
+      if (session?.welcome.entry) {
+        session.welcome.entry = msg.state
+        session.change()
+      } else if (pending) {
         waiting = {
           state: msg.state,
           send: (action) => tell({ type: 'client', packet: { op: 'lobby', action } }),
@@ -319,17 +382,17 @@ window.onNativePacket = (msg) => {
       }
       break
     case 'loading':
-      loading = msg.map
+      loading = { map: msg.map }
       refresh()
       void afterPaint().then(() => tell({ type: 'painted' }))
       break
     case 'begin':
-      loading = ''
+      loading = undefined
       serverView = undefined
       inviteCode = ''
       waiting = undefined
       session = begin(msg)
-      screen = 'home'
+      if (!session.welcome.entry) screen = 'home'
       error = ''
       pending = false
       refresh()
@@ -340,7 +403,7 @@ window.onNativePacket = (msg) => {
       // is back, so the reset doesn't cut it off before its first sample.
       if (leaving) sound.preview('drop')
       leaving = false
-      loading = ''
+      loading = undefined
       serverView = undefined
       disconnected = !!session && !!msg.error
       waiting = undefined
@@ -432,6 +495,13 @@ document.addEventListener('keydown', (ev) => {
   }
 })
 document.addEventListener('dragstart', (e) => e.preventDefault())
+function sizeUnits() {
+  const root = document.documentElement
+  root.style.setProperty('--font-vw', root.clientWidth / 100 + 'px')
+  root.style.setProperty('--font-vh', root.clientHeight / 100 + 'px')
+}
+window.addEventListener('resize', sizeUnits)
+sizeUnits()
 window.addEventListener('resize', scheduleLayout)
 window.addEventListener('error', (e) => tell({ type: 'failure', message: String(e.message) }))
 window.addEventListener('unhandledrejection', (e) => tell({ type: 'failure', message: String(e.reason) }))

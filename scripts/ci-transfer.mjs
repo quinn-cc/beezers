@@ -17,7 +17,7 @@ const {
 const candidate = event === 'workflow_dispatch' && process.env.NIGHTLY !== 'true' && ref === 'refs/heads/main'
 const tag = (candidate ? 'candidate-' : 'ci-') + run
 if (
-  repo !== 'quinn-cc/bzflag3' ||
+  repo !== 'quinn-cc/beezers' ||
   !/^[1-9]\d+$/.test(run) ||
   !/^[a-f0-9]{40}$/.test(sha) ||
   ref !== 'refs/heads/main' ||
@@ -215,7 +215,9 @@ switch (verb) {
         '-f',
         'name=Beezers installer check · ' + run,
         '-f',
-        'body=Verified installers and unsigned phone builds for this private repository. The desktop update manifest is signed. OS installer certificates are not configured.',
+        'body=Verified desktop installers and matching server' +
+          (process.env.BEEZERS_TARGETS === 'desktop' ? '' : ' plus unsigned phone builds') +
+          ' for this private repository. The desktop update manifest is signed. OS installer certificates are not configured.',
       ),
     )
     break

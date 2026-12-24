@@ -10,14 +10,17 @@ const choose = { ...pilot, action: 'join', chooseTeam: true, code: 'WINDCT' } as
 const pick = (team: string) => ({ op: 'lobby', action: { kind: 'team', team } }) as const
 const rules = { ...catalog.defaults, capacity: 2, teams: ['kites', 'rays'], fill: 0 }
 
-test('a live team roster precedes spawning, respects an exact side and never exposes gameplay to a pending driver', async (t) => {
+test('choosing a team streams the public field and scores without admitting a driver or observer', async (t) => {
   const { host, join } = await setup()
   t.after(() => host.close())
   // Keep this exact-seat race a two-socket test, independent of public team sizes.
   const slot = host.rooms.lobby.servers.get(choose.code)!
   slot.rules = { ...slot.rules, capacity: slot.rules.teams.length, maxPerTeam: 1 }
   const a = await join(choose)
-  const opening = (await a.next('teams')).state
+  const { state: opening, preview } = await a.next('teams')
+  assert.equal(preview?.code, choose.code)
+  assert.deepEqual(preview.frame.pilots, [])
+  assert.ok(preview.frame.pickups.every((p) => !p.flag))
   const room = host.rooms.rooms.get(choose.code)!
   assert.equal(opening.title, 'Harbor League')
   assert.deepEqual(opening.rules.teams, catalog.defaults.teams)
@@ -35,22 +38,28 @@ test('a live team roster precedes spawning, respects an exact side and never exp
   const roster = (await a.next('teams')).state
   assert.deepEqual(roster.players, [{ id: other.id, name: 'Beacon', team: 'rays', bot: false }])
   assert.equal(room.info().humans, 1)
+  room.match.player(other.id)!.kills = 3
   a.send({ op: 'chat', text: 'Before selecting', team: false })
   a.send({ op: 'command', line: '/gameover' })
   a.send({ op: 'input', seq: 1, ...neutral(), fire: true })
   b.send({ op: 'chat', text: 'Only for players', team: false })
   await b.next('frame')
-  await delay(95)
+  const { frame } = await a.next('frame', (m) => m.frame.pilots[0]?.kills === 3)
+  assert.ok(frame.tick > preview.frame.tick)
+  assert.equal(frame.pilots[0].id, other.id)
+  assert.ok(frame.pickups.every((p) => !p.flag))
+  assert.equal(frame.shots.length, 0)
   assert.equal(room.match.frame.stage, 'play')
   assert.equal(room.match.humans.length, 1)
   assert.ok(!b.messages.some((m) => m.op === 'chat' && m.text === 'Before selecting'))
-  assert.ok(!a.messages.some((m) => m.op === 'welcome' || m.op === 'frame' || m.op === 'chat'))
+  assert.ok(!a.messages.some((m) => m.op === 'welcome' || m.op === 'chat' || m.op === 'commands'))
   const c = await join({ ...choose, name: 'Lee' })
   assert.equal((await c.next('teams')).state.players.length, 1)
   a.send(pick('rays'))
   assert.match((await a.next('teams')).state.error ?? '', /team is full/)
   a.send(pick('kites'))
   const first = await a.next('welcome')
+  assert.equal(first.id, preview.id)
   assert.deepEqual(
     first.frame.pilots.map((p) => p.team),
     ['rays', 'kites'],

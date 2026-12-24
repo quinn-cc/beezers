@@ -6,12 +6,21 @@ import {
   paletteFor,
   HZ,
   HEIGHT,
+  TANK_RADIUS,
   type Pilot,
   type Position,
   type XZ,
 } from '../shared/types.js'
-import { aimPoint, radarTeam, sceneTeam, silhouettes, visible } from '../shared/vision.js'
-import { onRadar, shotTint } from '../shared/shots.js'
+import {
+  aimPoint,
+  identifiesCarrier,
+  identifiesFlags,
+  radarTeam,
+  sceneTeam,
+  silhouettes,
+  visible,
+} from '../shared/vision.js'
+import { inSight, onRadar, shotTint } from '../shared/shots.js'
 import { extents } from '../shared/motion.js'
 import { Instruments, quant } from './sensors.js'
 import type { State } from './state.js'
@@ -20,7 +29,7 @@ export interface Contact extends Position {
   // A local track, never a server ID. A gap in visibility loses the track.
   id: string
   team: string
-  banner: string
+  teamFlag: string
   friend: boolean
   seen: boolean
   shielded: boolean
@@ -33,8 +42,11 @@ export interface Contact extends Position {
   marked: boolean
   locked: boolean
   elevation: number
-  // Only an Identify or Lock result matched to a visible callsign can set this.
+  // A visible flag label or an Identify/Lock result matched to a visible callsign.
   identified?: string
+  // A visible chassis supplies facing. Radar returns don't.
+  facing?: number
+  beam?: boolean
 }
 interface Track {
   trail: Trail
@@ -47,14 +59,17 @@ export interface Objective extends XZ {
   dropped: boolean
   charged: boolean
 }
+export interface PickupMark extends XZ {
+  identified?: string
+}
 export interface Observation {
   tick: number
   seconds: number
   teammates: number
   contacts: Contact[]
   incoming: Track[]
-  flags: XZ[]
-  banners: Objective[]
+  flags: PickupMark[]
+  teamFlags: Objective[]
   door?: XZ
 }
 const expert = { cadence: 4, delay: 8, range: 212, aim: 0.97, sway: 0.004, patience: 0.46, dodge: 0.93 }
@@ -147,7 +162,13 @@ function byTrail(a: Track, b: Track) {
 
 // This adapter is the only place where the bots see a live world frame.
 // Rendering predicates may read simulation state. Decisions cannot.
-export function observe(s: State, me: Pilot, previous?: Observation, readout?: Readout): Observation {
+export function observe(
+  s: State,
+  me: Pilot,
+  previous?: Observation,
+  readout?: Readout,
+  beams?: Iterable<Position>,
+): Observation {
   const { catalog, frame, rules } = s
   const skill = ability[rules.difficulty]
   const display = new Instruments(s, me, skill.range)
@@ -155,9 +176,10 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
   const dt = previous ? (tick - previous.tick) / HZ : 0
   const contacts: Contact[] = [],
     incoming: Track[] = [],
-    flags: XZ[] = [],
-    banners: Objective[] = []
+    flags: PickupMark[] = [],
+    teamFlags: Objective[] = []
   const solo = !hasTeam(me.team, rules.mode)
+  const flashes = beams ? Array.from(beams).filter((p) => display.inView(p)) : []
   const draw = silhouettes(frame, me, s).filter((p) => p.id !== me.id && alive(p))
   // Work front to back for occlusion, then sort the emitted observations
   // independently of roster order and unobserved distances.
@@ -171,9 +193,9 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     let team = (!paint || (paint === me.team && rules.difficulty !== 'rookie') ? radarPaint : paint) ?? paint!
     const pose = seen ? display.scene(p) : undefined
     const point = pose ?? blip!
-    const banner = seen ? p.banner : ''
+    const teamFlag = seen ? p.teamFlag : ''
     const carrying = seen && !!p.flag
-    let identified: string | undefined
+    let identified = carrying && identifiesCarrier(me, p, s) ? p.flag : undefined
     if (
       seen &&
       readout &&
@@ -187,6 +209,17 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     }
     const size = seen ? extents(catalog.flags[p.flag]?.motion) : undefined
     const height = size ? quant(size.h - p.buried, 0.2) : HEIGHT
+    const facing = seen ? quant(p.yaw, 0.05) : 0
+    const beam =
+      carrying &&
+      flashes.some(
+        (q) =>
+          Math.abs(q.y - p.y) < 3 &&
+          dist(q, {
+            x: point.x + Math.sin(facing) * TANK_RADIUS,
+            z: point.z - Math.cos(facing) * TANK_RADIUS,
+          }) < 2.2,
+      )
     if (size) display.occlude(p, size.r, height)
     contacts.push({
       id: '',
@@ -200,13 +233,15 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
       vz: 0,
       samples: 1,
       seen,
-      marked: !!banner,
-      banner,
+      marked: !!teamFlag,
+      teamFlag,
       shielded: seen && p.protected > 0,
       carrying,
       locked: !!blip && me.lock === p.id,
       elevation: blip && Math.abs(p.y - me.y) > 1.3 ? Math.sign(p.y - me.y) : 0,
       height,
+      ...(seen ? { facing } : {}),
+      ...(beam ? { beam: true } : {}),
       ...(identified === undefined ? {} : { identified }),
     })
   }
@@ -217,7 +252,7 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     // Apply the cockpit and radar visibility tests before reading any
     // flight geometry. A radar trail now supplies an exact 3D path too.
     const tracked = onRadar(catalog, q.flag, q.owner, me.id, display.reveal) && display.blip(q)
-    const seen = display.inView(q)
+    const seen = inSight(catalog, q, me.id, display.reveal) && display.inView(q)
     if (!seen && !tracked) continue
     if (q.kind !== 'bolt') continue
     const mod = catalog.flags[q.flag]?.shot ?? {}
@@ -237,12 +272,16 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     const seen =
       !site.flight && dist(site, me) > 2 && display.inView({ x: site.x, z: site.z, y: site.y + 1.2 })
     const point = seen ? display.scene(site) : display.blip(site)
-    if (point && dist(point, me) <= 46) flags.push({ x: point.x, z: point.z })
+    if (point && dist(point, me) <= 46) {
+      const mark: PickupMark = { x: point.x, z: point.z }
+      if (seen && identifiesFlags(me, s)) mark.identified = site.flag
+      flags.push(mark)
+    }
   }
   flags.sort(byPosition)
-  for (const b of frame.banners) {
-    const mine = !!me.banner && me.banner === b.team
-    const carrier = contacts.find((c) => c.banner === b.team)
+  for (const b of frame.teamFlags) {
+    const mine = !!me.teamFlag && me.teamFlag === b.team
+    const carrier = contacts.find((c) => c.teamFlag === b.team)
     const loose = !b.owner && !b.flight && display.inView({ x: b.x, y: b.y + 1.2, z: b.z })
     const loc = mine ? display.scene(me) : (carrier ?? (loose ? display.scene(b) : display.blip(b, true)))
     if (!loc) continue
@@ -251,7 +290,7 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     const dropped = status && b.reset > 0
     const base = s.map.basePlatforms?.[rules.teams.indexOf(b.team)]
     const y = 'y' in loc ? Number(loc.y) : status && !taken && !dropped && base ? base.floor : undefined
-    banners.push({
+    teamFlags.push({
       x: loc.x,
       z: loc.z,
       y,
@@ -262,14 +301,14 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     })
   }
   // A coloured cross moving with a single return is a public cue.
-  // Never join a marker to a pilot by the hidden banner owner field.
-  for (const b of banners) {
-    if (me.banner === b.team || contacts.some((c) => c.banner === b.team)) continue
+  // Never join a marker to a pilot by the hidden team flag owner field.
+  for (const b of teamFlags) {
+    if (me.teamFlag === b.team || contacts.some((c) => c.teamFlag === b.team)) continue
     const near = contacts.filter((c) => !c.seen && dist(b, c) < Math.max(0.4, display.range / 116))
     if (near.length !== 1) continue
-    const last = previous?.banners.find((old) => old.team === b.team)
+    const last = previous?.teamFlags.find((old) => old.team === b.team)
     if (!b.taken && !(b.team === '*' && last && dist(b, last) > 0.6)) continue
-    near[0].banner = b.team
+    near[0].teamFlag = b.team
     near[0].marked = true
     b.taken = true
   }
@@ -279,7 +318,7 @@ export function observe(s: State, me: Pilot, previous?: Observation, readout?: R
     contacts,
     incoming,
     flags,
-    banners,
+    teamFlags,
     teammates: solo ? 0 : frame.pilots.filter((q) => q.team === me.team).length - 1,
     door: display.door(tick),
   }
@@ -293,11 +332,11 @@ export class Perception {
   report(name: string, team: string, power: string, tick: number) {
     this.readout = name ? { name, team, power, expires: tick + Math.round(1.7 * HZ) } : undefined
   }
-  sample(s: State, p: Pilot) {
+  sample(s: State, p: Pilot, beams?: Iterable<Position>) {
     const now = s.frame.tick
     const cutoff = now - ability[s.rules.difficulty].delay
     const previous = this.observations.at(-1)
-    this.observations.push(observe(s, p, previous, this.readout))
+    this.observations.push(observe(s, p, previous, this.readout, beams))
     let latest: Observation | undefined
     while (this.observations.length && this.observations[0].tick <= cutoff) latest = this.observations.shift()
     return latest

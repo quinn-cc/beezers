@@ -64,6 +64,19 @@ export function refreshDevice(renderer: THREE.WebGLRenderer) {
     devices.set(renderer, adapter)
   }
 }
+// Never trade display pixels for frame time. Only the WebGL device's actual
+// dimension limit can prevent a full-size framebuffer.
+export function displayRatio(
+  width: number,
+  height: number,
+  density: number,
+  quality: Prefs['quality'],
+  maxTexture: number,
+) {
+  const minimum = quality === 'ultra' ? 1.42 : quality === 'high' ? 1.15 : 1
+  return Math.min(maxTexture / Math.max(width, height), Math.max(density, minimum))
+}
+
 // Events can arrive between frames. Select the same effects at spawn and
 // draw time, including when Auto falls back to Low.
 export function effectPlan(gpu: Adapter, prefs: GraphicsPreferences) {
@@ -107,14 +120,13 @@ export function renderPlan(gpu: Adapter, prefs: GraphicsPreferences) {
     diffuseReach: ultra ? 72 : high ? 54 : 43,
     specularRays: ultra ? 3 : 1,
     diffuseRays: ultra ? 2 : 1,
-    scale: pressure === 1 ? 0.84 : pressure === 2 ? 0.74 : pressure === 3 ? 0.64 : 1,
     shadowSize: Math.min(gpu.maxTexture, high && pressure < 2 ? 4096 : 2048),
     colorSamples: hdr ? 0 : samples,
     samples: hdr ? samples : 0,
     fxaa,
     aaLabel: samples ? samples + '× MSAA' : fxaa ? 'FXAA' : 'Off',
     bloom: hdr && prefs.bloom,
-    shafts: hdr && prefs.shafts,
+    shafts: hdr && prefs.shafts && pressure === 0,
     ambient: hdr && prefs.ambient,
     lights: !low && prefs.lights,
     ...effects,

@@ -64,7 +64,8 @@ test('Apocalypse ground, base roof, overhead clearance and acoustics use the sam
   }
 })
 
-test('the ridge follows both slope planes through the crest without snagging or snapping', () => {
+test('a 45° world limit permits driving over the ridge and following both planes', () => {
+  const climbable = new Match(catalog, { ...rules, fill: 0, world: { maxSlope: 45 } })
   for (const [x, expected] of [
     [210, 12],
     [215, 7],
@@ -73,7 +74,7 @@ test('the ridge follows both slope planes through the crest without snagging or 
     const p = pilot(x, -305)
     let peak = 0
     for (let i = 0; i < 115; i++) {
-      move(p, { ...neutral(), drive: 1 }, arena)
+      move(p, { ...neutral(), drive: 1 }, climbable)
       const y = Math.max(0, Math.min(expected, 12 - Math.abs(p.z + 330)))
       close(p.y, y)
       assert.ok(p.grounded && hullClear(map, p, hull))
@@ -89,15 +90,33 @@ test('the ridge follows both slope planes through the crest without snagging or 
   close(slope.nz, Math.SQRT1_2)
 })
 
+test('the 24 new Apocalypse pickup sites have matching positions, pools and clearance across the map', () => {
+  assert.equal(map.pickups.length, 76)
+  const added = map.pickups.slice(52)
+  for (const {
+    at: [x, z],
+    floor,
+    pool,
+  } of added) {
+    const other = added.find((site) => site.at[0] === -x && site.at[1] === -z)
+    assert.ok(other)
+    assert.equal(other.floor, floor)
+    assert.deepEqual(other.pool, pool)
+    const at = pos(x, z, floor)
+    close(support(map, at), at.y)
+    assert.ok(clear(map, at, 3.4, HEIGHT + warpHeight))
+  }
+})
+
 test('roof pickups, dropped flags, captured flags and respawns stay on the correct deck', () => {
   const g = new Match(catalog, { ...rules, fill: 0, randomSpawn: false })
   const a = g.add('a', 'April', rules.teams[0], 'comet')
   const b = g.add('b', 'Brook', rules.teams[1], 'comet')
   g.advance()
-  const [home, target] = g.frame.banners
+  const [home, target] = g.frame.teamFlags
   for (const p of [a, b]) {
     close(p.y, 30)
-    assert.equal(p.banner, '')
+    assert.equal(p.teamFlag, '')
   }
   for (const site of g.frame.pickups) {
     close(support(map, site), site.y)
@@ -116,10 +135,10 @@ test('roof pickups, dropped flags, captured flags and respawns stay on the corre
   // Driving underneath the enemy flag does not steal it.
   Object.assign(a, initialMotion(pos(target.x, target.z)))
   g.goals.update()
-  assert.equal(a.banner, '')
+  assert.equal(a.teamFlag, '')
   Object.assign(a, initialMotion(target))
   g.goals.update()
-  assert.equal(a.banner, target.team)
+  assert.equal(a.teamFlag, target.team)
   g.goals.release(a)
   assert.equal(target.flight?.landing, 30)
   g.goals.assign(target, a)
@@ -132,7 +151,7 @@ test('roof pickups, dropped flags, captured flags and respawns stay on the corre
   step(g, Math.ceil(Math.max(site.cooldown, b.respawn) * HZ) + 1)
   assert.ok(b.hp && b.grounded)
   assert.equal(b.y, 30)
-  assert.equal(b.banner, '')
+  assert.equal(b.teamFlag, '')
   assert.equal(site.flight, undefined)
   assert.equal(site.y, 30)
   assert.equal(site.cooldown, 0)
@@ -143,7 +162,7 @@ test('a full-speed flag carrier can coast into either suspended portal at any ti
   const expectedY = (1 - 0.5 * map.gravity * (11 / speed) ** 2) * 2
   for (const side of [-1, 1]) {
     const p = pilot(0, 0)
-    p.banner = rules.teams[side === 1 ? 1 : 0]
+    p.teamFlag = rules.teams[side === 1 ? 1 : 0]
     for (let i = 0; i <= 16; i++) {
       const x = 370 + (i * speed) / (16 * HZ)
       Object.assign(p, initialMotion(pos(side * x, side * -200, 30), (side * Math.PI) / 2))
@@ -254,7 +273,7 @@ test('a bot can reach either enemy flag from ground level and deliver it without
     for (let i = 0; i < 90 * HZ && !p.points; i++) {
       g.advance()
       if (p.grounded) decks.add(Math.round(p.y))
-      if (p.banner) taken = true
+      if (p.teamFlag) taken = true
       assert.ok(hullClear(map, p, outline(p.yaw, extents())))
       assert.equal(p.gateCd, 0)
       if (i % 3 === 0) g.drainEvents()

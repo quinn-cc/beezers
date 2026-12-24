@@ -1,0 +1,11 @@
+{
+  "id": "cloaked-bullet",
+  "code": "CB",
+  "name": "Cloaked Bullet",
+  "family": "shot",
+  "description": "Shots show only on radar.",
+  "color": "#aba3f7",
+  "shot": {
+    "cloaked": true
+  }
+}

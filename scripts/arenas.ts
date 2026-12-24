@@ -95,9 +95,9 @@ try {
       relocate(upper, initialMotion(pos(96, 96, 28), -Math.PI / 4))
       relocate(lower, initialMotion(pos(-81, 97), 0))
       relocate(peer, initialMotion(pos(55, 128, 14), 0))
-      const captured = match.frame.banners.find((b) => b.team !== peer.team)!
+      const captured = match.frame.teamFlags.find((b) => b.team !== peer.team)!
       captured.owner = peer.id
-      peer.banner = captured.team
+      peer.teamFlag = captured.team
       await capture('three-levels')
       assert.ok(upper.y > me.y && lower.y < me.y && peer.y === me.y)
       assert.equal(captured.owner, peer.id)

@@ -56,9 +56,9 @@ for (const [i, map] of Object.keys(catalog.maps).entries()) {
     for (const p of f.pilots) {
       assert.ok(Number.isFinite(p.x + p.y + p.z + p.yaw + p.pitch + p.bank + p.vx + p.vz + p.vy))
       assert.ok(p.hp >= 0 && p.hp <= catalog.physics.health)
-      assert.ok(!p.flag || !p.banner, 'one possession slot')
+      assert.ok(!p.flag || !p.teamFlag, 'one possession slot')
       if (p.flag) seen.add(p.flag)
-      if (p.banner) assert.ok(f.banners.some((b) => b.owner === p.id && b.team === p.banner))
+      if (p.teamFlag) assert.ok(f.teamFlags.some((b) => b.owner === p.id && b.team === p.teamFlag))
       if (alive(p)) {
         const mod = catalog.flags[p.flag]?.motion,
           { r, h } = extents(mod)
@@ -78,7 +78,7 @@ for (const [i, map] of Object.keys(catalog.maps).entries()) {
         }
       }
     }
-    for (const b of f.banners) if (b.owner) assert.equal(match.player(b.owner)?.banner, b.team)
+    for (const b of f.teamFlags) if (b.owner) assert.equal(match.player(b.owner)?.teamFlag, b.team)
     if (t % 17 === 0) {
       const packet = decode(deflateRawSync(encode(f), { level: 1 }))
       assert.equal(packet.op, 'frame')

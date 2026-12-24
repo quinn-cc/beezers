@@ -111,9 +111,8 @@ export class Doors {
       if (style?.kind !== 'door') continue
       const pos = aperture(door, tick)
       const age = Math.max(0, (tick - door.start) / HZ)
-      const landed = clamp((tick - door.stop) / (HZ * 0.26), 0, 1)
       const fade = clamp((door.expires - tick) / (HZ * 0.17), 0, 1)
-      const radius = (style.radius ?? 0.9) * (1 + 0.26 * landed) * (1 - 0.27 * Math.exp(-age * 32))
+      const radius = (style.radius ?? 0.9) * (1 - 0.27 * Math.exp(-age * 32))
       const dx = eye.x - pos.x,
         dz = eye.z - pos.z
       const length = Math.hypot(dx, dz)

@@ -2,6 +2,7 @@ import { flightLeg, redirect, surfaceEpsilon, SurfaceProgress } from '../shared/
 import {
   hasShotCapacity,
   launchPlan,
+  ownTeamGeno,
   pelletOffset,
   projectile,
   readySlot,
@@ -58,8 +59,11 @@ interface Front {
   zone: boolean
   defeat?: ShotMod['defeat']
 }
-function snapshot({ name, team, flag, banner }: Pilot): Combatant {
-  return { name, team, flag, banner }
+function snapshot({ name, team, flag, teamFlag }: Pilot): Combatant {
+  return { name, team, flag, teamFlag }
+}
+function defeatVelocity({ vx, vy, vz }: Pilot): Position | undefined {
+  return vx || vy || vz ? { x: vx, y: vy, z: vz } : undefined
 }
 interface ImpactOptions {
   trigger?: boolean
@@ -79,6 +83,14 @@ export class Combat {
   beginStep() {
     this.before.clear()
     for (const p of this.s.frame.pilots) if (alive(p)) this.before.set(p.id, position(p))
+  }
+  // The same lingering beam strokes as the renderer. Expose just the
+  // distinctive hot core's origin, without an owner, power or target.
+  *beamOrigins() {
+    for (const path of this.beams.values()) {
+      if (path.end > this.s.frame.tick && !path.mod.cloaked && path.mod.visual?.core === 'hot')
+        yield position(path.lines[0].from)
+    }
   }
   private prior(p: Pilot) {
     const prev = this.before.get(p.id)
@@ -210,6 +222,8 @@ export class Combat {
     radius?: number,
   ) {
     const { frame, rules, catalog } = this.s
+    const at = position(victim)
+    const velocity = defeatVelocity(victim)
     const friendly = allied(owner, victim, rules.mode)
     const teamPoint = rules.mode === 'skirmish' && owner.team !== rogue
     const knockoutPoint = teamPoint || (owner.team === rogue && rules.mode !== 'crown')
@@ -237,23 +251,23 @@ export class Combat {
     victim.respawn = catalog.physics.respawn
     this.goals.release(victim)
     this.flags.clear(victim, true)
-    this.s.report(
-      victim,
-      owner === victim ? 'caught a ricochet' : (contact ? 'got run over by ' : 'got shot by ') + shooter.name,
-    )
-    this.s.emit('blast', victim, victim.id, {
+    if (owner === victim) this.s.report(victim, 'caught a ricochet')
+    else this.s.report(victim, contact ? 'got run over by' : 'got shot by', shooter)
+    this.s.emit('blast', at, victim.id, {
       source: shooter,
       other: owner.id,
       team: victim.team,
       info: contact ? 'contact' : undefined,
       value: radius,
       defeat,
+      velocity,
       end: defeat && source ? position(source) : undefined,
     })
   }
   eliminate(p: Pilot, reason: 'moderated' | 'capture' = 'moderated') {
     if (!alive(p)) return
     const at = position(p)
+    const velocity = defeatVelocity(p)
     this.helpers.delete(p.id)
     p.hp = 0
     this.goals.release(p)
@@ -264,7 +278,7 @@ export class Combat {
     p.queued = false
     p.respawn = this.s.catalog.physics.respawn
     this.s.report(p, reason === 'capture' ? 'died in the capture' : 'died')
-    this.s.emit('blast', at, p.id, { team: p.team, info: reason })
+    this.s.emit('blast', at, p.id, { team: p.team, info: reason, velocity })
   }
   private recover(p: Pilot, m: ShotMod) {
     if (!m.recovery) return
@@ -290,7 +304,7 @@ export class Combat {
       defense?.returnHit === 'flagCarrier' &&
       owner.id !== victim.id &&
       alive(owner) &&
-      (owner.flag || owner.banner)
+      (owner.flag || owner.teamFlag)
     ) {
       this.s.emit('block', victim, victim.id, { other: owner.id, team: victim.team, info: victim.flag })
       this.s.emit('hit', owner, owner.id, { other: victim.id, team: victim.team, value: owner.hp })
@@ -301,7 +315,7 @@ export class Combat {
     if (victim.shield > 0 && m.effect !== 'steal') {
       victim.shield--
       if (!victim.shield) this.flags.clear(victim, true)
-      this.s.emit('block', victim, victim.id, { other: owner.id, team: victim.team })
+      this.s.emit('block', victim, victim.id, { other: owner.id, team: victim.team, shot: shot?.id })
       return
     }
     switch (m.effect) {
@@ -336,11 +350,11 @@ export class Combat {
         if (
           !alive(owner) ||
           owner.id === victim.id ||
-          owner.banner ||
+          owner.teamFlag ||
           catalog.flags[owner.flag]?.shot.effect !== 'steal'
         )
           break
-        if (victim.banner) {
+        if (victim.teamFlag) {
           if (!this.goals.canCarry(owner)) break
           this.flags.clear(owner)
           this.goals.transfer(victim, owner)
@@ -407,6 +421,10 @@ export class Combat {
         hasTeam(victim.team, this.s.rules.mode) &&
         !allied(owner, victim, this.s.rules.mode)
       ) {
+        // Use the launch snapshot. The carrier may have returned the
+        // objective before this projectile arrived.
+        if (shot?.flag === 'genocide' && ownTeamGeno(shooter, this.s))
+          this.s.announce?.('OUCH! ' + victim.name + ' just got nailed by genocide!')
         for (const ally of frame.pilots) {
           if (ally === victim || ally.team !== victim.team || !this.vulnerable(owner, ally)) continue
           this.impact(owner, ally, { damage: ally.hp, defeat: m.defeat }, { trigger: false, source: shooter })

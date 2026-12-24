@@ -62,7 +62,7 @@ The handler can read the following scalar values.
 | --- | --- |
 | Number | `pilot.health`, `pilot.jumps`, `pilot.speed`, `world.gravity`, `world.speed`, `world.jump`, `event.impact` |
 | Boolean | `pilot.grounded`, `pilot.bot` |
-| Text | `pilot.team`, `pilot.flag`, `pilot.banner` |
+| Text | `pilot.team`, `pilot.flag`, `pilot.teamFlag` |
 
 `pilot.jumps` counts extra jumps since leaving the ground. `pilot.speed` is horizontal speed in m/s. `world.speed` is base tank speed and `world.jump` is base jump speed. The two carried flag fields hold IDs or an empty string. Impact is zero outside a landing.
 

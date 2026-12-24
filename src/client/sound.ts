@@ -1,7 +1,14 @@
 import { audibleGain, earLag, type Arrival } from './propagation.js'
 import { CoverAudio, type Layer, type Direction } from './cover-audio.js'
 import type { Flag } from '../shared/content.js'
-import { BuildingBus, RecentSounds, voicePriority } from './acoustics.js'
+import {
+  BuildingBus,
+  RecentSounds,
+  directVoices,
+  reflectedVoices,
+  reflectionPriority,
+  voicePriority,
+} from './acoustics.js'
 import { clamp } from '../shared/geometry.js'
 import { defaultVolume, type Prefs } from './profile.js'
 import { type Cue, type Playback } from './cues.js'
@@ -11,14 +18,58 @@ import type { MenuCue } from './ui/menu-sounds.js'
 
 type RoutedContext = AudioContext & { sinkId?: string; setSinkId?: (id: string) => Promise<void> }
 
+interface Voice {
+  priority: number
+  until: number
+  finish(): void
+}
+
+// Prefer a spent direct path (its last echoes may still be draining),
+// then the least important voice. Set order breaks ties oldest first.
+function admit(pool: Set<Voice>, limit: number, priority: number, now: number, echo = false) {
+  if (pool.size < limit) return true
+  let victim: Voice | undefined
+  for (const voice of pool) {
+    if (voice.until <= now) {
+      victim = voice
+      break
+    }
+    if (
+      (voice.priority < priority || (!echo && voice.priority === priority)) &&
+      (!victim || voice.priority < victim.priority)
+    )
+      victim = voice
+  }
+  if (!victim) return false
+  victim.finish()
+  return true
+}
+
+// The compressor has a finite attack. Guard simultaneous transients
+// without changing its settings or the ordinary part of the waveform.
+function peakGuard(ctx: AudioContext, compressor: DynamicsCompressorNode) {
+  const input = ctx.createGain()
+  input.gain.value = 1 / 32
+  const guard = ctx.createWaveShaper()
+  const curve = new Float32Array(16385)
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i - 8192) / 256
+    const excess = Math.abs(x) - 0.875
+    curve[i] = excess <= 0 ? x : Math.sign(x) * (1 - 0.125 ** 2 / (0.125 + excess))
+  }
+  guard.curve = curve
+  compressor.connect(input).connect(guard).connect(ctx.destination)
+  return guard
+}
+
 export class Sound {
   private readonly clips = new Clips()
   private ctx?: RoutedContext
   private flags = new FlagSounds((wav) => flagBuffer(this.ctx!, wav))
-  private limiter?: DynamicsCompressorNode
+  private limiter?: AudioNode
   private world?: BuildingBus
-  listen(space: number) {
-    this.world?.listen(space)
+  listen(space: number, zoned = false) {
+    this.world?.listen(space, zoned)
   }
   private layers = new Map<Layer, (fade: boolean) => void>()
   private coverBus = new CoverAudio((name, part) => this.layer(name, part))
@@ -93,7 +144,8 @@ export class Sound {
   private resuming?: Promise<void>
   private out?: GainNode
   private enabled = true
-  private voices = new Map<AudioBufferSourceNode, { priority: number; finish: () => void }>()
+  private voices = new Set<Voice>()
+  private reflections = new Set<Voice>()
   private recent = new RecentSounds()
   private master = defaultVolume
   get state() {
@@ -160,6 +212,7 @@ export class Sound {
       return
     }
     this.voices.clear()
+    this.reflections.clear()
     this.recent.clear()
     this.flags.clear()
     this.ctx = ctx
@@ -168,12 +221,12 @@ export class Sound {
     this.world = new BuildingBus(ctx, this.out)
     this.out.gain.value = this.enabled ? this.master : 0
     const limiter = ctx.createDynamicsCompressor()
-    this.limiter = limiter
     limiter.threshold.value = -13
     limiter.ratio.value = 5
     limiter.attack.value = 0.002
     limiter.release.value = 0.19
-    this.out.connect(limiter).connect(ctx.destination)
+    this.out.connect(limiter)
+    this.limiter = peakGuard(ctx, limiter)
     this.resume()
     void this.clips.load(ctx)
   }
@@ -197,32 +250,29 @@ export class Sound {
     rate = 1,
     rays?: Arrival[],
     sample?: string,
+    distanceGain?: number,
   ) {
     const ctx = this.ctx
     if (!ctx || !this.enabled || !this.master || !this.out || document.hidden || volume < audibleGain) return
     const custom = this.flags.get(sample)
     const buffer = custom ?? this.clips.get(key)
-    const priority = voicePriority(space, volume, rays)
+    const priority = voicePriority(space, volume, rays, distanceGain, key)
     if (!buffer || ctx.state !== 'running') {
       // A single press can resume audio and launch a shot while clips are
       // still loading. Wait for both, without replaying a distant backlog.
       const loading = !buffer && this.clips.loading(key)
-      if (waitMs && priority >= 0.2 && (loading || this.resuming)) {
+      if (waitMs && (space < 0 || volume >= 0.2) && (loading || this.resuming)) {
         const generation = this.generation,
           start = performance.now()
         void Promise.all([loading, this.resuming]).then(() => {
           if (this.ctx === ctx && generation === this.generation && performance.now() - start < waitMs)
-            this.play(key, volume, pan, 0, space, rate, rays, sample)
+            this.play(key, volume, pan, 0, space, rate, rays, sample, distanceGain)
         })
       }
       return
     }
-    if (this.voices.size >= 36) {
-      let quietest = this.voices.values().next().value!
-      for (const voice of this.voices.values()) if (voice.priority < quietest.priority) quietest = voice
-      if (space >= 0 && priority <= quietest.priority) return
-      quietest.finish()
-    }
+    const now = ctx.currentTime
+    if (!admit(this.voices, directVoices, priority, now)) return
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.playbackRate.value = rate
@@ -230,7 +280,12 @@ export class Sound {
     // are separate sample delays and equal-power gains for the two ears.
     const nodes: AudioNode[] = []
     const detach: (() => void)[] = []
-    let tail = 0
+    let tail = 0,
+      directDelay = 0
+    // Schedule the shared time of flight once. Each ear then buffers only
+    // its extra delay, rather than two full trips across the arena.
+    const flight = space >= 0 && rays?.length ? rays[0].delay : 0
+    const end = now + flight + buffer.duration / rate
     const attach = (node: AudioNode, room: number) => {
       const release = this.world!.attach(node, room)
       if (release) detach.push(release)
@@ -244,7 +299,7 @@ export class Sound {
       attach(stereo, space)
       nodes.push(gain, stereo)
     }
-    if (rays?.length) {
+    if (rays?.length && (space >= 0 || rays.length > 1)) {
       const mono = ctx.createGain(),
         pair = ctx.createChannelMerger(2)
       mono.channelCountMode = 'explicit'
@@ -254,6 +309,9 @@ export class Sound {
       nodes.push(mono, pair)
       for (const ray of rays) {
         if (!ray.order && space < 0) continue
+        const rank = reflectionPriority(priority, ray.gain)
+        if (ray.order && !admit(this.reflections, reflectedVoices, rank, now, true)) continue
+        const path: AudioNode[] = []
         let feed: AudioNode = mono
         if (ray.cutoff) {
           const filter = ctx.createBiquadFilter()
@@ -261,40 +319,64 @@ export class Sound {
           filter.Q.value = -3.0103
           filter.frequency.value = Math.min(ray.cutoff, ctx.sampleRate * 0.45)
           mono.connect(filter)
-          nodes.push(filter)
+          path.push(filter)
           feed = filter
+        } else if (ray.order) {
+          feed = ctx.createGain()
+          mono.connect(feed)
+          path.push(feed)
         }
+        let delayTime = 0
         for (let side = 0; side < 2; side++) {
-          const delay = ctx.createDelay(1.5),
-            gain = ctx.createGain()
           const projected = side ? ray.pan : -ray.pan
-          const dt = ray.delay + (projected < 0 ? earLag(ray.pan) : 0)
-          delay.delayTime.value = dt
+          const dt = Math.max(0, ray.delay - flight) + (projected < 0 ? earLag(ray.pan) : 0)
+          const gain = ctx.createGain()
           gain.gain.value = ray.gain * Math.sqrt(0.5 * (1 + projected))
+          const delay = ctx.createDelay(dt + 0.001)
+          delay.delayTime.value = dt
           feed.connect(delay).connect(gain).connect(pair, 0, side)
-          tail = Math.max(tail, dt)
-          nodes.push(delay, gain)
+          delayTime = Math.max(delayTime, dt)
+          path.push(delay, gain)
+        }
+        tail = Math.max(tail, delayTime)
+        if (ray.order) {
+          const echo: Voice = {
+            priority: rank,
+            until: end + delayTime,
+            finish: () => {
+              if (!this.reflections.delete(echo)) return
+              mono.disconnect(path[0])
+              for (const node of path) node.disconnect()
+              path.length = 0
+            },
+          }
+          this.reflections.add(echo)
+          detach.push(echo.finish)
+        } else {
+          directDelay = delayTime
+          nodes.push(...path)
         }
       }
       attach(pair, Math.max(0, space))
     }
     let timer: number | undefined
     const finish = () => {
-      if (!this.voices.delete(source)) return
+      if (!this.voices.delete(voice)) return
       if (timer !== undefined) window.clearTimeout(timer)
       source.onended = null
       source.stop()
       source.disconnect()
-      for (const node of nodes) node.disconnect()
       for (const release of detach) release()
+      for (const node of nodes) node.disconnect()
     }
-    this.voices.set(source, { priority, finish })
+    const voice = { priority, until: end + directDelay, finish }
+    this.voices.add(voice)
     source.onended = () => {
       // Preserve the tail of the furthest reflected path.
       if (tail > 0) timer = window.setTimeout(finish, 1000 * tail + 80)
       else finish()
     }
-    source.start()
+    source.start(now + flight)
   }
   warning(pan: number) {
     this.play('lock', 0.94, pan)
@@ -318,8 +400,8 @@ export class Sound {
   }
   event(sound: Playback) {
     if (!this.recent.accept(sound)) return
-    const { cue, volume, pan, space, rate, rays, sample } = sound
-    this.play(cue, volume, pan, 330, space, rate, rays, sample)
+    const { cue, volume, pan, space, rate, rays, sample, distanceGain } = sound
+    this.play(cue, volume, pan, 330, space, rate, rays, sample, distanceGain)
   }
   silence() {
     this.coverBus.reset()
@@ -327,6 +409,7 @@ export class Sound {
     this.generation++
     for (const { finish } of this.voices.values()) finish()
     this.voices.clear()
+    this.reflections.clear()
     this.recent.clear()
     this.flags.clear()
   }

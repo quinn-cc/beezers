@@ -8,7 +8,7 @@ import { readPrefs, save, type Update } from './profile.js'
 import type { MenuProps, Screen } from './ui/home.js'
 import { Lobby } from './ui/lobby.js'
 import { menuDismissed, mountMenuSounds } from './ui/menu-sounds.js'
-import { afterPaint, Loading } from './ui/loading.js'
+import { afterPaint, Loading, quickLoading, type LoadingState } from './ui/loading.js'
 import { Session, JoinDenied, connect } from './session.js'
 import { Hud } from './ui/hud.js'
 import type { JoinRequest, WaitingRoom } from '../shared/types.js'
@@ -34,8 +34,27 @@ function App({ engine }: { engine: Engine }) {
   const [error, setError] = useState('')
   const [waiting, queue] = useState<WaitingRoom>()
   const [pending, setPending] = useState(false)
-  const [loading, setLoading] = useState('')
+  const [loading, setLoading] = useState<LoadingState>()
   const abort = useRef<AbortController | null>(null)
+  const leave = (home = false) => {
+    engine.switch()
+    setPlaying(undefined)
+    if (home || !playing?.welcome.entry) show('home')
+  }
+  useLayoutEffect(() => {
+    const fastQuit = (e: KeyboardEvent) => {
+      if (e.code !== 'F12' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (e.repeat) return
+      abort.current?.abort()
+      setError('')
+      if (playing) leave(true)
+      else show('home')
+    }
+    window.addEventListener('keydown', fastQuit, true)
+    return () => window.removeEventListener('keydown', fastQuit, true)
+  }, [playing])
   useLayoutEffect(() => {
     if (playing) return
     const key = (e: KeyboardEvent) => {
@@ -65,6 +84,7 @@ function App({ engine }: { engine: Engine }) {
     const ctrl = new AbortController()
     abort.current = ctrl
     setPending(true)
+    setLoading(quickLoading(request, gameCatalog, () => ctrl.abort()))
     setError('')
     let socket: WebSocket | undefined
     try {
@@ -74,7 +94,7 @@ function App({ engine }: { engine: Engine }) {
       // Keep any notices and frames sent immediately after welcome.
       const early: MessageEvent[] = []
       ws.onmessage = (e) => early.push(e)
-      setLoading(gameCatalog.maps[welcome.rules.map].name)
+      setLoading({ map: gameCatalog.maps[welcome.rules.map].name })
       await afterPaint()
       if (ctrl.signal.aborted) {
         ws.close()
@@ -92,7 +112,7 @@ function App({ engine }: { engine: Engine }) {
       for (const event of early) ws.onmessage?.call(ws, event)
       engine.switch(game)
       setPlaying(game)
-      show('home')
+      if (!welcome.entry) show('home')
       if (location.search.includes('room=')) history.replaceState(null, '', location.pathname)
     } catch (e) {
       socket?.close()
@@ -102,24 +122,14 @@ function App({ engine }: { engine: Engine }) {
       }
     } finally {
       queue(undefined)
-      setLoading('')
+      setLoading(undefined)
       setPending(false)
       abort.current = null
     }
   }
   const props: MenuProps = { prefs, catalog: waiting ? loaded : catalog, update, show, launch }
-  if (loading) return <Loading map={loading} />
-  if (playing)
-    return (
-      <Hud
-        session={playing}
-        leave={() => {
-          engine.switch()
-          setPlaying(undefined)
-          show('home')
-        }}
-      />
-    )
+  if (loading && !(waiting && loading.cancel)) return <Loading {...loading} />
+  if (playing) return <Hud session={playing} leave={() => leave()} />
   return (
     <Lobby
       {...props}

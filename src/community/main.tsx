@@ -79,7 +79,7 @@ function Home() {
           </a>
         </nav>
       </header>
-      <div class="banner">
+      <div class="site-notice">
         <div class="wrap">
           <h1>{info || 'Community'}</h1>
         </div>

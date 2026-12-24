@@ -1,5 +1,6 @@
 import { flagFields, flagSchema, type Catalog, type Flag, type FlagSettings, type Rules } from './content.js'
 import { warpHeight } from './flag-flight.js'
+import { AGILITY } from './types.js'
 import type { z } from 'zod'
 
 type Group = keyof typeof flagFields
@@ -24,7 +25,7 @@ const labels: Labels = {
     bury: ['Burrow depth', 'm'],
     burrowSpeed: ['Buried speed', '×'],
     burrowTurn: ['Buried turn speed', '×'],
-    agility: ['Boost on direction change'],
+    agility: ['Boost on abrupt speed changes'],
     agilityDuration: ['Boost duration', 's'],
     agilitySpeed: ['Boost speed', '×'],
     size: ['Size', '×'],
@@ -42,6 +43,8 @@ const labels: Labels = {
     speed: ['Shot speed', '×'],
     range: ['Shot range', '×'],
     cooldown: ['Reload time', '×'],
+    slots: ['Shot slots'],
+    interval: ['Time between shots', 's'],
     damage: ['Hit damage'],
     count: ['Shots per launch'],
     spread: ['Spread', '°'],
@@ -56,6 +59,7 @@ const labels: Labels = {
     armingDelay: ['Arming delay', 's'],
     repeat: ['Repeat while held'],
     silent: ['Hide shots from radar'],
+    cloaked: ['Hide shots from sight'],
     automatic: ['Continuous fire'],
   },
   chassis: {
@@ -79,7 +83,7 @@ const labels: Labels = {
     speed: ['Portal speed', 'm/s'],
     range: ['Portal range', 'm'],
     inheritVertical: ['Portal inherits vertical speed'],
-    through: ['Portal crosses walls'],
+    through: ['Warp through walls'],
     radius: ['Portal radius', 'm'],
     glow: ['Portal glow'],
   },
@@ -104,9 +108,15 @@ export function flagControls(flag: Flag) {
     const names: Record<string, Display> = labels[name]
     for (const [key, initial] of Object.entries(values)) {
       if (!Object.hasOwn(names, key)) continue
-      // A penetrating shot with an explicit reflection opt-out must also
-      // stop at the outer wall, even in worlds with ricochets enabled.
-      if (name === 'shot' && key === 'bounces' && initial === 0 && flag.shot.through) continue
+      // A tracer or penetrating shot that explicitly stops on contact
+      // keeps that rule even in rooms with ricochets or mirror walls.
+      if (
+        name === 'shot' &&
+        key === 'bounces' &&
+        initial === 0 &&
+        (flag.shot.through || flag.shot.kind === 'beam')
+      )
+        continue
       const [label, unit] = names[key]
       if (typeof initial === 'boolean') fields.push({ group: name, key, label, initial })
       else if (typeof initial === 'number') {
@@ -137,7 +147,10 @@ export function flagControls(flag: Flag) {
       ? { burrowSpeed: motion.burrowSpeed ?? 0.52, burrowTurn: motion.burrowTurn ?? 0.55 }
       : {}),
     ...(motion.agility
-      ? { agilityDuration: motion.agilityDuration ?? 0.53, agilitySpeed: motion.agilitySpeed ?? 1.38 }
+      ? {
+          agilityDuration: motion.agilityDuration ?? AGILITY.duration,
+          agilitySpeed: motion.agilitySpeed ?? AGILITY.speed,
+        }
       : {}),
     ...(motion.jumps !== undefined ? { gravity: motion.gravity ?? 1 } : {}),
   })

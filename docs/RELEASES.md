@@ -20,7 +20,7 @@ Desktop version 2.4.2 and later check the [signed release manifest](UPDATES.md) 
 
 Use [Nightly downloads](https://beezers.io/downloads/?channel=nightly) for builds from the latest verified main branch. The page shows the UTC publication time, short commit, protocol, and a checksum list. Install **Beezers Nightly** alongside **Beezers**. The two apps keep separate preferences and installed mods. To update a nightly, install another nightly manually. For private multiplayer use the server archive from the same build. Stable remains the default download and the only automatic desktop update channel.
 
-GitHub Actions schedules a run at 07:17 UTC every day. The same job can be started from **Actions → Beezers → Run workflow → nightly** or with the command below.
+GitHub Actions schedules desktop builds at 07:17 UTC every day. Android and iOS have a [separate weekly build](../mobile/README.md#github-actions). Start an early nightly publication from **Actions → Beezers → Run workflow → nightly** or with the command below.
 
 ```sh
 gh workflow run build.yml --ref main -f platforms=nightly
@@ -30,10 +30,10 @@ A complete set contains four desktop installers and the matching server. CI chec
 
 ## Build and test a candidate
 
-The [workflow](../.github/workflows/build.yml) checks pushes to main and pull requests. In **Actions → Beezers → Run workflow**, select **all** for a complete build. With **candidate** enabled on the private repository this also prepares a draft release. A draft leaves the public download site unchanged. You can also run the workflow with the GitHub CLI.
+The [workflow](../.github/workflows/build.yml) checks pushes to main and pull requests. In **Actions → Beezers → Run workflow**, **desktop** builds the matching server, Linux, macOS and Windows packages. Select **all** to add the phone builds. With **candidate** enabled on the private repository this also prepares a draft release. A draft leaves the public download site unchanged. You can also run the workflow with the GitHub CLI.
 
 ```sh
-gh workflow run build.yml --ref main -f platforms=all -f candidate=true
+gh workflow run build.yml --ref main -f platforms=desktop -f candidate=true
 gh run list --workflow build.yml --limit 3
 ```
 
@@ -41,7 +41,7 @@ Use the run ID from the list with `gh run watch RUN_ID --exit-status`. The build
 
 If GitHub reports an Actions budget block, check [Budgets and alerts](https://github.com/settings/billing/budgets) and the [included compute allowance](https://docs.github.com/en/billing/concepts/product-billing/github-actions#included-compute-usage-and-storage). Removing old artifacts only reduces storage. A blocked publication leaves the last successful download available. Start a new run when the budget permits, especially if the previous run was published manually.
 
-For official private candidates, the workflow attaches the installers, server, phone archives, checksums and `Beezers-Downloads.tar.gz` directly to the `candidate-RUN_ID` draft. The draft exists during the build and can contain partial results. Check the workflow conclusion and [release verification record](VERIFICATION.md) before relying on the files. The archive contains a static download site. A standalone build without a draft uses the **download-page** Actions artifact.
+For official private candidates, the workflow attaches the installers, server, requested phone archives, checksums and `Beezers-Downloads.tar.gz` directly to the `candidate-RUN_ID` draft. The draft exists during the build and can contain partial results. Check the workflow conclusion and [release verification record](VERIFICATION.md) before relying on the files. The archive contains a static download site. A standalone build without a draft uses the **download-page** Actions artifact.
 
 Each [transfer](../scripts/ci-transfer.mjs) checks the repository, draft ID, run and commit. The originating runner passes the verified file hashes through job outputs. Receiving runners check the hashes before extracting the shaders, running the Android app or signing desktop downloads. Nightly builds use a temporary draft removed after successful publication. Pull requests run the [checks](../.github/actions/verify/action.yml) with read-only permissions.
 

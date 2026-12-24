@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Layout } from '../../../shared/content.js'
-import { sunVector } from './environment.js'
+import { sunBounds, sunVector } from './environment.js'
 
 // A fixed light-space depth atlas makes shafts independent of screen edges.
 // The main dynamic shadow covers vehicles and detailed, close geometry.
@@ -13,7 +13,6 @@ export class SolarDepth {
     if (!this.target || this.world !== world) {
       this.dispose()
       this.world = world
-      const radius = Math.hypot(...this.map.size) * 0.5 + 4
       const direction = sunVector(this.map)
       const size = Math.min(2048, renderer.capabilities.maxTextureSize)
       const atlas = new THREE.WebGLRenderTarget(size, size, {
@@ -23,9 +22,9 @@ export class SolarDepth {
         depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedIntType),
       })
       this.target = atlas
-      const cam = new THREE.OrthographicCamera(-radius, radius, radius, -radius, 0.1, 2 * radius + 260)
-      cam.position.copy(direction).multiplyScalar(radius + 130)
-      cam.lookAt(0, 0, 0)
+      const { camera: cam, center, distance } = sunBounds(this.map, direction)
+      cam.position.copy(center).addScaledVector(direction, distance)
+      cam.lookAt(center)
       cam.updateMatrixWorld()
       this.matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
       const opaque = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })

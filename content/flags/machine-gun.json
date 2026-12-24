@@ -7,9 +7,11 @@
   "color": "#e8b279",
   "shot": {
     "kind": "beam",
-    "cooldown": 0.1,
-    "range": 0.15,
-    "reflectionLimit": -1,
+    "slots": 10,
+    "interval": 0.03333333333333333,
+    "cooldown": 0.09333333333333334,
+    "range": 0.45,
+    "bounces": 0,
     "repeat": true,
     "visual": {
       "core": "tracer",
@@ -20,6 +22,7 @@
       "tint": "#ffbd54"
     }
   },
+  "audio": { "fire": "machineGun" },
   "appearance": {
     "hideNose": true,
     "transition": 0.149,

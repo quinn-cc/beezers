@@ -149,7 +149,7 @@ try {
       g.frame.pickups = []
       Object.assign(me, initialMotion(pos(0, base, 0.34), 0), { pitch: -0.074 })
       if (scene === 'teamcolors') {
-        for (const [i, item] of g.frame.banners.entries())
+        for (const [i, item] of g.frame.teamFlags.entries())
           Object.assign(item, { x: (i - 1.5) * 1.85 - 0.54, y: 0, z: base - 6.73 })
       } else {
         const [, model, view] = scene.split('-')
@@ -528,7 +528,7 @@ try {
           )
         }
       }
-    } else if (scene === 'aperture' || scene === 'portal' || scene === 'parked' || scene === 'doorflight') {
+    } else if (scene === 'aperture' || scene === 'portal' || scene === 'doorEdge' || scene === 'doorflight') {
       g.frame.pilots = [me, rival]
       g.frame.stage = 'play'
       g.frame.pickups = []
@@ -537,7 +537,11 @@ try {
       g.flags.equip(me, g.catalog.flags['dimension-door'])
       g.combat.use(me)
       if (!me.door) throw Error('Expected an active aperture')
-      g.frame.tick += scene === 'aperture' ? 1 : scene === 'portal' ? 6 : scene === 'parked' ? 132 : 16
+      if (scene === 'doorEdge') {
+        const { from, to, start, expires } = me.door
+        const edge = -g.map.size[1] / 2 + 4
+        g.frame.tick = start + Math.floor(((edge - from.z) / (to.z - from.z)) * (expires - start))
+      } else g.frame.tick += scene === 'aperture' ? 1 : scene === 'portal' ? 6 : 16
     } else if (scene.startsWith('mushroom')) {
       g.frame.pilots = [me, rival, pal]
       g.frame.stage = 'play'

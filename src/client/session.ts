@@ -1,7 +1,6 @@
-import { ObserverCamera } from './observer.js'
+import { MatchStream, opening, type Welcome } from './match-stream.js'
 import { arenaSocket, phoneApp } from './transport.js'
-import { activeCatalog } from '../shared/world.js'
-import { preferredSide } from '../shared/teams.js'
+import { waitingRoom } from './join.js'
 import { listeningSpace } from './acoustics.js'
 import { ClientCommands } from './commands.js'
 import { keyName, driveKeys, type Action } from './bindings.js'
@@ -13,10 +12,7 @@ import {
   OFFLINE_VIEW_TIMEOUT_MS,
   type Arena,
   type ClientPacket,
-  type Frame,
-  type GameEvent,
   type JoinRequest,
-  type Observer,
   type ServerPacket,
   type WaitingRoom,
 } from '../shared/types.js'
@@ -26,12 +22,10 @@ import type { ActiveView, Engine } from './engine.js'
 import { Controls, type Shortcut } from './input.js'
 import { FrameHistory } from './frame-rate.js'
 import { SceneTimer } from './render/gpu/timing.js'
-import { Prediction } from './prediction.js'
 import { wantsTouch, type Update } from './profile.js'
 import { Field } from './render/arena.js'
 import { Instruments } from './render/instruments.js'
 
-type Welcome = Extract<ServerPacket, { op: 'welcome' }>
 // Admission refusals are shown in the lobby and can be resolved there.
 export class JoinDenied extends Error {}
 export function connect(
@@ -67,27 +61,14 @@ export function connect(
       if (done) return
       if (msg.op === 'error') fail(new JoinDenied(msg.message))
       if (msg.op === 'depart') fail(new JoinDenied(msg.reason))
-      if (msg.op === 'lobby' || msg.op === 'teams') {
-        clearTimeout(timeout)
-        const room: WaitingRoom = {
-          state: msg.state,
-          send: (action) => {
-            if (socket.readyState === 1) socket.send(JSON.stringify({ op: 'lobby', action }))
-          },
-        }
-        if (waiting) waiting(room)
-        else if (msg.op === 'teams')
-          room.send({
-            kind: 'team',
-            team: preferredSide(msg.state.rules, request.team),
-          })
-        else room.send({ kind: 'ready', value: true })
-        return
-      }
-      if (msg.op === 'welcome') {
+      const hello = opening(msg, !!waiting)
+      if (hello) {
         clearTimeout(timeout)
         done = true
-        resolve([socket, msg])
+        resolve([socket, hello])
+      } else if (msg.op === 'lobby' || msg.op === 'teams') {
+        clearTimeout(timeout)
+        waitingRoom(socket, msg, request.team, waiting)
       }
     }
   })
@@ -96,7 +77,7 @@ export function connect(
 export class Session extends MatchConsole implements ActiveView {
   readonly arena: Arena
   readonly commands: ClientCommands
-  private readonly live: Prediction
+  private readonly stream: MatchStream
   timings?: { history: FrameHistory; timer: SceneTimer }
   diagnostics(level: number) {
     if (level < 3) {
@@ -107,44 +88,46 @@ export class Session extends MatchConsole implements ActiveView {
         history: new FrameHistory(),
         timer: new SceneTimer(this.engine.renderer.getContext() as WebGL2RenderingContext),
       }
-    this.live.onCorrection = level === 4 ? this.timings?.history.corrected : undefined
+    this.stream.live.onCorrection = level === 4 ? this.timings?.history.corrected : undefined
   }
-  private playback?: Prediction
-  review?: Extract<ServerPacket, { op: 'review' }>
+  get review() {
+    return this.stream.review
+  }
   left: () => void = () => {}
   get watching() {
-    return !!this.review || this.welcome.watch
+    return this.stream.watching
   }
   get prediction() {
-    return this.playback ?? this.live
+    return this.stream.prediction
   }
   readonly controls: Controls
   readonly field: Field
   readonly instruments: Instruments
-  private readonly observer = new ObserverCamera()
-  observers: Observer[]
+  get observers() {
+    return this.stream.observers
+  }
   get followingLeader() {
-    return this.observer.followingLeader
+    return this.stream.observer.followingLeader
   }
   observe(id?: string) {
     if (!this.watching) return
     this.field.roam = undefined
-    this.observer.select(id)
+    this.stream.observer.select(id)
     this.change()
   }
   get selected() {
-    return this.watching ? (this.observer.target(this.frame.pilots)?.id ?? '') : this.welcome.id
+    return this.stream.selected
   }
   zoom = 1
   private snapshot = false
   scroll: (n: number) => void = () => {}
-  ping = 0
+  get ping() {
+    return this.stream.ping
+  }
   error = ''
-  private events: GameEvent[] = []
   private heartbeat: number
   private closed = false
   private lastUpdate = 0
-  private lastFrame = performance.now()
   private matchTime = 0
   constructor(
     readonly engine: Engine,
@@ -155,15 +138,22 @@ export class Session extends MatchConsole implements ActiveView {
     gameCatalog = engine.catalog,
   ) {
     super(welcome.frame.round)
-    const { id, frame, rules, settings } = welcome
-    const catalog = activeCatalog(gameCatalog, rules, settings)
-    this.arena = { rules: { ...rules }, catalog, map: catalog.maps[rules.map] }
+    this.stream = new MatchStream(gameCatalog, welcome, (p) => this.send(p))
+    this.arena = this.stream.arena
     this.commands = new ClientCommands(this, welcome.console)
     this.field = new Field(this.arena, engine.gpu, engine.prefs)
     this.instruments = new Instruments(this.field)
-    this.live = new Prediction(this.arena, id, frame, (p) => this.send(p), welcome.paced, welcome.driverPoses)
-    this.live.onPreview = (e) => this.events.push(e)
-    this.observers = welcome.observers ?? []
+    this.stream.onReports = (round, reports) => {
+      if (this.acceptReports(round, reports)) {
+        this.matchTime = 0
+        if (this.panel === 'scores') this.show('race')
+      }
+    }
+    this.stream.onReviewReset = () => {
+      this.field.roam = undefined
+      this.controls.suspend(true)
+      this.controls.suspend(this.panel !== 'race')
+    }
     this.controls = new Controls(
       engine.canvas,
       () => engine.prefs,
@@ -177,6 +167,17 @@ export class Session extends MatchConsole implements ActiveView {
       this.error = this.error || 'Connection to the room was lost.'
       this.show('menu')
     }
+    if (welcome.entry) this.controls.suspend(true)
+    else this.joined()
+  }
+  private joined() {
+    const {
+      welcome,
+      engine,
+      practice,
+      arena: { catalog },
+    } = this
+    const { frame } = welcome
     this.send({ op: 'ping', time: performance.now() })
     this.log(
       (welcome.watch ? 'Watching ' : 'Joined ') + this.arena.map.name + '   /   ' + welcome.code,
@@ -257,20 +258,17 @@ export class Session extends MatchConsole implements ActiveView {
     return this.prediction.latest
   }
   get viewer() {
-    const selected = this.selected
-    const driver = this.prediction.driver
-    if (driver && driver.id === selected) return driver
-    return this.frame.pilots.find((p) => p.id === selected) ?? this.frame.pilots[0]
+    return this.stream.viewer
   }
   get delayed() {
-    return !this.review && performance.now() - this.lastFrame > 1600
+    return this.stream.delayed(performance.now())
   }
   get playTime() {
     return this.matchTime
   }
   show(panel: Panel) {
     this.panel = panel
-    this.controls.suspend(panel !== 'race')
+    this.controls.suspend(!!this.welcome.entry || panel !== 'race')
     this.change()
   }
   shortcut(key: Shortcut) {
@@ -286,6 +284,7 @@ export class Session extends MatchConsole implements ActiveView {
       ).catch(() => {})
   }
   send(packet: ClientPacket) {
+    if (this.welcome.entry && packet.op !== 'lobby') return
     if (this.socket.readyState === WebSocket.OPEN && this.socket.bufferedAmount < 65536)
       this.socket.send(JSON.stringify(packet))
   }
@@ -301,11 +300,13 @@ export class Session extends MatchConsole implements ActiveView {
       if (cue) this.engine.sound.message(cue)
       return
     }
-    if (p.op === 'settings') {
-      Object.assign(this.arena.catalog.physics, p.physics)
-      this.arena.map.gravity = p.gravity
-      Object.assign(this.arena.rules, p.rules)
-      this.change()
+    if (this.stream.accept(p, now)) {
+      if (p.op === 'welcome') {
+        if (p.console) this.commands.load(p.console)
+        this.controls.suspend(false)
+        this.joined()
+      }
+      if (p.op !== 'frame' && p.op !== 'pong') this.change()
       return
     }
     if (p.op === 'depart') {
@@ -317,46 +318,17 @@ export class Session extends MatchConsole implements ActiveView {
       this.show('menu')
       return
     }
-    if (p.op === 'observers') {
-      this.observers = p.observers
-      this.change()
-      return
-    }
-    if (p.op === 'review') {
-      if (p.status === 'stop' || p.status === 'load') {
-        this.playback = undefined
-        this.field.roam = undefined
-        this.observer.select()
-        this.events.length = 0
-      }
-      this.lastFrame = now
-      this.review = p.status === 'stop' ? undefined : p
-      this.change()
-      return
-    }
-    if (p.op === 'frame') {
-      this.lastFrame = now
-      if (this.acceptReports(p.frame.round, p.frame.reports)) {
-        this.matchTime = 0
-        if (this.panel === 'scores') this.show('race')
-      }
-      if (this.review && (!this.playback || p.frame.tick < this.playback.latest.tick)) {
-        this.playback = new Prediction(this.arena, '', p.frame, () => {})
-        this.events.push(...p.frame.events)
-      } else this.events.push(...this.prediction.receive(p.frame, now))
-      if (this.events.length > 144) this.events.splice(0, this.events.length - 144)
-    } else if (p.op === 'pong') this.ping = Math.round(now - p.time)
-    else if (p.op === 'error') {
+    if (p.op === 'error') {
       this.error = p.message
       this.show('menu')
     }
   }
   context(lost: boolean) {
-    this.controls.suspend(lost || this.panel !== 'race')
+    this.controls.suspend(lost || !!this.welcome.entry || this.panel !== 'race')
     this.timings?.timer.reset(lost)
     this.timings?.history.reset()
     if (lost) this.field.invalidate()
-    else this.events.length = 0
+    else this.stream.events.length = 0
   }
   resize(w: number, h: number) {
     this.field.resize(w, h)
@@ -367,20 +339,12 @@ export class Session extends MatchConsole implements ActiveView {
   private sendLights = (packet: ClientPacket) => this.send(packet)
   private sceneTime = 0
   draw(renderer: THREE.WebGLRenderer, t: number, dt: number, drawScene = true) {
-    const f: Frame =
-      this.review && (!this.playback || this.review.status === 'load' || this.review.status === 'pause')
-        ? this.prediction.latest
-        : this.prediction.sample(
-            t * 1000,
-            dt,
-            (until, grounded) => this.controls.read(this.viewer?.hp === 0, until, grounded),
-            this.controls.firePending,
-          )
-    const selected = this.selected
-    const viewer =
-      f.pilots.find((p) => p.id === selected) ??
-      f.pilots[0] ??
-      (this.watching ? this.observer.overview(this.arena) : undefined)
+    const { f, viewer } = this.stream.sample(
+      t * 1000,
+      dt,
+      (until, down, grounded) => this.controls.read(down, until, grounded, this.zoom),
+      this.controls.firePending,
+    )
     const now = performance.now()
     if (!viewer) {
       if (now - this.lastUpdate > 120) {
@@ -392,17 +356,15 @@ export class Session extends MatchConsole implements ActiveView {
     }
     if (f.stage === 'play') this.matchTime += dt
     const space = this.field.roam ? 0 : listeningSpace(viewer, this.arena)
-    this.engine.sound.listen(space)
-    const ambience =
-      !this.watching && viewer.hp > 0 && f.stage === 'play'
-        ? this.arena.catalog.flags[viewer.flag]?.audio
-        : undefined
+    const cockpit = !this.watching && viewer.hp > 0 && f.stage === 'play'
+    this.engine.sound.listen(space, cockpit && !this.field.roam && viewer.zoned)
+    const ambience = cockpit ? this.arena.catalog.flags[viewer.flag]?.audio : undefined
     this.engine.sound.cover(ambience?.cover, space, viewer.zoned ? ambience?.zoneHum : undefined)
-    for (const e of this.events) {
+    for (const e of this.stream.events) {
       const cue = this.present(e, f, viewer, now)
       if (cue) this.engine.sound.event(cue)
     }
-    this.events.length = 0
+    this.stream.events.length = 0
     const warning = this.warning(f, viewer, now)
     if (warning !== undefined) this.engine.sound.warning(warning)
     const prefs = this.engine.prefs

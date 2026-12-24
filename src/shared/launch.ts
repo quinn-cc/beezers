@@ -14,6 +14,32 @@ import {
 } from './types.js'
 import { shotOrigin } from './vision.js'
 
+// Own Team Geno changes the ammunition at launch. The objective remains
+// a real team flag for scoring, ownership, transfers, drops and returns.
+export function ownTeamGeno(p: Pick<Pilot, 'team' | 'teamFlag'>, arena: Arena) {
+  return (
+    !!p.teamFlag &&
+    p.teamFlag === p.team &&
+    arena.rules.mode === 'capture' &&
+    !!arena.map.plugins?.includes('own-team-geno') &&
+    !!arena.catalog.flags.genocide?.shot.teamCascade
+  )
+}
+
+export function shotFlag(p: Pilot, arena: Arena) {
+  return ownTeamGeno(p, arena) ? 'genocide' : p.flag
+}
+
+// A flag can have its own slot count. Preserve the cooldowns of shared
+// slots when equipping, transferring or dropping the flag.
+export function fitShotSlots(p: Pilot, arena: Arena) {
+  const { catalog } = arena
+  const count = catalog.flags[shotFlag(p, arena)]?.shot.slots ?? catalog.physics.slots
+  if (count === p.slots.length) return
+  p.slots = Array.from({ length: count }, (_, i) => p.slots[i] ?? 0)
+  p.cooldown = Math.min(...p.slots)
+}
+
 // Run this clock on owned slots only. A presentation copy must never consume
 // a shot on an incoming frame or change a replay.
 export function advanceReload(p: Pilot) {
@@ -32,7 +58,10 @@ export function hasShotCapacity(p: Pilot, shots: readonly Shot[]) {
 
 export function readySlot(p: Pilot, arena: Arena, shots: readonly Shot[]) {
   if (!alive(p) || p.cooldown > 0) return -1
-  if ((p.boost > 0 && arena.catalog.flags[p.flag]?.motion.phaseDash) || insideCover(p, arena)) return -1
+  const flag = arena.catalog.flags[shotFlag(p, arena)]
+  // The wire carries shot age rounded to the nearest millisecond.
+  if (p.fired + 0.00051 < (flag?.shot.interval ?? 0)) return -1
+  if ((p.boost > 0 && flag?.motion.phaseDash) || insideCover(p, arena)) return -1
   if (!hasShotCapacity(p, shots)) return -1
   return p.slots.findIndex((time) => time <= 0)
 }
@@ -46,7 +75,7 @@ export function spendSlot(p: Pilot, slot: number, reload: number) {
 }
 
 export function launchPlan(p: Pilot, arena: Arena, view?: ViewPose) {
-  const flag = p.flag
+  const flag = shotFlag(p, arena)
   const mod = arena.catalog.flags[flag]?.shot ?? {}
   const fixed = mod.kind === 'wave' || mod.kind === 'pod'
   const { eye, tip, ahead, yaw, pitch } = shotOrigin(p, arena, view)
@@ -61,7 +90,7 @@ export function pelletOffset(m: ShotMod, i: number) {
   return count === 1 ? 0 : (m.spread ?? 0) * DEG * (i / (m.spread === 360 ? count : count - 1) - 0.5)
 }
 
-export function turnFlight(q: Shot, target: Position, step: number) {
+export function turnFlight(q: ViewPose, target: Position, step: number) {
   const delta = wrap(angleTo(q, target) - q.yaw)
   const pitch = Math.atan2(target.y - q.y, dist(q, target))
   q.yaw = wrap(q.yaw + clamp(delta, -step, step))

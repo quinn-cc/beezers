@@ -7,7 +7,7 @@ import { signedBytes, validate } from '../deploy/lightsail/nightly.mjs'
 const env = process.env
 if (
   env.GITHUB_REF !== 'refs/heads/main' ||
-  env.GITHUB_REPOSITORY !== 'quinn-cc/bzflag3' ||
+  env.GITHUB_REPOSITORY !== 'quinn-cc/beezers' ||
   !['schedule', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME) ||
   env.NIGHTLY !== 'true'
 )

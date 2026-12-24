@@ -1,7 +1,8 @@
 import { insideCover } from '../../shared/motion.js'
+import { fitShotSlots } from '../../shared/launch.js'
 import { allowed, requireValue, syntax, wildcard } from '../../shared/commands.js'
 import { configSchema, mapSchema, rulesSchema, type Physics, type Rules } from '../../shared/content.js'
-import { alive, bannerCode, ROUND_READY } from '../../shared/types.js'
+import { alive, teamFlagCode, ROUND_READY } from '../../shared/types.js'
 import type { Room } from '../rooms.js'
 import type { RoomConsole } from './console.js'
 import type { ServerAPI } from './pack.js'
@@ -61,11 +62,7 @@ export class Variables {
             else delete rules.world
           }
           for (const pilot of frame.pilots) {
-            if (key === 'slots') {
-              pilot.slots.length = Math.min(physics.slots, pilot.slots.length)
-              while (pilot.slots.length < physics.slots) pilot.slots.push(0)
-              pilot.cooldown = Math.min(...pilot.slots)
-            }
+            if (key === 'slots') fitShotSlots(pilot, control.room.match)
             if (key === 'health') pilot.hp = Math.min(pilot.hp, physics.health)
           }
         }
@@ -79,6 +76,7 @@ export class Variables {
     }
     const physicsKeys: Record<keyof Physics, string> = {
       speed: '_tankSpeed',
+      maxSlope: '_maxSlope',
       reverse: '_reverseSpeed',
       acceleration: '_tankAcceleration',
       turnAcceleration: '_turnAcceleration',
@@ -128,7 +126,7 @@ export class Variables {
         match.frame.remaining = match.rules.minutes * 60
         match.paused = false
       }
-      for (const c of this.control.room.clients) c.send({ op: 'settings', ...this.control.settings() })
+      for (const c of this.control.room.connected) c.send({ op: 'settings', ...this.control.settings() })
       this.control.room.roster()
       this.control.broadcast([
         'Room settings · ' +
@@ -141,13 +139,13 @@ export function resetFlags(room: Room, key = 'all', noTeam = false) {
   const { frame, flags, goals, catalog } = room.match
   const all = key === 'all' || key === '*',
     free = key === 'unused'
-  const banner = frame.banners.filter(
+  const teamFlag = frame.teamFlags.filter(
     (b) =>
       !noTeam &&
       (all ||
         key === 'team' ||
         (free && !b.owner) ||
-        key === bannerCode(catalog, b.team).toLowerCase() ||
+        key === teamFlagCode(catalog, b.team).toLowerCase() ||
         key === b.team),
   )
   const match = (id: string) => id === key || catalog.flags[id]?.code.toLowerCase() === key
@@ -155,12 +153,12 @@ export function resetFlags(room: Room, key = 'all', noTeam = false) {
     (x) => all || free || match(x.flag) || String(x.id) === key.replace(/^#/, ''),
   )
   const held = frame.pilots.filter((p) => p.flag && (all || match(p.flag)))
-  requireValue(all || free || spots.length + held.length + banner.length, 'No matching flags in play.')
+  requireValue(all || free || spots.length + held.length + teamFlag.length, 'No matching flags in play.')
   for (const p of held) {
     flags.clear(p)
     p.handoff = 0.5
   }
-  for (const b of banner) goals.home(b)
+  for (const b of teamFlag) goals.home(b)
   if (all) flags.reset()
   else
     for (const site of spots) {
@@ -232,9 +230,9 @@ export function game(api: ServerAPI) {
     const [op, key, code, last] = args.map((s) => s.toLowerCase())
     if (op === 'show') {
       const rows = [
-        ...frame.banners.map(
+        ...frame.teamFlags.map(
           (b) =>
-            bannerCode(catalog, b.team) +
+            teamFlagCode(catalog, b.team) +
             ' · ' +
             (room.match.player(b.owner)?.name ?? (b.reset ? 'returning' : 'home')),
         ),
@@ -265,7 +263,7 @@ export function game(api: ServerAPI) {
     requireValue(key && ['give', 'take', 'drop'].includes(op), syntax(definition))
     const pilot = member(room, args[1]).pilot
     requireValue(pilot && alive(pilot), 'Choose a living tank.')
-    const current = frame.banners.find((b) => b.owner === pilot.id)
+    const current = frame.teamFlags.find((b) => b.owner === pilot.id)
     const clear = (drop = false) => {
       if (current) {
         if (drop) goals.release(pilot)
@@ -288,10 +286,10 @@ export function game(api: ServerAPI) {
     const f = Object.values(catalog.flags).find(
       (f) => !f.sticky && (f.code.toLowerCase() === code || f.id === code || f.id === item?.flag),
     )
-    const banner = frame.banners.find((b) => bannerCode(catalog, b.team).toLowerCase() === code)
-    requireValue(f || banner, 'Unknown or unavailable flag.')
-    requireValue(!banner || goals.canCarry(pilot), 'Rogues cannot carry team objectives.')
-    requireValue(!banner?.owner || last === 'force', 'The flag is held. Use force to transfer it.')
+    const teamFlag = frame.teamFlags.find((b) => teamFlagCode(catalog, b.team).toLowerCase() === code)
+    requireValue(f || teamFlag, 'Unknown or unavailable flag.')
+    requireValue(!teamFlag || goals.canCarry(pilot), 'Rogues cannot carry team objectives.')
+    requireValue(!teamFlag?.owner || last === 'force', 'The flag is held. Use force to transfer it.')
     clear()
     if (f) {
       flags.equip(pilot, f)
@@ -299,7 +297,7 @@ export function game(api: ServerAPI) {
         if (item.expires !== undefined) frame.pickups.splice(frame.pickups.indexOf(item), 1)
         else item.cooldown = room.match.map.pickups[item.id].cooldown
       }
-    } else if (banner) goals.assign(banner, pilot)
+    } else if (teamFlag) goals.assign(teamFlag, pilot)
     return 'Gave ' + code.toUpperCase() + ' to ' + pilot.name + '.'
   })
 }

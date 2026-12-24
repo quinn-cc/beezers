@@ -7,8 +7,9 @@ import type { Cue } from '../../src/shared/samples.js'
 import type { Adapter } from '../../src/client/render/gpu/profile.js'
 import type { FrameHistory } from '../../src/client/frame-rate.js'
 import type { Prefs } from '../../src/client/profile.js'
-import type { Message, Feed, Group, Panel } from '../../src/client/match-console.js'
+import type { Message, Feed, FlagNotice, Group, Panel } from '../../src/client/match-console.js'
 import type { Shortcut } from '../../src/client/input.js'
+import type { Review } from '../../src/client/match-stream.js'
 import type { Screen } from '../../src/client/ui/home.js'
 import type { Welcome } from './network.js'
 
@@ -20,6 +21,8 @@ export interface AudioStatus {
 }
 export interface Live {
   frame: Frame
+  watching: boolean
+  review?: Review
   selected: string
   observers: Observer[]
   followingLeader: boolean
@@ -29,6 +32,7 @@ export interface Live {
   chat?: Message[]
   notice?: Feed
   flagAlertMs?: number
+  flagNotice?: FlagNotice
   lastKnockout: string
   delayed: boolean
   pressure: number
@@ -70,7 +74,9 @@ export type ToView =
   | { type: 'server'; catalog: Catalog; prefs: Prefs; url: string; code: string }
   | { type: 'waiting'; state: WaitingRoom['state'] }
   | { type: 'offline'; error: string }
+export type PointerIcon = 'aim' | 'hover' | 'grab' | 'text'
 export type FromView =
+  | { type: 'cursor'; cursor: PointerIcon; turntable: boolean }
   | { type: 'upgrade'; action: 'start' | 'dismiss' }
   | { type: 'ready'; pixelRatio: number }
   | { type: 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' | 'openCreator' }

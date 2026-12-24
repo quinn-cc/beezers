@@ -1,4 +1,5 @@
 import { debrisScale } from '../src/client/render/debris.js'
+import { release } from '../src/client/render/shapes.js'
 import { Rings } from '../src/client/render/gpu/rings.js'
 import { looseFlagOpacity } from '../src/client/render/markers.js'
 import { PortalGlints } from '../src/client/render/flag-portal.js'
@@ -9,6 +10,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import {
+  displayRatio,
   FrameBudget,
   renderPlan,
   type Adapter,
@@ -214,6 +216,39 @@ test('quality settings respect texture limits, HDR, motion reduction and tracing
   assert.ok(plan().low && !plan().lights)
 })
 
+test('context loss releases the joint texture of a live wreck and retains its skeleton for the next frame', () => {
+  const root = new THREE.Group()
+  const hull = new THREE.SkinnedMesh()
+  const joint = new THREE.Bone()
+  hull.add(joint)
+  hull.bind(new THREE.Skeleton([joint]))
+  root.add(hull)
+  const skeleton = hull.skeleton
+  skeleton.computeBoneTexture()
+  const original = skeleton.boneTexture!
+  let disposed = 0
+  original.addEventListener('dispose', () => disposed++)
+  release(root, true)
+  assert.equal(disposed, 1)
+  assert.equal(skeleton.boneTexture, null)
+  assert.equal(hull.parent, root)
+  assert.equal(hull.skeleton.bones[0], joint)
+  skeleton.computeBoneTexture()
+  assert.ok(skeleton.boneTexture && skeleton.boneTexture !== original)
+  skeleton.dispose()
+  assert.equal(disposed, 1)
+})
+
+test('browser scene keeps display density at all presets, including Low on large and HiDPI displays', () => {
+  for (const quality of ['low', 'auto', 'medium', 'high', 'ultra'] as const) {
+    for (const density of [1, 1.25, 2, 3]) {
+      assert.ok(displayRatio(3840, 2160, density, quality, 16384) >= density)
+    }
+  }
+  assert.equal(displayRatio(2560, 1440, 2, 'auto', 4096) * 2560, 4096)
+  assert.equal(displayRatio(1280, 720, 3, 'low', 4096), 3)
+})
+
 test('Auto ignores spikes and hidden tabs, moderates sustained load and recovers slowly', () => {
   const { gpu, frames, plan } = config()
   for (let i = 0; i < 12; i++) {
@@ -224,7 +259,7 @@ test('Auto ignores spikes and hidden tabs, moderates sustained load and recovers
   assert.equal(gpu.pressure, 0)
   frames(230, 33.3)
   assert.equal(gpu.pressure, 2)
-  assert.ok(!plan().low && !plan().tracing && plan().scale < 1)
+  assert.ok(!plan().low && !plan().tracing && !plan().shafts)
   frames(270, 16.7)
   assert.equal(gpu.pressure, 2)
   frames(640, 16.7)
@@ -239,7 +274,7 @@ test('Auto can recover playability on slow hardware without overriding manual ch
   assert.ok(plan().low)
   prefs.quality = 'ultra'
   frames(190, 115)
-  assert.ok(plan().tracing && plan().volumes && !plan().low && plan().scale === 1)
+  assert.ok(plan().tracing && plan().volumes && !plan().low && plan().shafts)
   const forced = config()
   forced.prefs.tracing = 'on'
   forced.frames(810, 80)
@@ -302,6 +337,13 @@ test('hidden, very distant and repeated vehicles cost no extra visible instances
   const texture = index.uniforms.triangles.value
   assert.equal(index.uniforms.instanceCount.value, 1)
   assert.equal(index.uniforms.inverseModel.value[0].elements[12], -18)
+  const driver = tanks.get('hidden')!
+  index.update(tanks, new THREE.Vector3(), driver)
+  assert.equal(index.uniforms.instanceCount.value, 2)
+  assert.equal(index.uniforms.inverseModel.value[0].elements[12], -6)
+  assert.equal(driver.root.visible, false, 'Ray visibility must not reveal the driver in the cockpit')
+  index.update(tanks, new THREE.Vector3())
+  assert.equal(index.uniforms.instanceCount.value, 1, 'A cloaked driver must leave the ray scene')
   tanks.get('hidden')!.root.visible = true
   index.update(tanks, new THREE.Vector3())
   assert.equal(index.uniforms.instanceCount.value, 2)

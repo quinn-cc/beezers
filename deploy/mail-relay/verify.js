@@ -36,7 +36,8 @@ export function envelope(event,key,ip) {
   const verification=mode==='register'||mode==='reset'
   let subject='Beezers account request',body
   if(verification){
-    if(Object.keys(data).length!==3||typeof code!=='string'||!/^\d{8}$/.test(code))return
+    const pattern=mode==='reset'?/^\d{6}$/:/^\d{8}$/
+    if(Object.keys(data).length!==3||typeof code!=='string'||!pattern.test(code))return
     subject=mode==='register'?'Verify your Beezers account':'Reset your Beezers password'
     body='Your Beezers code is '+code+'.\n\nEnter it in the game or browser where you requested it. It expires in 10 minutes. Never share it.'
   }else{

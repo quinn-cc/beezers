@@ -1,6 +1,5 @@
 import { isSea, getAsset, getRawAsset } from 'node:sea'
 import { createHash, randomUUID } from 'node:crypto'
-import { getEnvironmentData, setEnvironmentData, isMainThread } from 'node:worker_threads'
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { mkdirSync, readFileSync, lstatSync, renameSync, writeFileSync } from 'node:fs'
@@ -26,11 +25,6 @@ function current(path: string, file: Entry) {
 // working directory. Another client can safely start at the same time.
 export function unpack() {
   if (!isSea()) return resolve(process.env.BEEZERS_BUNDLE || 'artifacts/.native')
-  const key = 'Beezers.assets'
-  if (!isMainThread) {
-    const inherited = getEnvironmentData(key)
-    if (typeof inherited === 'string') return inherited
-  }
   const manifest = getAsset('index', 'utf8')
   const entries = JSON.parse(manifest) as Entry[]
   const base = resolve(
@@ -50,6 +44,5 @@ export function unpack() {
     writeFileSync(temporary, buffer, { flag: 'wx', mode: file.path === 'beezers-ui' ? 0o700 : 0o600 })
     renameSync(temporary, out)
   }
-  setEnvironmentData(key, base)
   return base
 }

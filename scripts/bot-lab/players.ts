@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url'
 import type { Bots } from '../../src/server/bots.js'
 import type { Match } from '../../src/server/match.js'
 import { policies } from '../../src/server/network.js'
+import { neuralRunner, runnerInput } from './runner.js'
+import trained from '../../src/server/models/duelist.json' with { type: 'json' }
 import { channels, type Policy } from '../../src/server/policy.js'
 import type { Mode } from '../../src/shared/content.js'
 
@@ -29,7 +31,8 @@ export async function players(names: string[], legacy: string, blindTrails = fal
   const drivers = names.map((name, i): Entrant => {
     if (name === 'previous' || name === 'previous-neural')
       return { name, previous: true, select: name === 'previous-neural' ? oldPolicy : undefined }
-    if (name === 'ace') return { name }
+    if (name === 'ace' || name === 'scripted') return { name }
+    if (name === 'neural' || name === 'neural-runner') return { name, select: policies(trained) }
     if (name === 'ablation')
       return { name, select: () => ({ act: () => ({ turn: 0, drive: 0, fire: false, jump: false }) }) }
     const file = readFileSync(name)
@@ -67,9 +70,16 @@ export async function players(names: string[], legacy: string, blindTrails = fal
       game.bots.think = (p) => (previous.has(p.id) ? before.think(p) : current(p))
     }
     return (id: string, index: number, observe: Policy['observe']) => {
+      if (names[index] === 'neural-runner') {
+        const p = game.player(id)
+        if (p)
+          game.bots.setRunnerPolicy(p.team, {
+            predict: (...bid) => neuralRunner.predict(runnerInput(...bid)),
+          })
+      }
       const { previous: archived, select } = drivers[index]
       if (archived) previous.add(id)
-      if (archived && !select) return
+      if (archived && !select && !before?.setPolicy) return
       const host = archived ? before! : game.bots
       host.setPolicy(id, { act: select?.(game.rules.mode).act, observe })
     }

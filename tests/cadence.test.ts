@@ -27,23 +27,23 @@ test('waiting on a dropped flag never equips it again until the driver clears th
   step(g, 1)
   assert.equal(a.flag, 'tiny')
 })
-test('dropping a banner is stable at rest and permits deliberate re-entry', () => {
+test('dropping a team flag is stable at rest and permits deliberate re-entry', () => {
   const { a, b, g } = game()
   place(a, ...g.base(b))
   step(g, 1)
-  assert.equal(a.banner, b.team)
+  assert.equal(a.teamFlag, b.team)
   place(a, 19, 0)
   step(g, 1, a, { drop: true })
   step(g, 190)
-  assert.equal(a.banner, '')
+  assert.equal(a.teamFlag, '')
   place(a, 23, 0)
   step(g, 1)
-  assert.equal(a.banner, '')
+  assert.equal(a.teamFlag, '')
   place(a, 26, 0)
   step(g, 1)
   place(a, 19, 0)
   step(g, 1)
-  assert.equal(a.banner, b.team)
+  assert.equal(a.teamFlag, b.team)
 })
 test('all powers equip and release with no ground impulse on a flat, ramp, or deck', () => {
   const ramp = blockSchema.parse({ kind: 'ramp', at: [0, 0], size: [12, 20], height: 6 })
@@ -235,6 +235,37 @@ test('the knockout cockpit rises under gravity, keeps heading and speed, lands a
   assert.ok(view.sample(a, g, DT, true).from.y > 1.57)
   assert.deepEqual(view.sample(a, g, DT, false), cockpit(a, g))
   assert.deepEqual(view.sample(a, g, DT, true), cockpit(a, g))
+})
+
+test('the radar stays with the displayed cockpit through a late death packet and manual restart', () => {
+  for (const reduced of [false, true]) {
+    const { g, a, b } = game()
+    const view = new KnockoutView()
+    Object.assign(a, { x: 12, z: 18, vx: 4, yaw: 1.2 })
+    view.sample(a, g, DT, true, reduced)
+    assert.equal(view.radar(a), a)
+    Object.assign(a, { hp: 0, x: 9, z: 14, yaw: 0.85, respawn: 2 })
+    for (let i = 0; i <= 150; ++i) {
+      a.respawn = Math.max(0, 2 - i * DT)
+      const eye = view.sample(a, g, DT, true, reduced)
+      const radar = view.radar(a)
+      assert.equal(radar.x, eye.from.x)
+      assert.equal(radar.z, 18)
+      assert.equal(radar.yaw, 1.2)
+      assert.ok(radar.x >= 12 && Math.abs(radar.y + EYE_HEIGHT - eye.from.y) < 1e-6)
+      if (reduced) assert.equal(radar.x, 12)
+      assert.equal(radar.hp, 0)
+      assert.equal(a.x, 9)
+    }
+    assert.equal(view.radar(b), b)
+    Object.assign(a, { hp: 1, x: -10, yaw: -1 })
+    view.sample(a, g, DT, true, reduced)
+    assert.equal(view.radar(a), a)
+    // Joining an already downed pilot has no retained pose.
+    b.hp = 0
+    view.sample(b, g, DT, true, reduced)
+    assert.equal(view.radar(b), b)
+  }
 })
 
 test('a restart interrupts flight and high gravity cannot send the eye higher than the altitude limit', () => {

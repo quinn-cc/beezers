@@ -1,6 +1,18 @@
 import { roomVisibility, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { ArrowRight, Check, Crown, Eye, LogOut, Play, Send, UserMinus, UsersRound } from 'lucide-preact'
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Crown,
+  Eye,
+  LogOut,
+  Play,
+  Send,
+  UserMinus,
+  UsersRound,
+} from 'lucide-preact'
 import { playableSides, rogue, roomCatalog, teamFull } from '../../shared/teams.js'
 import {
   modeInfo,
@@ -19,10 +31,11 @@ export function ReadyRoom({
   waiting,
   catalog,
   close,
-}: PopupProps & { waiting: WaitingRoom; catalog: Catalog }) {
+  overField,
+}: PopupProps & { waiting: WaitingRoom; catalog: Catalog; overField?: boolean }) {
   const { send, state } = waiting
   return 'players' in state ? (
-    <TeamSelection catalog={catalog} state={state} send={send} close={close} />
+    <TeamSelection catalog={catalog} state={state} send={send} close={close} overField={overField} />
   ) : (
     <PrivateLobby catalog={catalog} state={state} send={send} close={close} />
   )
@@ -30,31 +43,67 @@ export function ReadyRoom({
 
 type RoomProps<T> = PopupProps & { catalog: Catalog; state: T; send: WaitingRoom['send'] }
 
-function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
+function TeamSelection({
+  catalog,
+  state,
+  send,
+  close,
+  overField,
+}: RoomProps<TeamRoster> & { overField?: boolean }) {
   const { rules, players, title, error } = state
   const c = roomCatalog(catalog, rules)
   const map = c.maps[rules.map]
   const full = players.filter((p) => !p.bot).length >= rules.capacity
   const [pending, select] = useState('')
+  const [folded, fold] = useState(false)
   useEffect(() => {
-    if (error) select('')
+    if (error) {
+      select('')
+      fold(false)
+    }
   }, [state])
   return (
-    <Popup title="Choose a team" close={close} wide extra="team-choice">
+    <Popup
+      title="Choose a team"
+      close={close}
+      wide
+      extra={'team-choice' + (folded ? ' folded' : '')}
+      overField={overField}
+      actions={
+        overField && (
+          <>
+            <span class="seat-count">
+              <UsersRound /> {players.length} / {rules.capacity}
+            </span>
+            <button
+              class="icon fold-teams"
+              title={folded ? 'Show teams' : 'Hide teams'}
+              aria-label={folded ? 'Show teams' : 'Hide teams'}
+              aria-expanded={!folded}
+              onClick={() => fold(!folded)}
+            >
+              {folded ? <ChevronUp /> : <ChevronDown />}
+            </button>
+          </>
+        )
+      }
+    >
       <div class="stack">
-        <div class="choice-map">
-          <MapArt map={map} catalog={c} teams={rules.teams} />
-          <div>
-            <small>{title ?? 'Private match'}</small>
-            <h3>{map.name}</h3>
-            <p>
-              {modeInfo[rules.mode].name} · {roundDuration(rules.minutes)}
-            </p>
+        {!overField && (
+          <div class="choice-map">
+            <MapArt map={map} catalog={c} teams={rules.teams} />
+            <div>
+              <small>{title ?? 'Private match'}</small>
+              <h3>{map.name}</h3>
+              <p>
+                {modeInfo[rules.mode].name} · {roundDuration(rules.minutes)}
+              </p>
+            </div>
+            <span aria-live="polite">
+              <UsersRound /> {players.length} / {rules.capacity}
+            </span>
           </div>
-          <span aria-live="polite">
-            <UsersRound /> {players.length} / {rules.capacity}
-          </span>
-        </div>
+        )}
         {full && <p role="status">All seats are taken. You can join when a player leaves.</p>}
         {error && (
           <p role="alert" class="error-text">
@@ -89,18 +138,24 @@ function TeamSelection({ catalog, state, send, close }: RoomProps<TeamRoster>) {
                   <small>{taken ? 'Full' : members.length}</small>
                   {!taken && <ArrowRight />}
                 </span>
-                <span class="choice-players" id={'lineup-' + id}>
-                  {id === rogue && <span class="choice-empty">Fight everyone, including other Rogues.</span>}
-                  {members.length ? (
-                    members.map((p) => (
-                      <span key={p.id}>
-                        {p.name}
-                        {p.bot && <small> Bot</small>}
-                      </span>
-                    ))
-                  ) : (
-                    <span class="choice-empty">No players yet</span>
+                <span
+                  class="choice-players"
+                  id={'lineup-' + id}
+                  title={members.map((p) => p.name).join(', ')}
+                >
+                  {id === rogue && (
+                    <span class="choice-empty">
+                      {overField ? 'Fight everyone' : 'Fight everyone, including other Rogues.'}
+                    </span>
                   )}
+                  {members.length
+                    ? members.map((p) => (
+                        <span key={p.id}>
+                          {p.name}
+                          {p.bot && <small> Bot</small>}
+                        </span>
+                      ))
+                    : (!overField || id !== rogue) && <span class="choice-empty">No players yet</span>}
                 </span>
               </button>
             )

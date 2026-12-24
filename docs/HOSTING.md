@@ -14,7 +14,7 @@ Use Node.js 22.13 or newer. Extract the entire portable archive and run the foll
 node Beezers.mjs
 ```
 
-Open [the game](http://127.0.0.1:4173/) and select **Quick Play**. On a trusted network, choose **Multiplayer → Servers → Share on LAN**. Select a private interface and give friends the displayed address. This adds a temporary listener for the current game. **Stop sharing** closes LAN connections while local sessions continue. To run a dedicated LAN host instead, stop the first process and run
+Open [the game](http://127.0.0.1:4173/) and select **Quick Play**. On a trusted network, choose **Multiplayer → LAN & hosts → Share on LAN**. Select a private interface and give friends the displayed address. This adds a temporary listener for the current game. **Stop sharing** closes LAN connections while local sessions continue. To run a dedicated LAN host instead, stop the first process and run
 
 ```sh
 node Beezers.mjs --lan
@@ -51,6 +51,8 @@ In PowerShell set `$env:PORT = "4200"` on its own line before starting Node. Sto
 
 Every build ships the [recordings and license notices](../public/sounds/NOTICE.txt). Builds verify the [manifest](../scripts/wav-manifest.json) before packaging. Browsers load static assets from `/sounds/` after a click or keypress. Desktop builds read the same files from their installation. Reviewed mod packages may supply effects for their own flags.
 
+Run `node --import tsx scripts/weapon-sounds.ts` to rebuild the [weapon sounds](../scripts/weapon-sounds.ts) and update their manifest entries. Each Machine Gun round has a short, sharp report. A laser knockout plays a bubbling melt at the victim’s position in place of the explosion. Each spent Shield charge plays one absorption sound, including the final charge. Gruesome Killer keeps the deep pitch of the mushroom explosion and adds treble to its own recording. Ordinary explosions use the original file.
+
 ## Room lifecycle
 
 The [bot levels](BOTS.md) are `rookie`, `pilot`, `ace` and `neural`. To change the host default, edit `defaults.difficulty` in `content/server.json`. Pilots can select a level for Quick Play and for a new room with bot fill. Joining a room keeps its settings.
@@ -58,6 +60,7 @@ The [bot levels](BOTS.md) are `rookie`, `pilot`, `ace` and `neural`. To change t
 - **Quick Play** opens an isolated match with bots. The driver has owner permissions for all room commands there. No other driver or observer can join.
 - **Multiplayer → Public lobby** lists the official worlds even when empty. Harbor League has four teams of ten on Windward Isle XL. Night Shift seats twenty drivers per side in Moonrise Pass. Red Rock Rumble admits 40 independent Rogues on Red Rock Ridge. Apocalypse has 20 Red and 20 Green drivers fighting for the two elevated flags. All four run without bots, score caps or round timers. Select a preview for gravity, rules and required packs. Installed clients ask before fetching a missing pack. See [server publication and mods](MODS.md).
 - **Multiplayer → Private server** lets the host pick packs and a map and add teams with **Create team**. Each color can appear once. Names are optional. Castle Scarwall and Ashfall Abbey support two teams. The other stock maps allow two to four. Use [world and flag settings](MODS.md#configure-a-world) to tune movement, shots, flag effects and any enabled mods. **Create private room** validates the choices on the host. Share the invitation link or six-character code. Group restrictions still apply.
+- **Join by code** looks on the selected server. From an unshared local game, choose **Host on Beezers.io** for internet play. Friends starting locally can enter the code and choose **Find room on Beezers.io**. For a LAN or custom host, paste the full invite and confirm the address with **Connect**. **This computer only** creates a room on loopback.
 - **Wait in lobby** is on by default for created rooms. The server holds the simulation clock and bot fill while drivers join and chat. The host can start once all other drivers are ready. Observers have separate slots and no ready requirement. If the host leaves the next driver can start without inheriting admin commands. An idle lobby closes after 15 minutes or when the last driver leaves. Disable this switch to go directly from team selection to the spawn prompt. Neither path adds an opening countdown.
 - **Flag Guide → Test drive** starts an isolated practice room with rookie bots and a refill action for the selected power. Other visitors cannot join practice rooms.
 - **Join as observer** does not use a driver seat. Public worlds have no per-room observer limit. Observers can read room chat and select a driver on either scoreboard. They start in the highest-scoring cockpit and can opt back into automatic switching with **Follow leader**. They do not drive or send ordinary match chat. Admin communication is separate. Team messages go to drivers of that color. A direct message is delivered to the sender and chosen driver.

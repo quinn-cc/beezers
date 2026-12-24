@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { game, step, equip, place, catalog } from './fixture.js'
 import { extents } from '../src/shared/motion.js'
-import { canGrab, grabReach, nearestFlag, sightSelection, shotOrigin } from '../src/shared/vision.js'
+import { canGrab, grabReach, sightSelection, shotOrigin } from '../src/shared/vision.js'
 import { strike } from '../src/shared/geometry.js'
 import { flight } from '../src/shared/shots.js'
 import { lockAnchor } from '../src/client/render/instruments.js'
@@ -62,7 +62,7 @@ test('round hits use a vertical rejection then the relative sphere, Narrow uses 
   assert.ok(!Number.isFinite(strike(from, to, a, extents(), SHOT_RADIUS)))
   assert.ok(Number.isFinite(strike(from, to, a, extents(), SHOT_RADIUS, { x: 0, y: 0, z: 0 })))
 })
-test('pickups require grounded tread height and a strict horizontal overlap, ID uses 3D distance', () => {
+test('pickups require grounded tread height and a strict horizontal overlap', () => {
   const { a, g } = game()
   assert.equal(grabReach(a, g), 6.82)
   const flag = { ...a, x: 6.8199 }
@@ -72,14 +72,6 @@ test('pickups require grounded tread height and a strict horizontal overlap, ID 
   assert.ok(!canGrab({ ...a, grounded: false }, flag, g))
   equip(g, a, 'tiny')
   near(grabReach(a, g), 2.5 + 0.4 * 4.32)
-  equip(g, a, 'identify')
-  const item = { id: 901, x: 30, z: a.z, y: 40, cooldown: 0, flag: 'laser' }
-  g.frame.pickups = [item]
-  assert.equal(nearestFlag(a, g.frame, g), undefined)
-  item.y -= 0.001
-  assert.equal(nearestFlag(a, g.frame, g)?.item, item)
-  item.cooldown = 2
-  assert.equal(nearestFlag(a, g.frame, g), undefined)
 })
 test('D uses forward azimuth for identification and locking, including an elevated target behind cover', () => {
   const { a, b, g } = game({}, { blocks: [blockSchema.parse({ at: [0, 0], size: [80, 3], height: 45 })] })

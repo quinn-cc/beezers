@@ -43,7 +43,7 @@ export function silhouettes(frame: Frame, viewer?: Pilot, arena?: Arena): Pilot[
       hidden: 0,
       marked: 0,
       boost: 0,
-      banner: '',
+      teamFlag: '',
       shield: 0,
       protected: 0,
       fired: 0,
@@ -53,7 +53,7 @@ export function silhouettes(frame: Frame, viewer?: Pilot, arena?: Arena): Pilot[
   return result
 }
 export function cloaked(other: Pilot, arena: Arena) {
-  if (other.marked || other.banner || isDecoy(other)) return false
+  if (other.marked || other.teamFlag || isDecoy(other)) return false
   if (arena.catalog.flags[other.flag]?.sight.cloak === 'always') return true
   if (other.fired < 1) return false
   if (other.hidden) return true
@@ -69,7 +69,7 @@ export function cloaked(other: Pilot, arena: Arena) {
 export function visible(viewer: Pilot, other: Pilot, arena: Arena, channel: 'radar' | 'scene') {
   if (!alive(other)) return false
   if (isDecoy(other)) return true
-  if (viewer.id === other.id || allied(viewer, other, arena.rules.mode) || other.marked || other.banner)
+  if (viewer.id === other.id || allied(viewer, other, arena.rules.mode) || other.marked || other.teamFlag)
     return true
   if (arena.catalog.flags[viewer.flag]?.sight.reveal) return true
   const sight = arena.catalog.flags[other.flag]?.sight
@@ -88,7 +88,7 @@ function apparentTeam(
   return viewer.id !== other.id &&
     catalog.flags[other.flag]?.sight[layer] &&
     !other.marked &&
-    !other.banner &&
+    !other.teamFlag &&
     !catalog.flags[viewer.flag]?.sight.reveal
     ? viewer.team
     : other.team
@@ -110,8 +110,12 @@ export function cockpitFov(aspect: number, sight?: Flag['sight']) {
   const frame = aspect > 0 ? Math.min(referenceAspect, aspect) : referenceAspect
   return sight?.fov ?? (2 * Math.atan(halfTangent / frame)) / DEG
 }
+// The lens and keyboard steering share the requested horizontal angle.
+export function cockpitAngle(zoom: number) {
+  return zoom === 1 ? defaultHorizontal : Math.round((2 * Math.atan(halfTangent / zoom)) / DEG)
+}
 export function cockpitZoom(zoom: number, action: 'binoculars' | 'zoomIn' | 'zoomOut' | 'zoomReset') {
-  const horizontal = Math.round((2 * Math.atan(halfTangent / zoom)) / DEG)
+  const horizontal = cockpitAngle(zoom)
   const desired =
     action === 'zoomReset'
       ? defaultHorizontal
@@ -159,6 +163,20 @@ export function shotOrigin(p: Pilot, arena: Arena, view?: ViewPose) {
     },
   }
 }
+function concealedFromIdentify(other: Pilot, arena: Arena) {
+  const sight = arena.catalog.flags[other.flag]?.sight
+  return sight?.noBlip || sight?.cloak === 'always' || cloaked(other, arena)
+}
+
+export function identifiesFlags(viewer: Pilot, arena: Arena) {
+  return alive(viewer) && !!arena.catalog.flags[viewer.flag]?.sight.identify
+}
+
+export function identifiesCarrier(viewer: Pilot, other: Pilot, arena: Arena) {
+  return identifiesFlags(viewer, arena) && visible(viewer, other, arena, 'scene') &&
+    (!concealedFromIdentify(other, arena) || !!arena.catalog.flags[viewer.flag]?.sight.reveal)
+}
+
 // The forward sight is horizontal. Height and surfaces can block a shot
 // without preventing a pilot from identifying or tracking a driver.
 export function sightSelection(p: Pilot, frame: Frame, arena: Arena, guide: boolean) {
@@ -170,8 +188,7 @@ export function sightSelection(p: Pilot, frame: Frame, arena: Arena, guide: bool
     locked = false
   for (const q of silhouettes(frame, p, arena)) {
     if (q.id === p.id || !alive(q)) continue
-    const sight = arena.catalog.flags[q.flag]?.sight
-    const hidden = sight?.noBlip || sight?.cloak === 'always' || cloaked(q, arena)
+    const hidden = concealedFromIdentify(q, arena)
     if (hidden && !reveal) continue
     const dx = q.x - p.x,
       dz = q.z - p.z
@@ -202,19 +219,6 @@ export function canGrab(p: Pilot, site: Position, arena: Arena) {
 }
 export function aimFor(p: Pilot, frame: Frame, arena: Arena) {
   return { ...cockpit(p, arena), target: identifyTarget(p, frame, arena) }
-}
-export function nearestFlag(p: Pilot, frame: Frame, arena: Arena) {
-  if (!arena.catalog.flags[p.flag]?.sight.identify) return
-  let limit = 50
-  let best
-  for (const item of frame.pickups) {
-    if (item.cooldown) continue
-    const r = Math.hypot(item.x - p.x, item.y - p.y, item.z - p.z)
-    if (r >= limit) continue
-    limit = r
-    best = { item, distance: r }
-  }
-  return best
 }
 export function standings(frame: Frame, arena: Arena) {
   return individual(arena.rules.mode)

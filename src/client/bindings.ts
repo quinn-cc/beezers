@@ -18,7 +18,7 @@ export const actions = {
   console: ['Console', 'KeyC'],
   radar: ['Radar', 'Shift+KeyR'],
   labels: ['Player names', 'KeyY'],
-  radarFlags: ['Radar flags', 'KeyH'],
+  radarFlags: ['Loose flags on radar', 'KeyH'],
   worldFlags: ['World flags', 'Shift+KeyV'],
   flagHelp: ['Flag help', 'Shift+KeyE'],
   binoculars: ['Binoculars', 'KeyB'],
@@ -87,7 +87,11 @@ export function parseBindings(raw: unknown) {
       if (!allowed.test(code) || used.has(code)) return fallback
       used.add(code)
     }
-    out[a] = [pair[0], pair[1]]
+    if (pair.includes('F12')) {
+      const other = pair.find((key) => key && key !== 'F12')
+      if (other) out[a] = [other, '']
+      else migrate.push(a)
+    } else out[a] = [pair[0], pair[1]]
   }
   // A profile saved before the command menu can already have O or /
   // assigned. Preserve those choices before selecting a free shortcut.
@@ -99,7 +103,7 @@ export function parseBindings(raw: unknown) {
       'Backslash',
       'F8',
       'Shift+F8',
-      'F12',
+      'F14',
       'F13',
     ].find((k) => !used.has(k))
     if (!code) return fallback
@@ -150,6 +154,7 @@ export const keyName = (b: Bindings, a: Action) => labelKey(b[a][0])
 export const driveKeys = (b: Bindings) =>
   (['forward', 'left', 'reverse', 'right'] as const).map((a) => keyName(b, a)).join(' ')
 export function changeBinding(original: Bindings, id: Action, slot: Slot, code: string) {
+  if (code === 'F12') return { error: 'F12 is reserved for fast quit.' } as const
   if (code && !allowed.test(code))
     return { error: 'Choose a letter, number, arrow or another game key.' } as const
   const map = structuredClone(original)

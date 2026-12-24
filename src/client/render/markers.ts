@@ -8,8 +8,9 @@ import * as THREE from 'three'
 import type { Arena, Frame, Pilot, Position } from '../../shared/types.js'
 import { BASE_RADIUS, FLAG_RADIUS, individual, paletteFor } from '../../shared/types.js'
 import { DEG } from '../../shared/geometry.js'
+import { identifiesFlags } from '../../shared/vision.js'
 import { Batch, box, hoop, release, texture, transform } from './shapes.js'
-import { Pennant } from './pennant.js'
+import { type FlagPrints, Pennant } from './pennant.js'
 
 function beacon(color: string, w: number, h: number) {
   const mesh = new THREE.Mesh(
@@ -99,7 +100,7 @@ class Trophy {
     if (!crown) this.prize.rotation.z = Math.PI / 5
     this.root.add(this.glow, this.circle, this.prize)
   }
-  update(item: Frame['banners'][number], carrier: Pilot | undefined, t: number) {
+  update(item: Frame['teamFlags'][number], carrier: Pilot | undefined, t: number) {
     this.circle.visible = this.glow.visible = !carrier
     const p = carrier ?? item
     this.root.position.set(p.x, p.y + (carrier ? 4.5 : 3.4) + 0.19 * Math.sin(2.6 * t), p.z)
@@ -119,9 +120,12 @@ export function looseFlagOpacity(eye: Position, foot: Position) {
   return THREE.MathUtils.smoothstep(d, FLAG_RADIUS * 0.78, FLAG_RADIUS * 1.58)
 }
 
-// Dimensions in metres. All loose power flags use the same white cloth.
+/** World-space tip of a visible flagpole, after flight and tank motion. */
+type FlagLabel = { point: Position; name: string; color?: string; carried?: boolean }
+
 class Marker {
   readonly root = new THREE.Group()
+  readonly label: FlagLabel = { point: new THREE.Vector3(), name: '' }
   private readonly flag: Pennant
   private readonly surfaces: THREE.Material[]
   constructor(low: boolean, color = '#ffffff') {
@@ -142,11 +146,17 @@ class Marker {
     this.flag.mesh.material.alphaTest = 0.015
     this.root.add(pole, this.flag.root)
   }
+  power(print?: THREE.Texture) {
+    this.flag.paint('#ffffff', print)
+  }
   update(camera: THREE.Camera, t: number, item: Position, fade = 1, velocity = 0) {
     const opacity = fade * looseFlagOpacity(camera.position, item)
     this.root.visible = opacity > 0
     if (!this.root.visible) return
     this.root.position.set(item.x, item.y, item.z)
+    this.label.point.x = item.x
+    this.label.point.z = item.z
+    this.label.point.y = item.y + this.flag.root.position.y
     for (const surface of this.surfaces) {
       surface.opacity = opacity
       surface.depthWrite = opacity === 1
@@ -165,12 +175,16 @@ class Marker {
 export class Markers {
   root = new THREE.Group()
   readonly gateways = new GateViews()
+  readonly labels: FlagLabel[] = []
   private trophy?: Trophy
-  private banners = new Map<string, Marker>()
+  private teamFlags = new Map<string, Marker>()
   private portals = new FlagPortals()
   private spare: Marker[] = []
   private items = new Map<number, Marker>()
-  constructor(private arena: Arena) {
+  constructor(
+    private arena: Arena,
+    private prints: FlagPrints,
+  ) {
     const { catalog, map, rules } = arena
     this.root.add(this.portals.mesh, this.portals.glints)
     if (rules.mode === 'crown' || rules.mode === 'relay') {
@@ -260,13 +274,16 @@ export class Markers {
     low = false,
   ) {
     if (this.low !== low) {
-      for (const mark of [...this.items.values(), ...this.banners.values(), ...this.spare]) release(mark.root)
+      for (const mark of [...this.items.values(), ...this.teamFlags.values(), ...this.spare])
+        release(mark.root)
       this.items.clear()
-      this.banners.clear()
+      this.teamFlags.clear()
       this.spare.length = 0
       this.low = low
     }
     this.portals.begin()
+    this.labels.length = 0
+    const identify = identifiesFlags(viewer, this.arena)
     const tick = frame.presentationTick ?? frame.tick
     const gravity = this.arena.map.gravity
     const active = new Set<number>()
@@ -292,6 +309,14 @@ export class Markers {
         air?.opacity,
         reduced ? 0 : air?.velocity,
       )
+      if (!mark.root.visible) continue
+      const flag = identify && item.flag ? this.arena.catalog.flags[item.flag] : undefined
+      // Reset pooled markers when a new pickup or viewer has no disclosed code.
+      mark.power(flag ? this.prints.identified(flag.id) : undefined)
+      if (flag) {
+        mark.label.name = flag.name
+        this.labels.push(mark.label)
+      }
     }
     this.portals.finish()
     for (const [id, mark] of this.items) {
@@ -302,7 +327,7 @@ export class Markers {
       } else release(mark.root)
       this.items.delete(id)
     }
-    for (const item of frame.banners) {
+    for (const item of frame.teamFlags) {
       if (item.team === '*' && this.trophy) {
         const carrier = frame.pilots.find((p) => p.id === item.owner)
         this.trophy.root.visible = carrier
@@ -311,11 +336,11 @@ export class Markers {
         this.trophy.update(item, carrier, t)
         continue
       }
-      let mark = this.banners.get(item.team)
+      let mark = this.teamFlags.get(item.team)
       if (!mark) {
         mark = new Marker(low, paletteFor(this.arena.catalog, item.team).body)
         this.root.add(mark.root)
-        this.banners.set(item.team, mark)
+        this.teamFlags.set(item.team, mark)
       }
       if (item.owner) mark.root.visible = false
       else {
@@ -327,6 +352,12 @@ export class Markers {
           air?.opacity,
           reduced ? 0 : (air?.velocity ?? item.vy),
         )
+        const team = this.arena.catalog.teams[item.team]
+        if (identify && mark.root.visible && team) {
+          mark.label.name = team.name + ' flag'
+          mark.label.color = paletteFor(this.arena.catalog, item.team).hud
+          this.labels.push(mark.label)
+        }
       }
     }
   }

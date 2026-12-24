@@ -1,6 +1,6 @@
 import { DriverTrack } from './driver.js'
 import { botTank } from '../shared/garage.js'
-import { advanceReload } from '../shared/launch.js'
+import { advanceReload, shotFlag } from '../shared/launch.js'
 import { awaitingSpawn, newPilot } from '../shared/pilots.js'
 import { basePosition } from '../shared/layout.js'
 import { allowsRogues, matchSides, playableSides, rogue, teamFull } from '../shared/teams.js'
@@ -124,7 +124,7 @@ export class Match extends State {
   readonly flags = new Flags(this)
   readonly goals = new Objectives(this, (victim) => this.combat.eliminate(victim, 'capture'))
   readonly combat = new Combat(this, this.flags, this.goals)
-  readonly bots = new Bots(this)
+  readonly bots = new Bots(this, () => this.combat.beamOrigins())
   private readonly triggerMods = gameplayMods(this)
   private readonly spawnRoll: () => number
   private held = new Map<string, Held>()
@@ -193,7 +193,7 @@ export class Match extends State {
       charges: 0,
       shield: 0,
       repair: 0,
-      banner: '',
+      teamFlag: '',
       handoff: 0,
       ramCd: 0,
       fired: 5,
@@ -480,7 +480,7 @@ export class Match extends State {
       }
     }
     if (e.pad === 'repair') this.heal(p)
-    if (cmd.pass || (cmd.drop && p.banner)) this.goals.release(p, cmd.pass)
+    if (cmd.pass || (cmd.drop && p.teamFlag)) this.goals.release(p, cmd.pass)
     this.flags.update(p, cmd.drop, e.pad === 'wash')
     this.triggerMods?.(p, e, !old && !!p.flag)
     if (cmd.drop || cmd.pass) track?.released(p, this.frame.tick)
@@ -488,7 +488,7 @@ export class Match extends State {
     const use = cmd.use ? this.combat.use(p) : undefined
     const report = cmd.identify ? this.combat.identify(p) : use
     if (p.bot && report?.kind === 'identify') this.bots.announcement(p, report.other)
-    const shot = this.catalog.flags[p.flag]?.shot
+    const shot = this.catalog.flags[shotFlag(p, this)]?.shot
     if (
       !resting &&
       !(p.bot && this.lesson?.holdFire()) &&

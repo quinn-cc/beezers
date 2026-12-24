@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MatchConsole } from '../src/client/match-console.js'
 import { defaultPrefs } from '../src/client/profile.js'
+import { consoleParts } from '../src/client/console-text.js'
+import { decode, encode } from '../src/shared/wire.js'
 import { game } from './fixture.js'
 
 function setup() {
@@ -83,12 +85,14 @@ test('reported pickups survive effect culling, player notices expire, and a new 
   assert.deepEqual(effects, [])
   view.acceptReports(g.frame.round, [{ text: 'Brook grabbed Wings flag', team: b.team }])
   assert.equal(view.feed.at(-1)?.text, 'Brook grabbed Wings flag')
-  view.present({ ...where, kind: 'drop' }, g.frame, a, 100)
-  assert.equal(view.notice?.text, 'Flag dropped')
-  assert.equal(view.notice?.time, 1350)
+  assert.equal(view.present({ ...where, kind: 'drop' }, g.frame, a, 100)?.cue, 'drop')
+  assert.equal(view.notice, undefined)
   assert.equal(view.feed.length, 1)
   view.present({ ...where, kind: 'door', info: 'blocked' }, g.frame, a, 200)
   assert.equal(view.feed.at(-1)?.text, 'Portal blocked')
+  const warning = view.notice
+  view.present({ ...where, kind: 'drop' }, g.frame, a, 240)
+  assert.equal(view.notice, warning)
   view.present({ ...where, kind: 'blast', other: b.id }, g.frame, a, 300)
   assert.equal(view.nemesis, b.id)
   assert.match(view.lastKnockout, /Brook/)
@@ -102,16 +106,17 @@ test('reported pickups survive effect culling, player notices expire, and a new 
 
 test('opposing flag grabs and transfers warn for three seconds independently of other notices', () => {
   const { view, g, a, b } = setup()
-  const flag = g.frame.banners.find((banner) => banner.team === a.team)!
+  const flag = g.frame.teamFlags.find((teamFlag) => teamFlag.team === a.team)!
   g.goals.assign(flag, a)
-  assert.equal(view.present(g.frame.events.at(-1)!, g.frame, a, 50)?.cue, 'take')
+  assert.equal(view.present(g.frame.events.at(-1)!, g.frame, a, 50)?.cue, 'pickup')
   assert.equal(view.flagAlertUntil, 0)
+  assert.equal(view.flagNotice, undefined)
   assert.ok(g.goals.transfer(a, b))
   const theft = g.frame.events.at(-1)!
   assert.equal(view.present(theft, g.frame, a, 100)?.cue, 'alert')
   assert.equal(view.flagAlertUntil, 3100)
   view.present({ ...theft, kind: 'drop', who: a.id }, g.frame, a, 150)
-  assert.equal(view.notice?.text, 'Flag dropped')
+  assert.equal(view.notice, undefined)
   assert.equal(view.flagAlertUntil, 3100)
   g.goals.assign(flag, b)
   const far = { ...g.frame.events.at(-1)!, x: 450 }
@@ -126,10 +131,91 @@ test('friendly recoveries, unrelated flags and observers do not trigger a home f
   const friend = { ...a, id: 'mate' }
   g.frame.pilots.push(friend)
   const take = { kind: 'take' as const, x: 0, y: 0, z: 0, who: b.id, team: a.team }
-  assert.equal(view.present({ ...take, who: friend.id }, g.frame, a, 50)?.cue, 'take')
+  assert.equal(view.present({ ...take, who: friend.id }, g.frame, a, 50), undefined)
   assert.equal(view.present({ ...take, team: '*' }, g.frame, a, 100), undefined)
   assert.equal(view.present({ ...take, team: b.team }, g.frame, a, 150), undefined)
   view.watching = true
   assert.equal(view.present(take, g.frame, a, 200), undefined)
+  assert.equal(view.present({ ...take, who: friend.id, team: b.team }, g.frame, a, 220), undefined)
   assert.equal(view.flagAlertUntil, 0)
+  assert.equal(view.flagNotice, undefined)
+})
+
+test('personal pickups and team grabs share text but only teammates play the team sound', () => {
+  const { g, view, a, b } = setup()
+  const mate = { ...a, name: 'Wing Mate', id: 'mate' }
+  g.frame.pilots.push(mate)
+  const away = g.frame.teamFlags.find((f) => f.team === b.team)!
+  g.goals.assign(away, a)
+  const own = g.frame.events.at(-1)!
+  assert.equal(view.present(own, g.frame, a, 40)?.cue, 'pickup')
+  assert.deepEqual(view.flagNotice, { text: 'Team flag grab!', time: 3040, warning: false })
+  assert.ok(g.goals.transfer(a, mate))
+  const team = { ...g.frame.events.at(-1)!, x: 470 }
+  assert.equal(view.present(team, g.frame, a, 120)?.cue, 'take')
+  assert.deepEqual(view.flagNotice, { text: 'Team flag grab!', time: 3120, warning: false })
+  view.present({ ...team, kind: 'drop', who: a.id }, g.frame, a, 150)
+  assert.equal(view.flagNotice?.time, 3120)
+  assert.equal(view.notice, undefined)
+  assert.equal(view.flagAlertUntil, 0)
+  view.acceptReports(g.frame.round + 1, [])
+  assert.equal(view.flagNotice, undefined)
+})
+
+test('capture notices distinguish the scoring side, the wiped side and an unrelated team', () => {
+  const { g, view, a, b } = setup()
+  const score = { kind: 'score' as const, who: b.id, team: b.team, info: a.team, x: 450, y: 0, z: 0 }
+  assert.equal(view.present({ ...score, info: 'finches' }, g.frame, a, 10), undefined)
+  assert.equal(view.flagNotice, undefined)
+  assert.equal(
+    view.present({ ...score, who: a.id, team: a.team, info: b.team }, g.frame, a, 50)?.cue,
+    'score',
+  )
+  assert.deepEqual(view.flagNotice, {
+    text: 'Flag captured!',
+    detail: 'April (Red Team)',
+    warning: false,
+    time: 3050,
+  })
+  assert.equal(view.present({ ...score, kind: 'take', team: a.team }, g.frame, a, 100)?.cue, 'alert')
+  assert.equal(view.present(score, g.frame, a, 200)?.cue, 'lost')
+  view.present({ ...score, kind: 'blast', who: a.id, info: 'capture' }, g.frame, a, 200)
+  assert.equal(view.flagAlertUntil, 0)
+  assert.deepEqual(view.flagNotice, {
+    text: 'Your flag was captured!',
+    detail: 'Brook (Blue Team)',
+    warning: true,
+    time: 4200,
+  })
+  assert.deepEqual(consoleParts(view.feed.at(-1)!), [
+    { name: b.name, team: b.team },
+    ' captured the Red Team flag',
+  ])
+})
+
+test('console colors only exact names, even with spaces, markup, overlapping names and dropped pilots', () => {
+  const { g, view, a, b, chat } = setup()
+  a.name = 'Laser'
+  b.name = '<b>Laser</b> X'
+  g.report(b, 'got shot by', a)
+  g.report(a, 'grabbed Laser flag')
+  const wire = decode(encode(g.frame))
+  if (wire.op !== 'frame') assert.fail()
+  g.remove(b.id)
+  view.acceptReports(g.frame.round, wire.frame.reports)
+  assert.deepEqual(consoleParts(view.feed[0]), [
+    { name: b.name, team: b.team },
+    ' got shot by ',
+    { name: a.name, team: a.team },
+  ])
+  assert.deepEqual(consoleParts(view.feed[1]), [{ name: a.name, team: a.team }, ' grabbed Laser flag'])
+  view.message({ ...chat, name: a.name, id: a.id, action: true, team: true, text: 'Laser <i>Laser</i>' })
+  assert.deepEqual(consoleParts(view.feed.at(-1)!), [
+    '* [Team] ',
+    { name: a.name, team: a.team },
+    ' Laser <i>Laser</i>',
+  ])
+  const old = { text: 'Unstyled line' }
+  assert.deepEqual(consoleParts(old), [old.text])
+  assert.deepEqual(consoleParts({ ...old, names: [{ start: 0, length: 999, team: a.team }] }), [old.text])
 })

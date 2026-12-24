@@ -1,5 +1,5 @@
 import { LocalLaunches } from './launches.js'
-import { advanceReload } from '../shared/launch.js'
+import { advanceReload, fitShotSlots, shotFlag } from '../shared/launch.js'
 import { Playback, Suspensions } from './presentation.js'
 import { displayShot } from './projectiles.js'
 import { aimPoint, cockpit } from '../shared/vision.js'
@@ -17,6 +17,35 @@ import {
   type Pilot,
   type ViewPose,
 } from '../shared/types.js'
+
+// Keep two complete 256-event broadcasts across a missed render. If
+// several arrive together, protect the listener and objectives first,
+// then nearby effects. Present survivors in their original order.
+export const pendingEventLimit = 512
+export function trimEvents(events: GameEvent[], frame: Frame, selected: string) {
+  if (events.length <= pendingEventLimit) return
+  const viewer = frame.pilots.find((p) => p.id === selected) ?? frame.pilots[0]
+  const ranked = events.map((e, i) => {
+    const important =
+      e.kind === 'take' ||
+      e.kind === 'score' ||
+      e.kind === 'charge' ||
+      e.kind === 'return' ||
+      (viewer && (e.who === viewer.id || e.other === viewer.id))
+    const distance = important
+      ? -1
+      : viewer
+        ? (viewer.x - e.x) ** 2 + (viewer.y - e.y) ** 2 + (viewer.z - e.z) ** 2
+        : 0
+    return { i, distance }
+  })
+  ranked.sort((a, b) => a.distance - b.distance || b.i - a.i)
+  const keep = new Uint8Array(events.length)
+  for (let i = 0; i < pendingEventLimit; i++) keep[ranked[i].i] = 1
+  let write = 0
+  for (let i = 0; i < events.length; i++) if (keep[i]) events[write++] = events[i]
+  events.length = write
+}
 
 interface Sample {
   run: number
@@ -58,6 +87,8 @@ function drivingState(p: Pilot) {
     gateCd,
     padCd,
     boost,
+    desiredDrive,
+    agilityTicks,
     dashCd,
     buried,
     zoned,
@@ -82,6 +113,8 @@ function drivingState(p: Pilot) {
     gateCd,
     padCd,
     boost,
+    desiredDrive,
+    agilityTicks,
     dashCd,
     buried,
     zoned,
@@ -135,9 +168,15 @@ export class Prediction {
   get driver() {
     return this.launches ? this.local : undefined
   }
-  receive(f: Frame, time: number): GameEvent[] {
+  receive(f: Frame, time: number, resume = false): GameEvent[] {
     if (f.tick < this.latest.tick) return []
-    const fresh = f.round !== this.latest.round || f.stage !== this.latest.stage
+    const fresh = resume || f.round !== this.latest.round || f.stage !== this.latest.stage
+    // The host released our controls during replay. Keep the sequence
+    // number but resume from its position, even on the same placement.
+    if (resume) {
+      this.local = this.ahead = undefined
+      this.leftover = 0
+    }
     if (fresh) {
       this.history.length = 0
       this.snapshots.length = 0
@@ -173,14 +212,15 @@ export class Prediction {
         // nothing to rewind or replay, even if the host repeated a held key.
         Object.assign(predicted, drivingState(local))
         if (
-          predicted.banner !== local.banner ||
+          predicted.teamFlag !== local.teamFlag ||
           predicted.flag !== local.flag ||
           !!predicted.slow !== !!local.slow
         )
           this.effectChanged = true
         if (this.droppedAt > predicted.seq) {
           predicted.flag = local.flag
-          predicted.banner = local.banner
+          predicted.teamFlag = local.teamFlag
+          fitShotSlots(predicted, this.arena)
           if (!local.flag) delete predicted.door
         }
         if (predicted.flag !== local.flag) {
@@ -277,9 +317,13 @@ export class Prediction {
       const old = this.arena.catalog.flags[body.flag]
       if (old && !old.sticky) {
         body.flag = ''
+        fitShotSlots(body, this.arena)
         delete body.door
         refit(body, this.arena.map, old.motion)
-      } else if (body.banner) body.banner = ''
+      } else if (body.teamFlag) {
+        body.teamFlag = ''
+        fitShotSlots(body, this.arena)
+      }
     }
     return event
   }
@@ -305,7 +349,7 @@ export class Prediction {
       }
       if (this.launches) {
         if (input.drop) this.droppedAt = this.seq + 1
-        const repeat = input.held && this.arena.catalog.flags[body.flag]?.shot.repeat
+        const repeat = input.held && this.arena.catalog.flags[shotFlag(body, this.arena)]?.shot.repeat
         if (this.early) {
           launch = this.early
           this.launches.finishTap(this.seq + 1, body)
@@ -497,7 +541,7 @@ export class Prediction {
       result.shots.push(displayShot(q, previous.get(q.id), k, b.events, this.arena, viewer))
     }
     this.launches?.draw(result.shots, f, time)
-    result.banners = f.banners.map((item) => {
+    result.teamFlags = f.teamFlags.map((item) => {
       const holder = result.pilots.find((p) => p.id === item.owner)
       return holder ? { ...item, x: holder.x, y: holder.y, z: holder.z } : item
     })

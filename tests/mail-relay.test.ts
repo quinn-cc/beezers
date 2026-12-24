@@ -34,7 +34,7 @@ async function packet(message: Message, to = 'tester@example.org') {
 test('only the configured sender can deliver the four fixed account messages', async () => {
   for (const message of [
     { mode: 'register', code: '12345678' },
-    { mode: 'reset', code: '87654321' },
+    { mode: 'reset', code: '012345' },
     { mode: 'exists' },
     { mode: 'missing' },
   ] as const) {
@@ -58,6 +58,8 @@ test('the mail relay rejects an altered recipient, stale signature, wrong networ
     { ...event, path: '/other' },
     { ...event, httpMethod: 'GET' },
     await packet({ mode: 'reset', code: '123' }),
+    await packet({ mode: 'reset', code: '12345678' }),
+    await packet({ mode: 'register', code: '123456' }),
     await packet({ mode: 'exists', body: 'html' } as Message),
     await packet({ mode: 'exists' }, 'guest@example.org\r\nCc: extra@example.org'),
   ]) {

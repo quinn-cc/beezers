@@ -78,9 +78,13 @@ export function plateArt(body: string, number?: string) {
 }
 
 let whiteCloth: THREE.Texture | undefined
-function silk(color: string, image?: HTMLImageElement) {
+export function silk(
+  color: string,
+  image?: HTMLImageElement,
+  print?: (c: CanvasRenderingContext2D, w: number, h: number) => void,
+) {
   const plain = color === '#ffffff'
-  if (plain && !image && whiteCloth) return whiteCloth
+  if (plain && !image && !print && whiteCloth) return whiteCloth
   // Custom prints share one small fabric texture per power in the arena.
   const scale = image ? 0.5 : 1
   const w = 512,
@@ -98,6 +102,7 @@ function silk(color: string, image?: HTMLImageElement) {
     c.clip()
     c.fillRect(0, 0, w, h)
     c.globalCompositeOperation = 'source-atop'
+    print?.(c, w, h)
     if (image) {
       const fit = Math.min((w - 68) / image.width, (h - 36) / image.height)
       const width = image.width * fit,
@@ -146,7 +151,7 @@ function silk(color: string, image?: HTMLImageElement) {
       }
     }
   })
-  if (plain && !image) {
+  if (plain && !image && !print) {
     cloth.userData.keep = true
     whiteCloth = cloth
   }
@@ -166,8 +171,12 @@ async function decodeImage(base64: string) {
 export class FlagPrints {
   private disposed = false
   private textures = new Map<string, THREE.Texture>()
+  private codes = new Map<string, THREE.Texture>()
   readonly ready: Promise<void>
-  constructor(catalog: Catalog, decode: FlagDecoder = decodeImage) {
+  constructor(
+    private catalog: Catalog,
+    decode: FlagDecoder = decodeImage,
+  ) {
     this.ready = this.prepare(catalog, decode)
   }
   private async prepare(catalog: Catalog, decode: FlagDecoder) {
@@ -192,11 +201,61 @@ export class FlagPrints {
   get(id: string) {
     return this.textures.get(id)
   }
+  // Stamp the flag's own abbreviation onto the shared white fabric once.
+  // Keep the ordinary artwork so dropping Identify restores it immediately.
+  identified(id: string) {
+    const code = this.catalog.flags[id]?.code
+    if (!code || this.disposed) return
+    const cached = this.codes.get(code)
+    if (cached) return cached
+    const cloth = silk('#ffffff').image as HTMLCanvasElement
+    const print = texture(256, 144, (c, w, h) => {
+      c.drawImage(cloth, 0, 0, w, h)
+      c.globalCompositeOperation = 'multiply'
+      c.fillStyle = '#14243b'
+      c.font = '800 131px "Barlow Condensed", sans-serif'
+      c.textAlign = 'center'
+      const m = c.measureText(code)
+      const baseline = (h + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2 - 2
+      c.fillText(code, w / 2, baseline, w * 0.72)
+    })
+    print.userData.keep = true
+    print.userData.flagCode = code
+    this.codes.set(code, print)
+    return print
+  }
   dispose() {
     this.disposed = true
     for (const texture of this.textures.values()) texture.dispose()
+    for (const texture of this.codes.values()) texture.dispose()
     this.textures.clear()
+    this.codes.clear()
   }
+}
+
+// Flip only the printed region on the reverse face. Sample with the cloth's
+// continuous gradients so the edges of this region don't form dark lines.
+function doubleSidedInk(material: THREE.MeshStandardMaterial) {
+  const previous = material.onBeforeCompile
+  const lettered = { value: false }
+  material.onBeforeCompile = function (shader, renderer) {
+    previous.call(this, shader, renderer)
+    shader.uniforms.lettered = lettered
+    shader.fragmentShader =
+      'uniform bool lettered;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+          vec2 silkUV=vMapUv;
+          if(lettered && !gl_FrontFacing && abs(silkUV.x-.5)<.395) silkUV.x=1.-silkUV.x;
+          vec4 dye=textureGrad(map,silkUV,dFdx(vMapUv),dFdy(vMapUv));
+          diffuseColor*=dye;
+          `,
+        )
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=dye.rgb;')
+  }
+  return lettered
 }
 
 function animateCloth(material: THREE.Material, state: THREE.Vector4) {
@@ -244,11 +303,13 @@ export class Pennant {
   private readonly response?: FabricResponse
   private label = ''
   private print?: THREE.Texture
+  private readonly lettered: { value: boolean }
   constructor(
     w: number,
     h: number,
     color: string,
     readonly mode: ClothMode = 'wave',
+    print?: THREE.Texture,
   ) {
     this.w = w
     this.h = h
@@ -268,6 +329,7 @@ export class Pennant {
         normalScale: new THREE.Vector2(0.38, 0.38),
       }),
     )
+    this.lettered = doubleSidedInk(mat)
     this.mesh = new THREE.Mesh(geo, mat)
     this.mesh.name = 'Silk'
     this.mesh.frustumCulled = mode === 'fixed'
@@ -286,14 +348,14 @@ export class Pennant {
     this.mesh.castShadow = true
     this.mesh.receiveShadow = true
     this.root.add(this.mesh)
-    this.paint(color)
+    this.paint(color, print)
     this.update(0)
   }
   paint(color: string, print?: THREE.Texture) {
-    // An unmarked white cloth is the only material for loose superflags.
     if (this.label === color && this.print === print) return
     this.label = color
     this.print = print
+    this.lettered.value = !!print?.userData.flagCode
     const mat = this.mesh.material
     if (!mat.map?.userData.keep) mat.map?.dispose()
     mat.map = print ?? silk(color)

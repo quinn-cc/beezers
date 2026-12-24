@@ -18,7 +18,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **Mods** · Open **Mod Bank** on the main menu or [browse on the web](https://beezers.io/mods). Install a pack in the downloaded game and select **Create world**. Hosts can adjust gravity, Shield strength, Wings jumps, shot speed and [per-mod settings](docs/MODS.md). Verified players can submit a [ZIP with code, blueprints, art and sound](docs/MOD-PACKAGES.md) for [review](docs/MARKETPLACE.md).
 
-**What ships** · Five models with independent team paint, eleven maps, four team colors and grey Rogue tanks, five modes, 36 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
+**What ships** · Five models with independent team paint, eleven maps, four team colors and grey Rogue tanks, five modes, 37 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
 **Try the new maps** · Select the mode and map strip under **Flag Guide**, choose a map, then press **Play now**. Both maps are also available under **Multiplayer → Private server**.
 
@@ -70,6 +70,8 @@ npm ci
 npm run dev
 ```
 
+**Watch the bots** · Run `npm run bots:watch` from the source checkout and open `artifacts/Beezers-tactics.html`. Follow a tank through a match or replay a rooftop shot, a Cloaking counter, a ground dodge or a jump to safety. The [bot guide](docs/BOTS.md) explains the roles and what each driver can see.
+
 Open [the development game](http://127.0.0.1:5173/). The development process watches TypeScript and JSON. Changing host code or blueprints restarts the host and ends active rooms. Reload the browser to receive a new content catalog after an edit.
 
 For a production build from source, run
@@ -83,11 +85,11 @@ Stop the host with Ctrl+C. The production server binds to `127.0.0.1:4173` by de
 
 ## Play with friends
 
-Choose **Multiplayer → LAN & hosts** in the browser or Vulkan client to connect to a server or paste an invite. For devices on your network, start **Share on LAN** on one computer, use `node Beezers.mjs --lan` from the archive or run `npm run lan` from a built source checkout.
+Room codes work on the server where the room was created. **This computer only** keeps a room local.
 
-1. Use **Find servers** or enter the host’s **Network** address on every device.
+1. For internet games, open [Beezers.io](https://beezers.io/?multiplayer=host) or choose **Multiplayer → Private server → Host on Beezers.io** from a local game. On a shared network, choose **Set up LAN sharing → Share on LAN** on the host computer. You can also run `node Beezers.mjs --lan` from the archive or `npm run lan` from a built source checkout.
 2. Choose **Multiplayer → Private server**. Choose the map and mode. Use **Create team** for each side. Select Red, Blue, Purple or Green and optionally give the team a name. Castle Scarwall and Ashfall Abbey have two bases each. The other maps can host up to four teams. Set the time, goal, player limit and bot fill. Choose **Create private room**, then select a team.
-3. Use the lobby or match menu to copy an invite or read the six-character code. Friends can follow the link or choose **Multiplayer → Join by code** and select **Join** to pick a team or **Join as observer** to follow the leading driver. Select a driver on either scoreboard to stay with them. Choose **Follow leader** to return to automatic switching.
+3. Copy the invite from the lobby or match menu. Friends can open it or paste it into **Multiplayer → Join by code** and confirm the server with **Connect**. For online rooms they can also enter the six-character code and choose **Find room on Beezers.io** if they started locally. Select **Join** to pick a team or **Join as observer** to follow the leading driver. Select a driver on either scoreboard to stay with them. Choose **Follow leader** to return to automatic switching.
 4. With **Wait in lobby** on, drivers chat and choose **Ready up**. The host presses **Start match**. Turn this option off to start immediately. Only operator-configured servers appear in the public lobby.
 
 Private rooms are unlisted. Guests can join with the code unless the host restricts access to groups. A [deployment with HTTPS](deploy/README.md) supports internet play, accounts and community pages. See [hosting and networking](docs/HOSTING.md) for the Docker build, reverse proxy requirements, limits and measurements.
@@ -98,10 +100,10 @@ Private rooms are unlisted. Guests can join with the code unless the host restri
 
 | Mode | Example goal | How to score |
 | --- | ---: | --- |
-| Capture the Flag | 5 captures | Bring a rival banner to your base and touch down. Your own banner may be away. Pick up your own banner and carry it back to base to return it. |
+| Capture the Flag | 5 captures | Bring a rival team flag to your base and touch down. Your own team flag may be away. Pick up your own team flag and carry it back to base to return it. |
 | Sky Relay | 3 deliveries | Take the central baton through any beacon, then return it home. A pass keeps the charge. |
 | Team Battle | 20 knockouts | Knock out opponents to earn team points. A self-hit or friendly knockout can cost a point. |
-| Free-for-All | 12 knockouts | Every tank is a grey Rogue. Each knockout counts toward your own total. |
+| Free-for-All | 12 knockouts | Rogues have grey hulls and yellow names, radar marks and shots. Each knockout counts toward your own total. |
 | Crown Run | 60 seconds | Carry the crown for full seconds. A drop resets the fractional second. |
 
 By default, capturing a flag explodes every surviving tank on the team whose flag was taken. They drop their flags and restart normally. The capture adds one point and awards no extra knockouts or losses. Private hosts can turn this off.
@@ -125,7 +127,7 @@ The only driving view is the cockpit. It tilts with the slope and returns to lev
 | Toggle the roster, open the menu | S, Esc or P | View, Start |
 | Radar, console | Shift + R, C | Use settings |
 | Radar range and fine adjustment | 1, 2, 3 for presets. 4, 5 or Shift + wheel for fine zoom | Use settings |
-| Flags on radar, flags in the world | H, Shift + V | Use settings |
+| Loose flags on radar, flags in the world | H, Shift + V | Use settings |
 | Flag help, player names | Shift + E, Y | Use settings |
 | Binoculars and view zoom | B, Ctrl + wheel or F9 and F10. F11 resets | — |
 | Room, team, direct message, nemesis | N, M, period, comma | Use on-screen chat |
@@ -134,6 +136,7 @@ The only driving view is the cockpit. It tilts with the slope and returns to lev
 | Observer target | F6 and F7 | Select a driver on the scoreboard or use the arrows |
 | Practice refill | G | Use the on-screen button |
 | Headlights | Z for manual on or off | Choose Auto or a manual setting in Controls |
+| Fast quit | F12 closes the desktop game or returns to Home on the web | — |
 | Sound, full screen, scene snapshot | Shift + Z, F1, F5 | Use the interface for sound and full screen |
 
 A browser or operating system may reserve some function keys. **Controls** on the home screen has an in-game reference. Touch devices get a virtual stick and action buttons in either orientation. Settings include pointer lock, keyboard-only driving, sensitivity, display scale, panel opacity, detail, reduced motion and audio. The profile stays in browser storage.
@@ -144,19 +147,19 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 **Set up your cockpit** · **Controls** lets you bind up to two keys per action. Direct is the default. Smooth eases into a press. Releasing a movement key returns that axis to neutral in both settings. Airborne motion follows takeoff speed unless a movement power changes it. Use **Settings → Gameplay** for radar range and **Settings → HUD** for panel layout and flag visibility. If flags are hidden, press **Show flags** in the match controls.
 
-**Graphics and sound** · Desktop starts in fullscreen. Press **F1** or select **Windowed** under **Settings → Graphics** to change the saved mode. Both clients default to **60 FPS**. Choose Auto, Low, Medium, High or Ultra. Low keeps flags still, uses sprite explosions and reduces debris and sparks. Open **Advanced** for frame pacing, anti-aliasing, raymarched explosions and lighting. Choose Regular or Ray-traced sound there or under **Audio**. See the [graphics guide](docs/GRAPHICS.md#quality-levels) for preset details.
+**Graphics and sound** · New browser profiles start on **Low** at full display resolution. Desktop starts in fullscreen on **Auto**. Press **F1** or select **Windowed** under **Settings → Graphics** to change the saved mode. Both clients default to **60 FPS**. Choose Auto, Low, Medium, High or Ultra. Low keeps flags still, uses sprite explosions and reduces debris and sparks. Open **Advanced** for frame pacing, anti-aliasing, raymarched explosions and lighting. Choose Regular or Ray-traced sound there or under **Audio**. See the [graphics guide](docs/GRAPHICS.md#quality-levels) for preset details.
 
-**Read the field** · Your callsign and score sit at the upper left. Look to the upper right for the power you hold, or the clock when the slot is empty. A shield counts remaining hits and a lightning bolt counts remaining uses. The driver list on the left shows scores, head-to-head results and flag codes. The team scoreboard sits on the right. Three independent reload bars sit just to the right of the aiming box. The square radar turns with you. Small white crosses mark pickups and large colored crosses mark objectives. A cross beneath a tank marks a carried power. A pennant shows a banner carrier. The altitude marker grows with the difference in height. The bottom console separates chat, server news and match events.
+**Read the field** · Your callsign and score sit at the upper left. Look to the upper right for the power you hold, or the clock when the slot is empty. A shield counts remaining hits and a lightning bolt counts remaining uses. The driver list on the left shows scores, head-to-head results and flag codes. The team scoreboard sits on the right. Three independent reload bars sit just to the right of the aiming box. The square radar turns with you. Small white crosses mark pickups and large colored crosses mark objectives. A cross beneath a tank marks a carried power. A team-colored cross marks a team flag carrier. The altitude marker grows with the difference in height. The bottom console separates chat, server news and match events.
 
 **Try the rays** · Open **Flag Guide**, search for **beam** and choose **Test drive**. A bot waits in front of you for ten seconds. Press **F** to try Laser and watch the team-colored line continue through the knockout. In Thief, the short cyan ray has a soft white core and a refractive halo. It takes the bot’s Shield. Check the **SH** code and shield icon at the upper right. Both rays show their paths on the radar. Press **G** or tap **Refill** to set up another try.
 
-**Choose what to carry** · Each stock map starts a normal round with all 36 powers. Castle Scarwall has 68 pickup sites, Tidal Basin and Midnight Pass each have 48, and the other maps each have 36. Loose power flags are small, white and anonymous. You learn the effect on pickup. Even Identify only reports direction and distance. Team flags match their tanks. Each tank has color plates on both sides and the front bumper. You have one slot, so drop your power before picking up a rival banner. Powers last until dropped, lost or spent. Useless (US) is the intentional no-effect flag. The [power index](docs/POWERS.md) comes from the same JSON as the guide.
+**Choose what to carry** · Each stock map starts a normal round with all 37 powers. Invisible Bullet hides shots from radar. Cloaked Bullet hides them from sight while leaving a radar trail. Seer reveals both. Loose power flags are white. Carry Identify to see each visible flag’s name above it and its code on the cloth. Team flags match their tanks. Each tank has color plates on both sides and the front bumper. You have one slot, so drop your power before picking up a rival team flag. Powers last until dropped, lost or spent. Useless (US) is the intentional no-effect flag. The [power index](docs/POWERS.md) comes from the same JSON as the guide.
 
-**Use a flag** · Press **D** with Guided Missile to lock or switch targets. With Dimension Door, the first press sends a glowing portal through buildings at 2.5× normal shot speed. Follow its solid cyan dot on the radar. The portal inherits your movement, even during a jump. Press again before the timer runs out to warp without using a shot or resetting speed. If the destination is blocked, wait for the opening to clear. The portal can wait at the outer boundary until its 3.5 seconds expire. With Oscillation Overthruster, press **D** on a raised surface to sink through one floor. Press again after landing to descend another level.
+**Use a flag** · Press **D** with Guided Missile to lock or switch targets. With Dimension Door, the first press sends a glowing portal through buildings at 2.5× normal shot speed. Follow its solid cyan dot on the radar. The portal inherits your movement, even during a jump. Press again before the timer runs out to warp without using a shot or resetting speed. The portal keeps flying through walls, the ground and the map edge for up to 3.5 seconds. If your tank cannot fit at the destination, you stay in place and see **Portal blocked**. Either attempt closes the portal. With Oscillation Overthruster, press **D** on a raised surface to sink through one floor. Press again after landing to descend another level.
 
 ![The cyan Dimension Door portal with the warp timer in the upper right](docs/images/match.png)
 
-**Try a chain reaction** · In **Flag Guide → Gruesome Killer → Test drive**, shoot the first bot. Each knockout sends a ring out to 18 meters. A tank caught at the edge starts another blast. A ricochet that knocks out its own shooter starts the same chain. Friendly fire, shields and spawn protection still apply.
+**Try a chain reaction** · In **Flag Guide → Gruesome Killer → Test drive**, shoot the first bot. Each knockout sends a ring out to 36 meters. A tank caught at the edge starts another blast. A ricochet that knocks out its own shooter starts the same chain. Friendly fire, shields and spawn protection still apply.
 
 **Audio** · All builds include the [game sounds and credits](public/sounds/NOTICE.txt). Click or press a key once to enable browser audio. In **Settings → Audio**, adjust volume and sound mode and check the output meter.
 
@@ -211,7 +214,7 @@ npm run package
 npm run check:package
 ```
 
-The simulation and network tests use the bundled pack. The playtest runs eight bots through 50 map and mode combinations. The soak test uses 24 seats on each map for six simulated minutes with join and leave cycles, checks geometry and verifies compressed snapshots. Use `npm run soak -- 42` to change the seed. The loopback benchmark creates a disposable local host. Browser testing exercises the live UI with separate player and spectator sessions, then runs phone controls. Browser screenshots go to `artifacts/checks/`. The browser and model tests default to software rendering. Use `GPU=1` on a compatible Linux graphics host to run them with hardware acceleration.
+The simulation and network tests use the bundled pack. The playtest runs eight bots through 55 map and mode combinations. The soak test uses 24 seats on each map for six simulated minutes with join and leave cycles, checks geometry and verifies compressed snapshots. Use `npm run soak -- 42` to change the seed. The loopback benchmark creates a disposable local host. Browser testing exercises the live UI with separate player and spectator sessions, then runs phone controls. Browser screenshots go to `artifacts/checks/`. The browser and model tests default to software rendering. Use `GPU=1` on a compatible Linux graphics host to run them with hardware acceleration.
 
 The [steering check](scripts/steering.ts) measures a real browser driven by key events. The [camera test](scripts/cadence.ts) records height changes during pickup and drop, parked behavior and motion between snapshots. The [HUD check](scripts/hud.ts) includes a full room on laptop, desktop, ultrawide and touch layouts. The [audio check](scripts/audio.ts) identifies playback by decoded sample and tests silence with automatic loading disabled. Use `REQUIRE_ALL=1 GPU=1 npm run test:audio` where a complete installation is available. The [graphics checks](docs/GRAPHICS.md#reproducing-the-checks) include context restoration, changing quality while driving, visual comparisons and frame timing. The optional comparison and motion reel use FFmpeg with WebP, drawtext and H.264 support.
 

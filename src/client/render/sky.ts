@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Layout } from '../../shared/content.js'
 import { sunVector } from './gpu/environment.js'
 import { moonlight } from './gpu/night-sky.js'
+import { eclipse } from './gpu/eclipse.js'
 import { SkyTransfer } from './gpu/sky-transfer.js'
 
 // The panorama, PMREM sky probe and distant window reflections use one
@@ -9,12 +10,14 @@ import { SkyTransfer } from './gpu/sky-transfer.js'
 // The poles fade to the map's atmosphere before reaching either vertical edge.
 export const panoramaShader =
   moonlight +
+  eclipse +
   `
   uniform sampler2D sky;
   uniform vec3 skyZenith, skyMist;
   uniform bool skyReady;
   uniform bool nightSky;
   uniform bool duskSky;
+  uniform bool eclipseSky;
   uniform vec3 skyPlacement;
   vec3 duskLight(float d){
     float disc=smoothstep(.99982,.9999,d);
@@ -41,6 +44,7 @@ export const panoramaShader =
       c=textureGrad(sky,uv,dx,dy).rgb;
     }
     if(nightSky)c=moonLandscape(c,v,skyMist,skyZenith);
+    else if(eclipseSky)c=ashLandscape(c,v,skyMist,skyZenith);
     else if(duskSky) {
       float l=dot(c,vec3(.2126,.7152,.0722));
       float rim=exp(-abs(latitude-.036)*8.2);
@@ -64,6 +68,7 @@ function dome(map: Layout) {
       skyReady: { value: false },
       nightSky: { value: !!style.night },
       duskSky: { value: !!style.dusk },
+      eclipseSky: { value: !!style.dusk && map.surface === 'apocalypse' },
       skyPlacement: {
         value: new THREE.Vector3(
           (style.panorama?.heading ?? 5) / 360,
@@ -96,6 +101,7 @@ function dome(map: Layout) {
         float d=max(0.,dot(v,lightDirection));
         float disc=smoothstep(.999897,.999948,d);
         if(nightSky)c+=nightLights(v,lightDirection,probe?.37:1.43);
+        else if(eclipseSky)c=eclipseLight(c,v,lightDirection);
         else if(duskSky)c+=duskLight(d);
         else c+=sun*(pow(d,9.)*.064 + pow(d,127.)*.22 + pow(d,1650.)*.64 + disc*(probe?1.5:7.5));
         gl_FragColor=vec4(c,1.);
@@ -245,7 +251,16 @@ export class Sky {
   }
   inject(uniforms: Record<string, THREE.IUniform>) {
     const u = this.root.material.uniforms
-    for (const key of ['sky', 'skyReady', 'skyPlacement', 'skyZenith', 'skyMist', 'nightSky', 'duskSky'])
+    for (const key of [
+      'sky',
+      'skyReady',
+      'skyPlacement',
+      'skyZenith',
+      'skyMist',
+      'nightSky',
+      'duskSky',
+      'eclipseSky',
+    ])
       uniforms[key] = u[key]
   }
   animate(camera: THREE.Camera) {

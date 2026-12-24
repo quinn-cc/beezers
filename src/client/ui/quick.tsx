@@ -7,7 +7,8 @@ import { botLevels, modeInfo, paletteFor } from '../../shared/types.js'
 import { ordered } from '../profile.js'
 import { Row } from './options.js'
 import { Picker, Popup, type PopupProps } from './common.js'
-import { quickRequest, type MenuProps } from './home.js'
+import { quickRequest } from '../join.js'
+import type { MenuProps } from './home.js'
 import { mapProjection } from '../map-projection.js'
 
 export const symbols: Record<Mode, LucideIcon> = {

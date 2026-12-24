@@ -18,7 +18,7 @@
       "maxItems": 32,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema16"
+        "$ref": "#/definitions/__schema17"
       }
     }
   },
@@ -47,7 +47,7 @@
           "$ref": "#/definitions/__schema8"
         },
         "mods": {
-          "$ref": "#/definitions/__schema15"
+          "$ref": "#/definitions/__schema16"
         }
       },
       "required": [
@@ -253,9 +253,11 @@
               "maximum": 15
             },
             "slots": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 12
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema13"
+                }
+              ]
             },
             "manualRestart": {
               "type": "boolean"
@@ -307,6 +309,12 @@
               "type": "number",
               "minimum": 0.5,
               "maximum": 1.5
+            },
+            "maxSlope": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90,
+              "description": "Maximum climb angle in degrees. Steeper slopes cause sliding."
             }
           },
           "additionalProperties": false
@@ -314,7 +322,7 @@
         "flagSettings": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/definitions/__schema13"
+            "$ref": "#/definitions/__schema14"
           },
           "additionalProperties": {
             "type": "object",
@@ -338,35 +346,35 @@
                   "speed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
                   "turn": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
                   "accel": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
                   "traction": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
                   "gravity": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
@@ -388,14 +396,14 @@
                   "dashRate": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
                   "dashPower": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
@@ -416,14 +424,14 @@
                   "burrowSpeed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
                   "burrowTurn": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
@@ -438,7 +446,7 @@
                   "agilitySpeed": {
                     "allOf": [
                       {
-                        "$ref": "#/definitions/__schema14"
+                        "$ref": "#/definitions/__schema15"
                       }
                     ]
                   },
@@ -463,6 +471,18 @@
               "shot": {
                 "type": "object",
                 "properties": {
+                  "slots": {
+                    "allOf": [
+                      {
+                        "$ref": "#/definitions/__schema13"
+                      }
+                    ]
+                  },
+                  "interval": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 5
+                  },
                   "teamCascade": {
                     "type": "boolean"
                   },
@@ -563,6 +583,9 @@
                     "type": "boolean"
                   },
                   "silent": {
+                    "type": "boolean"
+                  },
+                  "cloaked": {
                     "type": "boolean"
                   },
                   "automatic": {
@@ -687,12 +710,12 @@
         "modSettings": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/definitions/__schema13"
+            "$ref": "#/definitions/__schema14"
           },
           "additionalProperties": {
             "type": "object",
             "propertyNames": {
-              "$ref": "#/definitions/__schema13"
+              "$ref": "#/definitions/__schema14"
             },
             "additionalProperties": {
               "type": [
@@ -733,25 +756,30 @@
       "additionalProperties": false
     },
     "__schema13": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12
+    },
+    "__schema14": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema9"
         }
       ]
     },
-    "__schema14": {
+    "__schema15": {
       "type": "number",
       "minimum": 0.05,
       "maximum": 5
     },
-    "__schema15": {
+    "__schema16": {
       "maxItems": 6,
       "type": "array",
       "items": {
         "$ref": "#/definitions/__schema9"
       }
     },
-    "__schema16": {
+    "__schema17": {
       "type": "object",
       "properties": {
         "code": {
@@ -770,7 +798,7 @@
           "$ref": "#/definitions/__schema8"
         },
         "mods": {
-          "$ref": "#/definitions/__schema15"
+          "$ref": "#/definitions/__schema16"
         },
         "origin": {
           "type": "string"

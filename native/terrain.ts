@@ -9,7 +9,14 @@ import { Match } from '../src/server/match.js'
 import { defaultPrefs } from '../src/client/profile.js'
 import { lineupFor } from '../src/shared/layout.js'
 import { randomSeed } from '../src/shared/geometry.js'
-import { terrainView, wetViews, nightViews, abbeyViews, crossingViews } from '../scripts/graphics/terrain.js'
+import {
+  terrainView,
+  wetViews,
+  nightViews,
+  abbeyViews,
+  crossingViews,
+  apocalypseViews,
+} from '../scripts/graphics/terrain.js'
 
 const env = process.env
 const width = Number(env.WIDTH ?? 1366),
@@ -57,7 +64,9 @@ try {
         ? abbeyViews
         : map === 'highcross'
           ? crossingViews
-          : wetViews)
+          : map === 'apocalypse'
+            ? apocalypseViews
+            : wetViews)
   const costs: number[] = []
   for (const name of scenes) {
     Math.random = randomSeed(1937)

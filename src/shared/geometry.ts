@@ -95,7 +95,7 @@ export function inside(map: Layout, p: XZ, margin = 0) {
   return Math.abs(p.x) <= map.size[0] / 2 - margin && Math.abs(p.z) <= map.size[1] / 2 - margin
 }
 export function support(map: Layout, p: Position, radius = 0) {
-  let level = map.surface ? meshSupport(p, radius) : 0
+  let level = map.surface ? meshSupport(map.surface, p, radius) : 0
   for (const b of map.blocks) {
     if (Math.abs(p.x - b.at[0]) + Math.abs(p.z - b.at[1]) > b.size[0] + b.size[1] + 2 * radius) continue
     const l = local(p, b)
@@ -129,7 +129,7 @@ export function leadingHeight(map: Layout, p: Position, r: number, deck?: Block)
 }
 export function clear(map: Layout, p: Position, r: number, h: number) {
   if (!inside(map, p, r)) return false
-  if (map.surface && !meshClear(p, r, h)) return false
+  if (map.surface && !meshClear(map.surface, p, r, h)) return false
   for (const b of map.blocks) {
     if (p.y + h <= b.floor + 0.001 || p.y >= b.floor + b.height - 0.001 || footprint(p, b) >= r - 0.001)
       continue
@@ -238,7 +238,7 @@ export function cast(
   }
   if (mode === 'boundary') return best
   if (map.surface) {
-    const hit = meshCast(from, to, margin, mode === 'shot')
+    const hit = meshCast(map.surface, from, to, margin, mode === 'shot')
     // Some authored reflectors are exactly flush with the world edge.
     if (hit && (!best || hit.t < best.t || (hit.reflect && hit.t <= best.t + 1e-9))) best = hit
   }

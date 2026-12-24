@@ -1,3 +1,6 @@
+import { silver } from '../src/client/render/gpu/silver.js'
+import { courtyard } from '../src/client/render/gpu/courtyard.js'
+import { phantomVertex, phantomFragment } from '../src/client/render/gpu/phantom.js'
 import { gateLens } from '../src/client/render/gpu/gate-lens.js'
 import { shadowBlend } from '../src/client/render/gpu/environment.js'
 import { lampFunctions } from '../src/client/render/gpu/lamplight.js'
@@ -29,6 +32,10 @@ const tool = (name: string) => (existsSync(resolve(sdk, name)) ? resolve(sdk, na
 // Retain the game's projection, optical effects and projectile profiles.
 // Only change the stage interfaces and Vulkan's framebuffer convention.
 write('gate-lens.glsl', gateLens)
+write('silver.glsl', silver)
+write('courtyard.glsl', courtyard)
+write('phantom-vertex.glsl', phantomVertex)
+write('phantom-fragment.glsl', phantomFragment)
 write('shadow-blend.glsl', shadowBlend)
 write('sear-vertex.glsl', searVertex)
 write('sear-fragment.glsl', searFragment)

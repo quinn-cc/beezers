@@ -98,7 +98,8 @@ export class Lamps {
     else if (e.kind === 'warp' && e.end) {
       add(450, 20, 0.42, ice, 1.55)
       this.event({ kind: 'warp', who: e.who, ...e.end })
-    } else if (e.kind === 'warp' || e.kind === 'block') add(195, 15, 0.35, ice, 0.8)
+    } else if (e.kind === 'block' && !e.info) add(336, 17, 0.46, this.color('#3cafff'), 1.65)
+    else if (e.kind === 'warp' || e.kind === 'block') add(195, 15, 0.35, ice, 0.8)
     else if (e.kind === 'launch') add(46, 7, 0.25, start, 0.35)
     if (this.flashes.length > 64) this.flashes.shift()
     if (this.bursts.length > maxBursts) this.bursts.shift()!.volume = 0

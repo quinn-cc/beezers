@@ -1,5 +1,5 @@
 import type { Catalog, Rules } from '../shared/content.js'
-import { lineupRules } from '../shared/layout.js'
+import { mapRules } from '../shared/layout.js'
 import { matchSides, preferredSide, rogue } from '../shared/teams.js'
 import {
   defaultGoal,
@@ -25,12 +25,8 @@ export function joinPrefs(p: Prefs, c: Catalog) {
 // when submitting it, just as the custom room editor does.
 export function newRules(p: Prefs, c: Catalog): Rules {
   return {
-    ...c.defaults,
+    ...mapRules(c, c.maps[p.map], p.mode, defaultGoal(c.defaults, p.mode)),
     difficulty: p.difficulty,
-    mode: p.mode,
-    goal: defaultGoal(c.defaults, p.mode),
-    map: p.map,
-    ...lineupRules(c, c.maps[p.map]),
   }
 }
 

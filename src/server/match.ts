@@ -171,6 +171,7 @@ export class Match extends State {
       p.hp = 0
       p.versus = {}
       p.teamKills = p.kills = p.losses = p.assists = p.points = 0
+      delete p.scoreAdjustment
       this.bots.remove(p.id)
     }
     for (const p of f.pilots) if (!awaitingSpawn(p)) this.spawn(p)

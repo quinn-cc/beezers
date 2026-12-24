@@ -34,7 +34,8 @@ def check_cursor(action, x, y):
         try:
             pos = image.contents
             assert (pos.x, pos.y) == (x, y), "The hotspot moved"
-            return (pos.width, pos.height, pos.hot_x, pos.hot_y), pos.pixels[:pos.width * pos.height]
+            rgba = [pixel & 0xffffffff for pixel in pos.pixels[:pos.width * pos.height]]
+            return (pos.width, pos.height, pos.hot_x, pos.hot_y), rgba
         finally:
             x11.XFree(image)
 
@@ -43,8 +44,10 @@ def check_cursor(action, x, y):
         x11.XSync(d, False)
         deadline = time.monotonic() + 3
         while time.monotonic() < deadline:
-            changed = pixels() != idle
+            view = pixels()
+            changed = view != idle
             if changed == down:
+                assert view[0] == idle[0], "Press should preserve the cursor hotspot"
                 return
             time.sleep(0.01)
         raise RuntimeError("Cursor failed to change on " + ("press" if down else "release"))
@@ -56,12 +59,12 @@ def check_cursor(action, x, y):
     while True:
         idle = pixels()
         size, colors = idle
-        if action == "hover" and size not in ((24, 24, 12, 12), (23, 23, 11, 11)):
-            assert any(colors)
-            return
-        if action == "grab" and size == (24, 24, 12, 12):
-            break
-        if action == "cursor" and size == (23, 23, 11, 11):
+        hotspot = {"hover": (10, 5), "grab": (13, 14), "cursor": (13, 13)}[action]
+        if size == (27, 27, *hotspot):
+            assert colors[hotspot[1] * 27 + hotspot[0]] == 0xFFFFBD36, sorted(map(hex, set(colors)))
+            assert 0xFFFFFBE3 in colors and 0xFF091A1D in colors
+            if action == "hover":
+                return
             break
         assert time.monotonic() < deadline, (action, size)
         time.sleep(0.01)

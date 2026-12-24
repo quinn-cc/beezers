@@ -14,4 +14,6 @@ The game signs the SHA-256 digest of the message with its timestamp and a random
 
 ## Check deployment
 
+The verification relay has its own deployment. Updating the game ZIP leaves the running relay unchanged. When a code format changes, update both the authorizer and the handler before promoting the game host. Confirm the active stage points at the intended version. Compare the deployed package digest with the tested ZIP and verify both templates against the deployed files. Registration expects **eight digits**. A password reset expects **six digits**. The game deliberately returns a generic response to a reset request, so the response alone cannot confirm that mail was accepted.
+
 Use `node --import tsx --test tests/mail-relay.test.ts` for local signature and template tests. For an end-to-end delivery check use the SES mailbox simulator through the game host. Expect HTTP 202 on provider acceptance. This confirms acceptance only. Check delivery and bounce events separately. Unsigned requests must fail. After rotating a key, replace both ends, restart and repeat the simulator check. Monitor [sending status](https://docs.aws.amazon.com/ses/latest/dg/monitor-sending-activity.html) and [production access](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) in the sender Region.

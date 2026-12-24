@@ -166,6 +166,8 @@ export interface Pilot extends Motion {
   losses: number
   versus: Record<string, number>
   teamKills: number
+  /** Score from special hits beyond the ordinary knockout and loss. */
+  scoreAdjustment?: number
   points: number
   assists: number
   seq: number
@@ -265,6 +267,8 @@ export interface GameEvent extends Position {
   defeat?: Defeat
   /** World-space velocity at defeat, before releasing the victim's flag. */
   velocity?: Position
+  /** Incoming direction from the shielded tank to the impact. */
+  direction?: Position
   kind: EventKind
   who: string
   other?: string

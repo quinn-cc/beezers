@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
+import { paletteFor, teamFlagCode } from '../src/shared/types.js'
 import { launchBrowser } from './chromium.js'
 
 const root = 'artifacts/.hud/web'
@@ -204,6 +205,7 @@ try {
     await p.screenshot({ path: out + '/minimal' + i + '.png' })
     const home = game.frame.teamFlags.find((flag) => flag.team === me.team)!
     const enemy = game.frame.pilots.find((pilot) => pilot.hp && pilot.team !== me.team)!
+    game.flags.clear(enemy)
     game.goals.assign(home, enemy)
     const alert = p.getByRole('alert').filter({ hasText: 'Flag alert!' })
     await alert.waitFor({ timeout: 5000 })
@@ -211,12 +213,53 @@ try {
       await alert.evaluate((el) => {
         const a = el.getBoundingClientRect()
         const teams = document.querySelector('.field-teams')!.getBoundingClientRect()
-        return a.right <= teams.left || a.bottom <= teams.top
+        return a.right <= teams.left || a.bottom <= teams.top || a.top >= teams.bottom
       }),
       'flag alert overlaps the team scores',
     )
     await p.screenshot({ path: out + '/flag-alert' + i + '.png' })
-    if (!i) await alert.waitFor({ state: 'hidden', timeout: 5000 })
+    const peer = [...host.rooms.rooms.values()]
+      .find((room) => room.match === game)!
+      .clients.values()
+      .next().value!
+    peer.send({ op: 'chat', id: enemy.id, name: enemy.name, team: true, text: 'Cover the bridge!' })
+    const message = p.locator('.hud-message')
+    await message.filter({ hasText: 'Cover the bridge!' }).waitFor()
+    assert.ok((await message.textContent())?.includes('[Team] ' + enemy.name + ':'))
+    assert.ok(await alert.isVisible())
+    await p.screenshot({ path: out + '/chat-alert' + i + '.png' })
+    peer.notice(['Watch out! ' + enemy.name + ' is packing genocide!'], 'highlight')
+    await message.filter({ hasText: 'is packing genocide!' }).waitFor()
+    assert.equal(await message.count(), 1)
+    await p.screenshot({ path: out + '/server-alert' + i + '.png' })
+    if (!i) {
+      await message.waitFor({ state: 'hidden', timeout: 5000 })
+      await alert.waitFor({ state: 'hidden', timeout: 5000 })
+      const green = game.frame.teamFlags.find((flag) => teamFlagCode(game.catalog, flag.team) === 'G*')!
+      const second = game.frame.pilots.find((v) => v.bot && v.hp && v !== enemy && v.team !== green.team)!
+      game.flags.clear(second)
+      game.goals.assign(green, second)
+      const colors = async (selector: string) => {
+        for (const flag of [home, green]) {
+          const label = teamFlagCode(game.catalog, flag.team)
+          const element = p.locator(selector).filter({ hasText: label })
+          await element.waitFor({ timeout: 3500 })
+          const actual = await element.evaluate((el) => getComputedStyle(el).color)
+          const hex = paletteFor(game.catalog, flag.team).hud
+          const rgb = hex
+            .slice(1)
+            .match(/../g)!
+            .map((channel) => parseInt(channel, 16))
+          assert.equal(actual, 'rgb(' + rgb.join(', ') + ')', selector + ' ' + label)
+        }
+      }
+      await colors('.field-roster .callsign em')
+      await p.screenshot({ path: out + '/team-flag-colors.png' })
+      await click('Scoreboard')
+      await colors('.score-popup .held-col b')
+      await p.screenshot({ path: out + '/team-flag-detail.png' })
+      await p.keyboard.press('Escape')
+    }
     await click('Match menu')
     await p.getByRole('button', { name: 'Leave match' }).waitFor()
     await p.close()

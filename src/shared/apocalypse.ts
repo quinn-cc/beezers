@@ -13,6 +13,8 @@ export interface ApocalypseMaterial {
   diffuse: Color
   ambient: Color
   specular: Color
+  emission?: Color
+  alphaThreshold?: number
   shininess: number
   texture: string
   textureMatrix: string
@@ -38,7 +40,7 @@ export interface ApocalypseGate extends Placement {
   back: string
 }
 export interface ApocalypseBase extends Placement {
-  color: 1 | 2
+  color: 1 | 2 | 3 | 4
 }
 export interface ApocalypseZone extends Placement {
   safety: number[]

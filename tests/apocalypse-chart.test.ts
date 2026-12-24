@@ -5,6 +5,7 @@ import { apocalypse } from '../src/shared/apocalypse.js'
 import { minDriveNormal } from '../src/shared/slopes.js'
 import { chartSection, chartSurfaces, drawApocalypseRadar } from '../src/client/render/apocalypse-chart.js'
 import { mapProjection } from '../src/client/map-projection.js'
+import { radarInk } from '../src/client/render/radar-ink.js'
 
 test('Apocalypse charts retain solid buildings but exclude hidden and dynamic scenery', () => {
   const { materials } = apocalypse()
@@ -104,4 +105,44 @@ test('Apocalypse thumbnail and live SVG use the same map scale and orientation',
   const image = readFileSync('public/art/apocalypse.webp')
   assert.equal(image.toString('ascii', 8, 12), 'WEBP')
   assert.ok(image.byteLength < 100_000)
+})
+
+test('building, ramp and mesh colours fade gradually through a reversible eight-metre band', () => {
+  for (const paint of Object.values(radarInk)) {
+    const steps = Array.from({ length: 129 }, (_, i) => paint(i / 16))
+    assert.equal(steps[0], paint(-20))
+    assert.equal(steps[128], paint(60))
+    assert.ok(new Set(steps).size > 30)
+    const alpha = (t: string) => parseInt(t.slice(-2), 16)
+    for (let i = 1; i < steps.length; i++) {
+      const change = alpha(steps[i - 1]) - alpha(steps[i])
+      assert.ok(change >= 0 && change <= 2)
+      assert.equal(paint(8 - i / 16), steps[128 - i])
+    }
+  }
+})
+
+test('Apocalypse blends adjacent wall slices without dimming a common vertical edge', () => {
+  const path = () => ({ moveTo() {}, lineTo() {}, closePath() {} })
+  const weights: number[] = []
+  const pen = {
+    save() {},
+    restore() {},
+    lineWidth: 1,
+    lineJoin: 'round' as const,
+    fillStyle: '',
+    strokeStyle: '',
+    fill() {},
+    stroke() {
+      if (this.strokeStyle.startsWith('#ceece2')) weights.push(parseInt(this.strokeStyle.slice(-2), 16) / 255)
+    },
+    createPath: path,
+  }
+  for (const height of [28, 28.25, 28.5, 28.75, 29]) {
+    weights.length = 0
+    drawApocalypseRadar(pen, height, 0.34)
+    assert.equal(weights.length, Number.isInteger(height) ? 1 : 2)
+    const combined = 1 - weights.reduce((t, a) => t * (1 - a), 1)
+    assert.ok(Math.abs(combined - 217 / 255) < 0.005)
+  }
 })

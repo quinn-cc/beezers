@@ -225,6 +225,9 @@ export class Room {
         c.notice([message], 'highlight')
       }
     }
+    this.match.tell = (pilot, message) => {
+      for (const c of this.clients) if (c.id === pilot && !c.watch) c.notice([message], 'highlight')
+    }
     this.control = new RoomConsole(this, commands)
   }
   info(): RoomInfo {
@@ -648,6 +651,9 @@ export class Rooms {
       depart: (reason) => {
         send(c, { op: 'depart', reason })
         socket.close(1000)
+        // Finish the current room command first, then release the seat
+        // without waiting for a remote WebSocket close acknowledgement.
+        queueMicrotask(releaseSeat)
       },
       nextChat: 0,
     }
@@ -659,11 +665,10 @@ export class Rooms {
       c.heartbeat = performance.now()
       c.metrics.pong(data.toString(), c.heartbeat)
     })
-    socket.on('close', () => {
-      clearTimeout(timeout)
-      this.clients.delete(c)
-      if (!c.room) return
+    const releaseSeat = () => {
       const r = c.room
+      if (!r) return
+      c.room = undefined
       const selecting = r.selecting.delete(c)
       if (!selecting) {
         r.clients.delete(c)
@@ -681,6 +686,11 @@ export class Rooms {
         r.waiting.leave(c)
       } else if (r.clients.size) r.match.fill()
       r.roster()
+    }
+    socket.on('close', () => {
+      clearTimeout(timeout)
+      this.clients.delete(c)
+      releaseSeat()
     })
     socket.on('error', () => socket.terminate())
     let credit = 120,

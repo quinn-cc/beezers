@@ -3,7 +3,7 @@
   "code": "PZ",
   "name": "Phantom Zone",
   "family": "drive",
-  "description": "Cross a gate to enter another dimension.",
+  "description": "Cross a gate to enter another dimension. Shock Wave, Super Bullet and Dimension Door portals can still hit you.",
   "color": "#9fe6f5",
   "shot": { "bounces": 0 },
   "motion": {

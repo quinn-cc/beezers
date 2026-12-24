@@ -12,6 +12,7 @@ import { Lighting, type LightingInputs } from './lighting.js'
 import type { Layout } from '../../../shared/content.js'
 import { Volumes, resolveFire } from './fire.js'
 import { sunVector } from './environment.js'
+import { panoramaShader, type Sky } from '../sky.js'
 import { ScreenPass } from './pass.js'
 import { exportRoughness } from './surfaces.js'
 import type { RenderPlan } from './profile.js'
@@ -54,6 +55,7 @@ const distortion = `
     float z=texture2D(sceneDepth,uv).x;
     return range.x/(1.-z*(1.-range.x/range.y));
   }
+  ${panoramaShader}
   ${optics}
   ${edgeResolve}
   ${refraction}
@@ -215,7 +217,13 @@ export class Pipeline {
   private warm = false
   private thermal = false
   private prepared?: string
-  constructor(map: Layout) {
+  constructor(map: Layout, sky: Sky) {
+    for (const pass of [this.final, this.fallback]) {
+      const u = pass.material.uniforms
+      sky.inject(u)
+      u.waveSun = sky.root.material.uniforms.sun
+      u.waveAxis = sky.root.material.uniforms.lightDirection
+    }
     // Preserve the very low radiance of moonlit stone. Unlit geometry stays black.
     if (map.style.night) this.final.material.uniforms.blackPoint.value = 0.0002
     this.indirect = new Lighting(map)

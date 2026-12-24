@@ -1,5 +1,5 @@
 import type { Catalog, Rules } from '../../src/shared/content.js'
-import { apocalypse } from '../../src/shared/apocalypse.js'
+import { worldMesh } from '../../src/shared/world-mesh.js'
 import { dist } from '../../src/shared/geometry.js'
 import { lineupRules } from '../../src/shared/layout.js'
 import { initialMotion } from '../../src/shared/motion.js'
@@ -162,7 +162,7 @@ function resize() {
   }
   c.fillStyle = '#37505a'
   if (m.surface)
-    for (const f of apocalypse().faces) {
+    for (const f of worldMesh(m.surface).faces) {
       if (f.driveThrough || f.normal[1] < 0.3 || f.vertices[0][1] < 0.2) continue
       c.beginPath()
       for (const [x, , z] of f.vertices) c.lineTo(x, z)

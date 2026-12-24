@@ -1,6 +1,6 @@
 # Beezers power flags
 
-These 37 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. Identify shows names and codes on visible flags. Other drivers discover white flags on pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
+These 39 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. Identify shows names and codes on visible flags. Other drivers discover white flags on pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
 
 This index comes from the [content pack](../content/flags/). Regenerate it with `npm run powers` after editing the pack.
 
@@ -10,23 +10,25 @@ This index comes from the [content pack](../content/flags/). Regenerate it with 
 | --- | --- | --- | --- |
 | A | [Agility](../content/flags/agility.json) | Held | Change throttle sharply to boost your speed for a second. Braking and reversing count too. |
 | BU | [Burrow](../content/flags/burrow.json) | Held | Sink underground to dodge shots. |
-| DD | [Dimension Door](../content/flags/dimension-door.json) | Held | Fire a portal and warp to it. |
+| DD | [Dimension Door](../content/flags/dimension-door.json) | Held | Fire a portal and warp to it. The moving portal hits zoned tanks. |
 | HG | [High Gravity](../content/flags/high-gravity.json) | Held | Jump lower and fall faster. |
 | V | [High Speed](../content/flags/high-speed.json) | Held | Drive faster. |
 | JP | [Jumping](../content/flags/jumping.json) | Held | Jump even when jumping is disabled. |
 | LG | [Low Gravity](../content/flags/low-gravity.json) | Held | Jump higher and fall slower. |
 | N | [Narrow](../content/flags/narrow.json) | Held | Turn paper-thin. |
 | OO | [Oscillation Overthruster](../content/flags/overthruster.json) | Held | Drive through buildings. |
-| PZ | [Phantom Zone](../content/flags/phantom-zone.json) | Held | Cross a gate to enter another dimension. |
+| PZ | [Phantom Zone](../content/flags/phantom-zone.json) | Held | Cross a gate to enter another dimension. Shock Wave, Super Bullet and Dimension Door portals can still hit you. |
 | QT | [Quick Turn](../content/flags/quick-turn.json) | Held | Turn faster. |
 | T | [Tiny](../content/flags/tiny.json) | Held | Shrink your tank. |
 | WG | [Wings](../content/flags/wings.json) | Held | Steer and flap in midair. |
 
-## Shot · 12
+## Shot · 14
 
 | Code | Flag | Duration | Effect |
 | --- | --- | --- | --- |
 | CB | [Cloaked Bullet](../content/flags/cloaked-bullet.json) | Held | Shots show only on radar. |
+| FF | [Fifty Fifty](../content/flags/fifty-fifty.json) | Held | Each shot has a 50/50 chance to win or lose 20 points. |
+| FP | [Fifty Point](../content/flags/fifty-point.json) | 1 use | One shot to make fifty points |
 | G | [Genocide](../content/flags/genocide.json) | Held | Knockouts hit the victim’s whole team. |
 | GK | [Gruesome Killer](../content/flags/gruesome-killer.json) | Held | Knockouts trigger chain explosions. |
 | GM | [Guided Missile](../content/flags/guided-missile.json) | Held | Missiles chase your locked target. |

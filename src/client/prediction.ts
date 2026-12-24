@@ -230,6 +230,7 @@ export class Prediction {
           this.effectChanged = true
         if (this.droppedAt > predicted.seq) {
           predicted.flag = local.flag
+          predicted.charges = local.charges
           predicted.teamFlag = local.teamFlag
           fitShotSlots(predicted, this.arena)
           if (!local.flag) delete predicted.door
@@ -385,6 +386,14 @@ export class Prediction {
           launch = view
           if (!input.fire) input = { ...input, fire: true }
         }
+      }
+      if (launch && body.charges === 1 && this.arena.catalog.flags[body.flag]?.shot.transferPoints) {
+        // Predict the spent flag with the same input sequence as the shot.
+        // The server alone awards points and can refund a rejected launch.
+        this.droppedAt = this.seq + 1
+        body.flag = ''
+        body.charges = 0
+        fitShotSlots(body, this.arena)
       }
     }
     if (

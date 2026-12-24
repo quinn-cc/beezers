@@ -1,4 +1,5 @@
 import { insideCover } from '../../shared/motion.js'
+import { pilotScore } from '../../shared/pilots.js'
 import { fitShotSlots } from '../../shared/launch.js'
 import { allowed, requireValue, syntax, wildcard } from '../../shared/commands.js'
 import { configSchema, mapSchema, rulesSchema, type Physics, type Rules } from '../../shared/content.js'
@@ -223,7 +224,7 @@ export function game(api: ServerAPI) {
   })
   api.provide('handicap', ({ context: { room } }) => [
     'Handicap mode is off. All drivers start with the same performance.',
-    ...room.match.frame.pilots.map((p) => p.name + ' · ' + (p.kills - p.losses) + ' net · 0% handicap'),
+    ...room.match.frame.pilots.map((p) => p.name + ' · ' + pilotScore(p) + ' net · 0% handicap'),
   ])
   api.provide('flags', ({ context: { room }, args, definition }) => {
     const { frame, goals, catalog, flags } = room.match

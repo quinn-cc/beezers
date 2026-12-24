@@ -12,7 +12,14 @@ import { loadCatalog } from '../src/server/catalog.js'
 import { Match } from '../src/server/match.js'
 import { launchBrowser } from './chromium.js'
 import type { Sample } from './graphics/view.js'
-import { wetViews, nightViews, abbeyViews, crossingViews, terrainView } from './graphics/terrain.js'
+import {
+  wetViews,
+  nightViews,
+  abbeyViews,
+  crossingViews,
+  apocalypseViews,
+  terrainView,
+} from './graphics/terrain.js'
 import { initialMotion } from '../src/shared/motion.js'
 import { pos } from '../src/shared/types.js'
 import type { Prefs } from '../src/client/profile.js'
@@ -95,27 +102,31 @@ try {
     const dark = nightViews.some((s) => s === scene)
     const abbey = abbeyViews.some((s) => s === scene)
     const crossing = crossingViews.some((s) => s === scene)
-    const standard = abbey
-      ? 'ashfall'
-      : crossing
-        ? 'highcross'
-        : dark
-          ? 'midnight'
-          : tidal
-            ? 'estuary'
-            : scene.startsWith('scar')
-              ? 'scarwall'
-              : scene === 'frost' || scene === 'snowflags' || scene === 'ice' || scene === 'snowtracks'
-                ? 'frostfall'
-                : scene === 'petal' || scene === 'patio'
-                  ? 'petal'
-                  : scene === 'dune' ||
-                      scene === 'sandtracks' ||
-                      scene.startsWith('rays') ||
-                      scene.startsWith('arch')
-                    ? 'red-rock'
-                    : 'windward'
-    const map = mod?.map ?? standard
+    const citadel = apocalypseViews.some((s) => s === scene)
+    const standard = citadel
+      ? 'apocalypse'
+      : abbey
+        ? 'ashfall'
+        : crossing
+          ? 'highcross'
+          : dark
+            ? 'midnight'
+            : tidal
+              ? 'estuary'
+              : scene.startsWith('scar')
+                ? 'scarwall'
+                : scene === 'frost' || scene === 'snowflags' || scene === 'ice' || scene === 'snowtracks'
+                  ? 'frostfall'
+                  : scene === 'petal' || scene === 'patio'
+                    ? 'petal'
+                    : scene === 'dune' ||
+                        scene === 'sandtracks' ||
+                        scene.startsWith('rays') ||
+                        scene.startsWith('arch')
+                      ? 'red-rock'
+                      : 'windward'
+    const map =
+      mod?.map ?? (scene === 'waveNight' ? 'midnight' : scene === 'waveEclipse' ? 'apocalypse' : standard)
     const g = new Match(
       active,
       {
@@ -142,7 +153,7 @@ try {
     for (const p of g.frame.pilots) p.protected = 0
     let eventAge: number | undefined
     if (mod) eventAge = poseMod(scene, g)
-    else if (tidal || dark || abbey || crossing) terrainView(scene, g.frame)
+    else if (tidal || dark || abbey || crossing || citadel) terrainView(scene, g.frame)
     else if (scene.startsWith('plate-') || scene === 'teamcolors') {
       g.frame.pilots = scene === 'teamcolors' ? [me] : [me, rival]
       g.frame.stage = 'play'
@@ -270,7 +281,25 @@ try {
         me.flag = scene === 'hollow' ? 'thief' : 'laser'
         g.combat.fire(me)
       }
+    } else if (scene === 'shield' || scene === 'shield-cockpit') {
+      g.frame.stage = 'play'
+      g.frame.pilots = [me, rival]
+      g.frame.pickups = []
+      Object.assign(me, initialMotion(pos(0, base), 0))
+      Object.assign(rival, initialMotion(pos(-0.6, base - 12), 2.19))
+      g.drainEvents()
+      const p = scene === 'shield' ? rival : me
+      g.frame.events.push({
+        kind: 'block',
+        who: p.id,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        direction: { x: 0.6, y: 0, z: p === me ? -0.8 : 0.8 },
+      })
+      eventAge = 0.136
     } else if (['negative', 'positive', 'ghost', 'ordinary'].includes(scene)) {
+      g.frame.stage = 'play'
       g.frame.pilots = [me, rival]
       g.frame.pickups = []
       Object.assign(me, initialMotion(pos(0, base), 0))
@@ -407,6 +436,10 @@ try {
       })
       me.flag = ''
       if (scene === 'waveSky') Object.assign(shot, { radius: 8.2, y: 9.1, life: 0.299 })
+      if (scene === 'waveNight' || scene === 'waveEclipse') {
+        Object.assign(me, { x: 0, y: 61, z: 50 })
+        Object.assign(shot, { x: 0, y: 69, z: 15, radius: 11 })
+      }
       if (scene === 'waveWall') {
         Object.assign(shot, { x: -36, y: 4, z: 159, radius: 3, life: 0.337 })
         Object.assign(me, { x: -12, z: 159, yaw: -Math.PI / 2 })

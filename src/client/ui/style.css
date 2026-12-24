@@ -55,10 +55,19 @@ body {
 }
 #world {
   touch-action: none;
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
 }
 #world:active {
-  cursor: grabbing;
+  --cursor-aim: var(--cursor-pressed, crosshair);
+  cursor: var(--cursor-grabbing, grabbing);
+}
+#ui :active {
+  --cursor-hover: var(--cursor-pointing, pointer);
+}
+#ui a[href],
+#ui [role='button']:not([aria-disabled='true']),
+#ui input:is([type='radio'], [type='checkbox']):enabled {
+  cursor: var(--cursor-hover, pointer);
 }
 #ui,
 .home,
@@ -93,7 +102,7 @@ textarea {
 }
 button {
   background: none;
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
   display: inline-flex;
   justify-content: center;
   align-items: center;

@@ -1,14 +1,15 @@
-import { prepareTransport, arenaData } from './transport.js'
+import { prepareTransport, arenaData, publicHost } from './transport.js'
 import { gameTitle } from '../shared/version.mjs'
 import { render } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../shared/content.js'
 import { Engine } from './engine.js'
+import { installPointers } from './pointers.js'
 import { readPrefs, save, type Update } from './profile.js'
 import type { MenuProps, Screen } from './ui/home.js'
 import { Lobby } from './ui/lobby.js'
 import { menuDismissed, mountMenuSounds } from './ui/menu-sounds.js'
-import { afterPaint, Loading, quickLoading, type LoadingState } from './ui/loading.js'
+import { afterPaint, arenaLoading, type LoadingState } from './ui/loading.js'
 import { Session, JoinDenied, connect } from './session.js'
 import { Hud } from './ui/hud.js'
 import type { JoinRequest, WaitingRoom } from '../shared/types.js'
@@ -34,7 +35,17 @@ function App({ engine }: { engine: Engine }) {
   const [error, setError] = useState('')
   const [waiting, queue] = useState<WaitingRoom>()
   const [pending, setPending] = useState(false)
-  const [loading, setLoading] = useState<LoadingState>()
+  const [loading, setLoading] = useState<LoadingState | undefined>(() =>
+    publicHost() &&
+    /^[A-Z2-9]{6}$/.test(entry.get('room') ?? '') &&
+    /^(join|watch)$/.test(entry.get('play') ?? '')
+      ? { map: '', cancel: cancelLookup }
+      : undefined,
+  )
+  function cancelLookup() {
+    setLoading(undefined)
+    show('home')
+  }
   const abort = useRef<AbortController | null>(null)
   const leave = (home = false) => {
     engine.switch()
@@ -48,6 +59,7 @@ function App({ engine }: { engine: Engine }) {
       e.stopImmediatePropagation()
       if (e.repeat) return
       abort.current?.abort()
+      if (!abort.current) setLoading(undefined)
       setError('')
       if (playing) leave(true)
       else show('home')
@@ -60,6 +72,7 @@ function App({ engine }: { engine: Engine }) {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !e.defaultPrevented && !e.repeat && !e.isComposing) {
         if (pending) abort.current?.abort()
+        else if (loading) cancelLookup()
         else if (error) setError('')
         else if (screen !== 'home') show('home')
         else return
@@ -68,7 +81,7 @@ function App({ engine }: { engine: Engine }) {
     }
     document.addEventListener('keydown', key)
     return () => document.removeEventListener('keydown', key)
-  }, [playing, pending, error, screen])
+  }, [playing, pending, error, screen, loading])
   const update: Update = (patch) => {
     const p = { ...engine.prefs, ...patch }
     change(p)
@@ -78,13 +91,13 @@ function App({ engine }: { engine: Engine }) {
   engine.staticMenu = pending || (screen !== 'home' && screen !== 'garage')
   engine.garage.setFocus(screen === 'garage')
   const [loaded, select] = useState(catalog)
-  const launch = async (request: JoinRequest, gameCatalog = catalog) => {
+  const launch = async (request: JoinRequest, gameCatalog = catalog, worldName?: string) => {
     select(gameCatalog)
     if (pending || engine.active) return
     const ctrl = new AbortController()
     abort.current = ctrl
     setPending(true)
-    setLoading(quickLoading(request, gameCatalog, () => ctrl.abort()))
+    setLoading(arenaLoading(request, gameCatalog, () => ctrl.abort(), worldName))
     setError('')
     let socket: WebSocket | undefined
     try {
@@ -128,11 +141,14 @@ function App({ engine }: { engine: Engine }) {
     }
   }
   const props: MenuProps = { prefs, catalog: waiting ? loaded : catalog, update, show, launch }
-  if (loading && !(waiting && loading.cancel)) return <Loading {...loading} />
   if (playing) return <Hud session={playing} leave={() => leave()} />
   return (
     <Lobby
       {...props}
+      loading={loading}
+      revealRoom={() => {
+        if (!abort.current) setLoading(undefined)
+      }}
       displayTank={(model) => engine.garage.select(model, prefs.team, prefs.previewFlag)}
       screen={screen}
       sound={engine.sound}
@@ -150,6 +166,7 @@ function App({ engine }: { engine: Engine }) {
 }
 
 async function main() {
+  installPointers()
   document.title = gameTitle
   const ui = document.querySelector<HTMLDivElement>('#ui')!
   const canvas = document.querySelector('canvas')!

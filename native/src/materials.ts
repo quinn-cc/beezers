@@ -2,6 +2,7 @@ import * as T from 'three'
 import { hash } from 'node:crypto'
 import { surface } from '../../src/client/render/gpu/surfaces.js'
 import type { Layout } from '../../src/shared/content.js'
+import type { yardMaterial } from '../../src/client/render/apocalypse-ground.js'
 import { gpu } from './gpu.js'
 import { assetOf, canvas } from './platform.js'
 
@@ -121,7 +122,14 @@ export class Materials {
       this.white,
     ])
     let kind = mat instanceof T.MeshBasicMaterial ? 1 : 0
-    if (mat.name === 'Terrain') {
+    if (mat.name === 'Apocalypse courtyard') {
+      kind = 2
+      const yard = mat as ReturnType<typeof yardMaterial>
+      ids[1] = this.texture(yard.earth)
+      ids[2] = this.texture(yard.brick)
+      ids[3] = this.texture(yard.stone)
+      ids[4] = this.texture(yard.detail, this.flat)
+    } else if (mat.name === 'Terrain') {
       kind = 2
       const tag = this.map.style.biome
       const stone = surface('courtyard')
@@ -141,10 +149,13 @@ export class Materials {
     else if (o.name === 'Prismatic crossings') kind = 6
     else if (o.geometry.hasAttribute('crest')) kind = 7
     else if (mat.name === 'Linked gateway') kind = 21
+    else if (mat.name === 'Silvered lancets') kind = 22
+    else if (mat.name === 'Phantom hull') kind = 1
     else if (mat.name === 'Liquid metal') kind = 8
     else if (o.name === 'Jet and muzzle light') kind = 18
     else if (o.name === 'Dimensional apertures') kind = 19
     else if (o.name === 'Bank spray') kind = 20
+    else if (o.name === 'Shield deflections') kind = 23
     else if (o.name === 'Beam rays') kind = 9
     else if (o.name === 'Cooling sparks') kind = 10
     else if (o.name === 'Pickup and jump signals') kind = 11
@@ -165,7 +176,9 @@ export class Materials {
       (mat.side === T.DoubleSide ? 8 : 0) |
       // Bits 9 through 12 are reserved for portal visibility.
       (mat.map?.userData.flagCode ? 8192 : 0) |
-      (mat.map && mat.emissiveMap === mat.map ? 16384 : 0)
+      (mat.map && mat.emissiveMap === mat.map ? 16384 : 0) |
+      (mat.name === 'Apocalypse courtyard' ? 32768 : 0) |
+      (mat.name === 'Phantom hull' ? 65536 : 0)
     const key = ids.join('/')
     let id = this.descriptors.get(key)
     if (id === undefined) {
@@ -199,7 +212,10 @@ export function fillMaterial(out: Float32Array, k: number, mat: Painted, kind: n
   out[k + 15] = mat.map?.offset.y ?? 0
   if (!(mat instanceof T.ShaderMaterial)) return
   const u = mat.uniforms
-  if (kind === 21) {
+  if (mat.name === 'Phantom hull') {
+    u.uTeam.value.toArray(out, k)
+    u.uPhase.value.toArray(out, k + 4)
+  } else if (kind === 21) {
     u.uTint.value.toArray(out, k)
     u.uGate.value.toArray(out, k + 4)
   } else if (kind === 8) {

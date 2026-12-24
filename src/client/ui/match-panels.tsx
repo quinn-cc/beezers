@@ -14,7 +14,7 @@ import {
 } from 'lucide-preact'
 import { membershipEnded } from '../../shared/community.js'
 import { nativeMenu } from './account.js'
-import { goalLabel, individual, modeInfo, paletteFor } from '../../shared/types.js'
+import { goalLabel, individual, modeInfo, paletteFor, teamFlagCode } from '../../shared/types.js'
 import { byScore, pilotScore } from '../../shared/pilots.js'
 import { rogue } from '../../shared/teams.js'
 import { standings } from '../../shared/vision.js'
@@ -178,8 +178,8 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
             <tr>
               <th class="status-col" aria-label="Account status" />
               <th>Pilot</th>
-              <th class="held-col">Power</th>
-              <th aria-sort="descending" title="Knockouts minus losses and team kills">
+              <th class="held-col">Flag</th>
+              <th aria-sort="descending" title="Knockouts minus losses and team kills, plus point transfers">
                 Score
               </th>
               <th>Pts</th>
@@ -228,7 +228,13 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
                   </div>
                 </td>
                 <td class="held-col">
-                  {p.flag ? <b style={{ color: c.flags[p.flag].color }}>{c.flags[p.flag].code}</b> : '–'}
+                  {p.teamFlag && p.teamFlag !== '*' ? (
+                    <b style={{ color: paletteFor(c, p.teamFlag).hud }}>{teamFlagCode(c, p.teamFlag)}</b>
+                  ) : p.flag ? (
+                    <b style={{ color: c.flags[p.flag].color }}>{c.flags[p.flag].code}</b>
+                  ) : (
+                    '–'
+                  )}
                 </td>
                 <td>
                   <b>{pilotScore(p)}</b>

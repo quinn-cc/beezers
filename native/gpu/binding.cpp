@@ -12,63 +12,18 @@
 namespace sky {
 namespace {
 // A native cursor follows the compositor even when the scene is frame capped.
-constexpr SDL_Color ink{9, 26, 29, 255}, ivory{255, 251, 227, 255}, gold{255, 189, 54, 255};
-SDL_Cursor* icon(SDL_Color* pixels, int size, int x, int y) {
-  auto* image = SDL_CreateRGBSurfaceWithFormatFrom(pixels, size, size, 32, size * 4, SDL_PIXELFORMAT_RGBA32);
-  if (!image) return nullptr;
-  auto* cursor = SDL_CreateColorCursor(image, x, y);
-  SDL_FreeSurface(image);
+// Each cursor comes from the same raster as the browser. SDL copies the
+// temporary surface when it creates the native cursor.
+SDL_Cursor* icon(Bytes image) {
+  constexpr int size = 27;
+  std::array<SDL_Color, size * size> pixels{};
+  require(image.size() == sizeof(pixels) + 2 && image[0] < size && image[1] < size, "Invalid cursor");
+  std::memcpy(pixels.data(), image.data() + 2, sizeof(pixels));
+  auto* surface = SDL_CreateRGBSurfaceWithFormatFrom(pixels.data(), size, size, 32, size * 4, SDL_PIXELFORMAT_RGBA32);
+  if (!surface) return nullptr;
+  auto* cursor = SDL_CreateColorCursor(surface, image[0], image[1]);
+  SDL_FreeSurface(surface);
   return cursor;
-}
-
-// Keep the gold pip and the hotspot fixed as the four arms contract on press.
-SDL_Cursor* crosshair(bool pressed) {
-  constexpr int center = 11, size = center * 2 + 1;
-  std::array<SDL_Color, size * size> pixels{};
-  const int start = pressed ? 3 : 5;
-  for (int y = -center; y <= center; ++y) {
-    for (int x = -center; x <= center; ++x) {
-      auto& pixel = pixels[(center + y) * size + center + x];
-      const int along = std::max(std::abs(x), std::abs(y));
-      const int across = std::min(std::abs(x), std::abs(y));
-      if (along + across <= 2) pixel = along + across < 2 ? gold : ink;
-      if (along >= start - 1 && along <= start + 6 && across <= 2) {
-        pixel = ink;
-        if (along >= start && along <= start + 5 && across <= 1) pixel = pressed ? gold : ivory;
-      }
-    }
-  }
-  return icon(pixels.data(), size, center, center);
-}
-
-// SDL2 has a pointing hand but no grab / grabbing pair. Both gloves
-// have the same palm hotspot so the image closes around the drag.
-SDL_Cursor* glove(bool closed) {
-  constexpr int size = 24;
-  constexpr std::string_view open[] = {
-      "          ###",        "      ### #o# ###",     "     #ooo##o##ooo#",
-      "     #ooo#ooo#ooo#",   "     #ooo#ooo#ooo# ##", "     #ooo#ooo#ooo##oo#",
-      "     #ooo#ooo#ooo#ooo#", "     #ooo#ooo#ooo#ooo#", "     #ooo#ooo#ooo#ooo#",
-      " ### #ooooooooooooooo#", "#ooo##ooooooooooooooo#", "#oooo#ooooooooooooooo#",
-      " #ooooooooooooooooooo#", "  #oooooooooooooooooo#", "   #oooooooooooooooo#",
-      "    #ooooooooooooooo#", "     #ooooooooooooo#",  "      #ooooooooooo#",
-      "       ###########",   "       #+++++++++#",    "       #+++++++++#",
-      "       ###########"};
-  constexpr std::string_view fist[] = {
-      "", "", "", "", "", "          ###", "      ####ooo####", "     #ooo#ooo#ooo###",
-      "     #ooo#ooo#ooo#oo#", "   ###ooo#ooo#ooo#ooo#", "  #oooooo#ooo#ooo#ooo#",
-      "  #oooooo####o###o###", "  #ooo###ooooooooooo#", "   #oooooooooooooooo#",
-      "   #oooooooooooooooo#", "    #oooooooooooooo#", "     #ooooooooooooo#",
-      "      #ooooooooooo#", "       ###########", "       #+++++++++#",
-      "       #+++++++++#", "       ###########"};
-  static_assert(std::size(open) == std::size(fist) && std::size(open) <= size);
-  std::array<SDL_Color, size * size> pixels{};
-  for (size_t y = 0; y < std::size(open); ++y) {
-    const auto row = closed ? fist[y] : open[y];
-    for (size_t x = 0; x < row.size() && x < size; ++x)
-      if (row[x] != ' ') pixels[y * size + x] = row[x] == '#' ? ink : row[x] == '+' ? gold : ivory;
-  }
-  return icon(pixels.data(), size, 12, 12);
 }
 
 struct Session {
@@ -76,7 +31,8 @@ struct Session {
   std::unique_ptr<Mixer> audio;
   using Cursor = std::unique_ptr<SDL_Cursor, decltype(&SDL_FreeCursor)>;
   Cursor idle{nullptr, SDL_FreeCursor}, pressed{nullptr, SDL_FreeCursor};
-  Cursor hover{nullptr, SDL_FreeCursor}, grab{nullptr, SDL_FreeCursor}, grabbing{nullptr, SDL_FreeCursor};
+  Cursor hover{nullptr, SDL_FreeCursor}, pointing{nullptr, SDL_FreeCursor};
+  Cursor grab{nullptr, SDL_FreeCursor}, grabbing{nullptr, SDL_FreeCursor};
   Cursor edit{nullptr, SDL_FreeCursor};
   std::string pointer;
   void updateCursor() {
@@ -85,7 +41,7 @@ struct Session {
     if (!idle || SDL_GetRelativeMouseMode()) return;
     const bool down = SDL_GetMouseFocus() == graphics->window && SDL_GetMouseState(nullptr, nullptr);
     auto* next = down && pressed ? pressed.get() : idle.get();
-    if (pointer == "hover" && hover) next = hover.get();
+    if (pointer == "hover" && hover) next = down && pointing ? pointing.get() : hover.get();
     if (pointer == "text" && edit) next = edit.get();
     if (pointer == "grab" && grab) next = down && grabbing ? grabbing.get() : grab.get();
     if (SDL_GetCursor() != next) SDL_SetCursor(next);
@@ -117,6 +73,7 @@ struct Session {
     edit.reset();
     grabbing.reset();
     grab.reset();
+    pointing.reset();
     hover.reset();
     pressed.reset();
     idle.reset();
@@ -308,12 +265,14 @@ napi_value open(Call& c) {
     c.session->attachPad();
   c.session->graphics = std::move(graphics);
   if (c.session->graphics->window && !o.hidden) {
-    c.session->idle.reset(crosshair(false));
-    c.session->pressed.reset(crosshair(true));
-    c.session->hover.reset(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND));
+    require(c.argc == 7, "Expected the desktop pointer set");
+    c.session->idle.reset(icon(c.bytes(1)));
+    c.session->pressed.reset(icon(c.bytes(2)));
+    c.session->hover.reset(icon(c.bytes(3)));
+    c.session->pointing.reset(icon(c.bytes(4)));
+    c.session->grab.reset(icon(c.bytes(5)));
+    c.session->grabbing.reset(icon(c.bytes(6)));
     c.session->edit.reset(SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_IBEAM));
-    c.session->grab.reset(glove(false));
-    c.session->grabbing.reset(glove(true));
     c.session->updateCursor();
   }
   return info(c);

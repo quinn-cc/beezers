@@ -5,7 +5,7 @@ import { UpgradeDialog } from './upgrade-dialog.js'
 import type { UpgradeState } from './ipc.js'
 import { Lobby } from '../../src/client/ui/lobby.js'
 import { menuDismissed, mountMenuSounds } from '../../src/client/ui/menu-sounds.js'
-import { afterPaint, Loading, quickLoading, type LoadingState } from '../../src/client/ui/loading.js'
+import { afterPaint, arenaLoading, type LoadingState } from '../../src/client/ui/loading.js'
 import { Hud } from '../../src/client/ui/hud.js'
 import type { Screen, ServerView } from '../../src/client/ui/home.js'
 import type { MatchView } from '../../src/client/ui/contract.js'
@@ -49,6 +49,7 @@ function switchServer(url: string, code: string, view?: ServerView) {
   if (pending) return
   serverView = view
   pending = true
+  if (view?.screen === 'code' && view.action) loading = { map: view.worldName ?? '', cancel }
   error = ''
   tell({ type: 'server', url, code })
   refresh()
@@ -70,6 +71,7 @@ function show(next: Screen) {
   refresh()
 }
 function cancel() {
+  if (loading && !pending) inviteCode = ''
   loading = undefined
   if (pending) tell({ type: 'cancel' })
   disconnected = false
@@ -80,12 +82,12 @@ function cancel() {
   refresh()
 }
 let loaded: typeof app.catalog | undefined
-function launch(request: JoinRequest, gameCatalog = app.catalog) {
+function launch(request: JoinRequest, gameCatalog = app.catalog, worldName?: string) {
   loaded = gameCatalog
   if (pending) return
   error = ''
   pending = true
-  loading = quickLoading(request, gameCatalog, cancel)
+  loading = arenaLoading(request, gameCatalog, cancel, worldName)
   tell({ type: 'join', request })
   refresh()
 }
@@ -109,6 +111,9 @@ function live(data: Live) {
     delayed: data.delayed,
     lastKnockout: data.lastKnockout,
     notice: data.notice ? { ...data.notice, time: now + data.notice.time } : undefined,
+    messageAlert: data.messageAlert
+      ? { ...data.messageAlert, time: now + data.messageAlert.time }
+      : undefined,
     flagAlertUntil: data.flagAlertMs ? now + data.flagAlertMs : 0,
     flagNotice: data.flagNotice ? { ...data.flagNotice, time: now + data.flagNotice.time } : undefined,
     timings: data.timings
@@ -194,8 +199,7 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
 }
 function refresh() {
   if (!app) return
-  if (loading && !(waiting && loading.cancel)) render(<Loading {...loading} />, root)
-  else if (session) {
+  if (session) {
     session.engine.prefs = app.prefs
     session.engine.gpu = app.gpu
     render(<Hud session={session} leave={leave} keepConsole />, root)
@@ -203,7 +207,14 @@ function refresh() {
     render(
       <>
         <Lobby
-          key={app.server + inviteCode}
+          serverKey={app.server + inviteCode}
+          loading={loading}
+          revealRoom={() => {
+            if (loading && !pending) {
+              loading = undefined
+              refresh()
+            }
+          }}
           {...app}
           catalog={waiting && loaded ? loaded : app.catalog}
           inviteCode={inviteCode}
@@ -480,7 +491,7 @@ document.addEventListener('keydown', (ev) => {
     return
   }
   if (ev.key === 'Escape') {
-    if (error || pending) cancel()
+    if (error || pending || loading) cancel()
     else if (screen !== 'home') show('home')
     else return tell({ type: 'quit' })
     menuDismissed()

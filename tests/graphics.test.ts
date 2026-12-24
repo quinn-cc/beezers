@@ -1,6 +1,8 @@
 import { debrisScale } from '../src/client/render/debris.js'
 import { release } from '../src/client/render/shapes.js'
 import { Rings } from '../src/client/render/gpu/rings.js'
+import { PhantomHull } from '../src/client/render/gpu/phantom.js'
+import { ShieldFlashes } from '../src/client/render/gpu/shield.js'
 import { looseFlagOpacity } from '../src/client/render/markers.js'
 import { PortalGlints } from '../src/client/render/flag-portal.js'
 import { FlagPrints } from '../src/client/render/pennant.js'
@@ -724,4 +726,71 @@ test('wave event, late snapshot and shell shader all use the shooting tank paint
       assert.deepEqual([x, y, z], paint.toArray())
     }
   }
+})
+
+test('Phantom Zone shimmers coherently across detail changes, keeps the pennant and restores normal hulls', () => {
+  const hull = new THREE.Group(),
+    cloth = new THREE.Group()
+  const shell = new THREE.Mesh(),
+    pennant = new THREE.Mesh()
+  hull.add(shell, cloth)
+  cloth.add(pennant)
+  shell.castShadow = true
+  const original = shell.material,
+    flag = pennant.material
+  const fx = new PhantomHull('#7755ee', 'rival')
+  fx.show(hull, [{ root: cloth }], 3, 0.4, false)
+  const ghost = shell.material as THREE.ShaderMaterial
+  assert.equal(ghost.transparent, true)
+  assert.equal(ghost.depthWrite, false)
+  assert.equal(shell.castShadow, false)
+  assert.equal(pennant.material, flag)
+  const phase = ghost.uniforms.uPhase.value.clone()
+  assert.deepEqual(phase.toArray().slice(0, 3), [3, 0.4, 1])
+  fx.show(hull, [{ root: cloth }], 5, 0.8, true)
+  assert.deepEqual(ghost.uniforms.uPhase.value.toArray(), [5, 0, 0, phase.w])
+  fx.hide()
+  assert.equal(shell.material, original)
+  assert.equal(shell.castShadow, true)
+  const other = new PhantomHull('#7755ee', 'rival')
+  const detail = new THREE.Group()
+  detail.add(shell)
+  other.show(detail, [], 2, 0.7, false)
+  assert.equal((shell.material as THREE.ShaderMaterial).uniforms.uPhase.value.w, phase.w)
+  other.dispose()
+  assert.equal(shell.material, original)
+  fx.dispose()
+})
+
+test('a blue shield pulse follows one tank, respects reduced flash, expires and never follows a respawn', () => {
+  const { g, b } = game()
+  const pulses = new ShieldFlashes(g)
+  const e = {
+    kind: 'block' as const,
+    who: b.id,
+    x: b.x,
+    y: b.y,
+    z: b.z,
+    direction: { x: 0.8, y: 0, z: -0.6 },
+  }
+  pulses.add(e, false)
+  pulses.update(g.frame, 0.04)
+  assert.equal(pulses.mesh.count, 1)
+  const data = pulses.mesh.instanceMatrix.array
+  assert.ok(Math.abs(data[8] - 0.8) < 1e-6)
+  assert.equal(data[11], 1)
+  b.x += 12
+  pulses.update(g.frame, 0.05)
+  assert.equal(data[0], b.x)
+  pulses.add(e, true)
+  pulses.update(g.frame, 0.05)
+  assert.equal(pulses.mesh.count, 1)
+  assert.ok(data[11] > 0 && data[11] < 0.5)
+  b.placement = (b.placement ?? 0) + 1
+  pulses.update(g.frame, 0.03)
+  assert.equal(pulses.mesh.count, 0)
+  pulses.add(e, false)
+  pulses.update(g.frame, 0.65)
+  assert.equal(pulses.mesh.count, 0)
+  release(pulses.mesh)
 })

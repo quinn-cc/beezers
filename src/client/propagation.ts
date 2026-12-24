@@ -92,7 +92,7 @@ function contact(f: Face, image: Position, to: Position) {
 function obstruction(map: Layout, a: Position, b: Position, limit = 1) {
   let count = 0
   if (map.surface) {
-    const hit = meshCast(a, b, 0, false)
+    const hit = meshCast(map.surface, a, b, 0, false)
     if (hit && hit.t < 0.999999 && ++count >= limit) return count
   }
   const cx = (a.x + b.x) * 0.5,

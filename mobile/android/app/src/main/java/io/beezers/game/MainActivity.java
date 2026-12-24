@@ -52,6 +52,7 @@ public final class MainActivity extends ComponentActivity {
             case "wav" -> "audio/wav";
             case "webp" -> "image/webp";
             case "png" -> "image/png";
+            case "jpg" -> "image/jpeg";
             case "woff" -> "font/woff";
             case "woff2" -> "font/woff2";
             case "bin" -> "application/octet-stream";

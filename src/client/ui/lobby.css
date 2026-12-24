@@ -504,7 +504,7 @@ button.link svg {
   color: #ffe4a0;
   border: 1px solid var(--edge);
   border-radius: 4px;
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
   font: 600 15px var(--font);
   padding: 0.28em 0.54em;
 }

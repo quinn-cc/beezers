@@ -580,3 +580,79 @@ test('the visible portal, radar clock and point lamp track the same small apertu
   for (const material of [visual.mesh.material].flat()) material.dispose()
   visual.mesh.dispose()
 })
+
+test('a travelling Dimension Door portal crosses cover, hits only active phantoms and remains usable', () => {
+  const wall = blockSchema.parse({ at: [0, 0], size: [25, 1], height: 7 })
+  const { g, a, b } = game({}, { blocks: [wall] })
+  equip(g, a, 'dimension-door')
+  equip(g, b, 'phantom-zone')
+  b.zoned = true
+  const outside = g.add('outside', 'Solid', b.team, b.model)
+  place(outside, 0, 5)
+  outside.protected = 0
+  equip(g, outside, 'phantom-zone')
+  g.combat.use(a)
+  const door = a.door!
+  step(g, 7)
+  assert.equal(outside.hp, 1)
+  assert.equal(b.hp, 0)
+  assert.equal(a.kills, 1)
+  assert.equal(a.door, door)
+  assert.equal(g.frame.events.find((e) => e.kind === 'blast' && e.who === b.id)?.other, a.id)
+  step(g, 2)
+  const destination = aperture(door, g.frame.tick)
+  g.combat.use(a)
+  assert.equal(a.door, undefined)
+  assert.ok(dist(a, destination) < 0.01)
+})
+test('a portal sweeps between frames but respects friendly fire, elevation, protection and each tank once', () => {
+  for (const scenario of [
+    'team',
+    'team damage',
+    'high',
+    'protected',
+    'side',
+    'normal',
+    'zoned',
+    'disabled',
+    'two hp',
+  ] as const) {
+    const { g, a, b } = game({ friendlyFire: scenario === 'team damage' })
+    const custom = flagSchema.parse({
+      ...g.catalog.flags['dimension-door'],
+      id: 'ring',
+      use: { kind: 'door', through: true, speed: 750, hitZoned: scenario !== 'disabled' },
+    })
+    g.catalog.flags.ring = custom
+    equip(g, a, 'ring')
+    equip(g, b, 'phantom-zone')
+    place(b, scenario === 'side' ? 4 : 0, 1.33, 0, scenario === 'high' ? 3 : 0)
+    b.zoned = scenario !== 'normal'
+    if (scenario.startsWith('team')) b.team = a.team
+    if (scenario === 'protected') b.protected = 1
+    if (scenario === 'two hp') b.hp = 2
+    g.combat.use(a)
+    step(g, 4)
+    assert.equal(b.hp, scenario === 'team damage' || scenario === 'zoned' ? 0 : 1, scenario)
+  }
+  const { g, a, b } = game()
+  equip(g, a, 'dimension-door')
+  equip(g, b, 'phantom-zone')
+  b.zoned = true
+  b.hp = 3
+  g.combat.use(a)
+  step(g, 10)
+  assert.equal(b.hp, 2)
+})
+test('an ordinary round cannot hit a zoned tank, including while carrying Dimension Door', () => {
+  for (const weapon of ['', 'dimension-door', 'super-bullet', 'shock-wave']) {
+    const { g, a, b } = game()
+    if (weapon) equip(g, a, weapon)
+    equip(g, b, 'phantom-zone')
+    place(b, 0, 2)
+    b.zoned = true
+    g.combat.fire(a)
+    step(g, 60)
+    assert.equal(b.hp, weapon === 'super-bullet' || weapon === 'shock-wave' ? 0 : 1, weapon)
+  }
+})

@@ -25,7 +25,7 @@
   border-radius: 8px;
   background: transparent;
   color: inherit;
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
 }
 .mod-gallery-controls button:hover,
 .mod-gallery-controls button:focus-visible {

@@ -8,7 +8,7 @@
 }
 .world-editor summary {
   color: #ffe2a0;
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
   font-weight: 700;
 }
 .world-editor summary span {

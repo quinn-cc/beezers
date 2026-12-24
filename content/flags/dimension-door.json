@@ -3,13 +3,14 @@
   "code": "DD",
   "name": "Dimension Door",
   "family": "drive",
-  "description": "Fire a portal and warp to it.",
+  "description": "Fire a portal and warp to it. The moving portal hits zoned tanks.",
   "color": "#5ae8ea",
   "use": {
     "kind": "door",
     "speedScale": 2.5,
     "inheritVertical": true,
     "through": true,
+    "hitZoned": true,
     "radius": 0.9,
     "glow": 1
   },

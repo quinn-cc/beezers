@@ -275,6 +275,7 @@ export class WaveOptics {
 // drawn in a separate layer after this pass.
 export const optics = `
   uniform mat4 cameraWorld,inverseLens;
+  uniform vec3 waveSun, waveAxis;
   uniform int frontCount;
   uniform int tubeCount;
   uniform vec4 tubeStart[${refractingSegments}],tubeAxis[${refractingSegments}];
@@ -292,6 +293,18 @@ export const optics = `
                mix(hashFog(i+vec2(0.,1.)),hashFog(i+vec2(1.)),f.x),f.y);
   }
   float band(float d,float w){return exp2(-abs(d)/max(.0001,w));}
+  // The same panorama as the arena, sampled with a small roughness.
+  // Explicit mip selection keeps a moving curved horizon from aliasing.
+  vec3 waveReflection(vec3 ray,vec3 n,float broad,float fine,float footprint){
+    vec3 normal=normalize(n+vec3(broad-.5,fine-.5,.5-broad)*.036);
+    vec3 r=reflect(ray,normal);
+    float lod=clamp(log2(max(1.,footprint*1450.)),2.25,6.);
+    vec3 scene=landscapeColor(r,lod);
+    scene=mix(skyMist*.13,scene,smoothstep(-.19,.025,r.y));
+    float alignment=clamp(dot(r,waveAxis),0.,1.);
+    float highlight=.42*pow(alignment,78.)+4.7*pow(alignment,1070.);
+    return scene+waveSun*highlight*(nightSky?.14:(duskSky?.53:1.));
+  }
   vec3 shell(inout vec2 uv,out vec3 transmission){
     transmission=vec3(1.);
     if(frontCount==0 && tubeCount==0)return vec3(0.);
@@ -406,13 +419,24 @@ export const optics = `
       // Normalize brightness, keeping the paint's linear RGB ratios.
       // Remove some complementary light as it passes through the shell.
       vec3 pigment=tint/max(.04,max(tint.r,max(tint.g,tint.b)));
-      float density=volume*(.21+.14*broad)+skin*mask*(.15+.14*film+.35*grazing);
+      float density=volume*(.16+.08*broad)+skin*mask*(.14+.095*film+.34*grazing);
       transmission*=mix(vec3(1.),pigment*.85,clamp(strength*density,0.,.78));
+      // Replace a small part of the transmitted light, increasing towards
+      // grazing incidence. Fade through a crossing instead of popping the
+      // horizon onto the viewer's face as the wave overtakes the camera.
+      float fresnel=.14+.52*grazing;
+      float reflection=clamp(strength,0.,1.)*mask*skin*fresnel*
+        smoothstep(.15,1.65,hit)*(inside?.21:1.);
+      if(reflection>.001){
+        vec3 environment=waveReflection(ray,n,broad,fine,hit/(r*resolution.y));
+        light+=mix(vec3(1.),transmission,.25)*reflection*environment;
+        transmission*=1.-reflection;
+      }
       vec3 ridge=mix(pigment,vec3(1.),.18);
-      vec3 glow=ridge*(1.38*outer+.34*pearl+.36*mask*contact)
-        +pigment*(.97*halo+.67*grazing*mask+mask*(.137+.128*film+.37*glint+.49*grazing));
+      vec3 glow=ridge*(1.22*outer+.24*pearl+.44*mask*contact)
+        +pigment*(.69*halo+.58*grazing*mask+mask*(.081+.08*film+.18*glint+.36*grazing));
       light+=strength*((.63+.37*waveMotion)*skin*shimmer*glow+
-        pigment*volume*(.07+.065*broad));
+        pigment*volume*(.052+.038*broad));
       // Turbulent, vertically advected refraction with broad ripples and
       // smaller hot eddies. Keep UV amplitude independent of display size.
       if(waveMotion>.5){
@@ -423,7 +447,7 @@ export const optics = `
         vec2 detail=vec2(fieldFog(2.31*p+gust),fieldFog(2.71*p-7.2))-.5;
         vec2 projected=(transpose(mat3(cameraWorld))*transverse).xy/r;
         float bend=mask*(.0036+.019*grazing+.005*film)*skin;
-        vec2 wobble=(gust*vec2(.009,.022)+detail*vec2(.004,.009))*(.75*volume+mask*skin*.71);
+        vec2 wobble=(gust*vec2(.006,.013)+detail*vec2(.002,.005))*(.58*volume+mask*skin*(.68+grazing));
         distortion+=strength*(wobble+projected*bend)*vec2(resolution.y/resolution.x,1.);
       }
     }

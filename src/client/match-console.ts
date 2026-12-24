@@ -67,6 +67,7 @@ export abstract class MatchConsole {
   chat: Message[] = []
   feed: Feed[] = []
   notice?: Feed
+  messageAlert?: Feed
   flagNotice?: FlagNotice
   flagAlertUntil = 0
   private serial = 0
@@ -89,6 +90,7 @@ export abstract class MatchConsole {
       this.incoming = false
       this.warningAt = -Infinity
       this.notice = undefined
+      this.messageAlert = undefined
       this.flagNotice = undefined
       this.flagAlertUntil = 0
       this.lastKnockout = ''
@@ -107,9 +109,11 @@ export abstract class MatchConsole {
     group: Group = 'game',
   ) {
     if (this.commands.matches((prefix ?? '') + ' ' + text)) color = '#ffe06b'
-    this.feed.push({ text, color, group, prefix, names, time: performance.now(), id: ++this.serial })
+    const line = { text, color, group, prefix, names, time: performance.now(), id: ++this.serial }
+    this.feed.push(line)
     if (this.feed.length > 300) this.feed.splice(0, 50)
     this.feedChanged()
+    return line
   }
 
   note(text: string, color = '#ffe599', duration = 1750, now = performance.now()) {
@@ -120,7 +124,29 @@ export abstract class MatchConsole {
     const sender = p.op === 'notice' ? p.sender : p.name
     if (sender && (!this.engine.prefs.chat || this.commands.blocked.has(sender.toLowerCase()))) return
     if (p.op === 'notice') {
-      this.commands.print(p.lines, p.kind === 'error')
+      // Like chat, the last incoming line owns the top slot for three
+      // seconds. Keep multi-line command output in the scrollback.
+      const text = p.lines.findLast((line) => line.trim())
+      if (text) {
+        const color =
+          p.kind === 'error'
+            ? '#ff9879'
+            : p.kind === 'highlight' || this.commands.matches(text)
+              ? '#ffe06b'
+              : '#b5f5ff'
+        this.messageAlert = {
+          text,
+          color,
+          group: sender ? 'chat' : 'server',
+          time: now + 3000,
+          id: ++this.serial,
+        }
+      }
+      // Unsolicited game announcements, including personal shot results,
+      // should preserve the player's console visibility, filter and scroll.
+      if (p.kind === 'highlight') {
+        for (const line of p.lines) if (line.trim()) this.log(line, '#ffe06b', 'server')
+      } else this.commands.print(p.lines, p.kind === 'error')
       return
     }
     const mine = p.id === this.welcome.id
@@ -135,12 +161,20 @@ export abstract class MatchConsole {
     const name = p.to && mine ? (recipient?.name ?? 'player') : p.name
     const prefix = label + name
     const names = named && speaker({ name, team: named.team }, label.length + (p.action ? 2 : 0))
-    this.record(
+    const line = this.record(
       p.action ? { text: '* ' + prefix + ' ' + p.text, names } : { text: p.text, prefix, names },
       '#fffaef',
       'chat',
     )
-    if (!mine) return p.to ? ('privatechat' as const) : p.team ? ('teamchat' as const) : ('chat' as const)
+    if (!mine) {
+      this.messageAlert = {
+        ...line,
+        time: now + 3000,
+        prefix: line.prefix && line.prefix + ':',
+        color: line.color === '#fffaef' ? '#b5f5ff' : line.color,
+      }
+      return p.to ? ('privatechat' as const) : p.team ? ('teamchat' as const) : ('chat' as const)
+    }
   }
   present(e: GameEvent, frame: Frame, self: Pilot, now: number) {
     const { catalog } = this.arena

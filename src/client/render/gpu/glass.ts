@@ -102,6 +102,17 @@ class Mirror {
     this.target = undefined
   }
 }
+type MirrorPlan = Pick<RenderPlan, 'low' | 'high' | 'ultra'>
+function reach(plan: MirrorPlan) {
+  return plan.ultra ? 87 : plan.high ? 63 : 36
+}
+function strength(f: Surface, limit: number, second: boolean) {
+  return (
+    THREE.MathUtils.smoothstep(f.priority, second ? 0.023 : 0.0022, second ? 0.038 : 0.009) *
+    (1 - THREE.MathUtils.smoothstep(Math.sqrt(f.nearest), limit * 0.72, limit))
+  )
+}
+
 export class WindowViews {
   private apertures: Aperture[] = []
   private faces: Surface[] = []
@@ -109,6 +120,14 @@ export class WindowViews {
   private frustum = new THREE.Frustum()
   private projection = new THREE.Matrix4()
   private last?: Surface
+  private readonly atlas = {
+    eye: new THREE.PerspectiveCamera(),
+    clip: new THREE.Matrix4(),
+    invClip: new THREE.Matrix4(),
+    frustum: new THREE.Frustum(),
+    fade: 0,
+    pixels: 512,
+  }
   register(center: THREE.Vector3, front: THREE.Vector3, w: number) {
     const plane = center.dot(front)
     let face = this.faces.find((q) => q.normal.dot(front) > 0.99999 && Math.abs(q.plane - plane) < 0.14)
@@ -171,6 +190,22 @@ export class WindowViews {
     this.last = active[0]
     return active
   }
+  // Vulkan borrows one spare tile from the portal atlas. A reflected
+  // camera never displaces an actual teleporter or samples its own pass.
+  atlasView(camera: THREE.PerspectiveCamera, layout: Layout, plan: MirrorPlan) {
+    if (layout.surface !== 'apocalypse' || plan.low || !this.faces.length) return
+    const limit = reach(plan)
+    const face = this.choose(camera, layout, limit)[0]
+    if (!face) return
+    const view = this.atlas
+    view.fade = strength(face, limit, false)
+    if (view.fade < 0.001) return
+    mirrorCamera(view.eye, camera.position, face)
+    view.clip.multiplyMatrices(view.eye.projectionMatrix, view.eye.matrixWorldInverse)
+    view.invClip.copy(view.clip).invert()
+    view.frustum.setFromProjectionMatrix(view.clip)
+    return view
+  }
   draw(
     renderer: THREE.WebGLRenderer,
     camera: THREE.PerspectiveCamera,
@@ -181,11 +216,11 @@ export class WindowViews {
     // Null both textures before rendering reflected windows. No recursive
     // mirrors, stale attachment sampling, or extra shadow-map redraws.
     for (const m of this.mirrors) m.clear()
-    if (!plan.hdr || !plan.high) {
+    if (!plan.hdr || (!plan.high && layout.surface !== 'apocalypse')) {
       for (const m of this.mirrors) m.dispose()
       return 0
     }
-    const limit = plan.ultra ? 87 : 63
+    const limit = reach(plan)
     const faces = this.choose(camera, layout, limit)
     if (!faces.length) return 0
     const shadow = renderer.shadowMap,
@@ -212,9 +247,7 @@ export class WindowViews {
     for (let i = 0; i < count; i++) {
       const m = this.mirrors[i],
         f = faces[i]
-      m.fade.value =
-        THREE.MathUtils.smoothstep(f.priority, i ? 0.023 : 0.0022, i ? 0.038 : 0.009) *
-        (1 - THREE.MathUtils.smoothstep(Math.sqrt(f.nearest), limit * 0.72, limit))
+      m.fade.value = strength(f, limit, i > 0)
       m.texture.value = m.target!.texture
     }
     return count

@@ -46,9 +46,9 @@ export type Screen =
   | 'rooms'
   | 'guide'
   | 'quick'
-export type Launch = (request: JoinRequest, gameCatalog?: Catalog) => void
+export type Launch = (request: JoinRequest, gameCatalog?: Catalog, worldName?: string) => void
 export type ServerView =
-  | { screen: 'code'; action?: 'join' | 'watch' }
+  | { screen: 'code'; action?: 'join' | 'watch'; worldName?: string }
   | { screen: 'host'; mod?: string }
   | { screen: 'garage'; model: string }
 
@@ -58,6 +58,7 @@ export interface MenuProps {
   update: Update
   show: (s: Screen) => void
   launch: Launch
+  revealRoom?: () => void
   quit?: () => void
   switchServer?: (url: string, code: string, view?: ServerView) => void
   inviteCode?: string

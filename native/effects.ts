@@ -4,6 +4,7 @@ import * as flares from '../src/client/render/gpu/flares.js'
 import * as beams from '../src/client/render/gpu/beams.js'
 import * as embers from '../src/client/render/gpu/embers.js'
 import * as rings from '../src/client/render/gpu/rings.js'
+import * as shield from '../src/client/render/gpu/shield.js'
 import * as prints from '../src/client/render/gpu/prints.js'
 import * as wind from '../src/client/render/gpu/wind.js'
 import { flameSurface } from '../src/client/render/blast.js'
@@ -74,6 +75,7 @@ const table: [Source, string?][] = [
   [flares],
   [doors],
   [spray, '#define uSprayTime m.emission.x'],
+  [shield],
 ]
 export function effectPrograms() {
   const result = new Map<string, string>()

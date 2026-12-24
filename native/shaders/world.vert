@@ -20,6 +20,7 @@ layout(location=5) out vec4 aux;
 #include "pour.glsl"
 #include "rigid.glsl"
 #include "sear-vertex.glsl"
+#include "phantom-vertex.glsl"
 void main(){
   int kind=int(m.response.w);
   N=vec3(0.,1.,0.);
@@ -63,6 +64,7 @@ void main(){
   }
   if(kind==6)point.xyz=mix(point.xyz,observerWorld()[3].xyz,min(.32,.52/max(.001,length(point.xyz-observerWorld()[3].xyz))));
   world=point.xyz;
+  if((int(m.pass.y)&65536)!=0)world=phantomPoint(world,m.emission);
   N=rigidPiece()?mat3(transform)*facing:transpose(inverse(mat3(transform)))*facing;
   mat4 viewClip=m.pass.x>=3. ? g.gateClip[int(m.pass.x)-3] : g.clip;
   gl_Position=toDevice(viewClip*vec4(world,1.));

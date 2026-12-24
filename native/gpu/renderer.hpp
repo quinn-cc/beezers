@@ -197,7 +197,8 @@ class Renderer {
   VkDescriptorSetLayout frameLayout{}, materialLayout{};
   VkPipeline sun{}, opaque{}, opaqueDouble{}, translucent{}, additive{}, skyDome{}, finish{}, instruments{};
   VkPipeline gateSky{}, gateOpaque{}, gateDouble{}, gateTranslucent{}, gateAdd{}, gateSurface{};
-  std::array<VkPipeline, 12> effects{};
+  // Material kinds 21 and 22 use gateSurface, leaving 23 in effect slot 12.
+  std::array<VkPipeline, 13> effects{};
   VkPipelineCache cache{};
   std::array<Frame, flight> frames{};
   uint64_t number = 0;

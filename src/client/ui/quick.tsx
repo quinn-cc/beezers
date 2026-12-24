@@ -1,3 +1,4 @@
+import { installedWorld } from '../../shared/installed-worlds.js'
 import { lineupFor } from '../../shared/layout.js'
 import { useState } from 'preact/hooks'
 import { Check, Crown, Flag, Play, Route, Shield, Swords, type LucideIcon } from 'lucide-preact'
@@ -34,6 +35,7 @@ export function MapArt({
     style: h,
     size: [w, d],
   } = map
+  const imported = installedWorld(map.surface)
   const { projection, scale, offset } = mapProjection(Math.max(w, d), map.surface)
   const prism = (outline: Point[], rise: number[], floor: number, roof: string, side: string) => {
     const bottom = outline.map(([x, z]) => projection(x, z, floor))
@@ -155,6 +157,12 @@ export function MapArt({
       {map.surface === 'apocalypse' && (
         <image href="/art/apocalypse.webp" x="-140" y="-84" width="280" height="168" />
       )}
+      {imported && (
+        <g stroke-linejoin="round" stroke-width=".4">
+          <path d={imported.preview.sides} fill={h.trim} stroke={h.trim} />
+          <path d={imported.preview.roofs} fill={h.cloud} stroke="#ffffff95" />
+        </g>
+      )}
       {obstacles.map((b, i) => {
         const [x, z] = b.size.map((a) => a / 2)
         const corners: Point[] = [
@@ -180,14 +188,16 @@ export function MapArt({
           </g>
         )
       })}
-      {map.basePlatforms?.slice(0, teams.length).map(({ floor, size: [w, d] }, i) => {
-        const [x, z] = map.bases[i]
+      {map.basePlatforms?.slice(0, teams.length).map(({ floor, size: [w, d], yaw = 0 }, i) => {
         const points = [
           [-1, -1],
           [1, -1],
           [1, 1],
           [-1, 1],
-        ].map(([sx, sz]) => projection(x + w * 0.5 * sx, z + d * 0.5 * sz, floor + 3.1))
+        ].map(([sx, sz]) => {
+          const { x, z } = world(w * 0.5 * sx, d * 0.5 * sz, { at: map.bases[i], yaw })
+          return projection(x, z, floor + 3.1)
+        })
         return (
           <polygon
             key={i}
@@ -249,7 +259,15 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
         <h3>Map</h3>
         <div class="map-cards">
           {ordered(c.maps).map((m) => (
-            <button key={m.id} aria-pressed={map === m.id} onClick={() => select(m.id)}>
+            <button
+              key={m.id}
+              aria-pressed={map === m.id}
+              onClick={() => {
+                select(m.id)
+                const preset = installedWorld(m.surface)?.preset
+                if (preset) setMode(preset.mode)
+              }}
+            >
               <MapArt map={m} catalog={c} teams={mode === 'solo' ? [] : undefined} />
               <span>
                 {m.name}

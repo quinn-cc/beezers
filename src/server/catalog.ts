@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
-import { apocalypse } from '../shared/apocalypse.js'
+import { worldMesh } from '../shared/world-mesh.js'
 import factory from '../shared/maps/apocalypse.json' with { type: 'json' }
 import { roomCatalog } from '../shared/teams.js'
 import { z } from 'zod'
@@ -16,7 +16,7 @@ import {
   type Layout,
   type Rules,
 } from '../shared/content.js'
-import { lineupRules } from '../shared/layout.js'
+import { mapRules } from '../shared/layout.js'
 import { validateDefinitions, validateRules } from '../shared/validate.js'
 export { checkLayout, validateRules } from '../shared/validate.js'
 
@@ -77,18 +77,16 @@ export function loadCatalog(root = process.env.CONTENT_DIR ?? join(process.cwd()
 }
 export function quickRules(c: Catalog, map: string, mode: Rules['mode'], goal: number): Rules {
   if (!Object.hasOwn(c.maps, map)) throw new Error('That map is unavailable.')
-  return validateRules(c, {
-    ...c.defaults,
-    ...lineupRules(c, c.maps[map]),
-    map,
-    mode,
-    goal,
-  })
+  return validateRules(c, mapRules(c, c.maps[map], mode, goal))
 }
 
-let meshCount: number | undefined
+const meshCounts = new Map<string, number>()
 export function structureCount(map: Layout) {
-  if (map.surface !== 'apocalypse') return map.blocks.length
-  meshCount ??= apocalypse().meshes.filter((m) => m.faces.some((f) => !f.driveThrough)).length
-  return map.blocks.length + meshCount
+  if (!map.surface) return map.blocks.length
+  let count = meshCounts.get(map.surface)
+  if (count === undefined) {
+    count = worldMesh(map.surface).meshes.filter((m) => m.faces.some((f) => !f.driveThrough)).length
+    meshCounts.set(map.surface, count)
+  }
+  return map.blocks.length + count
 }

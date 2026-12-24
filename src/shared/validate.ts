@@ -47,8 +47,11 @@ export function checkLayout(map: Layout, flags: Catalog['flags']) {
     if (deck) {
       for (const dx of [-0.5, 0.5])
         for (const dz of [-0.5, 0.5]) {
-          const x = center.x + (deck.size[0] - 2 * CONTACT_RADIUS) * dx,
-            z = center.z + (deck.size[1] - 2 * CONTACT_RADIUS) * dz
+          const { x, z } = world(
+            (deck.size[0] - 2 * CONTACT_RADIUS) * dx,
+            (deck.size[1] - 2 * CONTACT_RADIUS) * dz,
+            { at: b, yaw: deck.yaw ?? 0 },
+          )
           requireSurface({ x, z, y: center.y }, 'Base corner')
         }
       if (deck.spawn) requireSurface(at(deck.spawn.at, deck.spawn.floor), 'Spawn point')

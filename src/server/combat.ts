@@ -12,8 +12,9 @@ import {
 import { launchView } from './driver.js'
 import { rogue } from '../shared/teams.js'
 import { useDoor } from './doors.js'
+import { aperture, type Door } from '../shared/door.js'
 import type { ShotMod } from '../shared/content.js'
-import { angleTo, dist, strike, lerpPos } from '../shared/geometry.js'
+import { angleTo, dist, hitVehicle, strike, lerpPos } from '../shared/geometry.js'
 import { extents, relocate, tickDown, unstick } from '../shared/motion.js'
 import {
   alive,
@@ -79,10 +80,17 @@ export class Combat {
   private fronts: Front[] = []
   private readonly launches = new WeakMap<Shot, Combatant>()
   private readonly before = new Map<string, Position>()
+  private readonly previousDoors = new Map<Pilot, Door>()
+  private readonly doorContacts = new WeakMap<Door, Set<Pilot>>()
   private beams = new Map<number, BeamPath>()
   beginStep() {
     this.before.clear()
-    for (const p of this.s.frame.pilots) if (alive(p)) this.before.set(p.id, position(p))
+    this.previousDoors.clear()
+    for (const p of this.s.frame.pilots)
+      if (alive(p)) {
+        this.before.set(p.id, position(p))
+        if (p.door) this.previousDoors.set(p, p.door)
+      }
   }
   // The same lingering beam strokes as the renderer. Expose just the
   // distinctive hot core's origin, without an owner, power or target.
@@ -216,10 +224,21 @@ export class Combat {
     owner: Pilot,
     victim: Pilot,
     shooter: Combatant,
-    contact = false,
-    defeat?: ShotMod['defeat'],
-    source?: Position,
-    radius?: number,
+    {
+      contact = false,
+      defeat,
+      source,
+      radius,
+      transfer,
+      wagered,
+    }: {
+      contact?: boolean
+      defeat?: ShotMod['defeat']
+      source?: Position
+      radius?: number
+      transfer?: number
+      wagered?: boolean
+    } = {},
   ) {
     const { frame, rules, catalog } = this.s
     const at = position(victim)
@@ -231,7 +250,9 @@ export class Combat {
     owner.versus[victim.id] = (owner.versus[victim.id] ?? 0) + 1
     if (!friendly) {
       owner.kills++
-      if (knockoutPoint) owner.points++
+      if (transfer) this.transferPoints(owner, victim, transfer, true)
+      else if (wagered) owner.scoreAdjustment = (owner.scoreAdjustment ?? 0) - 1
+      else if (knockoutPoint) owner.points++
       if (teamPoint) frame.scores[owner.team]++
       if (catalog.flags[owner.flag]?.sticky) this.flags.clear(owner)
       this.helpers.get(victim.id)?.forEach((when, key) => {
@@ -239,7 +260,7 @@ export class Combat {
         if (assist && key !== owner.id && frame.tick - when <= HZ * 6) assist.assists++
       })
     } else if (knockoutPoint) {
-      owner.points = Math.max(0, owner.points - 1)
+      if (owner.points > 0) owner.points--
       if (teamPoint) frame.scores[owner.team] = Math.max(0, frame.scores[owner.team] - 1)
     }
     this.helpers.delete(victim.id)
@@ -286,6 +307,16 @@ export class Combat {
     p.reload = m.recovery
     p.cooldown = Math.min(...p.slots)
   }
+  // Only personal totals transfer. A knockout still counts once towards
+  // the team score and the two pilots' actual win/loss records.
+  private transferPoints(winner: Pilot, loser: Pilot, points: number, lethal: boolean) {
+    if (winner === loser || allied(winner, loser, this.s.rules.mode)) return
+    const extra = points - Number(lethal)
+    winner.scoreAdjustment = (winner.scoreAdjustment ?? 0) + extra
+    loser.scoreAdjustment = (loser.scoreAdjustment ?? 0) - extra
+    winner.points += points
+    loser.points -= points
+  }
   private impact(
     owner: Pilot,
     victim: Pilot,
@@ -304,18 +335,31 @@ export class Combat {
       defense?.returnHit === 'flagCarrier' &&
       owner.id !== victim.id &&
       alive(owner) &&
-      (owner.flag || owner.teamFlag)
+      (owner.flag || owner.teamFlag || m.transferPoints)
     ) {
       this.s.emit('block', victim, victim.id, { other: owner.id, team: victim.team, info: victim.flag })
       this.s.emit('hit', owner, owner.id, { other: victim.id, team: victim.team, value: owner.hp })
-      this.finish(victim, owner, snapshot(victim))
+      this.finish(victim, owner, snapshot(victim), { transfer: m.transferPoints })
       return
     }
     // A transfer exchanges the carried power itself, including a live shield.
     if (victim.shield > 0 && m.effect !== 'steal') {
       victim.shield--
       if (!victim.shield) this.flags.clear(victim, true)
-      this.s.emit('block', victim, victim.id, { other: owner.id, team: victim.team, shot: shot?.id })
+      const direction =
+        shot && (shot.kind === 'bolt' || shot.kind === 'beam')
+          ? {
+              x: -Math.sin(shot.yaw) * Math.cos(shot.pitch),
+              y: -Math.sin(shot.pitch),
+              z: Math.cos(shot.yaw) * Math.cos(shot.pitch),
+            }
+          : undefined
+      this.s.emit('block', victim, victim.id, {
+        other: owner.id,
+        team: victim.team,
+        shot: shot?.id,
+        direction,
+      })
       return
     }
     switch (m.effect) {
@@ -364,7 +408,7 @@ export class Combat {
             remaining = victim.duration,
             shield = victim.shield,
             charges = victim.charges
-          this.flags.clear(victim)
+          this.flags.clear(victim, false, owner)
           // Refit only once, directly between the two sets of dimensions.
           // Briefly restoring a full-size hull could push it out of a tunnel.
           this.flags.equip(owner, stolen)
@@ -382,6 +426,7 @@ export class Combat {
     const damage = m.damage ?? 1
     if (!damage) return
     victim.hp = Math.max(0, victim.hp - damage)
+    if (m.transferPoints && victim.hp) this.transferPoints(owner, victim, m.transferPoints, false)
     this.s.emit('hit', victim, victim.id, {
       source: shooter,
       info: contact ? 'contact' : undefined,
@@ -412,7 +457,14 @@ export class Combat {
           defeat: m.defeat,
         })
       }
-      this.finish(owner, victim, shooter, contact, m.defeat, origin, radius)
+      this.finish(owner, victim, shooter, {
+        contact,
+        defeat: m.defeat,
+        source: origin,
+        radius,
+        transfer: m.transferPoints,
+        wagered: !!m.wagerPoints,
+      })
       // Apply once per confirmed hostile KO. Secondary impacts cannot
       // recursively cascade, bypass spawn protection or create another hit
       // on the original target.
@@ -544,9 +596,23 @@ export class Combat {
     } = launchPlan(p, this.s, launchView(p, this.s, view))
     const f = catalog.flags[flag]
     spendSlot(p, slot, reload)
+    // One host-side roll per accepted trigger, independent of flight time,
+    // pellet count, any later flag change, or whether the shot connects.
+    if (m.wagerPoints) {
+      const delta = this.s.random() < 0.5 ? m.wagerPoints : -m.wagerPoints
+      p.points += delta
+      p.scoreAdjustment = (p.scoreAdjustment ?? 0) + delta
+      this.s.tell?.(
+        p.id,
+        delta > 0 ? 'Congrats, +' + delta + ' points!' : 'May the odds be ever in your favor... next time',
+      )
+    }
     for (let i = 0; i < count; i++) {
       const offset = pelletOffset(m, i)
       const shot = this.makeShot(p, fixed ? from : eye, yaw, pitch, m, flag)
+      // Remember the launch flag, then spend it before even a point-blank
+      // reversal can drop it. The projectile retains its stake in flight.
+      if (!i && m.transferPoints && f?.charges && p.flag === f.id && --p.charges <= 0) this.flags.clear(p)
       if (request !== undefined) {
         shot.request = request
         if (i) shot.pellet = i
@@ -577,7 +643,7 @@ export class Combat {
       }
       frame.shots.push(shot)
     }
-    if (f?.charges && p.flag === f.id && --p.charges <= 0) this.flags.clear(p)
+    if (!m.transferPoints && f?.charges && p.flag === f.id && --p.charges <= 0) this.flags.clear(p)
   }
   use(p: Pilot) {
     if (!alive(p)) return
@@ -740,8 +806,41 @@ export class Combat {
     }
     return q.life > 0
   }
+  // Sweep the whole aperture between ticks, including the last fraction
+  // before expiry or a warp. The portal keeps travelling after a contact.
+  private sweepDoor(owner: Pilot, door: Door) {
+    const { frame, catalog } = this.s
+    const use = catalog.flags[owner.flag]?.use
+    if (!alive(owner) || use?.kind !== 'door' || !use.hitZoned) return
+    const stop = Math.min(door.expires, door.blockedAt ?? Infinity)
+    if (frame.tick - 1 >= stop || door.start >= stop) return
+    const opening = frame.tick === door.start
+    const start = opening ? aimPoint(owner, this.s) : aperture(door, frame.tick - 1)
+    const end = aperture(door, Math.min(stop, frame.tick))
+    let touched = this.doorContacts.get(door)
+    for (const target of frame.pilots) {
+      if (!target.zoned || touched?.has(target) || !this.vulnerable(owner, target)) continue
+      const size = extents(catalog.flags[target.flag]?.motion)
+      const prior = !opening && this.prior(target)
+      const from = prior
+        ? {
+            x: start.x + target.x - prior.x,
+            y: start.y + target.y - prior.y,
+            z: start.z + target.z - prior.z,
+          }
+        : start
+      if (!Number.isFinite(hitVehicle(from, end, target, size.r, size.length, size.h, use.radius ?? 0.9)))
+        continue
+      if (!touched) this.doorContacts.set(door, (touched = new Set()))
+      touched.add(target)
+      this.impact(owner, target, {}, { origin: start })
+    }
+  }
   update() {
     const { frame } = this.s
+    for (const [owner, door] of this.previousDoors) if (owner.door !== door) this.sweepDoor(owner, door)
+    for (const owner of frame.pilots) if (owner.door) this.sweepDoor(owner, owner.door)
+    this.previousDoors.clear()
     this.propagate()
     this.persistentRays()
     frame.shots = frame.shots.filter((q) => this.step(q))

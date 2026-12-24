@@ -183,6 +183,10 @@ export class MatchView {
       ping: s.ping,
       group: s.group,
       notice: s.notice && now < s.notice.time ? { ...s.notice, time: s.notice.time - now } : undefined,
+      messageAlert:
+        s.messageAlert && now < s.messageAlert.time
+          ? { ...s.messageAlert, time: s.messageAlert.time - now }
+          : undefined,
       flagAlertMs: s.flagAlertUntil > now ? s.flagAlertUntil - now : undefined,
       flagNotice:
         s.flagNotice && now < s.flagNotice.time

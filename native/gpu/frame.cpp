@@ -32,8 +32,8 @@ void Renderer::drawList(VkCommandBuffer cmd, const Frame& f, const FrameData& da
     auto current = shadow      ? sun
                    : portal    ? (bits & 2 ? gateAdd : bits & 1 ? gateTranslucent
                                                     : bits & 8 ? gateDouble : gateOpaque)
-                   : kind == 21 ? gateSurface
-                   : kind >= 9 ? effects.at(kind - 9)
+                   : kind == 21 || kind == 22 ? gateSurface
+                   : kind >= 9 ? effects.at(kind > 22 ? kind - 11 : kind - 9)
                    : bits & 2  ? additive
                    : bits & 1  ? translucent
                    : bits & 8  ? opaqueDouble

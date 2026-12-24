@@ -142,7 +142,17 @@ test('shared admin groups require consent on both sides and revoke live match ri
   const outside = await join({ ...pilot, action: 'join', code: welcome.code })
   assert.match((await outside.next('error')).message, /members/)
   assert.equal((await change(user, { action: 'delete', group })).status, 403)
-  await change(owner, { action: 'remove', group, link: 'member', name: 'Fractal' })
+  // The server must release the seat even when the departing client has
+  // not yet read the close frame. Otherwise an immediate reconnect races
+  // the old socket and can incorrectly report "already in this room".
+  member.socket.pause()
+  try {
+    await change(owner, { action: 'remove', group, link: 'member', name: 'Fractal' })
+    assert.equal(room.clients.has(target), false)
+    assert.ok(!room.match.player(here.id))
+  } finally {
+    member.socket.resume()
+  }
   assert.equal((await member.next('commands', (p) => p.level === 'player')).level, 'player')
   assert.equal(room.control.rank(target), 'player')
   assert.match((await member.next('depart')).reason, /group membership/)

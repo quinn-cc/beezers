@@ -6,12 +6,24 @@ import { DEG } from '../../shared/geometry.js'
 import { paletteFor } from '../../shared/types.js'
 import { windHeading } from './gpu/flag-cloth.js'
 import { decal, Pennant, plateArt, type ClothMode } from './pennant.js'
-import { Batch, box, drum, groundShade, hoop, orb, release, roundedPanel, transform, type V3 } from './shapes.js'
+import {
+  Batch,
+  box,
+  drum,
+  groundShade,
+  hoop,
+  orb,
+  release,
+  roundedPanel,
+  transform,
+  type V3,
+} from './shapes.js'
 
 import { fittedHull } from './gpu/fitted-hull.js'
 import { Attachments } from './attachments.js'
 import { beltPath, trackCore } from './gear.js'
 import { enamel, coatGeometry } from './gpu/enamel.js'
+import { PhantomHull } from './gpu/phantom.js'
 
 function painted(batch: Batch, link = false, shadows = true) {
   const material = enamel()
@@ -157,6 +169,7 @@ export class Tank {
   private lift = 0
   private recoil = 0
   private hurt = 0
+  private phantom?: PhantomHull
   private lastTime = 0
   constructor(
     readonly model: Model,
@@ -358,6 +371,7 @@ export class Tank {
   }
   equipStyle(flag: string) {
     if (flag === this.heldStyle) return
+    this.phantom?.hide()
     this.heldStyle = flag
     const style = this.catalog.flags[flag]?.appearance
     this.attachments.select(style, this.catalog.flags[flag]?.motion.bury ?? 0)
@@ -701,6 +715,12 @@ export class Tank {
   hit() {
     this.hurt = 1
   }
+  zone(active: boolean, time: number, reduced: boolean, pilot: string) {
+    if (!active) return this.phantom?.hide()
+    this.phantom ??= new PhantomHull(this.palette.body, pilot)
+    this.phantom.show(this.body, this.pennants, this.root.position.y, time, reduced)
+    this.shade.visible = false
+  }
   animate(
     t: number,
     speed = 0,
@@ -777,6 +797,7 @@ export class Tank {
     this.animate(t, 0, 0, 0, flag, '', false, reduced, true, this.catalog.flags[flag]?.motion.bury ?? 0)
   }
   dispose() {
+    this.phantom?.dispose()
     this.attachments.dispose()
     if (!this.template) return release(this.root)
     // The fleet releases shared geometry and textures with the template.

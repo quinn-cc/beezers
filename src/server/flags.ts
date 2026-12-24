@@ -13,6 +13,9 @@ export class Flags {
   private released = new WeakMap<Pickup, Pilot>()
   private carries = new WeakMap<Pilot, number>()
   private uses = new WeakMap<Pickup, number>()
+  // A single-shot point flag reserves its pad while held or dropped. Only
+  // spending the shot or losing the loose flag starts its next arrival.
+  private reserved = new WeakMap<Pilot | Pickup, Pickup & { flag: string }>()
   readonly enabled: Flag[]
   readonly sets: Flag[][]
   constructor(private readonly s: State) {
@@ -58,6 +61,7 @@ export class Flags {
   reset() {
     const { frame, map } = this.s
     this.carries = new WeakMap()
+    this.reserved = new WeakMap()
     frame.pickups = []
     const selected = this.distribution()
     this.sets.forEach((set, id) => {
@@ -70,14 +74,33 @@ export class Flags {
         })
     })
   }
-  private replace(item: Pickup) {
+  private recycle(holder: Pilot | Pickup, next?: Pilot | Pickup) {
+    const pad = this.reserved.get(holder)
+    if (!pad) return
+    this.reserved.delete(holder)
+    if (next) this.reserved.set(next, pad)
+    else {
+      // The landing point was chosen at pickup like every other pad.
+      // Start its normal cooldown only once the held charge is gone.
+      const { frame, map } = this.s
+      if (pad.flight) pad.flight.start = frame.tick + Math.max(0, pad.cooldown - airTime(map.gravity)) * HZ
+      const index = frame.pickups.findIndex((q) => q.id > pad.id)
+      frame.pickups.splice(index < 0 ? frame.pickups.length : index, 0, pad)
+    }
+  }
+  private replace(item: Pickup, spent = false) {
     const { map, frame, random } = this.s
     const site = map.pickups[item.id]
     const duration = airTime(map.gravity)
     const wait = Math.max(0, site.cooldown - duration)
     // Keep curated pools on their authored pads. Free pads can rotate to
     // nearby clear ground. Test the whole drop column and separate arrivals.
-    const spread = site.pool ? 0 : (map.respawnSpread ?? 0)
+    const spread =
+      spent && !map.surface?.startsWith('bzw-')
+        ? map.respawnSpread || 24
+        : site.pool
+          ? 0
+          : (map.respawnSpread ?? 0)
     if (spread > 0) {
       const [x, z] = site.at
       for (let j = 0; j < 24; j++) {
@@ -100,7 +123,7 @@ export class Flags {
     }
     // Lock in the effect before the cloth appears. Identify must read
     // the same power in flight that the driver collects on landing.
-    if (!map.balancedPickups) item.flag = this.s.choose(this.sets[item.id]).id
+    if (!spent && !map.balancedPickups) item.flag = this.s.choose(this.sets[item.id]).id
     item.flight = { path: 'arrive', altitude: warpHeight, landing: item.y, start: frame.tick + wait * HZ }
     item.cooldown = wait + duration
   }
@@ -129,6 +152,7 @@ export class Flags {
             delete item.flight
             if (flight.path === 'depart') {
               frame.pickups.splice(i, 1)
+              this.recycle(item)
               continue
             }
           }
@@ -145,6 +169,7 @@ export class Flags {
   }
   equip(p: Pilot, f: Flag) {
     if (p.teamFlag) return
+    if (this.s.catalog.flags[p.flag]?.shot.transferPoints) this.recycle(p)
     delete p.door
     p.lock = ''
     const previous = this.s.catalog.flags[p.flag]
@@ -178,7 +203,7 @@ export class Flags {
     this.s.report(p, 'grabbed ' + f.name + ' flag')
     this.s.emit(f.sticky ? 'squall' : 'grab', p, p.id, { info: f.id })
   }
-  clear(p: Pilot, drop = false) {
+  clear(p: Pilot, drop = false, transferTo?: Pilot) {
     const id = p.flag
     if (!id) return
     const { map, frame, catalog } = this.s
@@ -218,6 +243,7 @@ export class Flags {
         expires: leave ? 0 : Math.max(11, duration + 4),
       }
       this.uses.set(item, grabs)
+      this.recycle(p, item)
       frame.pickups.push(item)
       this.released.set(item, p)
       // Also guard the cooling site if it respawns under this same driver.
@@ -227,7 +253,10 @@ export class Flags {
       // Defeat and the last shield charge already have their own sound.
       this.s.report(p, 'dropped ' + catalog.flags[id].name + ' flag')
       if (p.hp && !spentShield) this.s.emit('drop', p, p.id)
-    } else if (p.hp) this.s.emit('clean', p, p.id, { info: id })
+    } else {
+      this.recycle(p, transferTo)
+      if (p.hp) this.s.emit('clean', p, p.id, { info: id })
+    }
   }
   update(p: Pilot, wantsDrop: boolean, wash: boolean) {
     const { catalog, frame } = this.s
@@ -260,6 +289,11 @@ export class Flags {
       if (item.expires !== undefined) {
         const uses = this.uses.get(item)
         if (uses) this.carries.set(p, uses)
+        this.recycle(item, p)
+        frame.pickups.splice(i, 1)
+      } else if (catalog.flags[item.flag].shot.transferPoints && this.s.map.pickups[item.id]) {
+        this.replace(item, true)
+        this.reserved.set(p, item)
         frame.pickups.splice(i, 1)
       } else this.replace(item)
       return

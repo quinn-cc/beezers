@@ -9,6 +9,7 @@ import { publicArena, publicHost } from '../transport.js'
 import { useInviteAddress } from './lan.js'
 import type { WaitingRoom } from '../../shared/types.js'
 import { ReadyRoom } from './ready.js'
+import { Loading, type LoadingState } from './loading.js'
 import { AccountProvider, AccountForm, useAccount, nativeMenu } from './account.js'
 import { Popup } from './common.js'
 import { Home, type MenuProps, type Screen } from './home.js'
@@ -24,6 +25,8 @@ import type { Adapter } from '../render/gpu/profile.js'
 import type { SoundPanel as Sound } from './contract.js'
 
 export type LobbyProps = MenuProps & {
+  loading?: LoadingState
+  serverKey?: string
   displayTank: (model: string) => void
   openCreator?: () => void
   screen: Screen
@@ -37,10 +40,16 @@ export type LobbyProps = MenuProps & {
   reload: () => void
 }
 export function Lobby(input: LobbyProps) {
+  const active = input.loading && !(input.waiting && input.loading.cancel) ? input.loading : undefined
   return (
-    <AccountProvider>
-      <Content {...input} />
-    </AccountProvider>
+    <>
+      {active && <Loading {...active} />}
+      {(!active || !input.pending) && (
+        <AccountProvider key={input.serverKey}>
+          <Content {...input} />
+        </AccountProvider>
+      )}
+    </>
   )
 }
 function Content(input: LobbyProps) {

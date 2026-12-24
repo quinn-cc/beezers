@@ -10,6 +10,8 @@
 #endif
 #include "panorama.glsl"
 #include "river.glsl"
+#include "courtyard.glsl"
+#include "phantom-fragment.glsl"
 #include "headlights.glsl"
 #include "forge.glsl"
 #include "sear-fragment.glsl"
@@ -88,6 +90,11 @@ void main(){
   vec3 n=length(N)>.00001?normalize(N):vec3(0.,1.,0.);
   if(kind==8){target=vec4(forge(aux.xyz,tint.rgb,n,v,tex,m.color,m.emission),depth);return;}
   if(!gl_FrontFacing)n=-n;
+  if((int(m.pass.y)&65536)!=0){
+    target=phantomColor(tint.rgb,world,n,v,m.emission,m.color.rgb);
+    target.rgb=mix(target.rgb,g.mist.rgb,smoothstep(g.mist.w,g.zenith.w,depth));
+    return;
+  }
   bool transparent=(int(m.pass.y)&3)!=0;
   bool lettered=(int(m.pass.y)&8192)!=0;
   vec4 raw;
@@ -102,7 +109,12 @@ void main(){
   float rough=m.response.x,metal=m.response.y,occlusion=1.;
   vec3 normal=n;
 
-  if(kind==2){
+  if(kind==2 && (int(m.pass.y)&32768)!=0){
+    vec2 slope;
+    base.rgb=m.color.rgb*tint.rgb*yardSurface(world.xz,raw.rgb,normalMap,properties,secondary,
+      surfaceDetail,textureSize(surfaceDetail,0).x>1,slope,rough,occlusion);
+    normal=bump(n,world,world.xz,slope);
+  }else if(kind==2){
     vec2 p=(tex-.5)*g.terrain.xy;
     vec2 pc=p/9.3+vec2(.374,.688),pw=p/8.7+vec2(.49,.23);
     vec3 paving=texture(normalMap,pc,.34).rgb;

@@ -1,0 +1,10 @@
+{
+  "id": "fifty-point",
+  "code": "FP",
+  "name": "Fifty Point",
+  "family": "shot",
+  "description": "One shot to make fifty points",
+  "color": "#ffd45a",
+  "charges": 1,
+  "shot": { "transferPoints": 50 }
+}

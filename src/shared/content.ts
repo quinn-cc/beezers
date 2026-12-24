@@ -1,3 +1,4 @@
+import { installedWorld } from './installed-worlds.js'
 import { armingDelay, areaLife } from './shots.js'
 import { cueIds } from './samples.js'
 import { defaultMaxSlope } from './slopes.js'
@@ -302,6 +303,8 @@ export const shotSchema = z.strictObject({
   interval: z.number().min(0).max(5).optional(),
   defeat: defeatSchema.optional(),
   teamCascade: z.boolean().optional(),
+  transferPoints: z.int().min(1).max(100).optional(),
+  wagerPoints: z.int().min(1).max(100).optional(),
   cascadeRadius: z.number().min(1).max(80).optional(),
   inheritVertical: z.boolean().optional(),
   crossZone: z.boolean().optional(),
@@ -368,6 +371,7 @@ const useSchema = z.discriminatedUnion('kind', [
     range: z.number().min(5).max(4000).optional(),
     inheritVertical: z.boolean().optional(),
     through: z.boolean().optional(),
+    hitZoned: z.boolean().optional(),
     radius: z.number().min(0.25).max(3).optional(),
     glow: z.number().min(0).max(2).optional(),
   }),
@@ -445,6 +449,8 @@ export const flagSchema = z
       })
     if (flag.use?.kind === 'lock' && !m.seek) error('seek', 'Target lock needs a steering rate.')
     if (m.teamCascade && m.cascadeRadius) error('cascadeRadius', 'Choose either team or proximity cascades.')
+    if (m.wagerPoints && m.transferPoints)
+      error('wagerPoints', 'Choose either a shot wager or a point transfer.')
     if (m.inheritVertical && kind !== 'bolt')
       error('inheritVertical', 'Only travelling shots can inherit vertical motion.')
     if (m.seek && kind !== 'bolt') error('seek', 'Only travelling shots can steer.')
@@ -510,7 +516,8 @@ const elevation = z.number().min(0).max(120)
 const heading = z.number().min(-360).max(360)
 const basePlatform = z.strictObject({
   floor: elevation,
-  size: z.tuple([z.number().min(4).max(80), z.number().min(4).max(80)]),
+  yaw: heading.optional(),
+  size: z.tuple([z.number().min(4).max(160), z.number().min(4).max(160)]),
   spawn: z.strictObject({ at: point, floor: elevation, yaw: heading.optional() }).optional(),
 })
 
@@ -572,36 +579,49 @@ export const wetlandSchema = z.strictObject({
 })
 export type Wetland = z.infer<typeof wetlandSchema>
 
-export const mapSchema = z.strictObject({
-  id,
-  name: title,
-  description: short,
-  order: z.int().min(0).max(99),
-  size: z.tuple([z.number().min(50).max(1000), z.number().min(50).max(1000)]),
-  style: styleSchema,
-  // A reference to geometry compiled into the clients and host. World
-  // settings and downloaded maps cannot inject meshes or asset URLs.
-  surface: z.literal('apocalypse').optional(),
-  // Map plugins select built-in rules shared with prediction. Maps never
-  // provide executable code.
-  plugins: z.array(z.literal('own-team-geno')).max(1).optional(),
-  bases: z.array(point).min(2).max(6), // first two are the primary pair
-  basePlatforms: z.array(basePlatform).min(2).max(6).optional(),
-  lineup: z.array(id).min(2).max(6).optional(),
-  relay: point,
-  beacons: z.array(point).min(1).max(6),
-  blocks: z.array(blockSchema).max(256),
-  wetlands: z.array(wetlandSchema).max(24).optional(),
-  pickups: z.array(pickupSchema).max(80),
-  balancedPickups: z.boolean().default(false),
-  respawnSpread: z.number().min(0).max(120).optional(),
-  pads: z.array(padSchema).max(50).default([]),
-  gates: z
-    .array(z.tuple([gateSchema, gateSchema]))
-    .max(8)
-    .default([]),
-  gravity: z.number().min(1).max(50).default(9.8),
-})
+export const mapSchema = z
+  .strictObject({
+    id,
+    name: title,
+    description: short,
+    order: z.int().min(0).max(99),
+    size: z.tuple([z.number().min(50).max(1000), z.number().min(50).max(1000)]),
+    style: styleSchema,
+    // A reference to geometry compiled into the clients and host. World
+    // settings and downloaded maps cannot inject meshes or asset URLs.
+    surface: z
+      .string()
+      .refine(
+        (key): boolean => key === 'apocalypse' || !!installedWorld(key),
+        'This world surface is not installed.',
+      )
+      .optional(),
+    // Map plugins select built-in rules shared with prediction. Maps never
+    // provide executable code.
+    plugins: z.array(z.literal('own-team-geno')).max(1).optional(),
+    bases: z.array(point).min(2).max(6), // first two are the primary pair
+    basePlatforms: z.array(basePlatform).min(2).max(6).optional(),
+    lineup: z.array(id).min(2).max(6).optional(),
+    relay: point,
+    beacons: z.array(point).min(1).max(6),
+    blocks: z.array(blockSchema).max(256),
+    wetlands: z.array(wetlandSchema).max(24).optional(),
+    pickups: z.array(pickupSchema).max(256),
+    balancedPickups: z.boolean().default(false),
+    respawnSpread: z.number().min(0).max(120).optional(),
+    pads: z.array(padSchema).max(50).default([]),
+    gates: z
+      .array(z.tuple([gateSchema, gateSchema]))
+      .max(8)
+      .default([]),
+    gravity: z.number().min(1).max(50).default(9.8),
+  })
+  .refine(
+    (map) =>
+      !!installedWorld(map.surface) ||
+      (map.pickups.length <= 80 && !map.basePlatforms?.some((deck) => deck.size.some((n) => n > 80))),
+    'Only installed imports support over 80 pickups or platforms wider than 80.',
+  )
 
 // A room may tune values on an installed flag. Its identity, ability type,
 // media, geometry and scripts are never accepted as part of room settings.

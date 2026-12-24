@@ -1,9 +1,9 @@
 import { angleTo, DEG, distanceTo, dist, support } from '../shared/geometry.js'
 import { outline, hullClear } from '../shared/hull.js'
-import { basePosition } from '../shared/layout.js'
+import { basePosition, overBase } from '../shared/layout.js'
 import { rogue } from '../shared/teams.js'
 import { extents } from '../shared/motion.js'
-import { alive, at, BASE_RADIUS, FLAG_RADIUS, TANK_RADIUS, type Pilot } from '../shared/types.js'
+import { alive, at, FLAG_RADIUS, TANK_RADIUS, type Pilot } from '../shared/types.js'
 import type { State } from './state.js'
 
 // Only the server samples a spawn. Stay clear of loose flags and gate
@@ -20,17 +20,7 @@ function openGround(s: State, others: Pilot[], random: () => number) {
     point.y = support(map, { ...point, y: Infinity })
     // A platform can extend well past a standard circular base. Leave the
     // whole capture zone clear, including its corners, on every level.
-    if (
-      map.bases.some((base, i) => {
-        const deck = map.basePlatforms?.[i]
-        if (!deck) return distanceTo(point, base) < BASE_RADIUS + radius
-        return (
-          Math.abs(x - base[0]) < deck.size[0] * 0.5 + radius &&
-          Math.abs(z - base[1]) < deck.size[1] * 0.5 + radius
-        )
-      })
-    )
-      continue
+    if (map.bases.some((_, i) => overBase(map, i, point, radius))) continue
     if (map.gates.some((pair) => pair.some((g) => distanceTo(point, g.at) < (g.halfWidth ?? 4) + radius)))
       continue
     if (frame.pickups.some((q) => Math.abs(q.y - point.y) < 1 && dist(q, point) < FLAG_RADIUS + radius + 1))

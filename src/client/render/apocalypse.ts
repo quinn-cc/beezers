@@ -3,8 +3,9 @@ import { apocalypse, type ApocalypseFace } from '../../shared/apocalypse.js'
 import { triangulate } from '../../shared/triangulate.js'
 import { paletteFor, type Arena } from '../../shared/types.js'
 import { isTeamFlagMesh } from './apocalypse-team-flags.js'
-import { dressApocalypse, sculptPiers } from './apocalypse-dressing.js'
+import { dressApocalypse, sculptPiers, pyramidTrim } from './apocalypse-dressing.js'
 import { ruinedSkyline } from './apocalypse-skyline.js'
+import { yardMaterial } from './apocalypse-ground.js'
 import { foundryMaterial, repeat, type Finish } from './foundry.js'
 import { grainField } from './gpu/finishes.js'
 
@@ -12,7 +13,6 @@ type Skin = [Finish, string]
 const skins: Record<string, Skin> = {
   default: ['concrete', '#c0b6cb'],
   frame: ['stripe', '#ffcf79'],
-  pyramid: ['deck', '#a592b1'],
   Black_for_bars_and_awning: ['steel', '#5c5362'],
   Metal_Silver: ['zinc', '#a57e5b'],
   Warning_Stripes: ['stripe', '#63dda9'],
@@ -55,14 +55,21 @@ type Wall = ReturnType<typeof wall>
 // individual pieces of the citadel by group, orientation and proportions.
 function finish(name: string, group: string, side: Wall | undefined, up: boolean): Skin {
   if (name.startsWith('billboard-') && name !== 'billboard-frame') return ['sign', '#ffffff']
+  if (name === 'pyramid' && side)
+    return ['pyramid', side.height >= 12 ? '#fff9ef' : side.height >= 10 ? '#dcecff' : '#ffe5cf']
   if (name === 'box') {
     if (group !== 'all/extracts') return ['steel', '#b7b5ab']
     if (!side) return up ? ['deck', '#c0b6bf'] : ['timber', '#86737d']
     if (side.height <= 2) return ['steel', '#887464']
+    // Treat each building consistently across adjacent faces, using
+    // the different authored storey heights to distinguish workshops.
     if (side.height < 5) return ['brick', '#e7d5b6']
-    if (side.width <= 10) return ['concrete', '#d4c0b4']
-    if (side.height < 7) return ['brick', '#d6c5c1']
-    return ['facade', '#dbc8d2']
+    if (side.height < 7) return ['steel', '#849699']
+    if (side.height < 9) return ['brick', '#d6c5c1']
+    if (side.height < 11) return ['concrete', '#c5c4ca']
+    if (side.height < 13) return ['truss', '#ddd3c6']
+    if (side.height < 16) return ['zinc', '#6e9e94']
+    return ['facade', '#f3d2c5']
   }
   if (name === 'Cladding_Weathered') {
     if (!side || side.width < 4) return ['steel', '#a29279']
@@ -89,7 +96,7 @@ function finish(name: string, group: string, side: Wall | undefined, up: boolean
   return skins[name] ?? ['steel', '#b2b5b2']
 }
 
-// Fit whole window bays and friezes. Each rectangular panel in
+// Fit whole brick bays and friezes. Each rectangular panel in
 // the source is a quad or a pair of triangles sharing these same bounds.
 function uv(kind: Finish, group: string, side: Wall | undefined, x: number, y: number, z: number) {
   const scale = repeat[kind]
@@ -100,6 +107,7 @@ function uv(kind: Finish, group: string, side: Wall | undefined, x: number, y: n
   if (!side)
     return kind === 'timber' && group === 'all/cage' ? [z / scale, x / scale] : [x / scale, -z / scale]
   const u = side.along(x, z)
+  if (kind === 'pyramid') return [(u - side.left) / side.width, (y - side.bottom) / side.height]
   if (kind === 'stripe') return [u / scale, ((y - side.bottom) * Math.ceil(side.height / 4)) / side.height]
   if (kind === 'facade' || kind === 'truss') {
     const facade = kind === 'facade'
@@ -107,16 +115,15 @@ function uv(kind: Finish, group: string, side: Wall | undefined, x: number, y: n
     const rows = Math.max(1, Math.round(side.height / scale))
     const col = ((u - side.left) * columns) / side.width
     const row = ((y - side.bottom) * rows) / side.height
-    // Stagger the broken and lit windows by whole bays. Both triangles on
-    // the same wall use the same offset, including its mirrored counterpart.
+    // Stagger the brick courses by whole bays. Adjacent triangles
+    // on the same wall use the same offset.
     return facade ? [(col + (side.bay & 3)) / 4, (row + ((side.bay >> 2) & 1)) / 2] : [col, row]
   }
   if (kind === 'timber') return [y / scale, u / scale]
   return [u / scale, y / (side.length * scale)]
 }
 
-// Batch by finish. All glazing, ironwork, planks and seams are painted into
-// the original polygons. There are no extra planes to compete in the depth buffer.
+// Paint the underlying brick, stone, planks and metal onto the original faces.
 class Surface {
   positions: number[] = []
   colors: number[] = []
@@ -243,7 +250,7 @@ export function millGround(width: number, depth: number) {
     const dirt = T.MathUtils.smoothstep(damp + ash * 0.28 + curl * 0.15, 0.13, 0.72)
     const light = 0.72 + 0.62 * ash + 0.25 * damp + 0.14 * drift
     colors.push(light + 0.67 * dirt, light - 0.19 * dirt, light - 0.24 * dirt)
-    surface.attributes.uv.setXY(i, u / repeat.paving, v / repeat.paving)
+    surface.attributes.uv.setXY(i, x / width + 0.5, z / depth + 0.5)
   }
   surface.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   return surface
@@ -251,8 +258,12 @@ export function millGround(width: number, depth: number) {
 
 export function apocalypseWorld(root: T.Group, arena: Arena, low: boolean) {
   for (const batch of apocalypseBatches(arena).values()) root.add(batch.mesh(low))
-  const floor = new T.Mesh(millGround(...arena.map.size), foundryMaterial('paving', low))
-  floor.name = 'Apocalypse · ash and flagstones'
+  const slopes = apocalypseSkins()
+    .filter(({ face }) => face.material === 'pyramid')
+    .map(({ face }) => face)
+  root.add(pyramidTrim(slopes, low))
+  const floor = new T.Mesh(millGround(...arena.map.size), yardMaterial(...arena.map.size, low))
+  floor.name = 'Apocalypse · ash, dirt and walks'
   floor.receiveShadow = true
   root.add(floor)
   dressApocalypse(root, low)

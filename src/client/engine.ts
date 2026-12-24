@@ -161,7 +161,7 @@ export class Engine {
     if (view) this.garage.releaseFrame()
     this.active = view
     if (this.lost) view?.context(true)
-    this.canvas.style.cursor = view ? 'crosshair' : ''
+    this.canvas.style.cursor = view ? 'var(--cursor-aim, crosshair)' : ''
     this.resize()
     if (!view) this.sound.silence()
   }

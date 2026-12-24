@@ -18,7 +18,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 **Mods** · Open **Mod Bank** on the main menu or [browse on the web](https://beezers.io/mods). Install a pack in the downloaded game and select **Create world**. Hosts can adjust gravity, Shield strength, Wings jumps, shot speed and [per-mod settings](docs/MODS.md). Verified players can submit a [ZIP with code, blueprints, art and sound](docs/MOD-PACKAGES.md) for [review](docs/MARKETPLACE.md).
 
-**What ships** · Five models with independent team paint, eleven maps, four team colors and grey Rogue tanks, five modes, 37 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
+**What ships** · Five models with independent team paint, eleven maps, four team colors and grey Rogue tanks, five modes, 39 power flags, bot fill, observers, 84 slash commands, private rooms and room, team and direct chat. The game supports desktop, controller and touch input. Choose **Flag Guide → Test drive** to try a flag in isolation.
 
 **Try the new maps** · Select the mode and map strip under **Flag Guide**, choose a map, then press **Play now**. Both maps are also available under **Multiplayer → Private server**.
 
@@ -153,7 +153,7 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 **Try the rays** · Open **Flag Guide**, search for **beam** and choose **Test drive**. A bot waits in front of you for ten seconds. Press **F** to try Laser and watch the team-colored line continue through the knockout. In Thief, the short cyan ray has a soft white core and a refractive halo. It takes the bot’s Shield. Check the **SH** code and shield icon at the upper right. Both rays show their paths on the radar. Press **G** or tap **Refill** to set up another try.
 
-**Choose what to carry** · Each stock map starts a normal round with all 37 powers. Invisible Bullet hides shots from radar. Cloaked Bullet hides them from sight while leaving a radar trail. Seer reveals both. Loose power flags are white. Carry Identify to see each visible flag’s name above it and its code on the cloth. Team flags match their tanks. Each tank has color plates on both sides and the front bumper. You have one slot, so drop your power before picking up a rival team flag. Powers last until dropped, lost or spent. Useless (US) is the intentional no-effect flag. The [power index](docs/POWERS.md) comes from the same JSON as the guide.
+**Choose what to carry** · Each stock map starts a normal round with all 39 powers. Invisible Bullet hides shots from radar. Cloaked Bullet hides them from sight while leaving a radar trail. Seer reveals both. Loose power flags are white. Carry Identify to see each visible flag’s name above it and its code on the cloth. Team flags match their tanks. Each tank has color plates on both sides and the front bumper. You have one slot, so drop your power before picking up a rival team flag. Powers last until dropped, lost or spent. Useless (US) is the intentional no-effect flag. The [power index](docs/POWERS.md) comes from the same JSON as the guide.
 
 **Use a flag** · Press **D** with Guided Missile to lock or switch targets. With Dimension Door, the first press sends a glowing portal through buildings at 2.5× normal shot speed. Follow its solid cyan dot on the radar. The portal inherits your movement, even during a jump. Press again before the timer runs out to warp without using a shot or resetting speed. The portal keeps flying through walls, the ground and the map edge for up to 3.5 seconds. If your tank cannot fit at the destination, you stay in place and see **Portal blocked**. Either attempt closes the portal. With Oscillation Overthruster, press **D** on a raised surface to sink through one floor. Press again after landing to descend another level.
 
@@ -169,6 +169,7 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 - [How the engine works](docs/ARCHITECTURE.md) covers the authoritative simulation, client prediction, rendering and model pipeline.
 - [Blueprint guide](docs/BLUEPRINTS.md) explains how to add a flag, tank, palette, team or map with JSON and how to verify a pack.
+- [Local BZW imports](docs/BZW.md) covers map conversion, texture mappings, collision checks and optional public rooms.
 - [Hosting and networking](docs/HOSTING.md) covers room discovery, deployment, traffic and operational limits.
 - [Research](docs/BZFLAG-RESEARCH.md) separates upstream mechanics from this implementation.
 - [Graphics and rendering](docs/GRAPHICS.md) explains PBR materials, lights, ray tracing, hardware support and the benchmark scenes.

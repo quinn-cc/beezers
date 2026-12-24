@@ -1,4 +1,5 @@
-import { apocalypse, type ApocalypseFace, type ApocalypsePoint as Point } from './apocalypse.js'
+import { worldMesh } from './world-mesh.js'
+import type { ApocalypseFace, ApocalypsePoint as Point } from './apocalypse.js'
 import { triangulate } from './triangulate.js'
 import { meshFloorNormal as slope, stopAscent, treadDepth } from './slopes.js'
 import type { Intersection } from './geometry.js'
@@ -85,11 +86,12 @@ function triangle(face: ApocalypseFace, a: Point, b: Point, c: Point): Triangle 
   }
 }
 
-let tree: Node | undefined
-function surfaces() {
-  if (tree) return tree
+const trees = new Map<string, Node>()
+function surfaces(surface: string) {
+  const previous = trees.get(surface)
+  if (previous) return previous
   const items: Triangle[] = []
-  for (const mesh of apocalypse().meshes) {
+  for (const mesh of worldMesh(surface).meshes) {
     const solid = mesh.faces.filter((f) => !f.driveThrough)
     // A few authored ledges have only a floor (jump through from below)
     // or an underside. Such a sheet has no lateral wall or solid interior.
@@ -110,7 +112,9 @@ function surfaces() {
       }
     }
   }
-  return (tree = index(items))
+  const tree = index(items)
+  trees.set(surface, tree)
+  return tree
 }
 
 function overlaps(a: Box, b: Box) {
@@ -149,7 +153,13 @@ function contains(t: Triangle, x: number, y: number, z: number) {
 
 // Sweep a shot against the plane, finite edges and corners. A plane-only
 // expansion misses glancing impacts and closes narrow holes at the edges.
-export function meshCast(from: Position, to: Position, margin: number, shot: boolean): Intersection | null {
+export function meshCast(
+  surface: string,
+  from: Position,
+  to: Position,
+  margin: number,
+  shot: boolean,
+): Intersection | null {
   const dx = to.x - from.x,
     dy = to.y - from.y,
     dz = to.z - from.z
@@ -204,7 +214,7 @@ export function meshCast(from: Position, to: Position, margin: number, shot: boo
       if (len > 1e-10) hit(t, time, nx / len, ny / len, nz / len)
     }
   }
-  query(surfaces(), bounds, (t) => {
+  query(surfaces(surface), bounds, (t) => {
     if (shot ? t.face.shootThrough : t.face.driveThrough) return
     const signed = t.nx * from.x + t.ny * from.y + t.nz * from.z - t.d
     const speed = t.nx * dx + t.ny * dy + t.nz * dz
@@ -326,10 +336,10 @@ function intersects(t: Triangle, p: Position, h: Shape) {
 function height(t: Triangle, p: Position) {
   return t.y1 === t.y0 ? t.y0 : Math.min(t.y1, Math.max(t.y0, projected(t, p.x, p.z)))
 }
-function underfoot(p: Position, h: Shape, skip?: readonly number[]) {
+function underfoot(surface: string, p: Position, h: Shape, skip?: readonly number[]) {
   let best: Triangle | undefined,
     floor = 0
-  query(surfaces(), around(p, h, 0, p.y + 0.015), (t) => {
+  query(surfaces(surface), around(p, h, 0, p.y + 0.015), (t) => {
     if (t.face.driveThrough || t.ny < slope || t.y1 < floor || skip?.includes(t.floor)) return
     const y = height(t, p)
     if (y + epsilon < floor || y > p.y + 0.015 || !intersects(t, p, h)) return
@@ -339,15 +349,15 @@ function underfoot(p: Position, h: Shape, skip?: readonly number[]) {
   })
   return { floor, face: best }
 }
-export function meshSupport(p: Position, h: Shape, skip?: readonly number[]) {
-  return underfoot(p, h, skip).floor
+export function meshSupport(surface: string, p: Position, h: Shape, skip?: readonly number[]) {
+  return underfoot(surface, p, h, skip).floor
 }
-export function meshGround(p: Position, h: Outline) {
-  const { floor, face } = underfoot(p, h)
+export function meshGround(surface: string, p: Position, h: Outline) {
+  const { floor, face } = underfoot(surface, p, h)
   return face && Math.abs(floor - p.y) < 0.025 ? face : undefined
 }
-export function meshFloors(p: Position, h: Outline, ids: number[]) {
-  query(surfaces(), around(p, h, p.y - 0.015, p.y + 0.015), (t) => {
+export function meshFloors(surface: string, p: Position, h: Outline, ids: number[]) {
+  query(surfaces(surface), around(p, h, p.y - 0.015, p.y + 0.015), (t) => {
     if (
       !t.face.driveThrough &&
       t.ny >= slope &&
@@ -369,10 +379,10 @@ function slice(t: Triangle, lo: number, hi: number) {
 // A spawn, growing hull or authoritative correction can start completely
 // inside a closed shell. An outward crossing above the hull foot, with no
 // closer underside in that shell, means the point lies in solid material.
-function enclosed(p: Position) {
+function enclosed(surface: string, p: Position) {
   const y = p.y + level
   const crossings = new Map<number, { y: number; up: boolean }>()
-  query(surfaces(), around(p, 0, y, Infinity), (t) => {
+  query(surfaces(surface), around(p, 0, y, Infinity), (t) => {
     if (t.oneWay || t.face.driveThrough || t.shellFloor >= y - epsilon || Math.abs(t.ny) < epsilon) return
     const at = projected(t, p.x, p.z)
     if (at < y || !contains(t, p.x, at, p.z)) return
@@ -383,10 +393,10 @@ function enclosed(p: Position) {
   return false
 }
 
-export function meshClear(p: Position, h: Shape, bodyHeight: number) {
+export function meshClear(surface: string, p: Position, h: Shape, bodyHeight: number) {
   const low = p.y + level,
     high = p.y + bodyHeight - level
-  const blocked = query(surfaces(), around(p, h, low, high), (t) => {
+  const blocked = query(surfaces(surface), around(p, h, low, high), (t) => {
     if (t.face.driveThrough || t.oneWay || (t.ny >= slope && p.y >= height(t, p) - level)) return
     if (t.ny >= slope && t.ny < 1 - epsilon && !intersects(t, p, h)) return
     const points = slice(t, low, high)
@@ -395,13 +405,13 @@ export function meshClear(p: Position, h: Shape, bodyHeight: number) {
       ? inCircle(points, p, Math.max(0, h - level))
       : !!contact(points, p, h, epsilon)
   })
-  return !blocked && !enclosed(p)
+  return !blocked && !enclosed(surface, p)
 }
 
-export function meshCeiling(p: Position, h: Outline, rise: number) {
+export function meshCeiling(surface: string, p: Position, h: Outline, rise: number) {
   const top = p.y + h.h
   let limit = top + rise
-  query(surfaces(), around(p, h, top - level, limit), (t) => {
+  query(surfaces(surface), around(p, h, top - level, limit), (t) => {
     // Include the bottom edges of vertical curtain walls. An open-bottom
     // bridge can have no downward face where the turret reaches its lip.
     if (t.face.driveThrough || t.ny > epsilon || t.y0 > limit) return
@@ -426,11 +436,19 @@ export function meshCeiling(p: Position, h: Outline, rise: number) {
 // A diagonal substep can enter a pyramid on one face and end on its
 // neighbor. In that case resolve against the first contour crossed so
 // the tank can keep gliding along the base and around the corner.
-function stopClimb(p: Motion, h: Outline, origin: Position, plane: Triangle, minUp: number, lift = 0) {
+function stopClimb(
+  surface: string,
+  p: Motion,
+  h: Outline,
+  origin: Position,
+  plane: Triangle,
+  minUp: number,
+  lift = 0,
+) {
   const y = origin.y + lift
   if (projected(plane, origin.x, origin.z) > y + epsilon) {
     let first = 1
-    query(surfaces(), around(p, h, y - epsilon, y + epsilon), (t) => {
+    query(surfaces(surface), around(p, h, y - epsilon, y + epsilon), (t) => {
       if (t.face.driveThrough || t.ny < slope || t.ny >= minUp || p.passingFloor?.includes(t.floor)) return
       const a = projected(t, origin.x, origin.z)
       const b = projected(t, p.x, p.z)
@@ -447,11 +465,11 @@ function stopClimb(p: Motion, h: Outline, origin: Position, plane: Triangle, min
 
 // Snap only to an adjoining inclined face. A flat overpass above a
 // tunnel must never teleport a driver onto its roof.
-function climb(p: Motion, h: Outline, origin: Position, minUp: number) {
+function climb(surface: string, p: Motion, h: Outline, origin: Position, minUp: number) {
   const run = Math.hypot(p.x - origin.x, p.z - origin.z)
   let target = -Infinity
   let plane: Triangle | undefined
-  query(surfaces(), around(p, h, origin.y - 0.8, origin.y + 0.8), (t) => {
+  query(surfaces(surface), around(p, h, origin.y - 0.8, origin.y + 0.8), (t) => {
     if (t.face.driveThrough || t.ny < slope || t.ny > 1 - epsilon) return
     if (!intersects(t, p, h)) return
     const next = height(t, p)
@@ -462,25 +480,26 @@ function climb(p: Motion, h: Outline, origin: Position, minUp: number) {
     }
   })
   if (!plane) return
-  if (plane.ny < minUp && target > origin.y + 1e-8) stopClimb(p, h, origin, plane, minUp)
+  if (plane.ny < minUp && target > origin.y + 1e-8) stopClimb(surface, p, h, origin, plane, minUp)
   else p.y = target
 }
 
 export function slideMesh(
+  surface: string,
   body: Motion,
   h: Outline,
   origin: Position | undefined,
   minUp: number,
   lift: number,
 ) {
-  if (origin && body.grounded) climb(body, h, origin, minUp)
+  if (origin && body.grounded) climb(surface, body, h, origin, minUp)
   const low = body.y + level,
     high = body.y + h.h - level
   let landing: Triangle | undefined
   let depth = 0,
     nx = 0,
     nz = 0
-  query(surfaces(), around(body, h, low, high), (t) => {
+  query(surfaces(surface), around(body, h, low, high), (t) => {
     if (t.face.driveThrough || t.oneWay || body.passingFloor?.includes(t.floor)) return
     const atToe =
       origin &&
@@ -510,7 +529,7 @@ export function slideMesh(
     nz = hit.nz
   })
   if (origin && landing) {
-    stopClimb(body, h, origin, landing, minUp, lift)
+    stopClimb(surface, body, h, origin, landing, minUp, lift)
     return true
   }
   if (depth <= 0) return false

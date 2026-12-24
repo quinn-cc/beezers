@@ -10,7 +10,7 @@ import { verifyParts } from './parts.js'
 import { verifyIdentify } from './identify.js'
 import { rayProof } from './proof.js'
 import * as THREE from 'three'
-import { wetViews, nightViews, abbeyViews, crossingViews, terrainView } from './terrain.js'
+import { wetViews, nightViews, abbeyViews, crossingViews, apocalypseViews, terrainView } from './terrain.js'
 import { Field } from '../../src/client/render/arena.js'
 import { Garage } from '../../src/client/render/garage.js'
 import { readPrefs, type Prefs } from '../../src/client/profile.js'
@@ -119,7 +119,10 @@ async function sample({
     draw(0.09)
     await tick()
   }
-  if (field && [...wetViews, ...nightViews, ...abbeyViews, ...crossingViews].some((s) => s === scene)) {
+  if (
+    field &&
+    [...wetViews, ...nightViews, ...abbeyViews, ...crossingViews, ...apocalypseViews].some((s) => s === scene)
+  ) {
     for (let i = -30; i <= 0; i++) {
       terrainView(scene, frame, i / 60)
       field.advance(frame, me, prefs, 1 / 60, renderPlan(device(renderer), prefs), innerHeight)

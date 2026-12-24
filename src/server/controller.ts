@@ -275,6 +275,7 @@ export class Controller {
     mind.enemy = foe && { x: foe.x, z: foe.z }
     const cmd = neutral()
     const m = catalog.flags[p.flag]
+    const portalAttack = foe?.zoned && m?.use?.kind === 'door' && m.use.hitZoned
     const inCover = insideCover(p, this.arena)
     const hunting = rules.mode === 'skirmish' || (p.team === rogue && rules.mode !== 'crown')
     const home = p.team === rogue ? undefined : map.bases[rules.teams.indexOf(p.team)]
@@ -531,7 +532,15 @@ export class Controller {
       (m?.shot.damage ?? 1) > 0
     )
     if (reversed && choice.fire && ready && m && !m.sticky && !m.chassis.ram && !p.teamFlag) cmd.drop = true
-    cmd.fire = !!(!reversed && choice.fire && ready && aim && foe && canRelease(aim, foe, skill))
+    cmd.fire = !!(
+      !portalAttack &&
+      !reversed &&
+      choice.fire &&
+      ready &&
+      aim &&
+      foe &&
+      canRelease(aim, foe, skill)
+    )
     cmd.held = cmd.fire && aligned
     if (cmd.fire) {
       const rapid = skill.aim >= 0.9 && (aim?.bank || range < 35)
@@ -748,7 +757,10 @@ export class Controller {
     if (m?.use?.kind === 'door' && !cmd.drop && !inCover && tick >= mind.nextDoor) {
       // Wait for a measured marker. The future endpoint is not on the HUD.
       const destination = observed.door
-      if (!destination) {
+      if (portalAttack) {
+        // A second use would warp us into the path we just aimed.
+        if (!destination && aim && foe && wantsShot(aim, foe) && canRelease(aim, foe, skill)) cmd.use = true
+      } else if (!destination) {
         if (!fight && remaining > 36 && Math.abs(delta) < 0.09 && p.grounded && cmd.drive > 0.5)
           cmd.use = true
       } else {

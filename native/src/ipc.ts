@@ -31,6 +31,7 @@ export interface Live {
   feed?: Feed[]
   chat?: Message[]
   notice?: Feed
+  messageAlert?: Feed
   flagAlertMs?: number
   flagNotice?: FlagNotice
   lastKnockout: string

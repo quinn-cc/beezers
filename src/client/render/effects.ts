@@ -1,6 +1,7 @@
 import { debrisScale } from './debris.js'
 import { Doors } from './gpu/doors.js'
 import { Rings } from './gpu/rings.js'
+import { ShieldFlashes } from './gpu/shield.js'
 import { Beams } from './gpu/beams.js'
 import { shotStyle, shotTint, cascadeProgress } from '../../shared/shots.js'
 import { smokeMap } from './gpu/soot.js'
@@ -81,6 +82,7 @@ export class Effects {
   private bits: Fleck[] = []
   private readonly doors: Doors
   private readonly rings: Rings
+  private readonly shields: ShieldFlashes
   private hot = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(1, 0),
     new THREE.MeshBasicMaterial(),
@@ -148,7 +150,8 @@ export class Effects {
   constructor(private arena: Arena) {
     this.doors = new Doors(arena.catalog)
     this.rings = new Rings(arena.map)
-    this.root.add(this.rings.mesh, this.doors.mesh)
+    this.shields = new ShieldFlashes(arena)
+    this.root.add(this.rings.mesh, this.doors.mesh, this.shields.mesh)
     this.prints = new TrackPrints(arena)
     this.root.add(this.prints.mesh)
     this.wreckage = new Wreckage(this.root, arena.map)
@@ -320,10 +323,28 @@ export class Effects {
         if (e.defeat && e.defeat !== 'blast') break
         this.puff({ ...e, y: e.y + 1.1 }, '#ffb834', reduced ? 3 : 8, 0.21, 6.5, 0.44)
         break
-      case 'block':
-        this.rings.add(e, '#89ffff', 4, 0.3)
-        this.puff(e, '#7effff', reduced ? 3 : 8, 0.18, 3, 0.4)
+      case 'block': {
+        if (e.info) {
+          // Avenger uses the same event but returns the damage.
+          this.rings.add(e, '#89ffff', 4, 0.3)
+          this.puff(e, '#7effff', reduced ? 3 : 8, 0.18, 3, 0.4)
+          break
+        }
+        this.shields.add(e, plan.softFlash)
+        this.rings.add(e, '#3fafff', 5.2, 0.47)
+        if (!self) {
+          const d = e.direction
+          this.puff(
+            { x: e.x + 2.4 * (d?.x ?? 0), y: e.y + 1.3 + 1.1 * (d?.y ?? 0), z: e.z + 2.4 * (d?.z ?? 0) },
+            '#87deff',
+            reduced ? 4 : 15,
+            0.118,
+            6.4,
+            0.38,
+          )
+        }
         break
+      }
       case 'spark':
       case 'bounce': {
         const { catalog } = this.arena
@@ -455,6 +476,7 @@ export class Effects {
     })
     this.doors.update(f, eye, me, reduced, dt)
     this.rings.update(dt)
+    this.shields.update(f, dt)
     this.beams.update(dt, reduced, me.id, eye)
     this.bolts.begin(dt, eye)
     for (const q of f.shots) {

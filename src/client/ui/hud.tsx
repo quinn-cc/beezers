@@ -96,6 +96,8 @@ function Roster({ s, slots }: Props & { slots: number }) {
       {visible.map((v) => {
         const same = !choosing && v.id === p?.id
         const style = { color: paletteFor(c, v.team).hud }
+        const code = held(s, v)
+        const flagColor = v.teamFlag && v.teamFlag !== '*' ? paletteFor(c, v.teamFlag).hud : undefined
         const line = 'roster-line' + (same ? ' mine' : '') + (!v.hp ? ' out' : '')
         const cells = (
           <>
@@ -112,7 +114,7 @@ function Roster({ s, slots }: Props & { slots: number }) {
             <PilotMark badge={v.badge} />
             <span class="callsign">
               <span>{v.name}</span>
-              {held(s, v) && <em>/{held(s, v)}</em>}
+              {code && <em style={{ color: flagColor }}>/{code}</em>}
             </span>
           </>
         )
@@ -546,13 +548,29 @@ function Console({ s, retained }: Props & { retained: boolean }) {
     </section>
   )
 }
-function FlagUpdates({ s }: Props) {
+function HudUpdates({ s }: Props) {
   const now = performance.now()
-  const alert = s.flagAlertUntil > now
-  const note = s.flagNotice && s.flagNotice.time > now ? s.flagNotice : undefined
-  if (!alert && !note) return null
+  const live = !s.watching && s.frame.stage !== 'over'
+  const alert = live && s.flagAlertUntil > now
+  const note = live && s.flagNotice && s.flagNotice.time > now ? s.flagNotice : undefined
+  const message =
+    s.messageAlert && s.messageAlert.time > now && (s.messageAlert.group !== 'chat' || s.engine.prefs.chat)
+      ? s.messageAlert
+      : undefined
+  if (!alert && !note && !message) return null
   return (
     <div class="flag-updates">
+      {message && (
+        <div class="hud-message" role="status" key={message.id} style={{ color: message.color }}>
+          {consoleParts(message).map((part) =>
+            typeof part === 'string' ? (
+              part
+            ) : (
+              <b style={{ color: paletteFor(s.arena.catalog, part.team).hud }}>{part.name}</b>
+            ),
+          )}
+        </div>
+      )}
       {alert && (
         <div class="flag-alert" role="alert">
           Flag alert!
@@ -735,9 +753,9 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
         <Tools s={s} />
         {prefs.scores && <Scores s={s} />}
         {(showLog || retained) && <Console s={s} retained={retained} />}
+        <HudUpdates s={s} />
         {me && s.frame.stage !== 'over' && (
           <>
-            {!watch && <FlagUpdates s={s} />}
             <Intro s={s} />
             {touch && racing && !watch && !!me.hp && <Touch session={s} />}
             {s.practice && (

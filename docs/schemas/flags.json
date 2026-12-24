@@ -758,6 +758,9 @@
             "through": {
               "type": "boolean"
             },
+            "hitZoned": {
+              "type": "boolean"
+            },
             "radius": {
               "type": "number",
               "minimum": 0.25,
@@ -956,6 +959,16 @@
         },
         "teamCascade": {
           "type": "boolean"
+        },
+        "transferPoints": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "wagerPoints": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
         },
         "cascadeRadius": {
           "type": "number",

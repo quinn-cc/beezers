@@ -1,4 +1,5 @@
 import { home, loadLocal } from './platform.js'
+import { cursorNames, pointerImage } from '../../src/client/pointers.js'
 import { gameTitle } from '../../src/shared/version.mjs'
 import { join } from 'node:path'
 import type { Surface } from './panel-surface.js'
@@ -49,7 +50,7 @@ export interface Stats extends SubmissionTimes {
   submit: number
 }
 interface Graphics {
-  open(o: GraphicsOptions & { shaders: string; title: string }): GraphicsInfo
+  open(o: GraphicsOptions & { shaders: string; title: string }, ...pointers: Uint8Array[]): GraphicsInfo
   openGarage(url: string): boolean
   openCreator(): boolean
   info(): GraphicsInfo
@@ -135,5 +136,8 @@ if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loading SDL and the 
 export const gpu = loadLocal(join(home, 'beezers.node')) as Graphics
 if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loaded renderer')
 export function open(o: GraphicsOptions) {
-  return gpu.open({ ...o, shaders: join(home, 'shaders'), title: gameTitle })
+  return gpu.open(
+    { ...o, shaders: join(home, 'shaders'), title: gameTitle },
+    ...cursorNames.map(pointerImage),
+  )
 }

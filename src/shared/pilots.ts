@@ -53,7 +53,7 @@ export function newPilot(
 // Score is the same net total in the live HUD, full table and observer camera.
 // Objective points remain separate so they can still decide the match.
 export function pilotScore(p: Pilot) {
-  return p.kills - p.losses - p.teamKills
+  return p.kills - p.losses - p.teamKills + (p.scoreAdjustment ?? 0)
 }
 
 export function byScore(a: Pilot, b: Pilot) {

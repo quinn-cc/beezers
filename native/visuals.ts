@@ -266,6 +266,28 @@ try {
   target.slots.fill(0)
   target.cooldown = 0
   Object.assign(pilot, initialMotion(pos(0, base), 0))
+  Object.assign(target, initialMotion(pos(-0.6, base - 12), 2.19))
+  await settle()
+  for (const p of [target, pilot]) {
+    scene.field.event(
+      {
+        kind: 'block',
+        who: p.id,
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        direction: { x: 0.6, y: 0, z: p === pilot ? -0.8 : 0.8 },
+      },
+      pilot,
+      prefs,
+    )
+    for (let i = 0; i < 7; i++) await draw(0.017)
+    await draw(0.017, p === pilot ? 'shield-cockpit' : 'shield')
+    const shield = scene.field.scene.getObjectByName('Shield deflections') as import('three').InstancedMesh
+    assert.equal(shield.count, 1)
+    for (let i = 0; i < 11; i++) await draw(0.05)
+    assert.equal(shield.count, 0)
+  }
   // The same moving bolt drives a painted head, short timed sparks and
   // a local heat lens. Freeze its state before comparing the last pass.
   Object.assign(target, initialMotion(pos(-6, base - 16), 0))
@@ -316,8 +338,29 @@ try {
   target.flag = ''
   target.slots.fill(0)
   target.cooldown = 0
+  // These poses advance only the renderer, so reset the interval timer
+  // along with the reload slots before firing the next weapon.
+  target.fired = 1
   await draw(0.22)
   assert.equal(sparks.count, 0)
+  // Capture reflection and refraction outside and inside the same wave.
+  target.flag = 'shock-wave'
+  g.combat.fire(target)
+  const front = g.frame.shots.at(-1)!
+  assert.equal(front.kind, 'wave')
+  Object.assign(front, { x: -2, y: 9.1, z: base - 35, radius: 8.2, life: 0.299 })
+  pilot.pitch = 0.19
+  await draw(0.016, 'wave-sky')
+  Object.assign(front, { x: 6, y: 1.8, z: base - 4, radius: 16, life: 0.24 })
+  await draw(0.016, 'wave-inside')
+  pilot.pitch = 0
+  target.flag = ''
+  target.slots.fill(0)
+  target.cooldown = 0
+  target.fired = 1
+  g.frame.shots = []
+  g.drainEvents()
+  await draw(0.45)
   // Keep the firing line clear past the muzzle and both parked tanks.
   Object.assign(target, initialMotion(pos(-6, base - 16), 1.79))
   Object.assign(pal, initialMotion(pos(6, base - 16), -1.55))

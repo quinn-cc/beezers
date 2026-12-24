@@ -59,6 +59,30 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 async function press(p: Page, name: string) {
   await button(p, name).click()
 }
+// Observe mutations, including transient screens shorter than one video frame.
+async function joinScreens(p: Page) {
+  const monitor = await p.evaluateHandle(() => {
+    const loaders = new Set<Element>()
+    const labels = new Set<string>()
+    let popup = false
+    const observer = new MutationObserver(() => {
+      for (const loader of document.querySelectorAll('.arena-loading')) {
+        loaders.add(loader)
+        labels.add(loader.querySelector('h2')?.textContent ?? '')
+      }
+      if (document.querySelector('[role="dialog"]')?.textContent?.includes('Joining arena')) popup = true
+    })
+    observer.observe(document.getElementById('ui')!, { subtree: true, childList: true, characterData: true })
+    return () => {
+      observer.disconnect()
+      return { count: loaders.size, labels: [...labels], popup }
+    }
+  })
+  return async (map: string) => {
+    assert.deepEqual(await monitor.evaluate((read) => read()), { count: 1, labels: [map], popup: false })
+    await monitor.dispose()
+  }
+}
 async function snap(p: Page, name: string) {
   await p.waitForTimeout(275)
   await p.screenshot({ path: dir + '/' + name + '.png', timeout: 24000 })
@@ -482,6 +506,7 @@ async function multi(p: Page) {
   assert.match(await p.locator('.share').innerText(), new RegExp(code))
   await press(p, 'Resume')
   const friend = await open('?room=' + code, 980, 640)
+  const joining = await joinScreens(friend)
   await press(friend, 'Join')
   await friend
     .locator('.entry-hud .field-roster')
@@ -489,6 +514,7 @@ async function multi(p: Page) {
     .first()
     .waitFor()
   assert.equal(m.humans.length, 1)
+  await joining(m.map.name)
   await snap(friend, 'choose-team')
   await chooseTeam(friend, 'rays')
   await play(friend)
@@ -496,8 +522,10 @@ async function multi(p: Page) {
   await press(viewer, 'Multiplayer')
   await press(viewer, 'Join by code')
   await viewer.getByLabel('Room code').fill(code.toLowerCase())
+  const watchingEntry = await joinScreens(viewer)
   await press(viewer, 'Join as observer')
   await play(viewer, 'observer')
+  await watchingEntry(m.map.name)
   assert.equal(room.info().humans, 2)
   assert.equal(room.info().viewers, 1)
   const [left, right] = m.humans
@@ -567,8 +595,13 @@ async function multi(p: Page) {
   const message = 'Blue sky <b>everyone</b>'
   await p.getByLabel('Chat message').fill(message)
   await p.getByLabel('Chat message').press('Enter')
-  await friend.getByText(message, { exact: false }).waitFor()
-  await viewer.getByText(message, { exact: false }).waitFor()
+  await Promise.all(
+    [friend, viewer].flatMap((page) => [
+      page.locator('.console-lines').getByText(message).waitFor(),
+      page.locator('.hud-message').filter({ hasText: message }).waitFor(),
+    ]),
+  )
+  assert.equal(await p.locator('.hud-message').filter({ hasText: message }).count(), 0)
   assert.equal(await viewer.locator('.console-lines b b').count(), 0)
   await friend.keyboard.press('.')
   await friend.getByLabel('Message recipient').waitFor()

@@ -1,5 +1,4 @@
 import * as T from 'three'
-import type { ExitView } from '../../src/client/render/gateways.js'
 import { hash } from 'node:crypto'
 import { gpu } from './gpu.js'
 import { fillMaterial, Materials } from './materials.js'
@@ -67,7 +66,7 @@ export class Meshes {
   private sphere = new T.Sphere()
   private eye = new T.Vector3()
   private skip?: T.Mesh
-  private views: readonly ExitView[] = []
+  private views: readonly { frustum: T.Frustum }[] = []
   private viewMask = new Map<Mesh, number>()
   constructor(readonly materials: Materials) {}
   private geometry(o: Mesh) {
@@ -184,7 +183,8 @@ export class Meshes {
     const wave = g.userData.pennant as T.Vector4 | undefined
     const heat = mat.userData.wreckHeat?.value ?? 0
     const root = o.matrixWorld
-    const raw = group && (root.equals(identity) || mat instanceof T.ShaderMaterial)
+    const raw =
+      group && (root.equals(identity) || (mat instanceof T.ShaderMaterial && mat.name !== 'Phantom hull'))
     if (group && group.instanceMatrix.count < count) throw Error('Instance count exceeds source')
     for (let i = 0; i < count; i++) {
       const j = 24 * (begin + i)
@@ -258,7 +258,7 @@ export class Meshes {
     scene: T.Scene,
     camera: T.Camera,
     sky?: T.Mesh,
-    views: readonly ExitView[] = [],
+    views: readonly { frustum: T.Frustum }[] = [],
     reflectionOnly?: T.Group,
   ) {
     this.viewMask.clear()

@@ -197,7 +197,9 @@ export class Markers {
         const [x, z] = map.bases[i]
         const deck = map.basePlatforms?.[i]
         if (deck) {
-          this.root.add(homeInlay(color, map.bases[i], deck.floor, deck.size))
+          const inlay = homeInlay(color, map.bases[i], deck.floor, deck.size)
+          if (deck.yaw) inlay.rotateZ((-deck.yaw * Math.PI) / 180)
+          this.root.add(inlay)
           return
         }
         const border = beacon(color, BASE_RADIUS * 2, 0.75)
@@ -222,7 +224,7 @@ export class Markers {
       for (const [j, gate] of pair.entries()) {
         this.root.add(this.gateways.add(gate, gate.loop ? gate : pair[1 - j], glow))
         // Imported arenas supply their own posts and lintels.
-        if (map.surface === 'apocalypse') continue
+        if (map.surface) continue
         const [x, z] = gate.at
         if (gate.halfWidth || gate.height || gate.floor) {
           gatehouse(gate, b, lit, glow)

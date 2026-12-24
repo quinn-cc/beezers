@@ -31,6 +31,7 @@ export type MatchView = Pick<
   | 'left'
   | 'menuCommands'
   | 'notice'
+  | 'messageAlert'
   | 'panel'
   | 'ping'
   | 'practice'

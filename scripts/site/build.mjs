@@ -91,7 +91,7 @@ write(join(client, adapter), channel)
 for (const file of ['crest.svg', 'beezers.svg', 'sky-worker.js']) cpSync(join(web, file), join(client, file))
 cpSync(join(web, 'art'), join(client, 'art'), {
   recursive: true,
-  filter: (s) => /\/art$|\/sky$|\/mods$|\.(webp|bin)$/.test(s),
+  filter: (s) => /\/art$|\/sky$|\/mods$|\/bzw$|\/bzw\/[a-f0-9]{64}\.(png|jpg)$|\.(webp|bin)$/.test(s),
 })
 const assets = join(client, 'assets')
 mkdirSync(assets, { recursive: true })

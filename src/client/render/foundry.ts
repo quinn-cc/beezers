@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { randomSeed, TAU } from '../../shared/geometry.js'
 import { grainField, roughness } from './gpu/finishes.js'
+import { foundryPbr } from './foundry-pbr.js'
 import { texture } from './shapes.js'
 
 // Metres per repeat, or per architectural bay for the fitted wall finishes.
@@ -12,13 +13,15 @@ export const repeat = {
   zinc: 6,
   truss: 12,
   steel: 4,
-  deck: 5,
+  deck: 8,
   stripe: 5,
   mesh: 5,
   barbs: 3,
   neon: 2,
   sign: 1,
   paving: 10,
+  pyramid: 1,
+  dirt: 9,
 }
 export type Finish = keyof typeof repeat
 type Draw = CanvasRenderingContext2D
@@ -80,7 +83,7 @@ function masonry(p: Paint, width: number, step: number, stone = false) {
   const { random } = p
   const palette = stone
     ? ['#827986', '#75737f', '#85818b', '#696571', '#74717c', '#8e8990']
-    : ['#72595c', '#775959', '#866663', '#694e4e', '#765f68', '#966d61']
+    : ['#a05f4e', '#97564c', '#965952', '#734749', '#7a5454', '#b67458', '#584154']
   p.rect('#25202b', 0, 0, width)
   for (let y = 0; y < 512; y += step) {
     for (let x = y % (2 * step); x < width; x += 2 * step) {
@@ -98,21 +101,7 @@ function masonry(p: Paint, width: number, step: number, stone = false) {
   }
 }
 
-function arch(p: Paint, x: number, bottom: number, w: number, h: number) {
-  const c = p.c
-  const apex = bottom - h
-  const spring = apex + w * 0.93
-  c.beginPath()
-  c.moveTo(x - w / 2, bottom)
-  c.lineTo(x - w / 2, spring)
-  c.quadraticCurveTo(x - w / 2, apex + w * 0.31, x, apex)
-  c.quadraticCurveTo(x + w / 2, apex + w * 0.31, x + w / 2, spring)
-  c.lineTo(x + w / 2, bottom)
-  c.closePath()
-}
-
-// A black sun with alternating long and short rays repeats in the rose
-// windows, stone carvings and the great plaques beyond the perimeter.
+// The eclipse motif on bronze inlays and the plaques beyond the perimeter.
 function rose(p: Paint, x: number, y: number, r: number, lit: boolean) {
   const c = p.c
   c.save()
@@ -137,48 +126,18 @@ function rose(p: Paint, x: number, y: number, r: number, lit: boolean) {
   c.restore()
 }
 
-// Each bay pairs two lancets below a central rose. Dark panes and holes
-// in the leadwork vary across the eight bays of the atlas.
-function windowBay(p: Paint, lit: boolean) {
-  const { c, random } = p
-  p.fade(0, 0, 256, 47, '#140f1ccd', '#1a162100')
-  arch(p, 128, 219, 151, 198)
-  p.stroke('#251e2a', 31)
-  p.stroke('#9a8b84', 25)
-  p.stroke('#524959', 18)
-  p.stroke('#c79a6b', 10)
-  p.stroke('#34252d', 7)
-  c.fillStyle = '#19131e'
-  c.fill()
-  for (const u of [94, 162]) {
-    arch(p, u, 211, 56, 115)
-    p.stroke('#776673', 9)
-    p.stroke('#d2a174', 4)
-    c.save()
-    c.clip()
-    p.fade(u - 28, 96, 56, 115, lit ? '#b52113' : '#201a2f', lit ? '#ffbf60' : '#644354')
-    for (let i = -5; i <= 5; i++) {
-      for (const d of [-1, 1]) p.line('#291421', 2, u - 36 * d, 79 + 21 * i, u + 36 * d, 195 + 21 * i)
-      if (random() < 0.2) p.rect('#16131d', u - 26, 146 + 11 * i, 24, 19)
-    }
-    p.rect('#211b27', u - 2, 91, 4, 121)
-    for (const y of [146, 180]) p.rect('#211b27', u - 28, y, 56, 4)
-    c.restore()
-  }
-  rose(p, 128, 71, 31, lit)
-  p.fade(28, 228, 200, 26, '#17121aca', '#17101900')
-  p.rect('#312739', 32, 217, 192, 12)
-  p.rect('#9b887b', 32, 218, 192, 6)
-  for (const x of [41, 177, 211]) p.drip(x, 227, 15, 30, '#27141ebb')
-}
-
+// A continuous stretch of fired brick, including courses of clinker,
+// lime runoff and soot. Actual openings are placed separately on the wall.
 function facade(p: Paint) {
-  masonry(p, 1024, 16, true)
-  for (let i = 0; i < 8; i++) {
-    p.c.save()
-    p.c.translate((i % 4) * 256, Math.floor(i / 4) * 256)
-    windowBay(p, i !== 1 && i !== 3 && i !== 6)
-    p.c.restore()
+  masonry(p, 1024, 16)
+  for (const y of [32, 256, 480]) {
+    p.rect('#38202a76', 0, y, 1024, 16)
+    p.rect('#f1b88845', 0, y + 1, 1024, 1)
+  }
+  for (let i = 0; i < 68; i++) {
+    const x = 16 + p.random() * 980
+    const y = Math.floor(p.random() * 32) * 16
+    p.drip(x, y, 14 + p.random() * 31, 29 + p.random() * 96, i % 4 ? '#281a247a' : '#e7caa441')
   }
 }
 
@@ -215,10 +174,46 @@ function timber(p: Paint) {
   }
 }
 
+// Cast limestone piers with seams left by the formwork, anchor holes,
+// surface pitting and spalled corners. This stone has no mortar grid.
 function concrete(p: Paint) {
-  masonry(p, 512, 64, true)
-  for (let y = 0; y < 512; y += 64)
-    for (let i = 0; i < 15; i++) p.drip(p.random() * 512, y, 24, 58, '#27161e42')
+  const { c, random } = p
+  p.rect('#a89f93')
+  for (let y = 0; y < 512; y += 256) {
+    p.fade(0, y, 512, 256, '#5349525e', '#cccbbb16')
+    p.rect('#342c32', 0, y, 512, 4)
+    p.rect('#ded1b8', 0, y + 4, 512, 3)
+    for (const x of [40, 215, 297, 472]) {
+      for (const v of [y + 29, y + 223]) {
+        p.dot('#e0ddc2', x, v + 1, 6)
+        p.dot('#59515a', x, v, 5)
+        p.dot('#443840', x, v - 1, 3.5)
+        p.drip(x, v + 6, 12, 32, '#56433563')
+      }
+    }
+    for (let k = 0; k < 5; k++) {
+      const x = random() * 512
+      p.drip(x, y + 7, 62, 170, '#5e534e37')
+    }
+    let x = random() * 512
+    c.beginPath()
+    c.moveTo(x, y + 4)
+    for (let k = 1; k < 10; k++) {
+      x += random() * 19 - 7
+      c.lineTo(x, y + 4 + k * 8)
+    }
+    p.stroke('#44343b96', 2.2)
+  }
+  for (const x of [0, 255]) {
+    p.rect('#42384471', x, 0, 4)
+    p.rect('#e1ddd690', x + 4, 0, 1.8)
+  }
+  for (let i = 0; i < 255; i++) {
+    const x = random() * 512,
+      y = random() * 512
+    p.dot('#ddd0b577', x, y + 0.8, 1.4)
+    p.dot('#413a4054', x, y, random() * 1.9)
+  }
 }
 
 function steel(p: Paint) {
@@ -256,46 +251,82 @@ function zinc(p: Paint) {
 }
 
 function truss(p: Paint) {
-  masonry(p, 512, 32, true)
-  const c = p.c
+  masonry(p, 512, 16, true)
+  // Iron ties sit on solid courses, with aged copper at the straps.
   for (const x of [28, 484]) {
     p.rect('#201724af', x - 26, 0, 52, 512)
     p.rect('#49384a', x - 20, 0, 40, 512)
-    p.rect('#a8907a', x - 14, 0, 3, 512)
-    p.rect('#877475', x - 7, 0, 14, 512)
+    p.rect('#ba9a74', x - 14, 0, 4, 512)
+    p.rect('#687076', x - 7, 0, 14, 512)
+    for (let y = 32; y < 512; y += 112) p.rivet(x, y, 6)
   }
-  c.save()
-  c.scale(2, 2)
-  windowBay(p, true)
-  c.restore()
-  rose(p, 256, 146, 66, true)
+  for (const y of [64, 448]) {
+    p.rect('#241f27', 0, y - 9, 512, 21)
+    p.rect('#79504a', 0, y - 6, 512, 13)
+    p.rect('#d2a77d', 0, y - 5, 512, 3)
+    for (const x of [28, 484]) {
+      p.rect('#534352', x - 16, y - 16, 32, 32)
+      p.rivet(x, y, 10)
+    }
+  }
 }
 
+// Riveted iron deck plates with a rebated rim and scuffed anti-slip
+// bars. Keep the centre uncluttered under flags and moving tanks.
 function deck(p: Paint) {
-  masonry(p, 512, 128, true)
-  for (const x of [10, 502]) {
-    p.line('#382936', 19, x, 0, x, 512)
-    p.line('#bc9564', 5, x, 0, x, 512)
-    p.line('#382936', 19, 0, x, 512, x)
-    p.line('#bc9564', 5, 0, x, 512, x)
+  const { c, random } = p
+  p.rect('#3d3942')
+  p.rect('#827d7f', 3, 3, 506, 506)
+  p.rect('#6e6a74', 9, 9, 494, 494)
+  p.rect('#898b91', 16, 16, 480, 480)
+  p.fade(16, 16, 480, 480, '#43373363', '#8b8c985d')
+  for (let i = 0; i < 4; i++) {
+    c.translate(512, 0)
+    c.rotate(Math.PI / 2)
+    p.line('#ceb89f91', 3.7, 28, 15, 484, 15)
+    p.line('#332c3b8a', 2, 34, 30, 478, 30)
+    for (let x = 48; x <= 464; x += 104) {
+      p.rivet(x, 18, 5.7)
+      p.drip(x, 26, 13, 37)
+    }
+    p.line('#35262e', 16, 0, 99, 99, 0)
+    p.line('#956044', 10, 0, 99, 99, 0)
+    p.line('#ca9565', 2, 0, 100, 100, 0)
+    p.rivet(47, 47, 7)
   }
-  for (const x of [25, 487]) for (const y of [25, 487]) p.rivet(x, y, 8)
-  rose(p, 256, 256, 58, false)
+  for (let y = 63; y < 479; y += 28) {
+    for (let x = 64 + (y % 56); x < 465; x += 56) {
+      const s = y % 56 === 7 ? 1 : -1
+      const alpha = random()
+      if (alpha < 0.11) continue
+      p.line('#46485662', 4.4, x - 9, y + 7 * s, x + 9, y - 7 * s)
+      p.line('#c9c4b683', 2, x - 8, y + 7 * s - 2, x + 9, y - 7 * s - 2)
+    }
+  }
+  for (let i = 0; i < 110; i++) {
+    const x = 31 + random() * 393,
+      y = 29 + random() * 446
+    p.line('#cbc4ba58', 0.6, x, y, x + random() * 55, y + random() * 9 - 5)
+  }
 }
 
 // The top and bottom rails pick up each team's colour. The ribs occupy
 // the original platform rim, so there is still a crisp edge to aim at.
 function stripe(p: Paint) {
-  p.rect('#29212b')
-  for (let i = 0; i < 4; i++) {
-    const u = i * 128 + 64
-    arch(p, u, 453, 116, 390)
-    p.stroke('#918b8b', 20)
-    p.stroke('#ddc8a2', 6)
-    p.dot('#c3925e', u, 196, 23)
-    p.dot('#372635', u, 196, 14)
-    p.line('#ab8471', 6, u, 225, u, 416)
-    p.drip(u + 13, 250, 42, 170, '#b357306e')
+  p.rect('#767b82')
+  for (const y of [64, 260]) {
+    p.rect('#31303a', 0, y, 512, 195)
+    p.rect('#7a7a7f', 0, y + 8, 512, 181)
+    p.fade(0, y + 8, 512, 160, '#47394998', '#908b821f')
+    p.rect('#dbcdb9', 0, y + 8, 512, 5)
+    for (let x = 88; x < 512; x += 80) p.rivet(x, y + 31, 8)
+  }
+  for (const u of [8, 264]) {
+    p.rect('#1f1827', u, 0, 39, 512)
+    p.rect('#9c8773', u + 5, 0, 29, 512)
+    p.rect('#60545f', u + 10, 0, 21, 512)
+    for (const y of [94, 412]) p.rivet(u + 19, y, 12)
+    p.drip(u + 21, 110, 30, 180, '#43282683')
   }
   for (const y of [0, 455]) {
     p.rect('#473849', 0, y, 512, 57)
@@ -321,6 +352,40 @@ function fence(p: Paint, barbs: boolean) {
     }
     p.rect('#686767', 0, 0, 15)
     p.rect('#c2c3c2', 2, 0, 5)
+  }
+}
+
+// Gravel sits in pockets of fine chalk and soot. Larger fragments get a
+// bright chipped edge above a dark pressure mark, small ones are embedded.
+function dirt(p: Paint) {
+  const { random, c } = p
+  p.rect('#98765b')
+  for (let i = 0; i < 400; i++) {
+    const x = random() * 512,
+      y = random() * 512
+    const radius = 5 + random() * 30
+    const tone = random() < 0.5 ? '#3a211713' : '#ffe2ad13'
+    p.dot(tone, x, y, radius)
+    if (x < radius || x > 512 - radius) p.dot(tone, x < radius ? x + 512 : x - 512, y, radius)
+    if (y < radius || y > 512 - radius) p.dot(tone, x, y < radius ? y + 512 : y - 512, radius)
+  }
+  for (let i = 0; i < 230; i++) {
+    const u = random() * 512,
+      v = random() * 512
+    for (let j = 0; j < 9; j++) {
+      const x = (u + random() * 42) % 512,
+        y = (v + random() * 31) % 512
+      const size = 0.45 + random() ** 5 * 3.6
+      const shade = random()
+      c.save()
+      c.translate(x, y)
+      c.rotate(random() * TAU)
+      c.scale(1, 0.5 + random() * 0.45)
+      p.dot('#36221ca3', 0, size * 0.34, size * 1.24)
+      p.dot(shade < 0.3 ? '#63524b' : shade < 0.8 ? '#947664' : '#bfaa89', 0, 0, size)
+      p.line('#eed5b38f', 0.6 + size * 0.14, -size * 0.62, -size * 0.38, size * 0.31, -size * 0.72)
+      c.restore()
+    }
   }
 }
 
@@ -371,6 +436,94 @@ function paving(p: Paint) {
     p.rect('#23203085', x, y, 1 + random() * 2, 2)
     p.rect('#cbc4ac6b', x, y + 2, 2, 1)
   }
+}
+
+// A continuous slab with folded graphite veins. The vein pattern changes
+// the colour inside the stone. Only the metal inlay stands proud of it.
+function marble(c: Draw) {
+  const n = c.canvas.width
+  const img = c.createImageData(n, n)
+  const { sample } = grainField(128, 791)
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const u = x / n,
+        v = y / n
+      const fold = sample(4 * u, 4 * v, 128)
+      const cloud = sample(8 * u + 12, 7 * v, 128)
+      const fleck = sample(64 * u, 64 * v, 128)
+      const a =
+        2.8 * u +
+        1.65 * v +
+        0.71 * fold +
+        0.24 * cloud +
+        0.102 * sample(19 * u, 19 * v, 128) +
+        0.033 * fleck +
+        0.013 * sample(128 * u, 128 * v, 128)
+      const b = sample(5 * v + 37, 7 * u + fold, 128)
+      const seam = Math.abs(a - Math.round(a))
+      const filigree = Math.abs(a + 0.62 * b - Math.round(a + 0.62 * b))
+      const slate =
+        Math.exp(-seam * 15) * 0.57 +
+        Math.exp(-seam * 95) * 0.58 +
+        Math.exp(-filigree * 120) * 0.48 +
+        0.31 * cloud +
+        0.4 * b
+      const light = 207 - 91 * slate + 26 * fold + 12 * fleck
+      const i = 4 * (y * n + x)
+      img.data[i] = light + 8 - 27 * slate
+      img.data[i + 1] = light + 5
+      img.data[i + 2] = light - 1 + 12 * slate
+      img.data[i + 3] = 255
+    }
+  }
+  c.putImageData(img, 0, 0)
+}
+
+// Foreshorten the circular bronze inlay to fit the 45° slope.
+function pyramid(p: Paint) {
+  const { c } = p
+  marble(c)
+  // A dark inset below the cap and twin courses of beaten copper.
+  p.fade(0, 0, 512, 175, '#051121bb', '#15223000')
+  p.rect('#846044', 0, 0, 512, 51)
+  for (const y of [50, 447, 473]) {
+    p.rect('#10151e', 0, y - 3, 512, 10)
+    p.rect('#a67245', 0, y, 512, 5)
+    p.rect('#e8bb76', 0, y, 512, 1.7)
+  }
+  for (let i = 0; i < 18; i++) {
+    const x = 256 + (i - 8.5) * 23
+    p.dot('#1a1822', x, 463, 4)
+    p.dot('#b88a57', x, 462, 2.6)
+    p.dot('#ebd59f', x - 0.8, 461, 1)
+  }
+  for (const side of [-1, 1]) {
+    for (const [offset, color, width] of [
+      [0, '#131822', 9],
+      [0, '#ae734a', 4],
+      [2, '#efc481', 1.4],
+      [10, '#9e815e', 1.5],
+    ] as const) {
+      const at = (y: number) => 256 + side * ((y - 103) * 0.5 - offset)
+      p.line(color, width, at(103 + 2 * offset), 103 + 2 * offset, at(445), 445)
+    }
+  }
+  c.save()
+  c.translate(256, 332)
+  c.scale(1, Math.SQRT2)
+  for (let i = 0; i < 16; i++) {
+    c.rotate(TAU / 16)
+    const length = i % 4 === 0 ? 77 : i % 2 === 0 ? 64 : 52
+    c.beginPath()
+    c.moveTo(-6, 32)
+    c.lineTo(0, length)
+    c.lineTo(6, 32)
+    c.fillStyle = i % 2 ? '#c79156' : '#e1b26f'
+    c.fill()
+    p.stroke('#422732', 1.3)
+  }
+  rose(p, 0, 0, 45, true)
+  c.restore()
 }
 
 function guide(p: Paint) {
@@ -426,6 +579,8 @@ const painters = {
   deck,
   stripe,
   paving,
+  pyramid,
+  dirt,
   neon: guide,
   sign,
   mesh: (p: Paint) => fence(p, false),
@@ -451,7 +606,16 @@ function weather(c: Draw, w: number, h: number, kind: Tile, random: () => number
   const pixels = image.data
   const offset = Math.floor(random() * 512)
   const stride = 512 / h
-  const grain = kind === 'paving' ? 51 : kind === 'brick' || kind === 'concrete' ? 43 : 26
+  const grain =
+    kind === 'dirt'
+      ? 77
+      : kind === 'pyramid'
+        ? 11
+        : kind === 'paving'
+          ? 51
+          : kind === 'brick' || kind === 'concrete'
+            ? 43
+            : 26
   // Keep coarse blotches out of the repeating stone. At a distance the
   // world-space ash and wear take over.
   const dust = kind === 'paving' ? grainField(128, 163).sample : undefined
@@ -464,7 +628,7 @@ function weather(c: Draw, w: number, h: number, kind: Tile, random: () => number
         : stains[((x * stride + offset) & 511) + 512 * ((y * stride + offset) & 511)]
       const variation = (random() - 0.5) * grain
       const patina = rust ? Math.max(0, -stain - 14 - variation) : 0
-      const light = variation + stain * 0.68
+      const light = variation + stain * (kind === 'pyramid' ? 0.17 : 0.68)
       pixels[i] += light + patina
       pixels[i + 1] += light - patina * 2.2
       pixels[i + 2] += light - patina * 3.2
@@ -473,38 +637,10 @@ function weather(c: Draw, w: number, h: number, kind: Tile, random: () => number
   return pixels
 }
 
-// Sample the actual joints, fasteners and fibres for normal detail. Wrapping
-// neighbours keeps the edges continuous under minification on either renderer.
-function relief(source: Uint8ClampedArray, w: number, h: number) {
-  const step = h / 256
-  const width = w / step
-  const heights = new Float32Array(width * 256)
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4
-      heights[Math.floor(y / step) * width + Math.floor(x / step)] +=
-        (source[i] + 2 * source[i + 1] + source[i + 2]) / (step * step * 512)
-    }
-  const bytes = new Uint8Array(heights.length * 4)
-  for (let y = 0; y < 256; y++)
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4
-      const dx = heights[y * width + ((x - 1) & (width - 1))] - heights[y * width + ((x + 1) & (width - 1))]
-      const dy = heights[((y + 1) & 255) * width + x] - heights[((y - 1) & 255) * width + x]
-      const strength = 127 / Math.sqrt(1 + dx * dx + dy * dy)
-      bytes[i] = 128 + dx * strength
-      bytes[i + 1] = 128 + dy * strength
-      bytes[i + 2] = 128 + strength
-      bytes[i + 3] = 255
-    }
-  const normal = new T.DataTexture(bytes, width, 256)
-  normal.flipY = true
-  return normal
-}
-
 function tiled<Tex extends T.Texture>(tex: Tex, name: string) {
   tex.name = 'Apocalypse · ' + name
-  tex.wrapS = tex.wrapT = name === 'sign' ? T.ClampToEdgeWrapping : T.RepeatWrapping
+  tex.wrapS = tex.wrapT =
+    name === 'sign' || name.startsWith('pyramid') ? T.ClampToEdgeWrapping : T.RepeatWrapping
   tex.generateMipmaps = true
   tex.minFilter = T.LinearMipmapLinearFilter
   tex.magFilter = T.LinearFilter
@@ -512,42 +648,59 @@ function tiled<Tex extends T.Texture>(tex: Tex, name: string) {
   tex.needsUpdate = true
   return tex
 }
-function tile(kind: Tile, low: boolean) {
+export function tile(
+  kind: Tile,
+  low: boolean,
+): { map: T.CanvasTexture; normalMap: T.DataTexture | null; orm: T.DataTexture | null } {
   const random = randomSeed(128 + Object.keys(repeat).indexOf(kind) * 71)
   const wide = kind === 'sign' || kind === 'facade'
-  const size = kind === 'neon' ? 128 : wire(kind) || kind === 'deck' || kind === 'stripe' ? 256 : 512
-  let normalMap: T.DataTexture | null = null
+  const size =
+    !low && kind === 'pyramid'
+      ? 1024
+      : kind === 'neon'
+        ? 128
+        : wire(kind) || kind === 'deck' || kind === 'stripe'
+          ? 256
+          : 512
+  let normalMap: T.DataTexture | null = null,
+    orm: T.DataTexture | null = null
   const map = texture(wide ? size * 2 : size, size, (c, w, h) => {
     c.scale(size / 512, size / 512)
     painters[kind](new Paint(c, random))
-    if (wire(kind)) return
-    const pixels = weather(c, w, h, kind, random)
-    if (!low && kind !== 'sign' && kind !== 'neon') normalMap = tiled(relief(pixels, w, h), kind + ' relief')
+    const pixels = wire(kind) ? c.getImageData(0, 0, w, h).data : weather(c, w, h, kind, random)
+    if (!low && kind !== 'sign' && kind !== 'neon') {
+      const { width, height, normal, orm: properties } = foundryPbr(pixels, w, h, kind)
+      const pack = (bytes: Uint8Array, name: string) => {
+        const t = new T.DataTexture(bytes, width, height)
+        t.flipY = true
+        return tiled(t, kind + ' ' + name)
+      }
+      normalMap = pack(normal, 'relief')
+      orm = pack(properties, 'occlusion, roughness and metalness')
+    }
   })
-  return { map: tiled(map, kind), normalMap }
+  return { map: tiled(map, kind), normalMap, orm }
 }
 
 export function foundryMaterial(kind: Finish, low: boolean, bothSides = false) {
   // Honour the original winding where two differently finished solids touch.
   const params = { vertexColors: true, side: bothSides || kind === 'sign' ? T.DoubleSide : T.FrontSide }
-  const { map, normalMap } = tile(kind, low)
+  const { map, normalMap, orm } = tile(kind, low)
   if (kind === 'sign' || kind === 'neon') return new T.MeshBasicMaterial({ ...params, map })
-  const metal = ['steel', 'zinc'].includes(kind)
+  const metal = ['steel', 'zinc', 'deck', 'stripe'].includes(kind)
   const mat = new T.MeshStandardMaterial({
     ...params,
     map,
     normalMap,
-    roughness: metal ? 0.59 : 0.88,
-    metalness: metal ? 0.32 : 0.025,
+    aoMap: orm,
+    roughnessMap: orm,
+    metalnessMap: orm,
+    roughness: orm ? 1 : metal ? 0.49 : kind === 'pyramid' ? 0.32 : 0.87,
+    metalness: orm ? 1 : metal ? 0.51 : 0,
     // At the coarsest mip levels, discard the gaps between fence posts
     // instead of letting averaged wire coverage turn into a solid wall.
     alphaTest: kind === 'mesh' ? 0.33 : kind === 'barbs' ? 0.14 : 0,
   })
-  if (kind === 'facade' || kind === 'truss') {
-    mat.emissiveMap = map
-    mat.emissive.set('#ffbe90')
-    mat.emissiveIntensity = 0.48
-  }
-  if (normalMap) mat.normalScale.setScalar(metal ? 0.78 : 0.58)
+  if (normalMap) mat.normalScale.setScalar(kind === 'deck' ? 0.42 : metal ? 0.66 : 0.58)
   return roughness(mat)
 }

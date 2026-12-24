@@ -78,12 +78,12 @@ export class Field {
     const { map } = arena
     const { low } = effectPlan(adapter, prefs)
     this.flagPrints = new FlagPrints(arena.catalog, decodeFlag)
-    this.pipeline = new Pipeline(map)
     const scene = this.scene
     this.fleet = new Fleet(scene, arena.catalog)
     scene.fog = this.fog = new THREE.Fog(map.style.mist, 57, 235)
     scene.background = new THREE.Color(map.style.sky)
     this.sky = new Sky(map, !low, adapter.maxTexture)
+    this.pipeline = new Pipeline(map, this.sky)
     this.markers = new Markers(arena, this.flagPrints)
     this.fx = new Effects(arena)
     this.phase = new PhaseGlass(arena)
@@ -236,6 +236,7 @@ export class Field {
         deployment,
         identify && m && !p.teamFlag ? this.flagPrints.identified(p.flag) : this.flagPrints.get(p.flag),
       )
+      tank.zone(p.zoned, this.time, prefs.reduced, p.id)
       if (identify && tank.root.visible) {
         const cloth = tank.pennants[0]?.root
         const team = catalog.teams[p.teamFlag]
@@ -371,7 +372,7 @@ export class Field {
     this.headlights.dispose()
     this.probe.dispose()
     this.pipeline.dispose()
-    this.pipeline = new Pipeline(this.arena.map)
+    this.pipeline = new Pipeline(this.arena.map, this.sky)
   }
   dispose() {
     this.pipeline.dispose()

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { apocalypse, type ApocalypsePoint as Point } from '../../shared/apocalypse.js'
+import { apocalypse, type ApocalypsePoint as Point, type ApocalypseFace } from '../../shared/apocalypse.js'
 import { randomSeed, TAU } from '../../shared/geometry.js'
 import { meshClear } from '../../shared/mesh-collision.js'
 import { material, projected } from './gpu/finishes.js'
@@ -66,6 +66,47 @@ class Details {
     mesh.receiveShadow = true
     root.add(mesh)
   }
+}
+
+// Mitre the three stepped edges at the corners of each triangular face.
+// Moving towards its incentre keeps all three trims the same physical width.
+// Only the source triangle is used for physics, silhouettes and ray queries.
+export function pyramidTrim(faces: ApocalypseFace[], low: boolean) {
+  const trim = new Details()
+  const profile = [
+    [0.016, 0.087, 0xd3a567],
+    [0.028, 0.123, 0xe8c584],
+    [0.054, 0.123, 0x99664e],
+    [0.071, 0.04, 0x52373c],
+    [0.084, 0.04, 0x553942],
+    [0.094, 0.008, 0x241e29],
+  ] as const
+  for (const { vertices, normal } of faces) {
+    const points = vertices.map((v) => new T.Vector3(...v))
+    const edges = points.map((_, i) => points[(i + 1) % 3].distanceTo(points[(i + 2) % 3]))
+    const center = new T.Vector3()
+    for (let i = 0; i < 3; i++) center.addScaledVector(points[i], edges[i])
+    center.divideScalar(edges[0] + edges[1] + edges[2])
+    const n = new T.Vector3(...normal)
+    let outer = vertices
+    for (const [t, height, color] of profile) {
+      const inner = points.map((p) => p.clone().lerp(center, t).addScaledVector(n, height).toArray())
+      for (let i = 0; i < 3; i++) {
+        const j = (i + 1) % 3
+        trim.strip(outer[i], outer[j], inner[i], inner[j], new T.Color(color))
+      }
+      outer = inner
+    }
+  }
+  const geometry = trim.geometry()
+  if (!low) projected(geometry, 'bronze', 2.7)
+  const mesh = new T.Mesh(
+    geometry,
+    low ? new T.MeshLambertMaterial({ vertexColors: true }) : material('bronze'),
+  )
+  mesh.name = 'Apocalypse · bevelled pyramid ribs'
+  mesh.receiveShadow = true
+  return mesh
 }
 
 class Foliage extends Details {
@@ -318,7 +359,7 @@ function sites(place: (at: Footing, site: Site, seed: number) => void) {
         const at = footing(x + (x2 - x) * f, z + (z2 - z) * f, nx / n, nz / n)
         const [px, , pz] = at(0, 1.08, 0)
         // Adjacent solids can enclose an outward face on the same level.
-        if (!meshClear({ x: px, y: 0, z: pz }, 0.68, 0.7)) continue
+        if (!meshClear('apocalypse', { x: px, y: 0, z: pz }, 0.68, 0.7)) continue
         place(at, brick ? 'brick' : iron || cage ? 'iron' : 'stone', seed ^ Math.imul(k, 0x9e3779b9))
       }
     }
@@ -355,7 +396,9 @@ export function dressApocalypse(root: T.Group, low: boolean) {
 // Recover the two horizontal edges of each pier panel. The imported pillars
 // include triangulated, tapered panels as well as rectangular stone blocks.
 // Work on fresh arrays so the order of the original collision faces is fixed.
-function pierPanels(draw: (at: Footing, width: number, height: number, pin: boolean) => void) {
+export function pierPanels(
+  draw: (at: Footing, width: number, height: number, pin: boolean, group: string) => void,
+) {
   for (const mesh of apocalypse().meshes) {
     const pin = mesh.group.endsWith('/base_pin')
     if (!pin && !['all/HOJ', 'all/tower', 'all/cage', 'all/extracts'].includes(mesh.group)) continue
@@ -391,7 +434,7 @@ function pierPanels(draw: (at: Footing, width: number, height: number, pin: bool
         const point = (i: 0 | 2) => (a[i] * (1 - u) + b[i] * u) * (1 - v) + (c[i] * (1 - u) + d[i] * u) * v
         return [point(0) + nx * depth, bottom + y, point(2) + nz * depth]
       }
-      draw(at, width, h, pin)
+      draw(at, width, h, pin, mesh.group)
     }
   }
 }

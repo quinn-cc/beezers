@@ -348,10 +348,10 @@ select.frame-cap {
   accent-color: var(--yellow);
 }
 input[type='range'] {
-  cursor: grab;
+  cursor: var(--cursor-grab, grab);
 }
 input[type='range']:active {
-  cursor: grabbing;
+  cursor: var(--cursor-grabbing, grabbing);
 }
 .form-label {
   display: flex;
@@ -379,7 +379,7 @@ input::placeholder {
   color: #9ab2ad;
 }
 select {
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
 }
 .form-label input,
 .form-label select {
@@ -421,6 +421,11 @@ kbd {
 }
 .error-text {
   color: #ffaea0;
+}
+/* A directory handoff may still be resolving the room and installed mods.
+   Its controls stay out of sight and out of the tab order until needed. */
+#ui > .arena-loading ~ * {
+  display: none;
 }
 .arena-loading {
   background: radial-gradient(ellipse at center, #203f43, #0c1e22 78%);

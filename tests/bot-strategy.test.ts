@@ -513,3 +513,27 @@ test('the experimental runner model uses bounded cockpit features and rejects ma
   assert.throws(() => runnerPolicy({ ...runner, readout: [NaN, ...runner.readout.slice(1)] }))
   assert.throws(() => neuralRunner.predict([]))
 })
+
+test('bots recognize a visible zoned hull, use a lethal aperture, and hold ordinary fire', () => {
+  for (const flag of ['dimension-door', 'super-bullet', 'shock-wave', '']) {
+    const { g, a, b } = game({ mode: 'skirmish', difficulty: 'ace' })
+    g.remove(a.id)
+    const bot = g.addBot('bot', 'Scout', a.team, 'exact')
+    place(bot, 0, 14, Math.PI)
+    place(b, 0, -18, Math.PI)
+    bot.protected = 0
+    if (flag) equip(g, bot, flag)
+    equip(g, b, 'phantom-zone')
+    b.zoned = true
+    const radar = observe(g, bot).contacts[0]
+    assert.equal(radar.seen, false)
+    assert.equal(radar.zoned, undefined)
+    bot.yaw = 0
+    assert.equal(observe(g, bot).contacts[0].zoned, true)
+    for (let i = 0; i < 40 && b.hp; i++) g.advance()
+    assert.equal(b.hp, flag ? 0 : 1, flag)
+    const launched = (kind: string) => g.frame.events.some((e) => e.kind === kind && e.who === bot.id)
+    assert.equal(launched('door'), flag === 'dimension-door')
+    assert.equal(launched('fire'), flag === 'super-bullet' || flag === 'shock-wave')
+  }
+})

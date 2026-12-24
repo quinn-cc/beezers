@@ -51,7 +51,8 @@ const adapter = await build({
   write: false,
   define: { HOST_SCRIPT: 'workerURL', SharedWorker: 'undefined' },
 })
-const workerSetup = 'const workerURL=URL.createObjectURL(new Blob([' + JSON.stringify(body) + '],{type:"text/javascript"}));\n'
+const workerSetup =
+  'const workerURL=URL.createObjectURL(new Blob([' + JSON.stringify(body) + '],{type:"text/javascript"}));\n'
 const module = Buffer.from(workerSetup + adapter.outputFiles[0].text)
 const link = 'link-' + sha(module).slice(0, 12) + '.js'
 put('Game/' + link, module)
@@ -185,7 +186,7 @@ for (const p of readdirSync(game, { recursive: true, withFileTypes: true })) {
   const name = join(p.parentPath, p.name)
     .slice(game.length + 1)
     .replaceAll('\\', '/')
-  assert.ok(p.isFile() && /^[\w./-]+\.(svg|png|webp|wav|woff2?|bin|js|css|html|txt)$/.test(name), name)
+  assert.ok(p.isFile() && /^[\w./-]+\.(svg|png|jpg|webp|wav|woff2?|bin|js|css|html|txt)$/.test(name), name)
   hashes[name] = sha(readFileSync(join(game, name)))
 }
 json('build.json', { version, build: buildNumber, ios, hashes })

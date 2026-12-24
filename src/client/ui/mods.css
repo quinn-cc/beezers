@@ -153,7 +153,7 @@
 }
 .select-mods summary,
 .mod-entry summary {
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
   color: #ffe2a0;
   font-weight: 600;
 }
@@ -286,7 +286,7 @@
   color: var(--muted);
 }
 .mod-file > summary {
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
 }
 .mod-settings h4 {
   margin: 0 0 10px;

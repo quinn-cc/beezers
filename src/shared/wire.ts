@@ -72,6 +72,7 @@ const pilots = columns<Pilot>()([
   'placement',
   'desiredDrive',
   'agilityTicks',
+  'scoreAdjustment',
 ] as const)
 const shots = columns<Shot>()([
   'id',

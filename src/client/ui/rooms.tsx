@@ -17,6 +17,7 @@ import { DirectoryBrowser, DirectoryScreen } from './directory.js'
 import { useAccount } from './account.js'
 import { Map as WorldMap, Globe2, Network, Download, Server } from 'lucide-preact'
 import { applyMods, type ModRecord } from '../../shared/mods.js'
+import { installedWorld } from '../../shared/installed-worlds.js'
 import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
 import { useMods, PrivateMods, ModLabel, DownloadGame } from './mods.js'
@@ -207,6 +208,7 @@ function RoomCard({
   switchServer,
   directory = false,
   publicAction,
+  revealRoom,
 }: MenuProps & { room: RoomInfo; directory?: boolean; publicAction?: 'join' | 'watch' }) {
   const r = room.rules,
     full = room.humans >= r.capacity
@@ -218,6 +220,9 @@ function RoomCard({
   const library = useMods(room.mods, directory)
   const { account } = useAccount()
   const acted = useRef(false)
+  useEffect(() => {
+    if (publicAction && (room.private || room.remote || issue || library.error || intent)) revealRoom?.()
+  }, [publicAction, room.private, room.remote, issue, library.error, intent])
   useEffect(() => {
     if (
       !publicAction ||
@@ -245,7 +250,8 @@ function RoomCard({
     if (room.remote) return
     if (directory && !publicHost()) {
       if (!/^[A-Z2-9]{6}$/.test(room.code)) return warn('Invalid public room code.')
-      if (switchServer) switchServer(publicArena, room.code, { screen: 'code', action })
+      if (switchServer)
+        switchServer(publicArena, room.code, { screen: 'code', action, worldName: room.world.name })
       else location.assign(publicArena + '/?room=' + room.code + '&play=' + action)
       return
     }
@@ -276,6 +282,7 @@ function RoomCard({
           mods: room.mods.map((m) => m.sha256),
         },
         catalog,
+        room.world.name,
       )
     } catch (e) {
       warn(e instanceof Error ? e.message : 'Incompatible mod set.')
@@ -687,6 +694,9 @@ function Code(props: MenuProps & { initial: string }) {
     }
   }, [code, destination, local])
   const { catalog: c } = props
+  useEffect(() => {
+    if (action && (error || missingLocal || (room && room.revision !== c.revision))) props.revealRoom?.()
+  }, [action, error, missingLocal, room, c.revision])
   return (
     <div class="stack">
       {!destination && !local && <RoomHost switchServer={props.switchServer} screen="code" code={code} />}
@@ -824,12 +834,24 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
   const [initial, started] = useState(serverView?.screen === 'host' ? serverView.mod : undefined)
   const [mods, load] = useState<ModRecord[]>([])
   const [c, select] = useState(base)
-  const [r, set] = useState<Rules>(() => ({ ...newRules(p, c), ...designRules(c, []) }))
+  const initialMap = (map: string) => {
+    const preset = installedWorld(c.maps[map].surface)?.preset
+    const rules = newRules({ ...p, map, mode: preset?.mode ?? p.mode }, c)
+    const teams = preset
+      ? rules.teams.map((id) => ({ palette: c.teams[id].palette, name: c.teams[id].name }))
+      : []
+    return { ...rules, ...designRules(c, teams) }
+  }
+  const [r, set] = useState<Rules>(() => initialMap(p.map))
   const [editing, edit] = useState<number>()
   const [lobby, wait] = useState(true)
   const [issue, warn] = useState('')
   const update = (patch: Partial<Rules>) => set((old) => adjust(c, old, patch))
   const map = c.maps[r.map]
+  const changeMap = (id: string) => {
+    if (!installedWorld(map.surface) && !installedWorld(c.maps[id].surface)) return update({ map: id })
+    set({ ...initialMap(id), difficulty: r.difficulty, modSettings: r.modSettings })
+  }
   const info = modeInfo[r.mode]
   const teamLimit = Math.min(
     map.bases.length,
@@ -937,7 +959,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
           <div class="stack tight">
             <label class="form-label">
               Map
-              <select aria-label="Map" value={r.map} onChange={(e) => update({ map: e.currentTarget.value })}>
+              <select aria-label="Map" value={r.map} onChange={(e) => changeMap(e.currentTarget.value)}>
                 {ordered(c.maps).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}

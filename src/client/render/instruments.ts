@@ -10,6 +10,7 @@ import { aimPoint, silhouettes, visible } from '../../shared/vision.js'
 import { wantsTouch, defaultRadarSize, type Prefs } from '../profile.js'
 import { steeringBox, type Controls } from '../input.js'
 import type { Field } from './arena.js'
+import { radarInk } from './radar-ink.js'
 import { drawApocalypseRadar, type ChartPen } from './apocalypse-chart.js'
 
 const white = '#fbfff3',
@@ -361,23 +362,24 @@ export class Instruments {
     }
     c.strokeRect(-map.size[0] / 2, -map.size[1] / 2, ...map.size)
     const minUp = minDriveNormal(catalog.physics.maxSlope)
-    if (map.surface === 'apocalypse') drawApocalypseRadar(c, me.y, k, minUp)
+    if (map.surface) drawApocalypseRadar(c, me.y, k, minUp, map.surface)
     for (const b of map.blocks) {
       c.save()
       c.translate(...b.at)
       c.rotate(b.yaw * DEG)
       const w = b.size[0],
         h = b.size[1]
-      const level = b.height + b.floor - me.y
+      const above = me.y - b.height - b.floor
       const climbable = b.kind === 'ramp' && rampUp(b) >= minUp
-      c.fillStyle =
-        level < -0.25 ? '#5e858964' : climbable ? '#908766ca' : b.shootThrough ? '#619da08c' : '#718e8fcb'
-      c.strokeStyle = level < -0.25 ? '#92bcbc65' : '#bad3cdad'
+      c.fillStyle = (climbable ? radarInk.ramp : b.shootThrough ? radarInk.transparent : radarInk.solid)(
+        above,
+      )
+      c.strokeStyle = radarInk.edge(above)
       c.lineWidth = 0.75 / k
       c.fillRect(-w / 2, -h / 2, w, h)
       c.strokeRect(-w / 2, -h / 2, w, h)
       if (climbable) {
-        for (const s of [-1, 1]) this.line(0, -h * 0.31, s * w * 0.33, h * 0.2, '#f1dfb7dd', 1 / k)
+        for (const s of [-1, 1]) this.line(0, -h * 0.31, s * w * 0.33, h * 0.2, radarInk.arrows(above), 1 / k)
       }
       c.restore()
     }
@@ -389,7 +391,11 @@ export class Instruments {
           d = Math.max(deck ? deck.size[1] * 0.5 : BASE_RADIUS, (4 * unit) / k)
         c.lineWidth = (1.3 * unit) / k
         c.strokeStyle = color(id)
-        c.strokeRect(x - w, z - d, 2 * w, 2 * d)
+        c.save()
+        c.translate(x, z)
+        c.rotate((deck?.yaw ?? 0) * DEG)
+        c.strokeRect(-w, -d, 2 * w, 2 * d)
+        c.restore()
       })
     for (const g of map.gates.flat()) {
       c.save()

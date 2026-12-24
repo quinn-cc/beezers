@@ -89,28 +89,28 @@
       "maxItems": 16,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema25"
+        "$ref": "#/definitions/__schema42"
       }
     },
     "models": {
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema75"
+        "$ref": "#/definitions/__schema92"
       }
     },
     "teams": {
       "maxItems": 6,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema76"
+        "$ref": "#/definitions/__schema93"
       }
     },
     "palettes": {
       "maxItems": 6,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema77"
+        "$ref": "#/definitions/__schema94"
       }
     },
     "tuning": {
@@ -174,7 +174,7 @@
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema78"
+        "$ref": "#/definitions/__schema95"
       }
     },
     "triggers": {
@@ -182,7 +182,7 @@
       "maxItems": 4,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema82"
+        "$ref": "#/definitions/__schema99"
       }
     },
     "files": {
@@ -191,14 +191,14 @@
         "script": {
           "anyOf": [
             {
-              "$ref": "#/definitions/__schema87"
+              "$ref": "#/definitions/__schema104"
             },
             {
               "minItems": 1,
               "maxItems": 5,
               "type": "array",
               "items": {
-                "$ref": "#/definitions/__schema87"
+                "$ref": "#/definitions/__schema104"
               }
             }
           ]
@@ -206,7 +206,7 @@
         "cover": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema87"
+              "$ref": "#/definitions/__schema104"
             }
           ]
         },
@@ -215,7 +215,7 @@
           "maxItems": 3,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema87"
+            "$ref": "#/definitions/__schema104"
           }
         },
         "art": {
@@ -223,7 +223,7 @@
           "maxItems": 16,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema88"
+            "$ref": "#/definitions/__schema105"
           }
         },
         "sounds": {
@@ -231,7 +231,7 @@
           "maxItems": 5,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema89"
+            "$ref": "#/definitions/__schema106"
           }
         },
         "flags": {
@@ -239,7 +239,7 @@
           "maxItems": 16,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema87"
+            "$ref": "#/definitions/__schema104"
           }
         },
         "maps": {
@@ -247,7 +247,7 @@
           "maxItems": 8,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema87"
+            "$ref": "#/definitions/__schema104"
           }
         },
         "variants": {
@@ -255,7 +255,7 @@
           "maxItems": 8,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema87"
+            "$ref": "#/definitions/__schema104"
           }
         },
         "models": {
@@ -263,7 +263,7 @@
           "maxItems": 8,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema87"
+            "$ref": "#/definitions/__schema104"
           }
         },
         "teams": {
@@ -271,7 +271,7 @@
           "maxItems": 6,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema87"
+            "$ref": "#/definitions/__schema104"
           }
         },
         "palettes": {
@@ -279,20 +279,20 @@
           "maxItems": 6,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema87"
+            "$ref": "#/definitions/__schema104"
           }
         },
         "readme": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema87"
+              "$ref": "#/definitions/__schema104"
             }
           ]
         },
         "license": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema87"
+              "$ref": "#/definitions/__schema104"
             }
           ]
         }
@@ -435,261 +435,58 @@
           "$ref": "#/definitions/__schema7"
         },
         "order": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 99
+          "$ref": "#/definitions/__schema8"
         },
         "size": {
-          "type": "array",
-          "items": [
-            {
-              "type": "number",
-              "minimum": 50,
-              "maximum": 1000
-            },
-            {
-              "type": "number",
-              "minimum": 50,
-              "maximum": 1000
-            }
-          ],
-          "additionalItems": false,
-          "minItems": 2,
-          "maxItems": 2
+          "$ref": "#/definitions/__schema9"
         },
         "style": {
-          "type": "object",
-          "properties": {
-            "biome": {
-              "type": "string",
-              "enum": [
-                "coast",
-                "mesa",
-                "alpine",
-                "blossom"
-              ]
-            },
-            "architecture": {
-              "type": "string",
-              "enum": [
-                "viaduct",
-                "gothic"
-              ]
-            },
-            "night": {
-              "type": "boolean"
-            },
-            "dusk": {
-              "type": "boolean"
-            },
-            "panorama": {
-              "type": "object",
-              "properties": {
-                "texture": {
-                  "allOf": [
-                    {
-                      "$ref": "#/definitions/__schema0"
-                    }
-                  ]
-                },
-                "heading": {
-                  "type": "number",
-                  "minimum": -360,
-                  "maximum": 360
-                },
-                "horizon": {
-                  "type": "number",
-                  "minimum": 0.22,
-                  "maximum": 0.57
-                },
-                "verticalScale": {
-                  "type": "number",
-                  "minimum": 0.7,
-                  "maximum": 2.3
-                }
-              },
-              "additionalProperties": false
-            },
-            "sky": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "horizon": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "mist": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "cloud": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "cloudShade": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "cliff": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "grass": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "tile": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "lane": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "trim": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "paint": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "sun": {
-              "$ref": "#/definitions/__schema8"
-            },
-            "sunAzimuth": {
-              "default": -26,
-              "type": "number",
-              "minimum": -360,
-              "maximum": 360
-            },
-            "sunElevation": {
-              "default": 26,
-              "type": "number",
-              "minimum": 10,
-              "maximum": 80
-            },
-            "sunIntensity": {
-              "default": 4.1,
-              "type": "number",
-              "minimum": 0.1,
-              "maximum": 12
-            },
-            "atmosphere": {
-              "default": 1,
-              "type": "number",
-              "minimum": 0,
-              "maximum": 3
-            },
-            "wetness": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1
-            }
-          },
-          "required": [
-            "biome",
-            "sky",
-            "horizon",
-            "mist",
-            "cloud",
-            "cloudShade",
-            "cliff",
-            "grass",
-            "tile",
-            "lane",
-            "trim",
-            "paint",
-            "sun"
-          ],
-          "additionalProperties": false
-        },
-        "surface": {
-          "type": "string",
-          "const": "apocalypse"
-        },
-        "plugins": {
-          "maxItems": 1,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema9"
-          }
-        },
-        "bases": {
-          "minItems": 2,
-          "maxItems": 6,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema10"
-          }
-        },
-        "basePlatforms": {
-          "minItems": 2,
-          "maxItems": 6,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema12"
-          }
-        },
-        "lineup": {
-          "minItems": 2,
-          "maxItems": 6,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema0"
-          }
-        },
-        "relay": {
           "$ref": "#/definitions/__schema10"
         },
+        "surface": {
+          "$ref": "#/definitions/__schema12"
+        },
+        "plugins": {
+          "$ref": "#/definitions/__schema13"
+        },
+        "bases": {
+          "$ref": "#/definitions/__schema15"
+        },
+        "basePlatforms": {
+          "$ref": "#/definitions/__schema18"
+        },
+        "lineup": {
+          "$ref": "#/definitions/__schema22"
+        },
+        "relay": {
+          "$ref": "#/definitions/__schema16"
+        },
         "beacons": {
-          "minItems": 1,
-          "maxItems": 6,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema10"
-          }
+          "$ref": "#/definitions/__schema23"
         },
         "blocks": {
-          "maxItems": 256,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema15"
-          }
+          "$ref": "#/definitions/__schema24"
         },
         "wetlands": {
-          "maxItems": 24,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema19"
-          }
+          "$ref": "#/definitions/__schema29"
         },
         "pickups": {
-          "maxItems": 80,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema20"
-          }
+          "$ref": "#/definitions/__schema31"
         },
         "balancedPickups": {
-          "default": false,
-          "type": "boolean"
+          "$ref": "#/definitions/__schema33"
         },
         "respawnSpread": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 120
+          "$ref": "#/definitions/__schema34"
         },
         "pads": {
-          "default": [],
-          "maxItems": 50,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema21"
-          }
+          "$ref": "#/definitions/__schema35"
         },
         "gates": {
-          "default": [],
-          "maxItems": 8,
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/__schema22"
-          }
+          "$ref": "#/definitions/__schema37"
         },
         "gravity": {
-          "default": 9.8,
-          "type": "number",
-          "minimum": 1,
-          "maximum": 50
+          "$ref": "#/definitions/__schema41"
         }
       },
       "required": [
@@ -718,37 +515,229 @@
       "maxLength": 150
     },
     "__schema8": {
-      "type": "string",
-      "pattern": "^#[0-9a-f]{6}$"
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 99
     },
     "__schema9": {
-      "type": "string",
-      "const": "own-team-geno"
-    },
-    "__schema10": {
       "type": "array",
       "items": [
         {
-          "$ref": "#/definitions/__schema11"
+          "type": "number",
+          "minimum": 50,
+          "maximum": 1000
         },
         {
-          "$ref": "#/definitions/__schema11"
+          "type": "number",
+          "minimum": 50,
+          "maximum": 1000
         }
       ],
       "additionalItems": false,
       "minItems": 2,
       "maxItems": 2
     },
+    "__schema10": {
+      "type": "object",
+      "properties": {
+        "biome": {
+          "type": "string",
+          "enum": [
+            "coast",
+            "mesa",
+            "alpine",
+            "blossom"
+          ]
+        },
+        "architecture": {
+          "type": "string",
+          "enum": [
+            "viaduct",
+            "gothic"
+          ]
+        },
+        "night": {
+          "type": "boolean"
+        },
+        "dusk": {
+          "type": "boolean"
+        },
+        "panorama": {
+          "type": "object",
+          "properties": {
+            "texture": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema0"
+                }
+              ]
+            },
+            "heading": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "horizon": {
+              "type": "number",
+              "minimum": 0.22,
+              "maximum": 0.57
+            },
+            "verticalScale": {
+              "type": "number",
+              "minimum": 0.7,
+              "maximum": 2.3
+            }
+          },
+          "additionalProperties": false
+        },
+        "sky": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "horizon": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "mist": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "cloud": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "cloudShade": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "cliff": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "grass": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "tile": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "lane": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "trim": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "paint": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "sun": {
+          "$ref": "#/definitions/__schema11"
+        },
+        "sunAzimuth": {
+          "default": -26,
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "sunElevation": {
+          "default": 26,
+          "type": "number",
+          "minimum": 10,
+          "maximum": 80
+        },
+        "sunIntensity": {
+          "default": 4.1,
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 12
+        },
+        "atmosphere": {
+          "default": 1,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "wetness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "biome",
+        "sky",
+        "horizon",
+        "mist",
+        "cloud",
+        "cloudShade",
+        "cliff",
+        "grass",
+        "tile",
+        "lane",
+        "trim",
+        "paint",
+        "sun"
+      ],
+      "additionalProperties": false
+    },
     "__schema11": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "__schema12": {
+      "type": "string"
+    },
+    "__schema13": {
+      "maxItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema14"
+      }
+    },
+    "__schema14": {
+      "type": "string",
+      "const": "own-team-geno"
+    },
+    "__schema15": {
+      "minItems": 2,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema16"
+      }
+    },
+    "__schema16": {
+      "type": "array",
+      "items": [
+        {
+          "$ref": "#/definitions/__schema17"
+        },
+        {
+          "$ref": "#/definitions/__schema17"
+        }
+      ],
+      "additionalItems": false,
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "__schema17": {
       "type": "number",
       "minimum": -500,
       "maximum": 500
     },
-    "__schema12": {
+    "__schema18": {
+      "minItems": 2,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema19"
+      }
+    },
+    "__schema19": {
       "type": "object",
       "properties": {
         "floor": {
-          "$ref": "#/definitions/__schema13"
+          "$ref": "#/definitions/__schema20"
+        },
+        "yaw": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/__schema21"
+            }
+          ]
         },
         "size": {
           "type": "array",
@@ -756,12 +745,12 @@
             {
               "type": "number",
               "minimum": 4,
-              "maximum": 80
+              "maximum": 160
             },
             {
               "type": "number",
               "minimum": 4,
-              "maximum": 80
+              "maximum": 160
             }
           ],
           "additionalItems": false,
@@ -772,15 +761,15 @@
           "type": "object",
           "properties": {
             "at": {
-              "$ref": "#/definitions/__schema10"
+              "$ref": "#/definitions/__schema16"
             },
             "floor": {
-              "$ref": "#/definitions/__schema13"
+              "$ref": "#/definitions/__schema20"
             },
             "yaw": {
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema14"
+                  "$ref": "#/definitions/__schema21"
                 }
               ]
             }
@@ -798,21 +787,44 @@
       ],
       "additionalProperties": false
     },
-    "__schema13": {
+    "__schema20": {
       "type": "number",
       "minimum": 0,
       "maximum": 120
     },
-    "__schema14": {
+    "__schema21": {
       "type": "number",
       "minimum": -360,
       "maximum": 360
     },
-    "__schema15": {
+    "__schema22": {
+      "minItems": 2,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema0"
+      }
+    },
+    "__schema23": {
+      "minItems": 1,
+      "maxItems": 6,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema16"
+      }
+    },
+    "__schema24": {
+      "maxItems": 256,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema25"
+      }
+    },
+    "__schema25": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema10"
+          "$ref": "#/definitions/__schema16"
         },
         "size": {
           "type": "array",
@@ -855,7 +867,7 @@
           "default": 0,
           "allOf": [
             {
-              "$ref": "#/definitions/__schema13"
+              "$ref": "#/definitions/__schema20"
             }
           ]
         },
@@ -887,7 +899,7 @@
           "maxItems": 8,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema16"
+            "$ref": "#/definitions/__schema26"
           }
         }
       },
@@ -898,16 +910,16 @@
       ],
       "additionalProperties": false
     },
-    "__schema16": {
+    "__schema26": {
       "oneOf": [
         {
           "type": "object",
           "properties": {
             "side": {
-              "$ref": "#/definitions/__schema17"
+              "$ref": "#/definitions/__schema27"
             },
             "offset": {
-              "$ref": "#/definitions/__schema18"
+              "$ref": "#/definitions/__schema28"
             },
             "kind": {
               "type": "string",
@@ -930,10 +942,10 @@
           "type": "object",
           "properties": {
             "side": {
-              "$ref": "#/definitions/__schema17"
+              "$ref": "#/definitions/__schema27"
             },
             "offset": {
-              "$ref": "#/definitions/__schema18"
+              "$ref": "#/definitions/__schema28"
             },
             "kind": {
               "type": "string",
@@ -951,7 +963,7 @@
         }
       ]
     },
-    "__schema17": {
+    "__schema27": {
       "type": "string",
       "enum": [
         "front",
@@ -960,13 +972,20 @@
         "left"
       ]
     },
-    "__schema18": {
+    "__schema28": {
       "default": 0,
       "type": "number",
       "minimum": -180,
       "maximum": 180
     },
-    "__schema19": {
+    "__schema29": {
+      "maxItems": 24,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema30"
+      }
+    },
+    "__schema30": {
       "type": "object",
       "properties": {
         "kind": {
@@ -981,7 +1000,7 @@
           "maxItems": 18,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema10"
+            "$ref": "#/definitions/__schema16"
           }
         },
         "width": {
@@ -1009,16 +1028,23 @@
       ],
       "additionalProperties": false
     },
-    "__schema20": {
+    "__schema31": {
+      "maxItems": 256,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema32"
+      }
+    },
+    "__schema32": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema10"
+          "$ref": "#/definitions/__schema16"
         },
         "floor": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema13"
+              "$ref": "#/definitions/__schema20"
             }
           ]
         },
@@ -1041,11 +1067,28 @@
       ],
       "additionalProperties": false
     },
-    "__schema21": {
+    "__schema33": {
+      "default": false,
+      "type": "boolean"
+    },
+    "__schema34": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 120
+    },
+    "__schema35": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema36"
+      }
+    },
+    "__schema36": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema10"
+          "$ref": "#/definitions/__schema16"
         },
         "kind": {
           "type": "string",
@@ -1069,33 +1112,41 @@
       ],
       "additionalProperties": false
     },
-    "__schema22": {
+    "__schema37": {
+      "default": [],
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/__schema38"
+      }
+    },
+    "__schema38": {
       "type": "array",
       "items": [
         {
-          "$ref": "#/definitions/__schema23"
+          "$ref": "#/definitions/__schema39"
         },
         {
-          "$ref": "#/definitions/__schema23"
+          "$ref": "#/definitions/__schema39"
         }
       ],
       "additionalItems": false,
       "minItems": 2,
       "maxItems": 2
     },
-    "__schema23": {
+    "__schema39": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema10"
+          "$ref": "#/definitions/__schema16"
         },
         "yaw": {
-          "$ref": "#/definitions/__schema14"
+          "$ref": "#/definitions/__schema21"
         },
         "floor": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema13"
+              "$ref": "#/definitions/__schema20"
             }
           ]
         },
@@ -1112,14 +1163,14 @@
         "entry": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema24"
+              "$ref": "#/definitions/__schema40"
             }
           ]
         },
         "exit": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema24"
+              "$ref": "#/definitions/__schema40"
             }
           ]
         },
@@ -1138,14 +1189,20 @@
       ],
       "additionalProperties": false
     },
-    "__schema24": {
+    "__schema40": {
       "type": "string",
       "enum": [
         "front",
         "back"
       ]
     },
-    "__schema25": {
+    "__schema41": {
+      "default": 9.8,
+      "type": "number",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "__schema42": {
       "type": "object",
       "properties": {
         "id": {
@@ -1155,52 +1212,52 @@
           "$ref": "#/definitions/__schema6"
         },
         "code": {
-          "$ref": "#/definitions/__schema26"
+          "$ref": "#/definitions/__schema43"
         },
         "description": {
           "$ref": "#/definitions/__schema7"
         },
         "color": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema11"
         },
         "family": {
-          "$ref": "#/definitions/__schema27"
+          "$ref": "#/definitions/__schema44"
         },
         "duration": {
-          "$ref": "#/definitions/__schema28"
+          "$ref": "#/definitions/__schema45"
         },
         "sticky": {
-          "$ref": "#/definitions/__schema29"
+          "$ref": "#/definitions/__schema46"
         },
         "charges": {
-          "$ref": "#/definitions/__schema30"
+          "$ref": "#/definitions/__schema47"
         },
         "release": {
-          "$ref": "#/definitions/__schema31"
+          "$ref": "#/definitions/__schema48"
         },
         "practice": {
-          "$ref": "#/definitions/__schema32"
+          "$ref": "#/definitions/__schema49"
         },
         "appearance": {
-          "$ref": "#/definitions/__schema33"
+          "$ref": "#/definitions/__schema50"
         },
         "use": {
-          "$ref": "#/definitions/__schema66"
+          "$ref": "#/definitions/__schema83"
         },
         "motion": {
-          "$ref": "#/definitions/__schema67"
+          "$ref": "#/definitions/__schema84"
         },
         "shot": {
-          "$ref": "#/definitions/__schema69"
+          "$ref": "#/definitions/__schema86"
         },
         "audio": {
-          "$ref": "#/definitions/__schema71"
+          "$ref": "#/definitions/__schema88"
         },
         "chassis": {
-          "$ref": "#/definitions/__schema73"
+          "$ref": "#/definitions/__schema90"
         },
         "sight": {
-          "$ref": "#/definitions/__schema74"
+          "$ref": "#/definitions/__schema91"
         }
       },
       "required": [
@@ -1213,11 +1270,11 @@
       ],
       "additionalProperties": false
     },
-    "__schema26": {
+    "__schema43": {
       "type": "string",
       "pattern": "^[A-Z0-9]{1,3}$"
     },
-    "__schema27": {
+    "__schema44": {
       "type": "string",
       "enum": [
         "drive",
@@ -1227,22 +1284,22 @@
         "squall"
       ]
     },
-    "__schema28": {
+    "__schema45": {
       "default": 0,
       "type": "number",
       "minimum": 0,
       "maximum": 120
     },
-    "__schema29": {
+    "__schema46": {
       "default": false,
       "type": "boolean"
     },
-    "__schema30": {
+    "__schema47": {
       "type": "integer",
       "minimum": 1,
       "maximum": 40
     },
-    "__schema31": {
+    "__schema48": {
       "type": "object",
       "properties": {
         "height": {
@@ -1258,7 +1315,7 @@
       },
       "additionalProperties": false
     },
-    "__schema32": {
+    "__schema49": {
       "type": "object",
       "properties": {
         "turn": {
@@ -1294,110 +1351,110 @@
       },
       "additionalProperties": false
     },
-    "__schema33": {
+    "__schema50": {
       "type": "object",
       "properties": {
         "flightOnly": {
-          "$ref": "#/definitions/__schema34"
+          "$ref": "#/definitions/__schema51"
         },
         "model": {
-          "$ref": "#/definitions/__schema35"
+          "$ref": "#/definitions/__schema52"
         },
         "hideNose": {
-          "$ref": "#/definitions/__schema36"
+          "$ref": "#/definitions/__schema53"
         },
         "hideTurret": {
-          "$ref": "#/definitions/__schema37"
+          "$ref": "#/definitions/__schema54"
         },
         "hideHull": {
-          "$ref": "#/definitions/__schema38"
+          "$ref": "#/definitions/__schema55"
         },
         "headlights": {
-          "$ref": "#/definitions/__schema39"
+          "$ref": "#/definitions/__schema56"
         },
         "emitter": {
-          "$ref": "#/definitions/__schema41"
+          "$ref": "#/definitions/__schema58"
         },
         "height": {
-          "$ref": "#/definitions/__schema42"
+          "$ref": "#/definitions/__schema59"
         },
         "transition": {
-          "$ref": "#/definitions/__schema43"
+          "$ref": "#/definitions/__schema60"
         },
         "treads": {
-          "$ref": "#/definitions/__schema44"
+          "$ref": "#/definitions/__schema61"
         },
         "modules": {
-          "$ref": "#/definitions/__schema45"
+          "$ref": "#/definitions/__schema62"
         }
       },
       "additionalProperties": false
     },
-    "__schema34": {
+    "__schema51": {
       "type": "boolean"
     },
-    "__schema35": {
+    "__schema52": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema0"
         }
       ]
     },
-    "__schema36": {
+    "__schema53": {
       "default": false,
       "type": "boolean"
     },
-    "__schema37": {
+    "__schema54": {
       "default": false,
       "type": "boolean"
     },
-    "__schema38": {
+    "__schema55": {
       "default": false,
       "type": "boolean"
     },
-    "__schema39": {
+    "__schema56": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema40"
+          "$ref": "#/definitions/__schema57"
         }
       ]
     },
-    "__schema40": {
+    "__schema57": {
       "type": "array",
       "items": [
         {
-          "$ref": "#/definitions/__schema11"
+          "$ref": "#/definitions/__schema17"
         },
         {
-          "$ref": "#/definitions/__schema11"
+          "$ref": "#/definitions/__schema17"
         },
         {
-          "$ref": "#/definitions/__schema11"
+          "$ref": "#/definitions/__schema17"
         }
       ],
       "additionalItems": false,
       "minItems": 3,
       "maxItems": 3
     },
-    "__schema41": {
+    "__schema58": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema40"
+          "$ref": "#/definitions/__schema57"
         }
       ]
     },
-    "__schema42": {
+    "__schema59": {
       "type": "number",
       "minimum": 0.25,
       "maximum": 1.6
     },
-    "__schema43": {
+    "__schema60": {
       "default": 0,
       "type": "number",
       "minimum": 0,
       "maximum": 1.2
     },
-    "__schema44": {
+    "__schema61": {
       "type": "object",
       "properties": {
         "roll": {
@@ -1423,15 +1480,15 @@
       ],
       "additionalProperties": false
     },
-    "__schema45": {
+    "__schema62": {
       "default": [],
       "maxItems": 8,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema46"
+        "$ref": "#/definitions/__schema63"
       }
     },
-    "__schema46": {
+    "__schema63": {
       "type": "object",
       "properties": {
         "id": {
@@ -1456,7 +1513,7 @@
           ],
           "allOf": [
             {
-              "$ref": "#/definitions/__schema40"
+              "$ref": "#/definitions/__schema57"
             }
           ]
         },
@@ -1468,7 +1525,7 @@
           ],
           "allOf": [
             {
-              "$ref": "#/definitions/__schema40"
+              "$ref": "#/definitions/__schema57"
             }
           ]
         },
@@ -1512,7 +1569,7 @@
           "maxItems": 6,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema47"
+            "$ref": "#/definitions/__schema64"
           }
         },
         "parts": {
@@ -1520,7 +1577,7 @@
           "maxItems": 48,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema48"
+            "$ref": "#/definitions/__schema65"
           }
         }
       },
@@ -1530,14 +1587,14 @@
       ],
       "additionalProperties": false
     },
-    "__schema47": {
+    "__schema64": {
       "type": "object",
       "properties": {
         "at": {
-          "$ref": "#/definitions/__schema40"
+          "$ref": "#/definitions/__schema57"
         },
         "color": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema11"
         },
         "radius": {
           "type": "number",
@@ -1558,21 +1615,21 @@
       ],
       "additionalProperties": false
     },
-    "__schema48": {
+    "__schema65": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema65"
+          "$ref": "#/definitions/__schema82"
         }
       ]
     },
-    "__schema49": {
+    "__schema66": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema6"
         }
       ]
     },
-    "__schema50": {
+    "__schema67": {
       "type": "string",
       "enum": [
         "box",
@@ -1595,17 +1652,17 @@
         "extrude"
       ]
     },
-    "__schema51": {
+    "__schema68": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema0"
         }
       ]
     },
-    "__schema52": {
+    "__schema69": {
       "type": "boolean"
     },
-    "__schema53": {
+    "__schema70": {
       "default": "hull",
       "type": "string",
       "enum": [
@@ -1614,7 +1671,7 @@
         "nose"
       ]
     },
-    "__schema54": {
+    "__schema71": {
       "type": "array",
       "items": [
         {
@@ -1637,7 +1694,7 @@
       "minItems": 3,
       "maxItems": 3
     },
-    "__schema55": {
+    "__schema72": {
       "default": [
         0,
         0,
@@ -1645,18 +1702,18 @@
       ],
       "allOf": [
         {
-          "$ref": "#/definitions/__schema40"
+          "$ref": "#/definitions/__schema57"
         }
       ]
     },
-    "__schema56": {
+    "__schema73": {
       "default": false,
       "type": "boolean"
     },
-    "__schema57": {
+    "__schema74": {
       "anyOf": [
         {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema11"
         },
         {
           "type": "string",
@@ -1676,20 +1733,20 @@
         }
       ]
     },
-    "__schema58": {
+    "__schema75": {
       "type": "number",
       "minimum": 0,
       "maximum": 2
     },
-    "__schema59": {
+    "__schema76": {
       "minItems": 2,
       "maxItems": 12,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema60"
+        "$ref": "#/definitions/__schema77"
       }
     },
-    "__schema60": {
+    "__schema77": {
       "type": "array",
       "items": [
         {
@@ -1722,15 +1779,15 @@
       "minItems": 5,
       "maxItems": 5
     },
-    "__schema61": {
+    "__schema78": {
       "minItems": 3,
       "maxItems": 96,
       "type": "array",
       "items": {
-        "$ref": "#/definitions/__schema62"
+        "$ref": "#/definitions/__schema79"
       }
     },
-    "__schema62": {
+    "__schema79": {
       "type": "array",
       "items": [
         {
@@ -1748,7 +1805,7 @@
       "minItems": 2,
       "maxItems": 2
     },
-    "__schema63": {
+    "__schema80": {
       "type": "object",
       "properties": {
         "axis": {
@@ -1771,57 +1828,57 @@
       ],
       "additionalProperties": false
     },
-    "__schema64": {
+    "__schema81": {
       "default": false,
       "type": "boolean"
     },
-    "__schema65": {
+    "__schema82": {
       "type": "object",
       "properties": {
         "name": {
-          "$ref": "#/definitions/__schema49"
+          "$ref": "#/definitions/__schema66"
         },
         "shape": {
-          "$ref": "#/definitions/__schema50"
+          "$ref": "#/definitions/__schema67"
         },
         "assembly": {
-          "$ref": "#/definitions/__schema51"
+          "$ref": "#/definitions/__schema68"
         },
         "numbered": {
-          "$ref": "#/definitions/__schema52"
+          "$ref": "#/definitions/__schema69"
         },
         "mount": {
-          "$ref": "#/definitions/__schema53"
+          "$ref": "#/definitions/__schema70"
         },
         "at": {
-          "$ref": "#/definitions/__schema40"
-        },
-        "size": {
-          "$ref": "#/definitions/__schema54"
-        },
-        "rotate": {
-          "$ref": "#/definitions/__schema55"
-        },
-        "mirror": {
-          "$ref": "#/definitions/__schema56"
-        },
-        "paint": {
           "$ref": "#/definitions/__schema57"
         },
+        "size": {
+          "$ref": "#/definitions/__schema71"
+        },
+        "rotate": {
+          "$ref": "#/definitions/__schema72"
+        },
+        "mirror": {
+          "$ref": "#/definitions/__schema73"
+        },
+        "paint": {
+          "$ref": "#/definitions/__schema74"
+        },
         "radius": {
-          "$ref": "#/definitions/__schema58"
+          "$ref": "#/definitions/__schema75"
         },
         "sections": {
-          "$ref": "#/definitions/__schema59"
+          "$ref": "#/definitions/__schema76"
         },
         "profile": {
-          "$ref": "#/definitions/__schema61"
+          "$ref": "#/definitions/__schema78"
         },
         "spin": {
-          "$ref": "#/definitions/__schema63"
+          "$ref": "#/definitions/__schema80"
         },
         "detail": {
-          "$ref": "#/definitions/__schema64"
+          "$ref": "#/definitions/__schema81"
         }
       },
       "required": [
@@ -1832,7 +1889,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema66": {
+    "__schema83": {
       "oneOf": [
         {
           "type": "object",
@@ -1888,6 +1945,9 @@
             "through": {
               "type": "boolean"
             },
+            "hitZoned": {
+              "type": "boolean"
+            },
             "radius": {
               "type": "number",
               "minimum": 0.25,
@@ -1906,42 +1966,42 @@
         }
       ]
     },
-    "__schema67": {
+    "__schema84": {
       "default": {},
       "type": "object",
       "properties": {
         "speed": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
         "turn": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
         "accel": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
         "traction": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
         "gravity": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
@@ -1963,14 +2023,14 @@
         "dashRate": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
         "dashPower": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
@@ -2007,14 +2067,14 @@
         "burrowSpeed": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
         "burrowTurn": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
@@ -2029,7 +2089,7 @@
         "agilitySpeed": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema68"
+              "$ref": "#/definitions/__schema85"
             }
           ]
         },
@@ -2058,12 +2118,12 @@
       },
       "additionalProperties": false
     },
-    "__schema68": {
+    "__schema85": {
       "type": "number",
       "minimum": 0.05,
       "maximum": 5
     },
-    "__schema69": {
+    "__schema86": {
       "default": {},
       "type": "object",
       "properties": {
@@ -2080,12 +2140,22 @@
         "defeat": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema70"
+              "$ref": "#/definitions/__schema87"
             }
           ]
         },
         "teamCascade": {
           "type": "boolean"
+        },
+        "transferPoints": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "wagerPoints": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
         },
         "cascadeRadius": {
           "type": "number",
@@ -2131,7 +2201,7 @@
             "tint": {
               "anyOf": [
                 {
-                  "$ref": "#/definitions/__schema8"
+                  "$ref": "#/definitions/__schema11"
                 },
                 {
                   "type": "string",
@@ -2306,7 +2376,7 @@
       },
       "additionalProperties": false
     },
-    "__schema70": {
+    "__schema87": {
       "type": "string",
       "enum": [
         "blast",
@@ -2316,62 +2386,62 @@
         "mushroom"
       ]
     },
-    "__schema71": {
+    "__schema88": {
       "type": "object",
       "properties": {
         "fire": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
         "jump": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
         "bounce": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
         "impact": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
         "pickup": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
         "sink": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
         "warp": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
         "zoneHum": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           ]
         },
@@ -2379,13 +2449,13 @@
           "type": "object",
           "properties": {
             "cut": {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             },
             "exit": {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             },
             "loop": {
-              "$ref": "#/definitions/__schema72"
+              "$ref": "#/definitions/__schema89"
             }
           },
           "required": [
@@ -2398,7 +2468,7 @@
       },
       "additionalProperties": false
     },
-    "__schema72": {
+    "__schema89": {
       "type": "string",
       "enum": [
         "fire",
@@ -2442,7 +2512,7 @@
         "absorb"
       ]
     },
-    "__schema73": {
+    "__schema90": {
       "default": {},
       "type": "object",
       "properties": {
@@ -2463,7 +2533,7 @@
         "ramDefeat": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema70"
+              "$ref": "#/definitions/__schema87"
             }
           ]
         },
@@ -2513,7 +2583,7 @@
       },
       "additionalProperties": false
     },
-    "__schema74": {
+    "__schema91": {
       "default": {},
       "type": "object",
       "properties": {
@@ -2567,7 +2637,7 @@
       },
       "additionalProperties": false
     },
-    "__schema75": {
+    "__schema92": {
       "type": "object",
       "properties": {
         "id": {
@@ -2591,14 +2661,14 @@
         "emitter": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema40"
+              "$ref": "#/definitions/__schema57"
             }
           ]
         },
         "headlights": {
           "allOf": [
             {
-              "$ref": "#/definitions/__schema40"
+              "$ref": "#/definitions/__schema57"
             }
           ]
         },
@@ -2607,7 +2677,7 @@
           "maxItems": 100,
           "type": "array",
           "items": {
-            "$ref": "#/definitions/__schema65"
+            "$ref": "#/definitions/__schema82"
           }
         }
       },
@@ -2621,7 +2691,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema76": {
+    "__schema93": {
       "type": "object",
       "properties": {
         "id": {
@@ -2667,7 +2737,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema77": {
+    "__schema94": {
       "type": "object",
       "properties": {
         "id": {
@@ -2677,16 +2747,16 @@
           "$ref": "#/definitions/__schema6"
         },
         "body": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema11"
         },
         "deep": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema11"
         },
         "light": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema11"
         },
         "hud": {
-          "$ref": "#/definitions/__schema8"
+          "$ref": "#/definitions/__schema11"
         }
       },
       "required": [
@@ -2699,16 +2769,16 @@
       ],
       "additionalProperties": false
     },
-    "__schema78": {
+    "__schema95": {
       "anyOf": [
         {
           "type": "object",
           "properties": {
             "id": {
-              "$ref": "#/definitions/__schema79"
+              "$ref": "#/definitions/__schema96"
             },
             "label": {
-              "$ref": "#/definitions/__schema80"
+              "$ref": "#/definitions/__schema97"
             },
             "default": {
               "type": "boolean"
@@ -2725,25 +2795,25 @@
           "type": "object",
           "properties": {
             "id": {
-              "$ref": "#/definitions/__schema79"
+              "$ref": "#/definitions/__schema96"
             },
             "label": {
-              "$ref": "#/definitions/__schema80"
+              "$ref": "#/definitions/__schema97"
             },
             "default": {
-              "$ref": "#/definitions/__schema81"
+              "$ref": "#/definitions/__schema98"
             },
             "min": {
-              "$ref": "#/definitions/__schema81"
+              "$ref": "#/definitions/__schema98"
             },
             "max": {
-              "$ref": "#/definitions/__schema81"
+              "$ref": "#/definitions/__schema98"
             },
             "unit": {
               "maxLength": 10,
               "allOf": [
                 {
-                  "$ref": "#/definitions/__schema80"
+                  "$ref": "#/definitions/__schema97"
                 }
               ]
             }
@@ -2759,47 +2829,47 @@
         }
       ]
     },
-    "__schema79": {
+    "__schema96": {
       "allOf": [
         {
           "$ref": "#/definitions/__schema0"
         }
       ]
     },
-    "__schema80": {
+    "__schema97": {
       "type": "string",
       "minLength": 1,
       "maxLength": 36,
       "pattern": "^[^\\p{Cc}\\p{Cf}]+$"
     },
-    "__schema81": {
+    "__schema98": {
       "type": "number",
       "minimum": -1000000,
       "maximum": 1000000
     },
-    "__schema82": {
+    "__schema99": {
       "oneOf": [
         {
           "type": "object",
           "properties": {
             "on": {
-              "$ref": "#/definitions/__schema83"
+              "$ref": "#/definitions/__schema100"
             },
             "cooldown": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             },
             "enabled": {
-              "$ref": "#/definitions/__schema85"
+              "$ref": "#/definitions/__schema102"
             },
             "minImpact": {
-              "$ref": "#/definitions/__schema86"
+              "$ref": "#/definitions/__schema103"
             },
             "effect": {
               "type": "string",
               "const": "pulse"
             },
             "radius": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             }
           },
           "required": [
@@ -2814,23 +2884,23 @@
           "type": "object",
           "properties": {
             "on": {
-              "$ref": "#/definitions/__schema83"
+              "$ref": "#/definitions/__schema100"
             },
             "cooldown": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             },
             "enabled": {
-              "$ref": "#/definitions/__schema85"
+              "$ref": "#/definitions/__schema102"
             },
             "minImpact": {
-              "$ref": "#/definitions/__schema86"
+              "$ref": "#/definitions/__schema103"
             },
             "effect": {
               "type": "string",
               "const": "decoy"
             },
             "duration": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             }
           },
           "required": [
@@ -2845,23 +2915,23 @@
           "type": "object",
           "properties": {
             "on": {
-              "$ref": "#/definitions/__schema83"
+              "$ref": "#/definitions/__schema100"
             },
             "cooldown": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             },
             "enabled": {
-              "$ref": "#/definitions/__schema85"
+              "$ref": "#/definitions/__schema102"
             },
             "minImpact": {
-              "$ref": "#/definitions/__schema86"
+              "$ref": "#/definitions/__schema103"
             },
             "effect": {
               "type": "string",
               "const": "surge"
             },
             "duration": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             }
           },
           "required": [
@@ -2876,16 +2946,16 @@
           "type": "object",
           "properties": {
             "on": {
-              "$ref": "#/definitions/__schema83"
+              "$ref": "#/definitions/__schema100"
             },
             "cooldown": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             },
             "enabled": {
-              "$ref": "#/definitions/__schema85"
+              "$ref": "#/definitions/__schema102"
             },
             "minImpact": {
-              "$ref": "#/definitions/__schema86"
+              "$ref": "#/definitions/__schema103"
             },
             "effect": {
               "type": "string",
@@ -2903,16 +2973,16 @@
           "type": "object",
           "properties": {
             "on": {
-              "$ref": "#/definitions/__schema83"
+              "$ref": "#/definitions/__schema100"
             },
             "cooldown": {
-              "$ref": "#/definitions/__schema84"
+              "$ref": "#/definitions/__schema101"
             },
             "enabled": {
-              "$ref": "#/definitions/__schema85"
+              "$ref": "#/definitions/__schema102"
             },
             "minImpact": {
-              "$ref": "#/definitions/__schema86"
+              "$ref": "#/definitions/__schema103"
             },
             "effect": {
               "type": "string",
@@ -2928,7 +2998,7 @@
         }
       ]
     },
-    "__schema83": {
+    "__schema100": {
       "type": "string",
       "enum": [
         "jump",
@@ -2938,46 +3008,46 @@
         "pickup"
       ]
     },
-    "__schema84": {
+    "__schema101": {
       "anyOf": [
         {
           "type": "number"
         },
         {
-          "$ref": "#/definitions/__schema79"
+          "$ref": "#/definitions/__schema96"
         }
       ]
     },
-    "__schema85": {
+    "__schema102": {
       "anyOf": [
         {
           "type": "boolean"
         },
         {
-          "$ref": "#/definitions/__schema79"
+          "$ref": "#/definitions/__schema96"
         }
       ]
     },
-    "__schema86": {
+    "__schema103": {
       "allOf": [
         {
-          "$ref": "#/definitions/__schema84"
+          "$ref": "#/definitions/__schema101"
         }
       ]
     },
-    "__schema87": {
+    "__schema104": {
       "type": "string",
       "minLength": 1,
       "maxLength": 128
     },
-    "__schema88": {
+    "__schema105": {
       "type": "object",
       "properties": {
         "flag": {
           "$ref": "#/definitions/__schema0"
         },
         "file": {
-          "$ref": "#/definitions/__schema87"
+          "$ref": "#/definitions/__schema104"
         }
       },
       "required": [
@@ -2986,7 +3056,7 @@
       ],
       "additionalProperties": false
     },
-    "__schema89": {
+    "__schema106": {
       "type": "object",
       "properties": {
         "flag": {
@@ -3002,7 +3072,7 @@
           ]
         },
         "file": {
-          "$ref": "#/definitions/__schema87"
+          "$ref": "#/definitions/__schema104"
         }
       },
       "required": [

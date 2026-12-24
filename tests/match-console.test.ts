@@ -219,3 +219,41 @@ test('console colors only exact names, even with spaces, markup, overlapping nam
   assert.deepEqual(consoleParts(old), [old.text])
   assert.deepEqual(consoleParts({ ...old, names: [{ start: 0, length: 999, team: a.team }] }), [old.text])
 })
+
+test('the top message shows the latest incoming chat or server line for three seconds, independently of gameplay', () => {
+  const { view, a, b, chat, g } = setup()
+  view.note('Launch ready', '#ffddaa', 1750, 100)
+  view.flagAlertUntil = 950
+  view.message(chat, 200)
+  const first = view.messageAlert!
+  assert.deepEqual(consoleParts(first), [{ name: b.name, team: b.team }, ': Hello'])
+  assert.equal(first.time, 3200)
+  assert.equal(view.feed[0].prefix, b.name)
+  view.message({ ...chat, id: a.id, name: a.name, text: 'my echo' }, 300)
+  assert.equal(view.messageAlert, first)
+  assert.equal(view.feed.at(-1)?.text, 'my echo')
+  view.message({ ...chat, team: true, action: true }, 400)
+  assert.equal(view.messageAlert?.text, '* [Team] Brook Hello')
+  view.message({ ...chat, to: a.id }, 500)
+  assert.equal(view.messageAlert?.prefix, 'From Brook:')
+  assert.equal(view.messageAlert?.time, 3500)
+  view.commands.blocked.add(b.name.toLowerCase())
+  view.message(chat, 600)
+  view.message({ op: 'notice', sender: b.name, lines: ['blocked'] }, 630)
+  assert.equal(view.messageAlert?.time, 3500)
+  view.engine.prefs.chat = false
+  view.engine.prefs.showConsole = false
+  view.group = 'chat'
+  view.message({ op: 'notice', kind: 'highlight', lines: ['Intro', 'Watch out!', ''] }, 700)
+  assert.equal(view.engine.prefs.showConsole, false)
+  assert.equal(view.group, 'chat')
+  assert.equal(view.feed.at(-1)?.text, 'Watch out!')
+  assert.equal(view.feed.at(-1)?.group, 'server')
+  assert.equal(view.messageAlert?.text, 'Watch out!')
+  assert.equal(view.messageAlert?.color, '#ffe06b')
+  assert.equal(view.messageAlert?.time, 3700)
+  assert.equal(view.flagAlertUntil, 950)
+  assert.equal(view.notice?.text, 'Launch ready')
+  view.acceptReports(g.frame.round + 1, undefined)
+  assert.equal(view.messageAlert, undefined)
+})

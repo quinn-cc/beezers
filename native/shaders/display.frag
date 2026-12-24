@@ -30,6 +30,9 @@ float rawDepth(vec2 p){return (1.-range.x/max(viewDistance(p),range.x))/(1.-rang
 #define tints g.tints
 #define ripples g.fx.y
 #define waveMotion g.fx.z
+#include "panorama.glsl"
+#define waveSun g.sunlight.rgb
+#define waveAxis g.sunDir.xyz
 #include "lens.glsl"
 
 #include "shadow-blend.glsl"

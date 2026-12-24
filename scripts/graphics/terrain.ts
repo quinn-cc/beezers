@@ -26,6 +26,18 @@ export const crossingViews = [
   'cross-vista',
   'cross-base',
 ] as const
+export const apocalypseViews = [
+  'lancet',
+  'lanterns',
+  'pyramids',
+  'pyramid-edge',
+  'cloister',
+  'citadel',
+  'ash-road',
+  'eclipse',
+  'base-plates',
+  'ward',
+] as const
 export const wetViews = ['ford', 'basin', 'river', 'ripples', 'mud', 'viaduct'] as const
 
 export function terrainView(scene: string, frame: Frame, t = 0) {
@@ -37,6 +49,26 @@ export function terrainView(scene: string, frame: Frame, t = 0) {
   }
   frame.stage = 'play'
   frame.pickups.length = 0
+  if (apocalypseViews.some((s) => s === scene)) {
+    put(driver, 303.5, -155, 0, 0, 0.12)
+    put(other, 300.4, -150, 0.4)
+    put(third, 308.2, -148, 1)
+    put(far, 306, -120, 1.8)
+    if (scene === 'lanterns') {
+      put(driver, 300, -145, 0.13, 0, 0.16)
+      put(other, 314, -137, 0.3)
+      put(third, 279, -138, 1)
+    }
+    if (scene === 'pyramids') put(driver, 194, -297, 0.51, 0, 0.11)
+    if (scene === 'pyramid-edge') put(driver, 225, -311, -0.63, 0, 0.27)
+    if (scene === 'cloister') put(driver, 101, 59, 0.16, 0, 0.13)
+    if (scene === 'citadel') put(driver, 211, 167, -0.7, 104, -0.52)
+    if (scene === 'ash-road') put(driver, 56, 85, -0.85, 0, -0.08)
+    if (scene === 'eclipse') put(driver, -254, -125, -0.37, 0, 0.17)
+    if (scene === 'base-plates') put(driver, -99, 29, -0.16, 29, -0.02)
+    if (scene === 'ward') put(driver, -250, -143, -0.31, 0, 0.012)
+    return
+  }
   if (abbeyViews.some((s) => s === scene)) {
     put(driver, -14, 150, Math.PI - 0.19, 0, 0.072)
     put(other, 20, 176, -0.4)

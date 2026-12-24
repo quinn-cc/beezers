@@ -1,5 +1,13 @@
 # Verification record
 
+## Beezers 2.5.2 local checks
+
+- [Spawn prediction](../tests/local-launch.test.ts) covers delayed controls and the first shot after a respawn. [Scoring tests](../tests/point-flags.test.ts) exercise Fifty Point, Avenger and private Fifty Fifty messages with multiple real connections.
+- [Browser checks](../scripts/browser.ts) follow the visible loading screen from the lobby to the arena. [Desktop tests](../native/check-input.py) query the actual system cursor during hover and drag.
+- [Local BZW fixtures](../tests/bzw.test.ts) cover conversion, installation, a failed batch, public and local rules, height queries, portal links, texture data and UV coordinates.
+- [WebGL](../scripts/graphics.ts) and [Vulkan](../native/terrain.ts) rendered the same ten Apocalypse viewpoints on a GeForce RTX 5080 Laptop GPU. The native client also ran a 120-frame game with validation enabled.
+- [Account tests](../scripts/accounts.ts) exercise the six-digit code step, password confirmation and sign-in. Follow the [separate mail relay checks](../deploy/mail-relay/README.md#check-deployment) when publishing a release.
+
 ## Beezers 2.5.1 local checks
 
 ### Browser resolution

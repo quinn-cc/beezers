@@ -120,7 +120,7 @@ function slide(
       body.vz = 0
     }
     if (phase) return
-    if (map.surface && slideMesh(body, hull, origin, minUp, lift)) pushed = true
+    if (map.surface && slideMesh(map.surface, body, hull, origin, minUp, lift)) pushed = true
     let ramp = body.grounded ? hullRamp(map, body, hull, 0.6, origin) : undefined
     if (ramp && origin) {
       const b = ramp.block
@@ -254,7 +254,7 @@ export function refit(p: Motion, map: Layout, before?: Flight, after?: Flight) {
 // A steep face still supports a landing. The center of the wheelbase
 // must be on the slope, not just overhanging it from the road or deck.
 function slidingSurface(p: Motion, map: Layout, hull: Outline, minUp: number) {
-  const terrain = map.surface && meshGround(p, hull)
+  const terrain = map.surface && meshGround(map.surface, p, hull)
   if (terrain) return terrain.ny < minUp && p.y > terrain.y0 + 1e-7 ? terrain : undefined
   const ramp = hullRamp(map, p, hull, 0.025)
   if (!ramp || rampUp(ramp.block) >= minUp) return
@@ -266,7 +266,7 @@ function slidingSurface(p: Motion, map: Layout, hull: Outline, minUp: number) {
 // of a ramp. Both renderer and shot creation use this fixed-step pose.
 function alignToGround(p: Motion, map: Layout, hull: Outline, minUp: number) {
   const plane = p.grounded ? hullRamp(map, p, hull, 0.025) : undefined
-  const terrain = map.surface && p.grounded ? meshGround(p, hull) : undefined
+  const terrain = map.surface && p.grounded ? meshGround(map.surface, p, hull) : undefined
   let pitch = 0,
     bank = 0
   if (terrain && (terrain.ny >= minUp || p.y > terrain.y0 + 1e-7)) {
@@ -468,7 +468,7 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
     driveMod.lift !== 0
   ) {
     if (!p.grounded) p.jumps++
-    const driver = map.surface && p.grounded ? meshGround(p, hull)?.face.driver : undefined
+    const driver = map.surface && p.grounded ? meshGround(map.surface, p, hull)?.face.driver : undefined
     const impulse = tune.jump * (driveMod.lift ?? 1) + (driver?.[1] ?? 0)
     p.vy = !p.grounded && driveMod.air ? Math.max(p.vy, impulse + Math.min(0, p.vy)) : impulse
     p.grounded = false
@@ -534,7 +534,7 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
   }
   p.vy -= acceleration * airborne
   if (!phase && rise > 0 && map.surface) {
-    const limit = meshCeiling(p, hull, rise)
+    const limit = meshCeiling(map.surface, p, hull, rise)
     if (limit < rise - 1e-8) {
       p.vy = 0
       rise = limit

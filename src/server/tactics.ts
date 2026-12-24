@@ -65,11 +65,19 @@ export function trackTarget(
   preferred?: Contact,
 ) {
   const m = arena.catalog.flags[me.flag]?.shot
+  const use = arena.catalog.flags[me.flag]?.use
   const wave = m?.kind === 'wave'
   let best = Infinity,
     chosen: Contact | undefined
   for (const c of rivals) {
     if (c.shielded) continue
+    if (
+      c.seen &&
+      !!c.zoned !== me.zoned &&
+      !m?.crossZone &&
+      !(c.zoned && use?.kind === 'door' && use.hitZoned)
+    )
+      continue
     if (m?.effect === 'steal' && c.seen && !c.teamFlag && !c.carrying) continue
     const bearing = future(c, age * skill.aim)
     const r = dist(me, bearing)
@@ -156,7 +164,9 @@ export function estimateAim(
   arena: Arena,
 ) {
   const { catalog, rules, map } = arena
-  const mod = catalog.flags[me.flag]?.shot ?? {}
+  const flag = catalog.flags[me.flag]
+  const mod = flag?.shot ?? {}
+  const door = foe.zoned && flag?.use?.kind === 'door' && flag.use.hitZoned ? flag.use : undefined
   const eye = aimPoint(me, arena)
   const near = future(foe, age * skill.aim)
   const range = Math.max(0.1, dist(near, me))
@@ -169,12 +179,16 @@ export function estimateAim(
     cos = Math.cos(me.yaw)
   const own = me.vx * sin - me.vz * cos
   const cross = me.vx * cos + me.vz * sin
-  const baseSpeed = catalog.physics.shotSpeed * (mod.speed ?? 1)
+  const baseSpeed = door
+    ? (door.speed ?? catalog.physics.shotSpeed * (door.speedScale ?? 1))
+    : catalog.physics.shotSpeed * (mod.speed ?? 1)
   const speed = Math.max(5, baseSpeed * Math.cos(me.pitch) + (straight ? 0 : own))
   const start = launchDistance(catalog, me.flag)
   const horizon =
     straight || area ? 0 : interceptTime(near.x - me.x, near.z - me.z, foe.vx, foe.vz, speed, start)
-  const reach = catalog.physics.shotRange * (mod.range ?? 1)
+  const reach = door
+    ? Math.min(door.range ?? Infinity, (catalog.physics.shotRange * baseSpeed) / catalog.physics.shotSpeed)
+    : catalog.physics.shotRange * (mod.range ?? 1)
   const t = Math.min(horizon, 1.5)
   const predicted = future(foe, age * skill.aim + t * skill.aim * (guided ? 0.14 : 1))
   const adjust = guided ? 0 : cross * t
@@ -193,7 +207,7 @@ export function estimateAim(
   const at =
     eye.y +
     Math.tan(me.pitch) * dist(me, predicted) +
-    ((mod.inheritVertical ?? catalog.physics.inheritVertical) ? me.vy * t : 0)
+    ((door ? door.inheritVertical : (mod.inheritVertical ?? catalog.physics.inheritVertical)) ? me.vy * t : 0)
   const vertical = at - (bottom + foe.height * 0.5)
   const size = extents(recognized(foe, arena)?.motion)
   const width =
@@ -207,10 +221,10 @@ export function estimateAim(
     !area &&
     (tracking && foe.seen
       ? !guidedLane(me, { ...predicted, y: bottom + foe.height * 0.65 }, arena)
-      : (!mod.through && !me.zoned && !!cast(map, eye, point, 0.09, 'shot')) ||
-        !!travelGate(map, eye, point, 0))
+      : (!(door ? door.through : mod.through) && !me.zoned && !!cast(map, eye, point, 0.09, 'shot')) ||
+        (!door && !!travelGate(map, eye, point, 0)))
   const bank =
-    obstructed && skill.aim >= 0.9
+    !door && obstructed && skill.aim >= 0.9
       ? bankAim(me, eye, foe, allies, age, arena, mod, start, speed, reach)
       : undefined
   // A short flight against a nearly steady bearing leaves less time

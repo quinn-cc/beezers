@@ -46,6 +46,8 @@ export interface Contact extends Position {
   identified?: string
   // A visible chassis supplies facing. Radar returns don't.
   facing?: number
+  // Only the animated hull gives away an active Phantom Zone.
+  zoned?: true
   beam?: boolean
 }
 interface Track {
@@ -241,6 +243,7 @@ export function observe(
       elevation: blip && Math.abs(p.y - me.y) > 1.3 ? Math.sign(p.y - me.y) : 0,
       height,
       ...(seen ? { facing } : {}),
+      ...(seen && p.zoned ? { zoned: true } : {}),
       ...(beam ? { beam: true } : {}),
       ...(identified === undefined ? {} : { identified }),
     })

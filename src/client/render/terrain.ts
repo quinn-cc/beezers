@@ -11,6 +11,8 @@ import { bedAt, waterline } from '../../shared/wetlands.js'
 import { Tide } from './gpu/spray.js'
 import type { Sky } from './sky.js'
 import { towerTeamFlags } from './apocalypse-team-flags.js'
+import { importedTerrain } from './imported-terrain.js'
+import { lightCitadel } from './apocalypse-windows.js'
 import { apocalypseWorld } from './apocalypse.js'
 import { Masonry } from './masonry.js'
 import { grove, Planting } from './landscape.js'
@@ -221,11 +223,16 @@ export function terrain(arena: Arena, low: boolean, sky: Sky, clock: THREE.IUnif
     garden = new Planting(12732)
   if (map.surface === 'apocalypse') {
     apocalypseWorld(root, arena, low)
+    lightCitadel(root, stonework.openings, sky, low)
     return Object.assign(root, {
       openings: stonework.openings,
       tide,
       teamFlags: towerTeamFlags(root, arena, low),
     })
+  }
+  if (map.surface) {
+    importedTerrain(root, map, map.surface, low)
+    return Object.assign(root, { openings: stonework.openings, tide, teamFlags: undefined })
   }
   root.add(ground(map, low, tide), padSurface(map, arena), wayfinding(arena, low, clock))
   const rng = randomSeed(618)

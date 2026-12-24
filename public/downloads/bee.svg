@@ -1,29 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Beezers">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Beezers golden tank">
   <defs>
-    <linearGradient id="gold" x2="0.16" y2="1">
-      <stop stop-color="#fff8d3"/><stop offset=".31" stop-color="#ffda72"/>
-      <stop offset=".66" stop-color="#ffb623"/><stop offset="1" stop-color="#ec7112"/>
-    </linearGradient>
-    <linearGradient id="enamel" x1=".27" y1="0" x2=".7" y2="1">
-      <stop stop-color="#284751"/><stop offset=".52" stop-color="#102734"/><stop offset="1" stop-color="#06151f"/>
+    <linearGradient id="enamel" x1=".25" y1="0" x2=".7" y2="1">
+      <stop stop-color="#325361"/><stop offset=".52" stop-color="#102734"/><stop offset="1" stop-color="#06151f"/>
     </linearGradient>
     <linearGradient id="steel" x2="0" y2="1">
-      <stop stop-color="#769395"/><stop offset=".55" stop-color="#1b363f"/><stop offset="1" stop-color="#061016"/>
+      <stop stop-color="#819fa2"/><stop offset=".55" stop-color="#1b363f"/><stop offset="1" stop-color="#061016"/>
     </linearGradient>
+    <linearGradient id="gold" x2=".12" y2="1">
+      <stop stop-color="#fff4b5"/><stop offset=".24" stop-color="#ffda59"/>
+      <stop offset=".7" stop-color="#ffb01b"/><stop offset="1" stop-color="#f07b0d"/>
+    </linearGradient>
+    <linearGradient id="bronze" x1="0" y1="0" x2=".25" y2="1">
+      <stop stop-color="#ffc13d"/><stop offset="1" stop-color="#b54a0b"/>
+    </linearGradient>
+    <linearGradient id="barrel" x2="0" y2="1">
+      <stop stop-color="#fff9ca"/><stop offset=".4" stop-color="#ffce45"/>
+      <stop offset=".65" stop-color="#ffae14"/><stop offset="1" stop-color="#cf5909"/>
+    </linearGradient>
+    <g id="roller">
+      <circle r="12" fill="url(#gold)"/>
+      <circle r="5" fill="#4c3519"/>
+    </g>
   </defs>
   <rect x="3" y="3" width="250" height="250" rx="55" fill="url(#steel)"/>
   <rect x="8" y="8" width="240" height="237" rx="50" fill="url(#enamel)"/>
-  <path d="M60 80V68L128 28 196 68V80M60 157V185L128 225 196 185V157" fill="none" stroke="#ffcf6b" stroke-width="5" opacity=".47"/>
-  <g id="bee" fill="url(#gold)" stroke="#091e27" stroke-width="4" stroke-linejoin="round">
-    <path d="M128 93 112 85 89 53 103 57 128 82 153 57 167 53 144 85Z"/>
-    <path d="M96 103 46 82 17 82 43 112 92 126 57 121 31 121 51 143 96 146 57 155 74 167 103 155Z"/>
-    <path d="M160 103 210 82 239 82 213 112 164 126 199 121 225 121 205 143 160 146 199 155 182 167 153 155Z"/>
-    <path d="M83 98 105 75 151 75 173 98 166 148 128 207 90 148Z" fill="#0a1e27"/>
-    <path d="M89 99 108 79 148 79 167 99 155 120 128 111 101 120Z"/>
-    <path fill="#092431" stroke="none" d="M99 97 128 102 157 97 150 109 128 106 106 109Z"/>
-    <path d="M91 130 128 119 165 130 161 149 128 140 95 149Z"/>
-    <path d="M100 158 128 150 156 158 128 201Z"/>
-    <path d="M128 154 128 197 151 160Z" stroke="none" fill="#f09018" opacity=".65"/>
-    <path d="M20 85H46L91 104 91 111Z M236 85H210L165 104 165 111Z" stroke="none" fill="#fff1b1" opacity=".75"/>
+  <g id="tank" stroke="#071a23" stroke-linejoin="round" stroke-width="6">
+    <path fill="url(#bronze)" d="m151 161 67-33v28l-14 20-19-3-43 25Z"/>
+    <path d="m197 147 23-10m-22 23 21-10" stroke-width="5"/>
+    <path fill="url(#gold)" d="m43 133 100 12q26 5 21 31l-11 20q-7 14-23 12l-74-10q-14-1-22-13l-12-19q-10-33 21-33Z"/>
+    <path fill="#122632" stroke="none" d="m43 145 96 13q17 2 13 16l-10 18q-3 6-13 5l-71-10q-11-2-15-10l-9-14q-8-20 9-18Z"/>
+    <g transform="translate(59 168) skewY(8)" stroke="none">
+      <use href="#roller"/><use href="#roller" x="34"/><use href="#roller" x="68"/>
+    </g>
+    <path fill="url(#bronze)" d="m149 144 43-21v39l-38 22Z"/>
+    <path fill="#fff2a6" d="m22 131 40-31 112 2 43 18 6 15-67 30-137-20Z"/>
+    <path fill="url(#gold)" d="m22 131 27-24 97 12 29 19-20 26-136-19Z"/>
+    <path fill="url(#bronze)" d="m19 145 3-14 115 15 18 18Z"/>
+    <path fill="url(#gold)" d="m155 164 20-26 42-18 6 15Z"/>
+    <path fill="#ffed8b" stroke="none" d="m31 128 19-17 82 11-67 1-15 7Z"/>
+    <path fill="url(#gold)" d="m69 79 6-20 34-9 15 8v15Z"/>
+    <path fill="#fff0a1" d="m48 110 14-36 36-12 45 5 21 27-5 15-35 17Z"/>
+    <path fill="url(#gold)" d="m48 110 14-36 61 8 6 42Z"/>
+    <path fill="url(#bronze)" d="m123 82 20-15 21 27-5 15-30 15Z"/>
+    <path fill="#0d2731" stroke="none" d="m70 86 36 5 1 10-41-6Z"/>
+    <g transform="translate(145 95) rotate(-27)">
+      <path fill="url(#barrel)" d="M1-11H68L75-16H91Q99-14 99 0T91 16H75L68 11H1Z"/>
+      <path fill="url(#gold)" d="M-10-18H13L20-11V11L13 18H-10Z"/>
+      <path d="M68-10V10" stroke-width="4"/>
+      <ellipse cx="91" cy="0" rx="5" ry="10" fill="#342810" stroke="none"/>
+    </g>
   </g>
 </svg>

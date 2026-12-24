@@ -11,6 +11,13 @@ piers, low rubble, lit lancet windows and eclipse. The new detailing lives
 in the renderer. The distant spires stand outside the field. Tank movement,
 shot bounces, visibility and radar outlines still use the original surface.
 
+The central paths mix brick and worn stone with exposed dirt. The citadels
+combine brick walls, metal panels, carved stone, reflective lancets and lit
+sconces. Veined marble and metal edge strips distinguish the pyramids.
+Surface roughness, normals, occlusion and reflections only affect lighting.
+Radar tint changes continuously with the driver's elevation. Both clients
+use the same material and height calculations.
+
 ## Own Team Geno
 
 Apocalypse enables the built-in `own-team-geno` map plugin in capture

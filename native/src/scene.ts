@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { gateSlots } from '../../src/client/render/gateways.js'
 import { turfTint } from '../../src/client/render/ground.js'
 import { writeFile, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -195,7 +196,16 @@ export class Scene {
     if (count === 1) w.copyWithin(64, 48, 64)
     if (plan.lights)
       for (const item of fixtures.sources) {
-        this.light(item.center, 6, 1, 0.465, 0.14, 6.25 * item.power)
+        if (field.arena.map.surface === 'apocalypse') {
+          // The native fragment loop visits every submitted emitter. Only
+          // submit nearby wall lights and fade them before culling.
+          const amount =
+            1 - T.MathUtils.smoothstep(item.center.distanceToSquared(camera.position), 28 * 28, 46 * 46)
+          if (amount <= 0) continue
+          const single = item.bulbs[0].distanceToSquared(item.bulbs[1]) < 1
+          if (single) this.light(item.center, 8, 1, 0.43, 0.13, 6.25 * item.power * amount)
+          else for (const p of item.bulbs) this.light(p, 9, 1, 0.43, 0.13, 4.1 * item.power * amount)
+        } else this.light(item.center, 6, 1, 0.465, 0.14, 6.25 * item.power)
       }
     camera.matrixWorld.toArray(w, 80)
     camera.projectionMatrixInverse.toArray(w, 96)
@@ -235,7 +245,14 @@ export class Scene {
       w[224 + 4 * i] = optics.widths.value[i]
     }
     this.rays.update(field, w, plan)
-    const views = field.gateways.active
+    const portals = field.gateways.active
+    const reflection =
+      portals.length < gateSlots
+        ? field.traceWorld.openings.views.atlasView(camera, field.arena.map, plan)
+        : undefined
+    const views = reflection ? [...portals, reflection] : portals
+    w[gateOffset + 2] = reflection ? views.length : 0
+    w[gateOffset + 3] = reflection?.fade ?? 0
     w[gateOffset] = views.length
     w[gateOffset + 1] = Number(views.length === 1 && views[0].pixels > 512 && plan.high)
     for (let i = 0; i < views.length; i++) {

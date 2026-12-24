@@ -856,6 +856,30 @@
 .flag-alert {
   color: #ff6159;
 }
+.hud-message {
+  font-size: max(12px, 0.78em);
+  margin: 0 auto 0.22em;
+  line-height: 1.21;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  pointer-events: none;
+}
+.hud-message b {
+  font-weight: 800;
+}
+.observer .flag-updates {
+  margin-top: 2.65em;
+}
+@media (max-height: 530px) {
+  .hud-message {
+    -webkit-line-clamp: 2;
+  }
+}
 .flag-updates small {
   display: block;
   overflow: hidden;
@@ -864,10 +888,13 @@
 }
 @media (max-width: 560px) {
   .compact-hud .flag-updates {
-    top: calc(var(--roof) + var(--top-row) + 38px);
-    left: 28%;
-    width: 51vw;
+    /* Both top corners contain instruments on portrait screens. */
+    top: max(calc(61px + var(--size)), calc(var(--roof) + var(--top-row) + 121px));
+    width: 94vw;
     font-size: min(1.45em, calc(4.25 * var(--font-vw, 1vw)));
+  }
+  .compact-hud .hud-message {
+    -webkit-line-clamp: 2;
   }
 }
 .hud .refill,
@@ -1262,7 +1289,7 @@
   transform: none;
 }
 .score-popup .observer-pick {
-  cursor: pointer;
+  cursor: var(--cursor-hover, pointer);
 }
 .score-popup .pick-pilot {
   font-weight: bold;

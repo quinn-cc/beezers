@@ -205,7 +205,7 @@ try {
     await capture('account-start')
     await click(885, 43)
     await capture('account-login')
-    await click(418, 556)
+    await click(438, 537)
     await capture('account-register')
     await click(445, 266)
     input(
@@ -244,7 +244,7 @@ try {
     else await delay(800)
     await click(885, 43)
     if (host && !env.LOBBY) {
-      await click(850, 555)
+      await click(830, 537)
       await capture('account-forgot')
       await click(477, 397)
       input(...emailKeys, 'Return')
@@ -372,8 +372,12 @@ try {
       assert.equal(readFileSync(pack, 'utf8'), moonrise.payload)
       await delay(900)
     }
+    // Team choice is docked at the bottom of the live arena. Wait for
+    // rendered gameplay before selecting Blue, including on software GPUs.
+    await until(() => !!log('READY'), 'live team selection')
+    await delay(350)
     await capture('teams')
-    await click(830, 450)
+    await click(810, 655)
     await delay(550)
     await capture('waiting')
     await p

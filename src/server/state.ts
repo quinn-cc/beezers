@@ -12,6 +12,7 @@ import type { Catalog, Rules } from '../shared/content.js'
 
 export class State implements Arena {
   announce?: (message: string, opponentsOf?: string) => void
+  tell?: (pilot: string, message: string) => void
   readonly map
   readonly random
   serial = 0

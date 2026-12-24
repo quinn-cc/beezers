@@ -75,18 +75,23 @@ export const fragment = `
       // A transparent center and a ring of trailing echoes remain distinct
       // both in the ordinary palette and through the negative lens.
       float angle=atan(p.y,p.x+.00001);
-      float contour=d+.048*sin(5.*angle+5.*time);
-      float rim=soft((contour-.73)/(.106+aa));
-      float outer=soft((d-1.15-.107*sin(3.*angle-6.*time))/(.065+aa));
-      float rail=soft((line-(.565-.31*t))/.127)*(1.-t)*edge;
-      float dash=(.64+.36*cos(12.*p.x-time*19.));
-      float ghost=soft((length(p-vec2(axis*.27,0.))-.53)/(.119+aa))*edge;
-      float spectral=outer*.58+rail*dash+ghost*.56;
-      glow=mix(vec3(.066,.64,1.),tint,.3);
-      hot=vec3(.76,1.,1.);
-      core=1.79*rim+.21*ghost;
-      light=1.31*rim+spectral*1.5+.225*halo;
-      density=1.69*rim+.89*spectral+.118*halo;
+      float contour=d+.096*sin(4.*angle+4.7*time)+.044*cos(7.*angle-2.6*time);
+      float rim=soft((contour-.8)/(.108+aa));
+      float outer=soft((d-1.34-.145*sin(3.*angle-5.*time))/(.091+aa));
+      // Two untwisting strands and a displaced echo trail the hollow
+      // leading edge. A shot keeps the same silhouette after a zone exit.
+      float drift=sin(8.2*t-7.*time)*t*.68;
+      float width=.62*(1.-.72*t)+.16*sin(14.*t-5.*time);
+      float wake=length(vec2(p.x-span*t,p.y-drift));
+      float rail=soft((wake-width)/(.115+aa))*(1.-t*t)*edge;
+      float gauze=soft(wake/(.92-.47*t))*(1.-t)*edge;
+      float ghost=soft((length(p-vec2(axis*.38,.25*sin(4.*time)))-.54)/(.103+aa))*edge;
+      float spectral=outer*.77+rail*.83+ghost*.61;
+      glow=mix(vec3(.08,.76,1.38),tint,.16);
+      hot=vec3(.66,1.,1.);
+      core=1.38*rim+.19*ghost;
+      light=1.08*rim+spectral*1.48+.25*halo+.35*gauze;
+      density=1.35*rim+.74*spectral+.11*halo+.13*gauze;
       head=0.;
       accent=vec3(.24,.89,1.)*rim;
     }else if(style>.5&&style<1.5){
@@ -270,7 +275,8 @@ export class Bolts {
       z = -Math.cos(q.yaw) * Math.cos(q.pitch)
     const age = Math.max(0, q.maxLife - q.life)
     const tail = Math.min(look.trail ?? (q.zoned ? 3.8 : 1.97), q.speed * age)
-    const radius = q.radius * (look.width ?? 1) * (mode === 1 ? 1.17 : mode === 2 ? 1.12 : 1.03)
+    const radius =
+      q.radius * (look.width ?? 1) * (mode === 3 ? 1.26 : mode === 1 ? 1.17 : mode === 2 ? 1.12 : 1.03)
     axis.set(x, y, z)
     const shell = look.shell === 'missile'
     if (shell) {

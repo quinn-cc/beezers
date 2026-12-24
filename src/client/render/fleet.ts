@@ -73,15 +73,18 @@ export class Fleet {
   select(p: Pilot, viewer: Pilot, plan: RenderPlan, preload: boolean, enableStyle = true, shown = true) {
     const { id } = p
     let tank = this.live.get(id)
+    const cloth = plan.low ? 'fixed' : 'wave'
     if (!shown || !alive(p)) {
-      if (tank) tank.root.visible = false
+      // Dormant hulls can be reused on respawn, unless a quality change
+      // made their cloth buffers and spare detail models obsolete.
+      if (tank && tank.cloth !== cloth) this.remove(id)
+      else if (tank) tank.root.visible = false
       this.flight.forget(id)
       return
     }
     const team = sceneTeam(viewer, p, this.catalog)
     const style = enableStyle ? p.flag : ''
     const model = pilotModel(this.catalog, p, style)
-    const cloth = plan.low ? 'fixed' : 'wave'
     const paint = this.catalog.teams[team]
     if (!tank || tank.model !== model || tank.team !== paint || tank.cloth !== cloth) {
       const next = this.build(model, paint, false, cloth)

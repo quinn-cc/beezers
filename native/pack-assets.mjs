@@ -21,7 +21,7 @@ export function pack(tmp, portable = false) {
   add(
     'web',
     'dist/web',
-    /^web\/(?:sounds\/[\w.-]+\.(?:wav|txt)|assets\/.+\.(?:js|css|woff2?|png)|art\/.+\.(?:webp|bin)|[a-z-]+\.svg|sky-worker\.js|(?:community|index)\.html|downloads\/[a-z.0-9-]+)$/,
+    /^web\/(?:sounds\/[\w.-]+\.(?:wav|txt)|assets\/.+\.(?:js|css|woff2?|png)|art\/(?:.+\.(?:webp|bin)|bzw\/[a-f0-9]{64}\.(?:png|jpg))|[a-z-]+\.svg|sky-worker\.js|(?:community|index)\.html|downloads\/[a-z.0-9-]+)$/,
   )
   add('shaders', join(tmp, 'shaders'), /\.spv$/)
   for (const name of ['afterglow.beezers.zip', 'beezers-mod-reference.zip'])

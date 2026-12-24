@@ -48,7 +48,8 @@ const origins = new WeakMap<object, string>()
 export const assetOf = (image: object) => origins.get(image)
 THREE.ImageLoader.prototype.load = function (url, onLoad, _onProgress, onError) {
   // The catalog may come from a remote host. Never load its paths directly.
-  if (!/^\/art\/(?:sky\/)?[a-z0-9-]{1,48}\.webp$/.test(url)) throw Error('Unexpected art path')
+  if (!/^\/art\/(?:(?:sky\/)?[a-z0-9-]{1,48}\.webp|bzw\/[a-f0-9]{64}\.(?:png|jpg|webp))$/.test(url))
+    throw Error('Unexpected art path')
   const result = new canvas.Image()
   const task = readFile(join(assets, url))
     .then(async (data) => {

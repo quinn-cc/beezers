@@ -1,5 +1,5 @@
 import type { Layout } from '../shared/content.js'
-import { apocalypse } from '../shared/apocalypse.js'
+import { worldMesh } from '../shared/world-mesh.js'
 import { angleTo, cast, clear, dist, support, world, wrap } from '../shared/geometry.js'
 import { turnFlight } from '../shared/launch.js'
 import { inheritLaunch } from '../shared/shots.js'
@@ -23,7 +23,7 @@ function edges(map: Layout) {
   if (old) return old
   const spots: Edge[] = []
   if (map.surface) {
-    for (const f of apocalypse().faces) {
+    for (const f of worldMesh(map.surface).faces) {
       if (f.driveThrough || f.normal[1] < 0.99 || f.vertices[0][1] < 2) continue
       const [cx, cz] = f.vertices.reduce(([x, z], [u, , v]) => [x + u, z + v], [0, 0])
       for (const [i, [x, y, z]] of f.vertices.entries()) {

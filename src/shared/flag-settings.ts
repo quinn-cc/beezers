@@ -34,6 +34,8 @@ const labels: Labels = {
   },
   shot: {
     teamCascade: ['Team cascade'],
+    transferPoints: ['Points per hit'],
+    wagerPoints: ['Points per wager'],
     cascadeRadius: ['Cascade radius', 'm'],
     inheritVertical: ['Inherit vertical velocity'],
     crossZone: ['Cross zones'],
@@ -84,6 +86,7 @@ const labels: Labels = {
     range: ['Portal range', 'm'],
     inheritVertical: ['Portal inherits vertical speed'],
     through: ['Warp through walls'],
+    hitZoned: ['Portal hits zoned tanks'],
     radius: ['Portal radius', 'm'],
     glow: ['Portal glow'],
   },

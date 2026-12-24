@@ -643,14 +643,14 @@ export class Combat {
     }
     if (!m.transferPoints && f?.charges && p.flag === f.id && --p.charges <= 0) this.flags.clear(p)
   }
-  use(p: Pilot) {
+  use(p: Pilot, view?: ViewPose) {
     if (!alive(p)) return
     const flag = this.s.catalog.flags[p.flag]
     if (!flag) return
     // Descending is integrated with movement on both host and client.
     if (flag.use?.kind === 'descend') return
     if (flag.use?.kind === 'door') {
-      useDoor(this.s, p, flag.use)
+      useDoor(this.s, p, flag.use, launchView(p, this.s, view))
       return
     }
     // Older custom packs can still opt into steering with shot.seek.

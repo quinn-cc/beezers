@@ -1,4 +1,4 @@
-import { DriverTrack } from './driver.js'
+import { DriverTrack, misplacedTrigger } from './driver.js'
 import { botTank } from '../shared/garage.js'
 import { advanceReload, shotFlag } from '../shared/launch.js'
 import { awaitingSpawn, newPilot } from '../shared/pilots.js'
@@ -392,8 +392,9 @@ export class Match extends State {
         return neutral()
       }
       stream.slack = Math.min(27, stream.slack + 0.2)
-      // Recover extra buffering only in a known parked stretch.
-      if (p.grounded && !p.vx && !p.vz && !p.spin) {
+      // A parked driver can still be timing a warp. Skipping idle steps
+      // between the two presses would land them short of the visible ring.
+      if (!p.door && p.grounded && !p.vx && !p.vz && !p.spin) {
         while (queue.length > 3 && idleInput(queue[0].packet) && idleInput(queue[1].packet)) {
           stream.cursor = queue.shift()!.tick
         }
@@ -425,8 +426,8 @@ export class Match extends State {
     held.input.pose = held.input.launch = held.input.request = undefined
     if (cmd.pose && cmd.pose.placement !== (p.placement ?? 0)) {
       // Commands can already be on the wire when the host moves a driver.
-      // Keep button edges from this life (e.g. Q directly after a warp),
-      // but never use the stale pose or sight line at the new location.
+      // Keep non-aimed edges from this life (e.g. Q directly after a warp).
+      // A trigger aimed before the warp cannot launch at the new location.
       const life = this.tracks.get(p)?.life ?? 0
       if (cmd.pose.placement < life || cmd.pose.placement > (p.placement ?? 0)) {
         held.input = neutral()
@@ -501,16 +502,27 @@ export class Match extends State {
     this.triggerMods?.(p, e, !old && !!p.flag)
     if (cmd.drop || cmd.pass) track?.released(p, this.frame.tick)
     this.combat.ram(p)
-    const use = cmd.use ? this.combat.use(p) : undefined
+    const placement = p.placement ?? 0
+    const misplaced =
+      cmd.driving &&
+      (cmd.fire || cmd.use) &&
+      (!cmd.pose ||
+        cmd.pose.placement !== placement ||
+        (!accepted && misplacedTrigger(p, this, cmd.pose, cmd.launch)))
+    const view = accepted ? cmd.launch : undefined
+    const skipDoor = misplaced && this.catalog.flags[p.flag]?.use?.kind === 'door'
+    const use = cmd.use && !skipDoor ? this.combat.use(p, view) : undefined
     const report = cmd.identify ? this.combat.identify(p) : use
     if (p.bot && report?.kind === 'identify') this.bots.announcement(p, report.other)
     const shot = this.catalog.flags[shotFlag(p, this)]?.shot
+    // A second portal press can also move the pilot on the firing tick.
+    const trigger = cmd.fire && !misplaced && (!cmd.driving || placement === (p.placement ?? 0))
     if (
       !resting &&
       !(p.bot && this.lesson?.holdFire()) &&
-      (cmd.fire || shot?.automatic || (!cmd.driving && cmd.held && shot?.repeat))
+      (trigger || shot?.automatic || (!cmd.driving && cmd.held && shot?.repeat))
     )
-      this.combat.fire(p, cmd.request, accepted ? cmd.launch : undefined)
+      this.combat.fire(p, cmd.request, view)
   }
   advance() {
     const f = this.frame

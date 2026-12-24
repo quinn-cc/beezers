@@ -1,4 +1,5 @@
 import type { ShotMod } from '../shared/content.js'
+import { LocalDoor } from './local-door.js'
 import { lerpPos } from '../shared/geometry.js'
 import { aimPoint, visible } from '../shared/vision.js'
 import {
@@ -89,14 +90,18 @@ function present(source: Shot, id: number, age: number, arena: Arena, target?: P
 }
 
 export class LocalLaunches {
+  readonly door: LocalDoor
   private flights = new Map<number, Preview>()
   private next = -1
   constructor(
     private readonly arena: Arena,
     private readonly id: string,
-  ) {}
+  ) {
+    this.door = new LocalDoor(arena)
+  }
   reset() {
     this.flights.clear()
+    this.door.reset()
   }
 
   start(
@@ -181,8 +186,9 @@ export class LocalLaunches {
   }
 
   receive(f: Frame, p: Pilot, now: number) {
-    if (!this.flights.size) return f.events
-    const events = f.events.filter((e) => {
+    const received = this.door.receive(p, f.events)
+    if (!this.flights.size) return received
+    const events = received.filter((e) => {
       if (e.who !== this.id || !e.request || !['fire', 'beam', 'wave'].includes(e.kind)) return true
       const flight = this.flights.get(e.request)
       // A pickup on the server's launch tick can change its visual primitive.

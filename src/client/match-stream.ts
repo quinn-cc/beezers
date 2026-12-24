@@ -153,6 +153,7 @@ export class MatchStream {
     dt: number,
     read: (until: number, dead: boolean, grounded: boolean) => Commands,
     firePending = false,
+    usePending = false,
   ) {
     let f: Frame
     if (this.hello.entry) {
@@ -172,6 +173,7 @@ export class MatchStream {
         dt,
         (until, grounded) => read(until, this.viewer?.hp === 0, grounded),
         firePending,
+        usePending,
       )
     }
     const selected = this.selected

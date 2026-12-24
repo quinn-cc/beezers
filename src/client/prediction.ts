@@ -1,13 +1,14 @@
 import { LocalLaunches } from './launches.js'
 import { advanceReload, fitShotSlots, shotFlag } from '../shared/launch.js'
-import { Playback, Suspensions } from './presentation.js'
+import { apertureTick, Playback, Suspensions } from './presentation.js'
 import { displayShot } from './projectiles.js'
 import { aimPoint, cockpit } from '../shared/vision.js'
 import { clamp, dist, lerpPos, mix, wrap, clear } from '../shared/geometry.js'
-import { move, refit, insideCover } from '../shared/motion.js'
+import { driveTolerance, move, refit, insideCover } from '../shared/motion.js'
 import { awaitingSpawn } from '../shared/pilots.js'
 import {
   DT,
+  HZ,
   neutral,
   type Arena,
   type Commands,
@@ -52,6 +53,10 @@ interface Sample {
   localTick: number
   seq: number
   input: Commands
+  endpoint?: ReturnType<typeof endpoint>
+}
+function endpoint({ x, y, z, yaw, pitch, zoned }: Pilot, age: number) {
+  return { x, y, z, yaw, pitch, zoned, age }
 }
 function interpolate(next: Pilot, prev: Pilot | undefined, k: number) {
   if (!prev || prev.hp <= 0 || next.hp <= 0 || prev.placement !== next.placement || dist(next, prev) > 6)
@@ -133,6 +138,7 @@ function viewPose(p: Pilot, arena: Arena): ViewPose {
 export class Prediction {
   private readonly launches?: LocalLaunches
   private early?: ViewPose
+  private earlyDoor?: ViewPose
   private droppedAt = 0
   private effectChanged = false
   onPreview: (event: GameEvent) => void = () => {}
@@ -147,6 +153,7 @@ export class Prediction {
   private playback = new Playback()
   private suspensions: Suspensions
   private localTick = 0
+  private correctedThrough = 0
   private seq = 0
   private leftover = 0
   private sent?: Commands
@@ -184,7 +191,7 @@ export class Prediction {
       this.suspensions.reset()
       this.launches?.reset()
       this.droppedAt = 0
-      this.early = undefined
+      this.early = this.earlyDoor = undefined
       this.zero()
       this.sent = undefined
       this.alignment = undefined
@@ -207,7 +214,6 @@ export class Prediction {
     }
     this.ahead = undefined
     const predicted = { ...authoritative }
-    const ack = this.history.find((h) => h.seq === authoritative.seq)
     if (this.launches) {
       const events = this.launches.receive(f, predicted, time)
       const local = this.local
@@ -219,9 +225,14 @@ export class Prediction {
         !fresh &&
         predicted.placement === local.placement
       ) {
-        // Server snapshots describe an older moment in the drive. There is
-        // nothing to rewind or replay, even if the host repeated a held key.
-        Object.assign(predicted, drivingState(local))
+        // The second tick of an unchanged input has the same sequence
+        // number. Compare the host to that exact step, never to the current
+        // cockpit, which can be many tank lengths ahead at high latency.
+        const ack = this.history.findLast(
+          (h) => h.seq === authoritative.seq && h.endpoint?.age === authoritative.age,
+        )
+        const drive = this.correctDrive(local, authoritative, ack)
+        Object.assign(predicted, drivingState(drive))
         if (
           predicted.teamFlag !== local.teamFlag ||
           predicted.flag !== local.flag ||
@@ -239,17 +250,19 @@ export class Prediction {
           const flags = this.arena.catalog.flags
           refit(predicted, this.arena.map, flags[local.flag]?.motion, flags[predicted.flag]?.motion)
         }
-        const lead = ack ? this.localTick - ack.localTick - Math.max(0, predicted.age - 1) : 0
+        const lead = ack ? this.localTick - ack.localTick : 0
         this.launches.reload(predicted, lead, this.localTick)
+        this.launches.door.draw(predicted, f.tick, time)
       } else {
         this.zero()
-        this.early = undefined
+        this.early = this.earlyDoor = undefined
         this.droppedAt = 0
         predicted.slots = [...predicted.slots]
       }
       this.local = predicted
       return events
     }
+    const ack = this.history.find((h) => h.seq === authoritative.seq)
     if (predicted.hp > 0 && f.stage === 'play' && ack) {
       // age counts host steps using the same input. Don't replay those held
       // steps a second time, even if the next command hasn't arrived yet.
@@ -296,6 +309,31 @@ export class Prediction {
     this.reconcile(predicted, fresh)
     return f.events
   }
+  private correctDrive(local: Pilot, host: Pilot, ack?: Sample) {
+    if (!ack?.endpoint || ack.localTick <= this.correctedThrough) return local
+    const at = ack.endpoint
+    if (
+      dist(at, host) <= driveTolerance.position &&
+      Math.abs(at.y - host.y) <= driveTolerance.position &&
+      Math.abs(wrap(at.yaw - host.yaw)) <= driveTolerance.angle &&
+      Math.abs(at.pitch - host.pitch) <= driveTolerance.angle &&
+      at.zoned === host.zoned
+    )
+      return local
+    const corrected = { ...host }
+    // Replay motion only. Endpoints already sent still describe the old
+    // drive. Wait for an acknowledgement of a corrected step before
+    // adjusting again, or both peers can chase each other's old poses.
+    for (const h of this.history) if (h.localTick > ack.localTick) this.predict(corrected, h.input)
+    this.correctedThrough = this.localTick
+    this.onCorrection?.(
+      Math.hypot(corrected.x - local.x, corrected.y - local.y, corrected.z - local.z),
+      wrap(corrected.yaw - local.yaw),
+    )
+    this.zero()
+    this.sent = undefined
+    return corrected
+  }
   private reconcile(predicted: Pilot, fresh = false) {
     if (
       this.local &&
@@ -339,6 +377,11 @@ export class Prediction {
     }
     return event
   }
+  private sight(body: Pilot, fraction: number) {
+    const rendered = { ...body }
+    for (const key of axes) rendered[key] -= this.stepDelta[key] * (1 - fraction)
+    return viewPose(rendered, this.arena)
+  }
   private step(input: Commands, time: number, fraction: number) {
     if (!this.local || this.latest.stage !== 'play') return
     const prev = this.sent
@@ -377,9 +420,7 @@ export class Prediction {
         this.launches.reload(body, 0, this.localTick)
         input = { ...input, fire: true }
       } else if (input.fire || (repeat && body.cooldown <= 0)) {
-        const rendered = { ...body }
-        for (const key of axes) rendered[key] -= this.stepDelta[key] * (1 - fraction)
-        const view = viewPose(rendered, this.arena)
+        const view = this.sight(body, fraction)
         if (
           this.launches.start(body, view, this.latest, this.seq + 1, this.localTick, time, this.onPreview)
         ) {
@@ -387,7 +428,18 @@ export class Prediction {
           if (!input.fire) input = { ...input, fire: true }
         }
       }
-      if (launch && body.charges === 1 && this.arena.catalog.flags[body.flag]?.shot.transferPoints) {
+      const fired = !!launch
+      if (this.earlyDoor) {
+        launch ??= this.earlyDoor
+        this.launches.door.finishTap(body, launch)
+        this.earlyDoor = undefined
+        input = { ...input, use: true }
+      } else if (input.use) {
+        const view = launch ?? this.sight(body, fraction)
+        if (this.launches.door.start(body, view, this.latest.tick, this.seq + 1, time, this.onPreview))
+          launch = view
+      }
+      if (fired && body.charges === 1 && this.arena.catalog.flags[body.flag]?.shot.transferPoints) {
         // Predict the spent flag with the same input sequence as the shot.
         // The server alone awards points and can refund a rejected launch.
         this.droppedAt = this.seq + 1
@@ -447,8 +499,14 @@ export class Prediction {
         ...input,
       })
     }
-    this.history.push({ run: this.run, input: { ...input }, localTick: this.localTick, seq: this.seq })
-    if (this.history.length > 72) this.history.shift()
+    this.history.push({
+      run: this.run,
+      input: { ...input },
+      localTick: this.localTick,
+      seq: this.seq,
+      endpoint: this.launches ? endpoint(body, this.localTick - this.lastSent + 1) : undefined,
+    })
+    if (this.history.length > (this.launches ? 3 * HZ : 72)) this.history.shift()
     if (this.ahead && this.ahead.tick === this.localTick) {
       this.reconcile(this.ahead.state)
       this.ahead = undefined
@@ -460,6 +518,7 @@ export class Prediction {
     dt: number,
     read: (until: number, grounded: boolean) => Commands,
     firePending = false,
+    usePending = false,
   ): Frame {
     const before = this.localTick
     this.leftover = Math.min(this.leftover + dt, 0.1)
@@ -543,9 +602,8 @@ export class Prediction {
     // then send it with the very next step without reading other controls
     // early, advancing physics, or generating a second press.
     if (
-      firePending &&
+      ((firePending && !this.early) || (usePending && !this.earlyDoor)) &&
       before === this.localTick &&
-      !this.early &&
       this.launches &&
       this.local &&
       viewer &&
@@ -553,12 +611,26 @@ export class Prediction {
       f.stage === 'play'
     ) {
       const view = viewPose(viewer, this.arena)
-      if (this.launches.start(this.local, view, f, this.seq + 1, this.localTick + 1, time, this.onPreview)) {
+      if (
+        firePending &&
+        !this.early &&
+        this.launches.start(this.local, view, f, this.seq + 1, this.localTick + 1, time, this.onPreview)
+      ) {
         this.early = view
         viewer.fired = viewer.protected = 0
         viewer.cooldown = this.local.cooldown
         viewer.reload = this.local.reload
       }
+      if (
+        usePending &&
+        !this.earlyDoor &&
+        this.launches.door.start(this.local, view, f.tick, this.seq + 1, time, this.onPreview)
+      )
+        this.earlyDoor = view
+    }
+    if (this.launches && this.local && viewer) {
+      this.launches.door.draw(this.local, f.tick, time)
+      this.launches.door.draw(viewer, apertureTick(result), time)
     }
     const previous = new Map(a.shots.map((q) => [q.id, q]))
     result.shots = []

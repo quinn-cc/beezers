@@ -279,6 +279,7 @@ async function run() {
           dt,
           (t, down, grounded) => controls.sample(t, down, width, height, grounded, port.zoom),
           controls.firePending,
+          controls.usePending,
         )
         if (!viewer || minimized) {
           await sleep(30)

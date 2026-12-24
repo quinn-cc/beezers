@@ -167,6 +167,19 @@ try {
     await delay(115)
     await rename(join(temp, img), join(out, label + '.png'))
   }
+  const centerPixels = async (
+    label: string,
+    size: number,
+    matches: (r: number, g: number, b: number) => boolean,
+  ) => {
+    const img = await loadImage(join(out, label + '.png'))
+    const context = createCanvas(img.width, img.height).getContext('2d')
+    context.drawImage(img, 0, 0)
+    const data = context.getImageData((img.width - size) / 2, (img.height - size) / 2, size, size).data
+    let count = 0
+    for (let i = 0; i < data.length; i += 4) if (matches(data[i], data[i + 1], data[i + 2])) count++
+    return count
+  }
   // The desktop and the browser share the same 1280x720 layout. Test
   // both keyboard capture and real pointer events in a private display.
   const click = async (x: number, y: number) => {
@@ -816,16 +829,22 @@ try {
     if (env.DELAY_FIRE) {
       // Hold all of this client's inputs at the server boundary until after
       // reading the actual Vulkan swapchain. No shot can be acknowledged yet.
-      relocate(a, initialMotion(pos(-197, 133), 0))
+      relocate(a, initialMotion(pos(-197, 108), 0))
       relocate(b, initialMotion(pos(-211, 121), 0))
-      await delay(400)
-      await capture('trigger-before')
       const submit = g.input.bind(g)
       const queued: Parameters<typeof submit>[] = []
+      let driverZ: number | undefined
       g.input = (id, packet) => {
+        if (id === a.id && packet.pose) driverZ = packet.pose.z
         if (id === a.id && (queued.length || packet.fire)) queued.push([id, packet])
         else submit(id, packet)
       }
+      await until(() => driverZ === 108, 'native received placement')
+      const placement = a.placement
+      a.z = 133
+      await until(() => driverZ === 133, 'native recovers after a divergent drive')
+      assert.equal(a.placement, placement)
+      await capture('trigger-before')
       input('f')
       await until(() => !!queued.length, 'native fire input')
       const press = queued[0][1]
@@ -834,16 +853,7 @@ try {
       await capture('trigger-local')
       assert.ok(!g.frame.shots.some((q) => q.owner === a.id))
       assert.ok(a.seq < press.seq)
-      const whiteCore = async (label: string) => {
-        const img = await loadImage(join(out, label + '.png'))
-        const context = createCanvas(img.width, img.height).getContext('2d')
-        context.drawImage(img, 0, 0)
-        const data = context.getImageData(img.width / 2 - 16, img.height / 2 - 16, 32, 32).data
-        let count = 0
-        for (let i = 0; i < data.length; i += 4)
-          if (Math.min(data[i], data[i + 1], data[i + 2]) > 222) count++
-        return count
-      }
+      const whiteCore = (label: string) => centerPixels(label, 32, (r, g, b) => Math.min(r, g, b) > 222)
       const before = await whiteCore('trigger-before')
       const after = await whiteCore('trigger-local')
       assert.ok(after > before + 64, 'Missing local hot core ' + JSON.stringify({ before, after }))
@@ -920,7 +930,28 @@ try {
     g.flags.equip(a, g.catalog.flags['dimension-door'])
     await delay(460)
     const slots = [...a.slots]
-    input('d')
+    if (env.DELAY_FIRE) {
+      await capture('portal-before')
+      const submit = g.input.bind(g)
+      const queued: Parameters<typeof submit>[] = []
+      g.input = (id, packet) => {
+        if (id === a.id && (queued.length || packet.use)) queued.push([id, packet])
+        else submit(id, packet)
+      }
+      input('d')
+      await until(() => !!queued.length, 'native portal input')
+      const press = queued[0][1]
+      assert.ok(press.pose && press.launch && !press.fire)
+      await capture('portal-local')
+      assert.ok(!a.door && a.seq < press.seq)
+      const cyan = (label: string) => centerPixels(label, 192, (r, g, b) => g > 208 && b > 224 && r + 60 < g)
+      const before = await cyan('portal-before')
+      const after = await cyan('portal-local')
+      assert.ok(after > before + 32, 'Missing local portal ' + JSON.stringify({ before, after }))
+      g.input = submit
+      for (const [id, packet] of queued) submit(id, packet)
+      console.log('Native portal before acknowledgement', { before, after, held: queued.length })
+    } else input('d')
     await until(() => !!a.door, 'native launches portal')
     const marker = a.door!
     assert.equal(marker.expires - marker.start, Math.ceil(flight(g.catalog.physics, {}, false).life * HZ))

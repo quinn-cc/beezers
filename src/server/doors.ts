@@ -1,14 +1,9 @@
-import type { Flag } from '../shared/content.js'
-import { aperture, type Door } from '../shared/door.js'
-import { flight, inheritLaunch } from '../shared/shots.js'
-import { cast, dist, inside } from '../shared/geometry.js'
+import { aperture, launchDoor, type Door, type DoorUse } from '../shared/door.js'
+import { dist, inside } from '../shared/geometry.js'
 import { hullClear, hullSupport, hullRamp, outline } from '../shared/hull.js'
 import { extents, insideCover, relocate } from '../shared/motion.js'
-import { alive, HZ, position, type Pilot } from '../shared/types.js'
-import { shotOrigin } from '../shared/vision.js'
+import { alive, position, type Pilot, type ViewPose } from '../shared/types.js'
 import type { State } from './state.js'
-
-type DoorUse = Extract<Flag['use'], { kind: 'door' }>
 
 function landing(s: State, p: Pilot, door: Door) {
   const { map, frame } = s
@@ -38,48 +33,12 @@ function landing(s: State, p: Pilot, door: Door) {
   return spot
 }
 
-function launch(s: State, p: Pilot, use: DoorUse) {
-  const { eye, tip, yaw, pitch } = shotOrigin(p, s)
-  const ordinary = flight(s.catalog.physics, {}, false)
-  const path = { speed: use.speed ?? ordinary.speed * (use.speedScale ?? 1), yaw, pitch }
-  inheritLaunch(path, p, use.inheritVertical)
-  const { speed } = path
-  const { tick } = s.frame
-  const duration = Math.min(ordinary.life, (use.range ?? Infinity) / Math.max(0.001, speed))
-  const distance = speed * duration
-  const flat = distance * Math.cos(path.pitch)
-  const end = {
-    x: tip.x + Math.sin(path.yaw) * flat,
-    z: tip.z - Math.cos(path.yaw) * flat,
-    y: tip.y + Math.sin(path.pitch) * distance,
-  }
-  const lifetime = duration * HZ
-  const door: Door = {
-    start: tick,
-    expires: tick + lifetime,
-    from: tip,
-    to: end,
-    eyeHeight: eye.y - p.y,
-    yaw: path.yaw,
-  }
-  // Custom flags can forbid warping through cover. A hit only affects
-  // whether the warp is legal. The ring always flies the full segment.
-  if (!use.through) {
-    if (cast(s.map, eye, tip, 0.065)) door.blockedAt = tick
-    else {
-      const hit = cast(s.map, tip, end, 0.065)
-      if (hit) door.blockedAt = tick + lifetime * hit.t
-    }
-  }
-  return door
-}
-
-export function useDoor(s: State, p: Pilot, use: DoorUse) {
+export function useDoor(s: State, p: Pilot, use: DoorUse, view?: ViewPose) {
   const door = p.door
   if (!door || s.frame.tick >= door.expires) {
     if (insideCover(p, s)) return
-    p.door = launch(s, p, use)
-    s.emit('door', p.door.from, p.id, { team: p.team, info: p.flag })
+    p.door = launchDoor(s, p, use, s.frame.tick, view)
+    s.emit('door', p.door.from, p.id, { team: p.team, info: p.flag, request: p.seq || undefined })
     return
   }
   delete p.door

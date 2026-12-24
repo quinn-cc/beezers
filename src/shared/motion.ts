@@ -43,8 +43,12 @@ import {
   type Position,
 } from './types.js'
 
-// Explicit game-driven placements are the only updates that replace the
-// local driving pose. Give map scripts, admin moves and tests the same API.
+// Ignore wire rounding and tiny contact adjustments. A larger error merits
+// a driver correction and can put an in-flight trigger off its sight line.
+export const driveTolerance = { position: 0.05, angle: 0.002 } as const
+
+// Explicit placements start a new drive. Acknowledged movement corrections
+// stay within the current placement and retain later controls.
 export function relocate(p: Pilot, transform: Partial<Motion>, extras?: Partial<Pilot>) {
   return Object.assign(p, transform, extras, { placement: (p.placement ?? 0) + 1 })
 }

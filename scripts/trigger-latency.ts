@@ -11,6 +11,8 @@ interface Draw {
   at: number
   z: number
   vz: number
+  flag: string
+  portal?: number
   confirmed: number
   slots: number[]
   own: { id: number; z: number; request: number }[]
@@ -38,16 +40,24 @@ await build({
       transform(src, id) {
         if (!id.endsWith('/client/session.ts')) return
         const end = 'this.sceneTime = 0'
-        const cue = 'const mine = e.who === self.id'
+        const cue = 'const cue = this.present(e, f, viewer, now)'
         assert.ok(src.includes(end) && src.includes(cue))
-        return src
-          .replace(cue, cue + "\n if(mine && e.kind === 'fire') window.played.push(e.request)")
+        const probe = `import { apertureTick } from './presentation.js'
+          import { aperture } from '../shared/door.js'
+          `
+        return (probe + src)
+          .replace(
+            cue,
+            cue +
+              "\n if(e.who === viewer.id && (e.kind === 'fire' || e.kind === 'door')) window.played.push(e.request)",
+          )
           .replace(
             end,
             end +
               `
         ;window.draws.push({
           at:performance.now(),z:viewer.z,vz:viewer.vz,slots:[...viewer.slots],
+          flag:viewer.flag,portal:viewer.door ? aperture(viewer.door,apertureTick(f)).z : undefined,
           confirmed:this.viewer?.seq??0,
           own:f.shots.filter(q=>q.owner===viewer.id).map(({id,z,request})=>({id,z,request})),
         })
@@ -66,6 +76,7 @@ page.on('pageerror', (e) => errors.push(e.message))
 const up = Number(process.env.UP_MS ?? 90),
   down = Number(process.env.DOWN_MS ?? 140)
 const packets: number[] = []
+const uses: number[] = []
 let closed = false
 try {
   await page.addInitScript(() => {
@@ -79,7 +90,7 @@ try {
     addEventListener(
       'keydown',
       (e) => {
-        if (!e.repeat && (e.code === 'KeyF' || e.code === 'KeyE')) window.presses.push(performance.now())
+        if (!e.repeat && ['KeyF', 'KeyE', 'KeyD'].includes(e.code)) window.presses.push(performance.now())
       },
       true,
     )
@@ -90,6 +101,7 @@ try {
       if (typeof data === 'string') {
         const msg = JSON.parse(data)
         if (msg.op === 'input' && msg.fire && msg.launch && msg.pose) packets.push(msg.seq)
+        if (msg.op === 'input' && msg.use && msg.launch && msg.pose) uses.push(msg.seq)
       }
       setTimeout(() => {
         if (!closed) server.send(data)
@@ -167,8 +179,41 @@ try {
   const drift = Math.max(...stopped.map((d) => Math.abs(d.z - stopped[0].z)))
   assert.equal(drift, 0)
   assert.ok(Math.abs(me.z - stopped[0].z) < 0.0001)
-  const report = { up, down, draws: draws.length, drift, timings }
-  await writeFile(results + '/timings.json', JSON.stringify({ ...report, frames: draws }, null, 2))
+  // Simulate a divergent endpoint without a warp or a fresh life. Require
+  // the next launch to use the recovered cockpit over the real connection.
+  const placement = me.placement
+  assert.ok(Math.abs(me.z - 133) > 3)
+  me.z = 133
+  g.flags.equip(me, g.catalog.flags['dimension-door'])
+  await page.waitForFunction(() => {
+    const p = window.draws.at(-1)
+    return p?.flag === 'dimension-door' && p.z === 133
+  })
+  await page.keyboard.press('d')
+  await page.waitForTimeout(540 + up + down)
+  const portal = await page.evaluate(() => {
+    const press = window.presses.at(-1)!
+    return { press, frames: window.draws.filter((d) => d.at >= press), played: window.played }
+  })
+  assert.deepEqual(errors, [])
+  assert.equal(me.placement, placement)
+  assert.equal(uses.length, 1)
+  assert.deepEqual(portal.played, [...packets, ...uses])
+  const first = portal.frames[0]
+  const ack = portal.frames.find((d) => d.confirmed >= uses[0])
+  assert.ok(me.door && ack && first.portal !== undefined && first.at < ack.at)
+  assert.ok(Math.abs(first.portal - me.door.from.z) < 0.001)
+  let last = Infinity
+  for (const d of portal.frames) {
+    assert.ok(d.portal !== undefined && d.portal < last, 'portal stalled or reversed on confirmation')
+    last = d.portal
+  }
+  const door = {
+    toDrawMs: +(first.at - portal.press).toFixed(2),
+    toAckMs: +(ack.at - portal.press).toFixed(2),
+  }
+  const report = { up, down, draws: draws.length, drift, timings, door }
+  await writeFile(results + '/timings.json', JSON.stringify({ ...report, frames: draws, portal }, null, 2))
   console.log(JSON.stringify(report))
 } finally {
   closed = true

@@ -1,6 +1,6 @@
-import { cast, inside, lerpPos, travelGate, wrap } from '../shared/geometry.js'
+import { cast, dist, inside, lerpPos, travelGate, wrap } from '../shared/geometry.js'
 import { hullClear, hullSupport, outline } from '../shared/hull.js'
-import { extents, type DriveSettings } from '../shared/motion.js'
+import { driveTolerance, extents, type DriveSettings } from '../shared/motion.js'
 import { DT, HZ, type Arena, type DriverPose, type Pilot, type ViewPose } from '../shared/types.js'
 import { aimPoint } from '../shared/vision.js'
 
@@ -97,6 +97,20 @@ export class DriverTrack {
     for (let i = 1; i < steps; i++) if (!hullClear(map, lerpPos(p, pose, i / steps), hull)) return false
     return true
   }
+}
+
+// A trigger can already be in flight when the driver learns that a move
+// was refused. If both the endpoint and the sight disagree with the host
+// on the same axis, don't spend ammo or open a portal at a different tank.
+// A malformed ray alone still falls back to the host's own muzzle.
+export function misplacedTrigger(p: Pilot, arena: Arena, pose: DriverPose, view?: ViewPose) {
+  const { position, angle } = driveTolerance
+  return (
+    (dist(pose, p) > position && (!view || dist(view, p) > position)) ||
+    (Math.abs(pose.y - p.y) > position && (!view || Math.abs(view.y - aimPoint(p, arena).y) > position)) ||
+    (Math.abs(wrap(pose.yaw - p.yaw)) > angle && (!view || Math.abs(wrap(view.yaw - p.yaw)) > angle)) ||
+    (Math.abs(pose.pitch - p.pitch) > angle && (!view || Math.abs(view.pitch - p.pitch) > angle))
+  )
 }
 
 // A driver can pull the trigger between simulation steps. Accept the sight ray

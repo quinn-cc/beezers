@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Prediction } from '../src/client/prediction.js'
+import { apertureTick } from '../src/client/presentation.js'
+import { aperture } from '../src/shared/door.js'
 import { relocate } from '../src/shared/motion.js'
 import { packetSchema } from '../src/server/protocol.js'
 import { blockSchema } from '../src/shared/content.js'
@@ -44,8 +46,8 @@ function drive({ a, b, g } = game(), flag = '', setup?: () => void) {
   )
   client.onPreview = (e) => seen.push(e)
   let time = 0
-  const draw = (cmd: Partial<Commands> = {}, dt = DT, pending = false) =>
-    client.sample((time += dt * 1000), dt, () => ({ ...neutral(), ...cmd }), pending)
+  const draw = (cmd: Partial<Commands> = {}, dt = DT, pending = false, usePending = false) =>
+    client.sample((time += dt * 1000), dt, () => ({ ...neutral(), ...cmd }), pending, usePending)
   const flush = () => {
     for (const packet of sent.splice(0)) g.input(a.id, packet)
   }
@@ -95,6 +97,127 @@ test('a 240 Hz tap between ticks draws immediately without spending an extra phy
   assert.equal(g.frame.shots.length, 1)
   assert.equal(seen.filter((e) => e.kind === 'fire').length, 1)
   assert.equal(draw().shots[0].id, shot.id)
+})
+
+test('Dimension Door appears on the first 240 Hz draw and uses the same sight and velocity on both peers', () => {
+  const { g, a, initial, client, draw, seen, sent, flush, receive } = drive(
+    game({ jump: true }),
+    'dimension-door',
+  )
+  const first = draw({}, DT / 4, false, true)
+  const pilot = first.pilots[0]
+  const portal = pilot.door!
+  const { tip, eye } = shotOrigin(pilot, g)
+  assert.deepEqual(aperture(portal, apertureTick(first)), tip)
+  assert.ok(client.driver?.door)
+  assert.equal(sent.length, 0)
+  assert.equal(initial.pilots[0].door, undefined)
+  assert.equal(a.door, undefined)
+  assert.deepEqual(pilot.slots, a.slots)
+  const moving = draw({ use: true, drive: 1, turn: 1, jump: true }, (DT * 3) / 4, false, true)
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].use, true)
+  assert.equal(sent[0].fire, false)
+  assert.deepEqual(sent[0].launch, { ...eye, yaw: pilot.yaw, pitch: pilot.pitch })
+  flush()
+  step(g, 3)
+  const host = g.frame.pilots[0].door!
+  assert.deepEqual(host.from, portal.from)
+  assert.deepEqual(host.to, moving.pilots[0].door!.to)
+  assert.ok(host.to.y > host.from.y)
+  assert.equal(host.eyeHeight, portal.eyeHeight)
+  assert.ok(!g.frame.shots.length)
+  receive()
+  assert.equal(seen.filter((e) => e.kind === 'door').length, 1)
+})
+
+test('the local aperture advances at full speed through delayed confirmation without a second launch', () => {
+  for (const extra of [0, 3, 12, 30, 54]) {
+    const { a, g, seen, draw, flush, receive, client } = drive(game(), 'dimension-door')
+    const first = draw({ use: true })
+    const start = first.pilots[0].door!.from.z
+    for (let i = 1; i <= 72; i++) {
+      if (i > extra) flush()
+      g.advance()
+      if (i % 3 === 0) receive()
+      const frame = draw()
+      const marker = frame.pilots[0].door!
+      assert.ok(marker && client.driver?.door)
+      const point = aperture(marker, apertureTick(frame))
+      assert.ok(Math.abs(start - point.z - 250 * DT * i) < 1e-6, `delay ${extra}, step ${i}`)
+      assert.ok(Math.abs(aperture(client.driver.door, client.latest.tick).z - point.z) < 1e-6)
+      if (i % 3 === 0) assert.deepEqual(client.latest.pilots[0].door, a.door)
+    }
+    assert.equal(seen.filter((e) => e.kind === 'door').length, 1)
+  }
+})
+
+test('a second Dimension Door press before the first reply hides the ring and waits for the host landing', () => {
+  for (const blocked of [false, true]) {
+    const { a, b, g, draw, sent, flush, seen, receive } = drive(game(), 'dimension-door')
+    const from = a.z
+    const marker = draw({ use: true }).pilots[0].door!
+    const dest = aperture(marker, marker.start + 6)
+    if (blocked) place(b, dest.x, dest.z)
+    for (let i = 0; i < 5; i++) draw()
+    const pending = draw({ use: true })
+    assert.equal(pending.pilots[0].door, undefined)
+    assert.equal(pending.pilots[0].z, from)
+    assert.equal(sent.filter((p) => p.use).length, 2)
+    flush()
+    step(g, 3)
+    assert.ok(a.door)
+    receive()
+    assert.equal(draw().pilots[0].door, undefined)
+    step(g, 6)
+    receive()
+    const result = draw().pilots[0]
+    assert.equal(result.door, undefined)
+    assert.ok(Math.abs(result.z - (blocked ? from : dest.z)) < 0.001)
+    assert.equal(seen.filter((e) => e.kind === 'door' && e.info !== 'blocked').length, 1)
+    assert.equal(seen.filter((e) => e.info === 'blocked').length, Number(blocked))
+    assert.equal(seen.filter((e) => e.kind === 'warp').length, Number(!blocked))
+  }
+})
+
+test('a delayed burst preserves the portal flight between presses even with a parked tank', () => {
+  const { g, a, draw, flush, receive } = drive(game(), 'dimension-door')
+  const portal = draw({ use: true }).pilots[0].door!
+  for (let i = 1; i < 24; i++) draw()
+  draw({ use: true, fire: true })
+  const destination = aperture(portal, portal.start + 24)
+  flush()
+  step(g, 26)
+  assert.ok(a.door, 'the host must preserve the elapsed steps while the portal is flying')
+  step(g, 1)
+  assert.equal(a.door, undefined)
+  assert.ok(dist(a, destination) < 0.001)
+  assert.equal(g.frame.shots.length, 0, 'a pre-warp trigger must not fire from the destination')
+  receive()
+  const landed = draw()
+  assert.ok(dist(landed.pilots[0], destination) < 0.001)
+  assert.ok(!landed.shots.length && landed.pilots[0].slots.every((slot) => !slot))
+})
+
+test('rejected, dropped and expired portal previews stay gone and remote effects still play', () => {
+  for (const action of ['reject', 'drop', 'die', 'expire']) {
+    const { a, b, g, draw, sent, flush, receive, seen } = drive(game(), 'dimension-door')
+    const first = draw({ use: true }).pilots[0].door!
+    assert.ok(first)
+    if (action === 'reject') sent[0].use = false
+    if (action === 'drop') assert.equal(draw({ drop: true }).pilots[0].door, undefined)
+    flush()
+    step(g, 3)
+    if (action === 'die') g.combat.eliminate(a)
+    if (action === 'expire') {
+      for (let i = 1; i <= first.expires - first.start; i++) draw()
+      assert.equal(draw().pilots[0].door, undefined)
+    }
+    g.emit('door', b, b.id, { info: 'dimension-door', request: 1 })
+    receive()
+    assert.equal(draw().pilots[0].door, undefined, action)
+    assert.equal(seen.filter((e) => e.kind === 'door' && e.who === b.id).length, 1)
+  }
 })
 
 test('launch matches the driver’s displayed sight line while turning, driving and jumping', () => {
@@ -365,6 +488,116 @@ test('player-reported endpoints settle the host while delayed snapshots never ch
     assert.ok(stopped && dist(a, stopped) < 0.00001 && Math.abs(wrap(a.yaw - stopped.yaw)) < 0.00001)
     assert.equal(a.placement, placement, `${hz} Hz resynced`)
     assert.equal(corrections, 0)
+  }
+})
+
+test('a stalled driver catches up in the same life and fires from the displayed muzzle after landing', () => {
+  const { g, a, draw, flush, receive, client } = drive(game({ jump: true }, { size: [1500, 1500] }))
+  const placement = a.placement
+  const advance = (input: Partial<Commands>) => {
+    draw(input)
+    flush()
+    g.advance()
+    if (g.frame.tick % 3 === 0) receive()
+  }
+  for (let i = 0; i < 9; i++) advance({ drive: 1, jump: i === 4 })
+  assert.ok(!a.grounded)
+  // After the input grace period the host keeps simulating gravity. On
+  // return, the same acknowledged control is now much farther along.
+  step(g, 78)
+  assert.ok(dist(a, client.driver!) > 15)
+  receive()
+  for (let i = 0; i < 315; i++) {
+    advance({ drive: i < 255 ? 1 : 0, turn: i < 220 ? 0.5 : 0 })
+    if (i === 6) assert.ok(dist(a, client.driver!) < 2, 'recovered before landing')
+  }
+  assert.ok(a.grounded && client.driver!.grounded)
+  assert.equal(a.placement, placement)
+  const frame = draw({ fire: true })
+  const muzzle = shotOrigin(frame.pilots[0], g).tip
+  flush()
+  step(g, 3)
+  const fire = g.frame.events.find((e) => e.kind === 'fire')!
+  assert.ok(fire && dist(muzzle, fire) < 0.001 && Math.abs(muzzle.y - fire.y) < 0.001)
+  assert.ok(Math.abs(wrap(frame.pilots[0].yaw - a.yaw)) < 0.00001)
+})
+
+test('a corrected held step replays only later controls and keeps the next launch at the cockpit', () => {
+  const { g, a, draw, sent, client, flush, receive } = drive()
+  for (let i = 0; i < 15; i++) draw({ drive: 1, turn: i > 9 ? 0.6 : 0 })
+  const issued = sent.splice(0, 2)
+  for (const packet of issued) g.input(a.id, packet)
+  step(g, 4)
+  assert.equal(a.age, 2)
+  assert.equal(a.seq, issued[0].seq)
+  // The server ended up on a different path without an explicit warp.
+  // While this snapshot is in transit the driver is already turning.
+  a.x += 25
+  a.yaw = Math.PI - 0.05
+  const confirmed = structuredClone(a)
+  receive()
+  const replay = new Prediction(g, a.id, { ...snapshot(g.frame), pilots: [confirmed] }, () => {}, true, true)
+  for (let i = 2; i < 15; i++)
+    replay.sample(i * 1000 * DT, DT, () => ({ ...neutral(), drive: 1, turn: i > 9 ? 0.6 : 0 }))
+  assert.ok(dist(client.driver!, replay.driver!) < 0.001)
+  assert.ok(Math.abs(wrap(client.driver!.yaw - replay.driver!.yaw)) < 0.00001)
+  flush()
+  step(g, 13)
+  const frame = draw({ fire: true })
+  flush()
+  step(g, 2)
+  const fire = g.frame.events.find((e) => e.kind === 'fire')!
+  assert.ok(fire && dist(fire, shotOrigin(frame.pilots[0], g).tip) < 0.001)
+})
+
+test('a late acknowledgement from before a correction cannot pull a stopped cockpit back again', () => {
+  const { g, a, draw, sent, flush, receive, client } = drive()
+  for (let i = 0; i < 7; i++) draw()
+  g.input(a.id, sent.shift()!)
+  step(g, 3)
+  a.x += 0.4
+  receive()
+  assert.equal(draw().pilots[0].x, 0.4)
+  const corrected = sent.pop()!
+  // Movement credit lets the host accept an older endpoint that was
+  // already on the wire when the correction reached the cockpit.
+  flush()
+  step(g, 6)
+  assert.equal(a.x, 0)
+  receive()
+  assert.equal(client.driver!.x, 0.4)
+  g.input(a.id, corrected)
+  step(g, 1)
+  receive()
+  assert.equal(a.x, 0.4)
+  assert.equal(client.driver!.x, a.x)
+})
+
+test('a trigger sent before a large correction cannot shoot from a distant tank or spend a slot', () => {
+  for (const change of ['horizontal', 'vertical', 'fall', 'heading', 'warp']) {
+    const { g, a, draw, flush, receive, client } = drive(game(), 'dimension-door')
+    const first = draw({ fire: true, use: true })
+    assert.ok(first.shots.length && first.pilots[0].door)
+    if (change === 'warp') relocate(a, { x: 35 })
+    if (change === 'horizontal') a.x += 25
+    if (change === 'vertical') Object.assign(a, { y: 20, grounded: false })
+    if (change === 'fall') Object.assign(a, { y: 0.25, grounded: false })
+    if (change === 'heading') a.yaw += Math.PI / 2
+    flush()
+    step(g, 3)
+    assert.equal(g.frame.shots.length, 0, change)
+    assert.equal(a.door, undefined, change)
+    assert.ok(a.slots.every((n) => n === 0))
+    receive()
+    assert.ok(client.driver!.slots.every((n) => n === 0))
+    assert.equal(client.driver!.door, undefined)
+    const next = draw({ fire: true, use: true })
+    const tip = shotOrigin(next.pilots[0], g).tip
+    flush()
+    step(g, 2)
+    const fire = g.frame.events.find((e) => e.kind === 'fire')
+    assert.ok(fire && dist(fire, tip) < 0.001 && Math.abs(fire.y - tip.y) < 0.001, change)
+    assert.deepEqual(g.frame.pilots[0].door?.from, tip)
   }
 })
 

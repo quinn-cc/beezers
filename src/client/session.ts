@@ -344,6 +344,7 @@ export class Session extends MatchConsole implements ActiveView {
       dt,
       (until, down, grounded) => this.controls.read(down, until, grounded, this.zoom),
       this.controls.firePending,
+      this.controls.usePending,
     )
     const now = performance.now()
     if (!viewer) {

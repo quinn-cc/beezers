@@ -82,6 +82,7 @@ export function pointerAxes(dx: number, dy: number, radius: number, dead: number
 }
 
 const trigger = 1 << 7
+const useButton = 1 << 5
 const start = 1 << 9
 const axesAndButtons = () => ({ drive: 0, turn: 0, fire: false, jump: false })
 
@@ -199,6 +200,9 @@ export abstract class ControlState {
   protected get triggerHeld() {
     return !!(this.padButtons & trigger)
   }
+  protected get useHeld() {
+    return !!(this.padButtons & useButton)
+  }
   // SDL supplies the same standard button indices as the Gamepad API.
   protected updatePad(buttons: number, drive: number, turn: number, menu: boolean) {
     const pressed = buttons & ~this.padButtons
@@ -213,7 +217,7 @@ export abstract class ControlState {
     if (pressed & 2) this.tap('context')
     if (pressed & 4) this.tap('drop')
     if (pressed & 8) this.tap('pass')
-    if (pressed & (1 << 5)) this.tap('use')
+    if (pressed & useButton) this.tap('use')
     if (pressed & trigger) this.edges.add('fire')
     if (pressed & (1 << 8)) return 'roster'
   }
@@ -230,6 +234,9 @@ export abstract class ControlState {
   }
   get firePending() {
     return this.edges.has('fire')
+  }
+  get usePending() {
+    return this.edges.has('use')
   }
   protected commands(
     until: number,
@@ -395,6 +402,10 @@ export class Controls extends ControlState {
   override get firePending() {
     if (this.suspended || document.hidden || this.observing()) return false
     return super.firePending || (!this.triggerHeld && !!browserPad()?.buttons[7]?.pressed)
+  }
+  override get usePending() {
+    if (this.suspended || document.hidden || this.observing()) return false
+    return super.usePending || (!this.useHeld && !!browserPad()?.buttons[5]?.pressed)
   }
   read(down = false, until = Infinity, grounded = false, zoom = 1): Commands {
     if (document.hidden) return neutral()

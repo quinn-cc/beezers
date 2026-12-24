@@ -8,7 +8,9 @@ import assert from 'node:assert/strict'
 import { appName } from '../../src/shared/version.mjs'
 
 if (process.platform !== 'darwin') throw Error('Run this installer check on macOS.')
-const bin = join('/Applications', appName + '.app', 'Contents', 'MacOS', 'Beezers')
+// portable.mjs checks the staged app before pkgbuild. CI then calls this
+// without arguments to check the copy installed by the finished package.
+const bin = process.argv[2] ?? join('/Applications', appName + '.app', 'Contents', 'MacOS', 'Beezers')
 const engine = join(dirname(bin), 'bee-engine')
 console.log('Checking the bundled node runtime')
 const version = spawnSync(engine, ['--version'], { encoding: 'utf8', timeout: 15000, killSignal: 'SIGKILL' })

@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs'
 import type { Page } from 'playwright'
 import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
+import { steeringBox } from '../src/client/input.js'
 import { supporterTanks, tankPrice } from '../src/shared/garage.js'
 import { launchBrowser } from './chromium.js'
 import { defineFlag, defineTeam } from '../src/shared/blueprints.js'
@@ -717,6 +718,13 @@ async function practice(p: Page) {
   const me = room.match.humans[0]
   assert.equal(me.flag, 'high-speed')
   await p.locator('.flag-status b').filter({ hasText: /^V$/ }).waitFor()
+  room.match.tell?.(me.id, 'Practice notice')
+  const result = await p.locator('.hud-message').filter({ hasText: 'Practice notice' }).boundingBox()
+  const refill = await p.locator('.refill').boundingBox()
+  assert.ok(result && refill && result.y + result.height <= refill.y, 'Refill obscures the private message')
+  const size = p.viewportSize()!
+  const box = steeringBox(size.width, size.height, 1)
+  assert.ok(refill.x > box.x + box.radius, 'Refill overlaps the steering box')
   await p.keyboard.press('q')
   await until(() => !me.flag, 'flag drop')
   await p
@@ -734,7 +742,6 @@ async function practice(p: Page) {
   await until(() => me.flag === 'high-speed', 'practice refill')
   await snap(p, 'high-speed')
   assert.match(await p.locator('.field-roster .mine').innerText(), /\/V/)
-  const size = p.viewportSize()!
   const cx = size.width / 2,
     cy = size.height / 2
   await p.mouse.move(cx, cy - 146)

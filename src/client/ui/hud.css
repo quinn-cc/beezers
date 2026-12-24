@@ -899,7 +899,6 @@
 }
 .hud .refill,
 .spectate {
-  top: calc(var(--top-row) + var(--roof) + 0.6em);
   background: var(--glass);
   border: var(--line);
   padding: 0.42em 0.9em;
@@ -909,7 +908,14 @@
 .hud .refill:active {
   transform: translateX(-50%);
 }
+.hud:not(.compact-hud) .refill {
+  left: auto;
+  right: var(--gap);
+  max-width: 28vw;
+  transform: none;
+}
 .spectate {
+  top: calc(var(--top-row) + var(--roof) + 0.6em);
   display: flex;
   gap: 1em;
   align-items: center;
@@ -1010,8 +1016,9 @@
 .compact-hud .console-status span {
   white-space: nowrap;
 }
+/* Leave the upper center clear for practice results and server notices. */
 .compact-hud .spectate,
-.compact-hud .refill {
+.hud .refill {
   top: auto;
   bottom: calc(var(--log-height) + 2.2 * var(--gap));
 }

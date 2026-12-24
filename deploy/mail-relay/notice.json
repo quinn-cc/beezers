@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Notice",
+  "type": "object",
+  "properties": {
+    "to": { "type": "string", "minLength": 5, "maxLength": 254 },
+    "mode": { "type": "string", "enum": ["register", "reset", "missing", "exists"] },
+    "code": { "type": "string", "pattern": "^([0-9]{6}|[0-9]{8})$" }
+  },
+  "required": ["to", "mode"],
+  "additionalProperties": false
+}

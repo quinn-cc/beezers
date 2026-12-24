@@ -16,6 +16,8 @@ An account belongs to the service that verified it. You can join different hosts
 3. Enter a new password of at least 15 characters and confirm it within ten minutes of verification. Choose **Reset password**. This signs you out of existing sessions.
 4. When the confirmation appears, sign in with your new password. The email field is already filled in.
 
+Allow one minute between code requests. Registration, resets and resends share limits of five requests per email in 30 minutes and twelve per IP address in 15 minutes. Early attempts count toward these limits. Each code allows five incorrect entries. Verification and password changes share a limit of 30 attempts per IP address in ten minutes. A “Could not deliver a code” message means the mail service failed to accept the request.
+
 ## Groups, forums and feedback in a browser
 
 Open `/community/` on the game website. The native game menu only includes the account actions. The public static practice preview does not run an account or messaging service.

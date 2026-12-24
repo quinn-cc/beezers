@@ -130,6 +130,7 @@ export class Match extends State {
   private held = new Map<string, Held>()
   private lines = new Map<string, InputLine>()
   private tracks = new WeakMap<Pilot, DriverTrack>()
+  private readonly poseDrivers = new WeakSet<Pilot>()
 
   constructor(catalog: Catalog, rules: Rules, seed = 1) {
     rules = matchSides(rules)
@@ -200,7 +201,13 @@ export class Match extends State {
       age: 0,
     })
     this.goals.spawned(p)
-    if (!p.bot) this.tracks.set(p, new DriverTrack(p, this.frame.tick))
+    if (!p.bot) {
+      // Discard any queued or held commands with the old life. Acknowledge
+      // their sequence numbers so they cannot be submitted a second time.
+      p.seq = Math.max(p.seq, this.lines.get(p.id)?.seq ?? 0, this.held.get(p.id)?.seq ?? 0)
+      this.releaseControls(p.id)
+      this.tracks.set(p, new DriverTrack(p, this.frame.tick))
+    }
     this.emit('spawn', p, p.id, { team: p.team })
   }
   private selectTeam(request: string, bot: boolean) {
@@ -296,13 +303,21 @@ export class Match extends State {
     const p = this.player(id)
     let line = this.lines.get(id)
     if (!p || p.bot || packet.seq <= (line?.seq ?? this.held.get(id)?.seq ?? p.seq)) return
-    // A pre-spawn command can only request entry. In particular, don't seed
-    // the driving clock with a packet that has no authoritative pose yet.
-    if (awaitingSpawn(p)) {
+    // Only a restart edge is meaningful between lives. Process it outside
+    // the steering queue, including on clients which send keys while dead.
+    if (!alive(p)) {
+      this.releaseControls(id)
       p.seq = packet.seq
-      if (this.frame.stage === 'play' && packet.identify) p.queued = true
+      if (this.frame.stage === 'play' && !packet.pose && packet.identify) p.queued = true
       return
     }
+    // Older pose clients also send unplaced controls until the spawn
+    // snapshot reaches them. Keep those packets out of the new life while
+    // continuing to support clients that only send commands.
+    if (packet.pose && packet.step) {
+      this.poseDrivers.add(p)
+      if (packet.pose.placement < (this.tracks.get(p)?.life ?? 0)) return
+    } else if (this.poseDrivers.has(p)) return
     if (packet.step === undefined) {
       if (!line) this.latch(id, packet, this.frame.tick)
       return

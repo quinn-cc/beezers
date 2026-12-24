@@ -54,7 +54,8 @@ interface Sample {
   input: Commands
 }
 function interpolate(next: Pilot, prev: Pilot | undefined, k: number) {
-  if (!prev || prev.hp <= 0 || next.hp <= 0 || dist(next, prev) > 6) return next
+  if (!prev || prev.hp <= 0 || next.hp <= 0 || prev.placement !== next.placement || dist(next, prev) > 6)
+    return next
   return {
     ...next,
     ...lerpPos(prev, next, k),
@@ -194,6 +195,16 @@ export class Prediction {
     if (this.snapshots.length > 10) this.snapshots.shift()
     const authoritative = f.pilots.find((p) => p.id === this.id)
     if (!authoritative) return f.events
+    // The old drive cannot bracket a new life, even when an entire death
+    // and respawn happened between two snapshots. Send a fresh first step.
+    if (
+      this.local &&
+      (this.local.placement !== authoritative.placement || !!this.local.hp !== !!authoritative.hp)
+    ) {
+      this.history.length = 0
+      this.alignment = undefined
+      this.sent = undefined
+    }
     this.ahead = undefined
     const predicted = { ...authoritative }
     const ack = this.history.find((h) => h.seq === authoritative.seq)
@@ -332,40 +343,47 @@ export class Prediction {
     const prev = this.sent
     this.localTick++
     const body = this.local
-    if (awaitingSpawn(body)) {
-      // Wait for the host to place us before starting the pose stream.
-      if (input.identify) this.transmit({ op: 'input', seq: ++this.seq, ...neutral(), identify: true })
+    if (body.hp <= 0) {
+      // A key can stay down through the death screen. Never let the host
+      // apply it to a new tank while its spawn is still in flight. Older
+      // hosts still expect a paced restart after the first life.
+      if (input.identify)
+        this.transmit({
+          op: 'input',
+          seq: ++this.seq,
+          ...neutral(),
+          identify: true,
+          ...(this.paced && !awaitingSpawn(body) ? { step: this.localTick } : {}),
+        })
       return
     }
     let launch: ViewPose | undefined
-    if (body.hp > 0) {
-      if (this.launches) advanceReload(body)
-      for (const key of axes) this.stepDelta[key] = body[key]
-      const event = this.predict(body, input)
-      if (event.warp || dist(body, this.stepDelta) > 3.6) this.zero()
-      else {
-        for (const key of axes) this.stepDelta[key] = body[key] - this.stepDelta[key]
-        this.stepDelta.yaw = wrap(this.stepDelta.yaw)
-      }
-      if (this.launches) {
-        if (input.drop) this.droppedAt = this.seq + 1
-        const repeat = input.held && this.arena.catalog.flags[shotFlag(body, this.arena)]?.shot.repeat
-        if (this.early) {
-          launch = this.early
-          this.launches.finishTap(this.seq + 1, body)
-          this.early = undefined
-          this.launches.reload(body, 0, this.localTick)
-          input = { ...input, fire: true }
-        } else if (input.fire || (repeat && body.cooldown <= 0)) {
-          const rendered = { ...body }
-          for (const key of axes) rendered[key] -= this.stepDelta[key] * (1 - fraction)
-          const view = viewPose(rendered, this.arena)
-          if (
-            this.launches.start(body, view, this.latest, this.seq + 1, this.localTick, time, this.onPreview)
-          ) {
-            launch = view
-            if (!input.fire) input = { ...input, fire: true }
-          }
+    if (this.launches) advanceReload(body)
+    for (const key of axes) this.stepDelta[key] = body[key]
+    const event = this.predict(body, input)
+    if (event.warp || dist(body, this.stepDelta) > 3.6) this.zero()
+    else {
+      for (const key of axes) this.stepDelta[key] = body[key] - this.stepDelta[key]
+      this.stepDelta.yaw = wrap(this.stepDelta.yaw)
+    }
+    if (this.launches) {
+      if (input.drop) this.droppedAt = this.seq + 1
+      const repeat = input.held && this.arena.catalog.flags[shotFlag(body, this.arena)]?.shot.repeat
+      if (this.early) {
+        launch = this.early
+        this.launches.finishTap(this.seq + 1, body)
+        this.early = undefined
+        this.launches.reload(body, 0, this.localTick)
+        input = { ...input, fire: true }
+      } else if (input.fire || (repeat && body.cooldown <= 0)) {
+        const rendered = { ...body }
+        for (const key of axes) rendered[key] -= this.stepDelta[key] * (1 - fraction)
+        const view = viewPose(rendered, this.arena)
+        if (
+          this.launches.start(body, view, this.latest, this.seq + 1, this.localTick, time, this.onPreview)
+        ) {
+          launch = view
+          if (!input.fire) input = { ...input, fire: true }
         }
       }
     }
@@ -403,7 +421,7 @@ export class Prediction {
         op: 'input',
         seq: ++this.seq,
         ...(this.paced ? { step: this.localTick } : {}),
-        ...(this.launches && body.hp > 0
+        ...(this.launches
           ? {
               pose: {
                 x: body.x,

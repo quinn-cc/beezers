@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { once } from 'node:events'
 import { catalog } from './fixture.js'
-import { neutral, PROTOCOL, type Frame } from '../src/shared/types.js'
+import { DT, neutral, PROTOCOL, type Commands, type Frame } from '../src/shared/types.js'
 import { pilot, setup } from './network-fixture.js'
 import { awaitingSpawn } from '../src/shared/pilots.js'
+import { MatchStream } from '../src/client/match-stream.js'
+import { shotOrigin } from '../src/shared/vision.js'
 
 test('Quick Play reserves a seat and starts the bots, then waits for a spawn request', async (t) => {
   const { host, join } = await setup()
@@ -29,6 +31,58 @@ test('Quick Play reserves a seat and starts the bots, then waits for a spawn req
   assert.ok(live.protected > 0)
   assert.equal(live.vx, 0)
   assert.equal(live.vz, 0)
+})
+
+test('multiplayer peers see the same muzzle on first spawn and on a delayed respawn', async (t) => {
+  const { host, join } = await setup()
+  t.after(() => host.close())
+  const rules = {
+    ...catalog.defaults,
+    map: 'apocalypse',
+    teams: ['kites', 'finches'],
+    fill: 0,
+    flags: 'none' as const,
+  }
+  const player = await join({ ...pilot, action: 'create', rules })
+  const hello = await player.next('welcome')
+  const second = await join({ ...pilot, action: 'join', code: hello.code, name: 'Wren' })
+  const peer = await second.next('welcome')
+  await second.spawn(peer.id)
+  const room = host.rooms.rooms.get(hello.code)!
+  const driver = room.match.player(hello.id)!
+  const stream = new MatchStream(catalog, hello, player.send)
+  const draw = (cmd: Partial<Commands>) =>
+    stream.sample(performance.now(), DT, () => ({ ...neutral(), ...cmd }))
+  for (const life of [1, 2]) {
+    if (life > 1) {
+      room.match.combat.eliminate(driver)
+      driver.respawn = DT
+      const death = await player.next('frame', ({ frame }) =>
+        frame.pilots.some((p) => p.id === hello.id && p.placement === 1 && !p.hp),
+      )
+      stream.accept(death, performance.now())
+    }
+    draw({ identify: true, drive: 1, jump: true })
+    const placed = await player.next('frame', ({ frame }) =>
+      frame.pilots.some((p) => p.id === hello.id && p.hp > 0 && p.placement === life),
+    )
+    // Keep the spawn snapshot in flight while the player holds controls.
+    for (let n = 0; n < 18; n++) draw({ drive: 1, jump: true, turn: 1 })
+    await second.next('frame', ({ frame }) => frame.tick >= placed.frame.tick + 18)
+    stream.accept(placed, performance.now())
+    const { viewer } = draw({ fire: true })
+    const local = stream.events.findLast((e) => e.kind === 'fire' && e.who === hello.id)!
+    const tip = shotOrigin(viewer!, stream.arena).tip
+    assert.ok(local?.request)
+    const isShot = (e: Frame['events'][number]) =>
+      e.kind === 'fire' && e.who === hello.id && e.request === local.request
+    const frame = await second.next('frame', ({ frame }) => frame.events.some(isShot))
+    const seen = frame.frame.events.find(isShot)!
+    for (const axis of ['x', 'y', 'z'] as const) {
+      assert.ok(Math.abs(seen[axis] - local[axis]) < 0.002)
+      assert.ok(Math.abs(seen[axis] - tip[axis]) < 0.002)
+    }
+  }
 })
 
 test('private room, independent clients, authority, spectator, team chat and cleanup', async (t) => {
@@ -305,7 +359,9 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   anonymous((await observer.next('welcome')).frame)
   for (const client of [a, observer]) anonymous((await client.next('frame')).frame)
   await a.spawn(welcome.id)
-  const site = g.frame.pickups.find((s) => !catalog.flags[s.flag].sticky && !catalog.flags[s.flag].sight.identify)!
+  const site = g.frame.pickups.find(
+    (s) => !catalog.flags[s.flag].sticky && !catalog.flags[s.flag].sight.identify,
+  )!
   const driver = g.player(welcome.id)!
   Object.assign(driver, { x: site.x, z: site.z, y: site.y })
   assert.equal(g.frame.stage, 'play')
@@ -313,7 +369,11 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   anonymous(view.frame)
   assert.ok(view.frame.events.some((e) => e.kind === 'grab' && e.info === site.flag))
   const report = (verb: string) => [
-    { team: driver.team, nameLength: driver.name.length, text: driver.name + ' ' + verb + ' ' + catalog.flags[site.flag].name + ' flag' },
+    {
+      team: driver.team,
+      nameLength: driver.name.length,
+      text: driver.name + ' ' + verb + ' ' + catalog.flags[site.flag].name + ' flag',
+    },
   ]
   assert.deepEqual(view.frame.reports, report('grabbed'))
   const watched = await observer.next('frame', ({ frame }) => frame.events.some((e) => e.kind === 'grab'))
@@ -331,11 +391,12 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   const revealed = await a.next('frame', ({ frame }) => frame.pilots[0].flag === 'identify')
   const active = revealed.frame.pickups.filter((s) => !s.cooldown)
   assert.ok(active.length > 1)
-  for (const item of active)
-    assert.equal(item.flag, g.frame.pickups.find((s) => s.id === item.id)?.flag)
+  for (const item of active) assert.equal(item.flag, g.frame.pickups.find((s) => s.id === item.id)?.flag)
   assert.equal(revealed.frame.pickups.find((s) => s.id === site.id)?.flag, undefined, 'waiting replacement')
   assert.equal(revealed.frame.pickups.at(-1)?.flag, site.flag, 'airborne drop')
   anonymous((await observer.next('frame', ({ frame }) => frame.tick === revealed.frame.tick)).frame)
   g.flags.clear(driver)
-  anonymous((await a.next('frame', ({ frame }) => frame.tick > revealed.frame.tick && !frame.pilots[0].flag)).frame)
+  anonymous(
+    (await a.next('frame', ({ frame }) => frame.tick > revealed.frame.tick && !frame.pilots[0].flag)).frame,
+  )
 })

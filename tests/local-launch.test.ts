@@ -536,3 +536,79 @@ test('a visible guided lock follows the same early curve on both peers', () => {
   assert.equal(confirmed.id, first.id)
   assert.ok(confirmed.x >= q.x)
 })
+
+test('held controls while waiting to respawn cannot move the host away from the next muzzle', () => {
+  for (const lag of [7, 1, 16]) {
+    const { g, a, b, client, draw, sent, seen } = drive()
+    const observer = new Prediction(g, b.id, snapshot(g.frame), () => {}, true, true)
+    const outgoing: { tick: number; packet: ControlPacket }[] = []
+    const incoming: { tick: number; frame: Frame }[] = []
+    let queued = false,
+      fired = false
+    const remote: GameEvent[] = []
+    for (let n = 1; n <= 255; n++) {
+      if (n === 24) g.combat.eliminate(a)
+      while (outgoing.length && outgoing[0].tick <= n) g.input(a.id, outgoing.shift()!.packet)
+      g.advance()
+      if (n % 3 === 0) {
+        const frame = snapshot(g.frame)
+        remote.push(...observer.receive(frame, n * DT * 1000))
+        incoming.push({ tick: n + lag, frame })
+        g.drainEvents()
+      }
+      while (incoming.length && incoming[0].tick <= n) client.receive(incoming.shift()!.frame, n * DT * 1000)
+      const p = client.driver!
+      const restart: boolean = !p.hp && !queued
+      const launch: boolean = !!p.hp && queued && !fired
+      queued ||= restart
+      fired ||= launch
+      draw({ drive: p.hp ? 0 : 1, turn: p.hp ? 0 : 1, jump: !p.hp, identify: restart, fire: launch })
+      for (const packet of sent.splice(0)) outgoing.push({ tick: n + lag, packet })
+    }
+    const local = seen.filter((e) => e.kind === 'fire')
+    const peer = remote.filter((e) => e.kind === 'fire' && e.who === a.id)
+    assert.equal(local.length, 1)
+    assert.equal(peer.length, 1)
+    assert.equal(peer[0].request, local[0].request)
+    const gap = Math.hypot(dist(peer[0], local[0]), peer[0].y - local[0].y)
+    assert.ok(gap < 0.002, `${lag} ticks each way: muzzle differs by ${gap} m`)
+    assert.ok(dist(a, client.driver!) < 0.002)
+  }
+})
+
+test('a delayed death-screen packet from a previous client cannot steer or shoot after placement', () => {
+  const { g, a, draw, flush, receive, sent } = drive()
+  draw()
+  flush()
+  step(g, 3)
+  g.combat.eliminate(a)
+  a.respawn = 2 * DT
+  const stale = (seq: number) =>
+    g.input(a.id, {
+      op: 'input',
+      ...neutral(),
+      seq,
+      step: seq,
+      drive: 1,
+      turn: 1,
+      jump: true,
+      fire: true,
+      identify: true,
+    })
+  stale(2)
+  for (let seq = 3; seq < 12; seq++) stale(seq)
+  step(g, 5)
+  assert.ok(a.hp > 0)
+  const spawn = g.frame.events.find((e) => e.kind === 'spawn' && e.who === a.id)!
+  for (let seq = 12; seq < 24; seq++) stale(seq)
+  step(g, 30)
+  assert.equal(g.frame.shots.length, 0)
+  assert.equal(dist(a, spawn), 0)
+  assert.equal(a.y, spawn.y)
+  receive()
+  draw({ fire: true })
+  const shot = sent[0]
+  g.input(a.id, { ...shot, seq: 24, step: 24 })
+  step(g, 3)
+  assert.equal(g.frame.shots[0]?.request, 24)
+})

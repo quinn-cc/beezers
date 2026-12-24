@@ -61,6 +61,8 @@ test('retained native panels copy only damaged rows and reset on resize', () => 
 })
 
 test('resizing keeps UI pixels aligned with the drawable through 4K', () => {
+  assert.deepEqual(panelRaster(1600, 900), { width: 1600, height: 900, zoom: 1 })
+  assert.deepEqual(panelRaster(2133, 1200), { width: 2133, height: 1200, zoom: 2133 / 1600 })
   for (const [w, h] of [
     [1280, 720],
     [1933, 1061],

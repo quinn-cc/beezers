@@ -18,6 +18,7 @@ import { tmpdir } from 'node:os'
 import { strict as assert } from 'node:assert'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
+import { tsImport } from 'tsx/esm/api'
 import { createHost } from '../../dist/host/server/host.js'
 const folder = mkdtempSync(join(tmpdir(), 'Beezers install test '))
 const source = resolve(process.env.BEEZERS_RELEASES_DIR || 'artifacts/releases')
@@ -105,10 +106,18 @@ try {
     assert.match(menu.stdout, /"driver":"wayland"/)
     const lobby = menu.stdout.match(/^LOBBY (.+)$/m)
     assert(lobby, 'Expected the installed client to open the Wayland lobby')
-    // A 2× monitor scale on the already sized offscreen widget quadruples paint work.
-    assert.equal(JSON.parse(lobby[1]).panelPixelRatio, 1)
+    // Wayland converts the requested 1600 × 900 window to drawable pixels.
+    // WebKit must apply the intended panel zoom exactly once, even on a
+    // fractional-scale display. Allow only floating-point rounding.
+    const { panelRaster } = await tsImport('../src/panel-surface.ts', import.meta.url)
+    const { width, height, panelPixelRatio } = JSON.parse(lobby[1])
+    const { zoom } = panelRaster(width, height)
+    assert.ok(
+      Math.abs(panelPixelRatio - zoom) < 0.00001,
+      `Wayland lobby at ${width} × ${height} has panel ratio ${panelPixelRatio}, expected ${zoom}`,
+    )
     assert.doesNotMatch(menu.stderr, /GDK is not able to create a GL context/)
-    console.log('Installed client painted the large Wayland menu.')
+    console.log('Installed client painted the Wayland menu.', { width, height, panelPixelRatio })
   }
   if (process.env.MENU_CHECK === '1')
     execFileSync(process.execPath, ['--import', 'tsx', 'native/test.ts'], {

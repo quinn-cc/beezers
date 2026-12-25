@@ -7,8 +7,45 @@ const modDownloads = {
   'examples/beezers-mod-reference.zip': referenceZip,
 }
 
+// Reuse one set of notices in the hosted game, practice edition and offline clients.
+function webLicenses() {
+  const read = (file: string) => readFileSync(file, 'utf8')
+  const notices = [
+    'Beezers',
+    read('LICENSE'),
+    read('public/sounds/NOTICE.txt'),
+    read('public/sounds/MPL-2.0.txt'),
+  ]
+  for (const name of [
+    'three',
+    'acorn',
+    'fflate',
+    '@noble/hashes',
+    'lucide-preact',
+    'preact',
+    'zod',
+    '@fontsource/barlow',
+    '@fontsource/barlow-condensed',
+    '@fontsource/cinzel',
+  ])
+    notices.push(name + '\n' + read('node_modules/' + name + '/LICENSE'))
+  return notices.join('\n\n')
+}
+
 export default defineConfig({
   plugins: [
+    {
+      name: 'web-licenses',
+      configureServer(server) {
+        server.middlewares.use('/licenses.txt', (_req, res) => {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+          res.end(webLicenses())
+        })
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'licenses.txt', source: webLicenses() })
+      },
+    },
     {
       name: 'mod-downloads',
       configureServer(server) {

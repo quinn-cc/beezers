@@ -37,6 +37,9 @@ try {
   const entries = unzipSync(readFileSync('artifacts/Beezers.zip'))
   verifyArchiveAudio(entries)
   assert.deepEqual(Buffer.from(entries['Beezers/LICENSE']), readFileSync('LICENSE'))
+  const notices = Buffer.from(entries['Beezers/dist/web/licenses.txt']).toString()
+  assert.ok(notices.includes(readFileSync('LICENSE', 'utf8')))
+  assert.ok(notices.includes(readFileSync('public/sounds/NOTICE.txt', 'utf8')))
   assert.ok(entries['Beezers/Play-RTX.mjs'])
   assert.ok(entries['Beezers/mod-worker.cjs'])
   const stock = JSON.parse(readFileSync('content/commands.json', 'utf8')) as { name: string }[]

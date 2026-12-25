@@ -105,29 +105,16 @@ assert.match(home, /<head>/)
 home = home
   .replace('<head>', '<head><meta name="beezers-preview" content="/' + adapter + '">')
   .replace('Play Beezers online with friends or bots.', 'Play Beezers with bots in your browser.')
-  .replace('</head>', '<link rel="license" href="/licenses"></head>')
+  .replace('href="/licenses.txt"', 'href="/licenses"')
+assert.match(home, /rel="license" href="\/licenses"/)
 for (const [, asset] of home.matchAll(/(?:href|src)="\/(assets\/[^"]+)"/g)) {
   assert.ok(existsSync(join(client, asset)), 'Missing entry point asset ' + asset)
 }
 assert.match(home, /name="beezers-preview" content="\/link-[a-f0-9]{12}\.js"/)
 write(join(client, 'index.html'), home)
 cpSync(join(web, 'sounds'), join(client, 'sounds'), { recursive: true })
-let license =
-  'Beezers\n\n' + ['NOTICE.txt', 'MPL-2.0.txt'].map((name) => read(join(web, 'sounds', name))).join('\n\n')
-for (const name of [
-  'three',
-  'acorn',
-  'fflate',
-  '@noble/hashes',
-  'lucide-preact',
-  'preact',
-  'zod',
-  '@fontsource/barlow',
-  '@fontsource/barlow-condensed',
-  '@fontsource/cinzel',
-]) {
-  license += '\n\n' + name + '\n' + read(join(origin, 'node_modules', name, 'LICENSE'))
-}
+const license = read(join(web, 'licenses.txt'))
+assert.ok(license.includes(read(join(origin, 'LICENSE'))))
 write(join(client, 'licenses.txt'), license)
 await build({
   ...base,

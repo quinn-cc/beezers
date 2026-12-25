@@ -150,7 +150,7 @@ export function yardMaterial(width: number, depth: number, low: boolean) {
   const map = texture(n, n, (c) => paths(c, n, width, depth))
   map.name = 'Apocalypse · paving and wheel ruts'
   map.colorSpace = T.NoColorSpace
-  map.anisotropy = 2
+  map.anisotropy = low ? 1 : 2
   const materials = [tile('dirt', low), tile('brick', low), tile('paving', low)]
   const mat = Object.assign(new T.MeshStandardMaterial({ map, vertexColors: true, roughness: 1 }), {
     earth: materials[0].map,

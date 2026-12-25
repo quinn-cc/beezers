@@ -17,6 +17,7 @@ import { Wind } from './gpu/wind.js'
 import { PlumeSelection } from './gpu/plume-selection.js'
 import { Lamps } from './gpu/lamps.js'
 import { Pipeline } from './gpu/pipeline.js'
+import { Scenery } from './gpu/scenery.js'
 import { Headlights } from './gpu/headlights.js'
 import { Cascades } from './gpu/cascades.js'
 import { LightProbe } from './gpu/environment.js'
@@ -62,6 +63,7 @@ export class Field {
     return this.world
   }
   private low: boolean
+  private scenery?: Scenery
   private probe: LightProbe
   private time = 0
   private wind = 0
@@ -174,6 +176,7 @@ export class Field {
   // No graphics context is required for this part of the frame.
   advance(f: Frame, viewer: Pilot, prefs: Prefs, dt: number, plan: RenderPlan, height: number) {
     if (plan.low !== this.low) {
+      this.scenery = undefined
       this.world.openings.views.dispose()
       this.world.openings.sconces.dispose()
       release(this.world)
@@ -305,7 +308,9 @@ export class Field {
     if (plan.volumes && !plumeTexture()) void preparePlume()
     const medium = plan.volumes ? 'volume' : 'particles'
     if (renderer.domElement.dataset.fire !== medium) renderer.domElement.dataset.fire = medium
-    this.advance(f, viewer, prefs, dt, plan, renderer.domElement.height)
+    this.advance(f, viewer, prefs, dt, plan, renderer.domElement.height * plan.sceneScale)
+    // A fast discrete card can finish every batch without CPU compaction.
+    if (plan.low && (!adapter.discrete || plan.sceneScale < 1)) this.scenery ??= new Scenery(this.world)
     const map = this.arena.map
     const fixtures = this.world.openings.sconces
     const data = renderer.domElement.dataset
@@ -327,6 +332,7 @@ export class Field {
         if (driver) driver.root.visible = true
         this.sky.animate(eye)
         openings.update(eye)
+        this.scenery?.select(eye)
         renderer.render(this.scene, eye)
       } finally {
         if (driver) driver.root.visible = false
@@ -340,6 +346,7 @@ export class Field {
     if (renderer.domElement.dataset.windowViews !== String(views))
       renderer.domElement.dataset.windowViews = String(views)
     openings.update(this.camera)
+    this.scenery?.select(this.camera)
     this.pipeline.draw(
       renderer,
       this.scene,

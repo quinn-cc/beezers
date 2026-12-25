@@ -5,15 +5,17 @@ export type Stone = 'limestone' | 'courtyard'
 export type Surface = Stone | 'meadow' | 'snow' | 'grit'
 type Image = Surface | 'ivy'
 const surfaces = new Map<Image, THREE.Texture>()
-export function surface(name: Image) {
-  let map = surfaces.get(name)
+const basic = new Map<Image, THREE.Texture>()
+export function surface(name: Image, low = false) {
+  const textures = low ? basic : surfaces
+  let map = textures.get(name)
   if (!map) {
     map = new THREE.TextureLoader().load('/art/' + name + '.webp')
     map.colorSpace = THREE.SRGBColorSpace
-    map.anisotropy = 8
+    map.anisotropy = low ? 1 : 8
     map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping
     map.userData.keep = true
-    surfaces.set(name, map)
+    textures.set(name, map)
   }
   return map
 }
@@ -110,6 +112,7 @@ export function resetSurfaces() {
   bake.dispose()
   neutral.dispose()
   for (const texture of surfaces.values()) texture.dispose()
+  for (const texture of basic.values()) texture.dispose()
   for (const item of cache.values()) {
     item.target?.dispose()
     item.target = undefined

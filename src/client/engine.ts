@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Catalog } from '../shared/content.js'
 import type { Prefs } from './profile.js'
 import { Garage } from './render/garage.js'
+import { BrowserBudget } from './render/gpu/browser-budget.js'
 import {
   device,
   displayRatio,
@@ -28,6 +29,7 @@ export class Engine {
   readonly counter = new FrameRate()
   readonly pacing = new FramePacer()
   private budget = new FrameBudget()
+  private browserBudget = new BrowserBudget()
   private lost = false
   staticMenu = false
   private backgroundDrawn = false
@@ -72,6 +74,7 @@ export class Engine {
     canvas.addEventListener('webglcontextrestored', () => {
       refreshDevice(this.renderer)
       this.budget.reset()
+      this.browserBudget.reset()
       this.active?.context(false)
       this.resize()
       this.lost = false
@@ -101,6 +104,7 @@ export class Engine {
     document.addEventListener('visibilitychange', () => {
       this.counter.reset()
       this.pacing.reset(true)
+      this.browserBudget.pause()
       if (document.hidden) this.sound.silence()
       else {
         this.backgroundDrawn = false
@@ -112,8 +116,9 @@ export class Engine {
   }
   apply(prefs: Prefs) {
     const prev = this.prefs
-    const change = prev.quality !== prefs.quality || !this.last
+    const change = prev.quality !== prefs.quality || prev.tracing !== prefs.tracing || !this.last
     if (prev.pacing !== prefs.pacing || prev.frameCap !== prefs.frameCap || change) this.pacing.reset()
+    if (prev.pacing !== prefs.pacing || prev.frameCap !== prefs.frameCap) this.browserBudget.pause()
     this.prefs = prefs
     // Retain a static menu's scene across slider, binding and audio edits.
     if (!this.last || prev.reduced !== prefs.reduced || prev.antialias !== prefs.antialias) {
@@ -133,6 +138,7 @@ export class Engine {
     if (change) {
       this.gpu.pressure = 0
       this.budget.reset()
+      this.browserBudget.reset()
       this.resize()
     }
   }
@@ -149,12 +155,14 @@ export class Engine {
       this.canvas.height !== Math.floor(h * ratio)
     )
       this.renderer.setDrawingBufferSize(w, h, ratio)
+    this.browserBudget.resize(this.gpu, this.prefs, this.canvas.width * this.canvas.height)
     this.garage.resize(w, h)
     this.active?.resize(w, h)
   }
   switch(view?: ActiveView) {
     this.active?.dispose()
     this.budget.reset()
+    this.browserBudget.reset()
     this.counter.reset()
     this.pacing.reset()
     if (!view) this.gpu.pressure = 0
@@ -179,8 +187,10 @@ export class Engine {
     const due = this.pacing.due(now, !!this.active, this.prefs.pacing, this.active ? cap : menuRate)
     const dt = Math.min(0.1, (now - this.last) * 0.001)
     if (!this.active && !due && !still) return
-    if (this.active && this.budget.sample(now - this.last, this.gpu, this.prefs))
+    if (this.active && this.budget.sample(now - this.last, this.gpu, this.prefs)) {
       this.renderer.shadowMap.enabled = !renderPlan(this.gpu, this.prefs).low
+      this.browserBudget.resize(this.gpu, this.prefs, this.canvas.width * this.canvas.height)
+    }
     this.last = now
     if (!due && this.active) {
       this.active.draw(this.renderer, now / 1000, dt, false)
@@ -190,7 +200,8 @@ export class Engine {
     // A software driver can announce another animation frame while earlier
     // work is still queued. Keep one draw in flight. Never wait synchronously
     // or skip gathering input while the previous image is being rasterized.
-    const gl = this.gpu.software ? (this.renderer.getContext() as WebGL2RenderingContext) : null
+    const gl =
+      this.gpu.software || this.gpu.limited ? (this.renderer.getContext() as WebGL2RenderingContext) : null
     if (gl && this.fence) {
       if (gl.clientWaitSync(this.fence, 0, 0) === gl.TIMEOUT_EXPIRED) {
         this.active?.draw(this.renderer, now / 1000, dt, false)
@@ -199,8 +210,11 @@ export class Engine {
       gl.deleteSync(this.fence)
       this.fence = null
     }
-    if (this.active) this.active.draw(this.renderer, now / 1000, dt, true)
-    else {
+    if (this.active) {
+      if (this.browserBudget.drawn(now, this.gpu, this.prefs, this.canvas.width * this.canvas.height))
+        this.renderer.shadowMap.enabled = false
+      this.active.draw(this.renderer, now / 1000, dt, true)
+    } else {
       this.garage.render(this.renderer, this.phase, dt, this.prefs.reduced, renderPlan(this.gpu, this.prefs))
       this.backgroundDrawn = still
     }

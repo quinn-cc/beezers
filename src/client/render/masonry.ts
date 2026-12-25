@@ -165,7 +165,7 @@ class TileBatch {
     const normals = geometry.getAttribute('normal')
     for (const { first, end, normal } of this.facades)
       for (let i = first; i < end; i++) normals.setXYZ(i, normal.x, normal.y, normal.z)
-    const map = surface(kind)
+    const map = surface(kind, low)
     const mat = low
       ? new THREE.MeshLambertMaterial({ map, vertexColors: true })
       : physicalTile(kind, { vertexColors: true })

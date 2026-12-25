@@ -277,6 +277,7 @@ export function wayfinding({ map, catalog, rules }: Arena, low: boolean, time: T
   const hardwareModel = fittings(low)
   const mounts = new THREE.InstancedMesh(hardwareModel.geometry, hardwareModel.material, transforms.length)
   mounts.name = 'Brass poles, brackets and eyelets'
+  mounts.userData.staticInstances = true
   for (const [index, matrix] of transforms.entries()) mounts.setMatrixAt(index, matrix)
   mesh.receiveShadow = mesh.castShadow = true
   mounts.receiveShadow = true

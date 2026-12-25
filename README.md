@@ -147,7 +147,7 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 **Set up your cockpit** · **Controls** lets you bind up to two keys per action. Direct is the default. Smooth eases into a press. Releasing a movement key returns that axis to neutral in both settings. Airborne motion follows takeoff speed unless a movement power changes it. Use **Settings → Gameplay** for radar range and **Settings → HUD** for panel layout and flag visibility. If flags are hidden, press **Show flags** in the match controls.
 
-**Graphics and sound** · New browser profiles start on **Low** at full display resolution. Desktop starts in fullscreen on **Auto**. Press **F1** or select **Windowed** under **Settings → Graphics** to change the saved mode. Both clients default to **60 FPS**. Choose Auto, Low, Medium, High or Ultra. Low keeps flags still, uses sprite explosions and reduces debris and sparks. Open **Advanced** for frame pacing, anti-aliasing, raymarched explosions and lighting. Choose Regular or Ray-traced sound there or under **Audio**. See the [graphics guide](docs/GRAPHICS.md#quality-levels) for preset details.
+**Graphics and sound** · New browser profiles start on **Low**. Low and Auto can reduce 3D resolution on slow devices while keeping the HUD and text at display resolution. Desktop starts in fullscreen on **Auto**. Press **F1** or select **Windowed** under **Settings → Graphics** to change the saved mode. Both clients default to **60 FPS**. Choose Auto, Low, Medium, High or Ultra. Low keeps flags still, uses sprite explosions and reduces debris and sparks. Open **Advanced** for frame pacing, anti-aliasing, raymarched explosions and lighting. Choose Regular or Ray-traced sound there or under **Audio**. See the [graphics guide](docs/GRAPHICS.md#quality-levels) for preset details.
 
 **Read the field** · Your callsign and score sit at the upper left. Look to the upper right for the power you hold, or the clock when the slot is empty. A shield counts remaining hits and a lightning bolt counts remaining uses. The driver list on the left shows scores, head-to-head results and flag codes. The team scoreboard sits on the right. Three independent reload bars sit just to the right of the aiming box. The square radar turns with you. Small white crosses mark pickups and large colored crosses mark objectives. A cross beneath a tank marks a carried power. A team-colored cross marks a team flag carrier. The altitude marker grows with the difference in height. The bottom console separates chat, server news and match events.
 
@@ -190,6 +190,7 @@ npm run build
 npm run test:browser
 npm run test:practice
 npm run test:accounts
+npm run test:browser:budget
 npm run phone:build
 npm run test:marketplace -- --play
 npm run test:mods

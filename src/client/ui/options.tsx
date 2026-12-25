@@ -254,21 +254,26 @@ export function Settings({
     !/Android/.test(navigator.userAgent) &&
     ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
   const power =
-    p.quality === 'auto' && gpu.pressure > 0
-      ? 'Auto reduced ' + (plan.low ? 'lighting and effects' : 'effects') + ' for frame rate.'
-      : plan.low
-        ? 'Low uses static flags, fewer particles and sprite explosions.'
-        : plan.ultra
-          ? plan.volumes
-            ? 'Raymarched explosions with thermal lighting and supersampled edges.'
-            : 'Highest detail and supersampled edges.'
-          : plan.high
+    plan.sceneScale < 1
+      ? (p.quality === 'auto' ? 'Auto selected Low. ' : '') +
+        '3D resolution ' +
+        Math.round(plan.sceneScale * 100) +
+        '%. Menus and HUD stay sharp.'
+      : p.quality === 'auto' && gpu.pressure > 0
+        ? 'Auto reduced ' + (plan.low ? 'lighting and effects' : 'effects') + ' for frame rate.'
+        : plan.low
+          ? 'Low uses static flags, fewer particles and sprite explosions.'
+          : plan.ultra
             ? plan.volumes
-              ? 'High detail with sharp shadows and volumetric fire.'
-              : 'High detail with sharp shadows.'
-            : p.quality === 'medium'
-              ? 'Dynamic lighting with a smaller effects budget.'
-              : 'Balanced for this device.'
+              ? 'Raymarched explosions with thermal lighting and supersampled edges.'
+              : 'Highest detail and supersampled edges.'
+            : plan.high
+              ? plan.volumes
+                ? 'High detail with sharp shadows and volumetric fire.'
+                : 'High detail with sharp shadows.'
+              : p.quality === 'medium'
+                ? 'Dynamic lighting with a smaller effects budget.'
+                : 'Balanced for this device.'
   const [keysOpen, openKeys] = useState(false)
   const [advanced, setAdvanced] = useState(false)
   const [tab, setTab] = useState<'play' | 'video' | 'hud' | 'audio'>('play')

@@ -22,11 +22,23 @@ export interface Adapter {
   samples: number
   colorSamples: number
   pressure: number
+  // Browser-only hints. Vulkan has its own workload measurements.
+  limited?: boolean
+  sceneScale?: number
   // A backend without procedural smoke can defer the volume path until its atlas is resident.
   volumeReady?: boolean
   maxTexture: number
 }
 const devices = new WeakMap<THREE.WebGLRenderer, Adapter>()
+export function limitedWebGL(name: string, hdr: boolean, maxTexture: number) {
+  return (
+    !hdr ||
+    maxTexture < 8192 ||
+    /Intel.*(?:U?HD Graphics|HD \d{3,4}|Iris.*(?:5[0-9]{2}|6[0-9]{2}))|Adreno(?: \(TM\))? [345]\d\d|Mali-(?:T\d|G[35]\d)/i.test(
+      name,
+    )
+  )
+}
 export function device(renderer: THREE.WebGLRenderer): Adapter {
   const previous = devices.get(renderer)
   if (previous) return previous
@@ -52,7 +64,18 @@ export function device(renderer: THREE.WebGLRenderer): Adapter {
   }
   const samples = hdr ? samplesFor(gl.RGBA16F) : 0
   const colorSamples = software ? 0 : samplesFor(gl.RGBA8)
-  const info = { pressure: 0, name, software, discrete, hdr, tracing, samples, colorSamples, maxTexture }
+  const info = {
+    pressure: 0,
+    name,
+    software,
+    discrete,
+    hdr,
+    tracing,
+    samples,
+    colorSamples,
+    maxTexture,
+    limited: limitedWebGL(name, hdr, maxTexture),
+  }
   devices.set(renderer, info)
   return info
 }
@@ -64,8 +87,8 @@ export function refreshDevice(renderer: THREE.WebGLRenderer) {
     devices.set(renderer, adapter)
   }
 }
-// Never trade display pixels for frame time. Only the WebGL device's actual
-// dimension limit can prevent a full-size framebuffer.
+// Always present at display density. Low can render the 3D scene into a
+// smaller intermediate texture without changing UI or instrument pixels.
 export function displayRatio(
   width: number,
   height: number,
@@ -80,7 +103,10 @@ export function displayRatio(
 // Events can arrive between frames. Select the same effects at spawn and
 // draw time, including when Auto falls back to Low.
 export function effectPlan(gpu: Adapter, prefs: GraphicsPreferences) {
-  const low = prefs.quality === 'low' || (prefs.quality === 'auto' && (gpu.software || gpu.pressure >= 4))
+  const low =
+    prefs.quality === 'low' ||
+    (prefs.quality === 'auto' &&
+      (gpu.software || gpu.pressure >= 4 || (!!gpu.limited && (!gpu.tracing || prefs.tracing !== 'on'))))
   return {
     low,
     volumes: !low && gpu.volumeReady !== false && prefs.raymarchedFire,
@@ -95,6 +121,7 @@ export function renderPlan(gpu: Adapter, prefs: GraphicsPreferences) {
   const pressure = quality === 'auto' && !gpu.software ? gpu.pressure : 0
   const effects = effectPlan(gpu, prefs)
   const { low } = effects
+  const sceneScale = low ? (gpu.sceneScale ?? 1) : 1
   const hdr = !low && gpu.hdr
   const medium = quality === 'medium'
   const ultra = quality === 'ultra'
@@ -110,10 +137,11 @@ export function renderPlan(gpu: Adapter, prefs: GraphicsPreferences) {
     !samples &&
     (prefs.antialias === 'fxaa' ||
       prefs.antialias === 'msaa' ||
-      (prefs.antialias === 'auto' && !gpu.software))
+      (prefs.antialias === 'auto' && !gpu.software && sceneScale === 1))
   return {
     high,
     ultra,
+    sceneScale,
     hdr,
     tracing,
     rayReach: ultra ? 155 : high ? 119 : 92,

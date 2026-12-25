@@ -177,6 +177,18 @@ export class Pipeline {
   readonly visor = new Visor()
   private phaseLens = { value: new THREE.Vector4(0, 0, 1, 0) }
   private simple?: THREE.WebGLRenderTarget
+  private resolve = new ScreenPass(
+    'Scene resolve',
+    `
+    uniform sampler2D picture;
+    ${edgeResolve}
+    void main(){
+      vec3 texel=texture2D(picture,texCoord).rgb;
+      gl_FragColor=vec4(smoothEdges?antiAlias(texel,texCoord):texel,1.);
+      #include <colorspace_fragment>
+    }`,
+    { picture: { value: null }, smoothEdges: { value: false } },
+  )
   private fallback = new ScreenPass('Heat refraction', basicDisplay, {
     ...this.optics.uniforms,
     phaseLens: this.phaseLens,
@@ -322,21 +334,19 @@ export class Pipeline {
       }
       if (renderer.domElement.dataset.rayBudget !== 'off') renderer.domElement.dataset.rayBudget = 'off'
       if (renderer.domElement.dataset.rayTriangles !== '0') renderer.domElement.dataset.rayTriangles = '0'
-      const { x: w, y: h } = renderer.getDrawingBufferSize(this.size)
+      const size = renderer.getDrawingBufferSize(this.size)
+      const w = Math.max(1, Math.round(size.x * plan.sceneScale)),
+        h = Math.max(1, Math.round(size.y * plan.sceneScale))
+      const dimensions = w + 'x' + h
+      if (data.sceneSize !== dimensions) data.sceneSize = dimensions
       const samples = plan.colorSamples
       if (this.simple && this.simple.samples !== samples) {
         this.simple.dispose()
         this.simple = undefined
       }
-      if (
-        !burning &&
-        !active &&
-        !this.visor.state.x &&
-        !this.phaseLens.value.x &&
-        !this.phaseLens.value.w &&
-        !samples &&
-        !plan.fxaa
-      ) {
+      const effects =
+        burning || active || this.visor.state.x || this.phaseLens.value.x || this.phaseLens.value.w
+      if (!effects && !samples && !plan.fxaa && plan.sceneScale === 1) {
         this.renderScene(renderer, camera, scene, plan, inputs, wreckage)
         return
       }
@@ -347,6 +357,13 @@ export class Pipeline {
       this.simple.setSize(w, h)
       renderer.setRenderTarget(this.simple)
       this.renderScene(renderer, camera, scene, plan, inputs, wreckage)
+      if (!effects) {
+        const resolve = this.resolve.material.uniforms
+        resolve.picture.value = this.simple.texture
+        resolve.smoothEdges.value = plan.fxaa
+        this.resolve.draw(renderer, null)
+        return
+      }
       const bindings = this.fallback.material.uniforms
       renderer.setRenderTarget(null)
       const plume = burning
@@ -362,6 +379,7 @@ export class Pipeline {
       this.fallback.draw(renderer, null)
       return
     }
+    if (data.sceneSize) delete data.sceneSize
     if (this.simple) {
       this.simple.dispose()
       this.simple = undefined
@@ -428,6 +446,7 @@ export class Pipeline {
     this.indirect.dispose()
     this.clouds.dispose()
     this.simple?.dispose()
+    this.resolve.dispose()
     this.fallback.dispose()
     this.down.dispose()
     this.final.dispose()

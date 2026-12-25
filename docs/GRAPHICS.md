@@ -39,7 +39,20 @@ The default **Frame cap** is 60 FPS. **Advanced** opens the [frame pacing](PACIN
 | High | Detailed nearby vehicles, two sun shadow maps, texture sets and, on compatible devices, HDR lighting, bloom and volumetric fire. Each additional light and post effect has a cost. |
 | Ultra | More detailed lighting, more samples through fire and air, a larger distant shadow map and a wider distance band for detailed vehicles. Requesting Ultra cannot enable missing device capabilities. |
 
-Browser menus, gameplay and the HUD follow the display’s pixel density. Auto adjusts effects while preserving scene resolution. Only the WebGL device’s maximum texture or renderbuffer dimension can limit the scene size. A setting change keeps the current driver and room. On a software renderer, a nonblocking WebGL fence limits the graphics queue to one submitted frame while input, messages and the host clock continue. **Reduce motion** stops wind animation, disables the turbulent view offset, dims the shell and shortens the flight of separated pieces. The authoritative collision and score are unchanged. See [device selection](../src/client/render/gpu/profile.ts), [engine](../src/client/engine.ts) and [render passes](../src/client/render/gpu/pipeline.ts).
+New browser profiles start on **Low**. **Auto** starts on Low for software renderers, limited WebGL devices and older integrated adapters. On other devices, [the browser frame budget](../src/client/render/gpu/browser-budget.ts) watches actual 3D submissions. Sustained slow rendering can switch Auto to Low and reduce the 3D pixel count in steps. Stable frames restore resolution more slowly. A 30 FPS cap, half-rate pacing or a paused tab alone should not trigger that switch.
+
+Menus, text, radar and the other instruments retain display density. The 3D image is scaled separately, including the garage and portal views. A nonblocking fence on slow adapters avoids queuing up frames while input and networking continue. Low also uses cheaper texture filtering and can skip invisible sections of large static scenery batches independently for each camera. Changing quality preserves your driver and room.
+
+To measure this, run `npm run build` and `npm run test:browser:budget`. The benchmark positions four tanks in a local match, waits for the scene to settle and counts frames with WebGL draws. It prints FPS, median and 95th-percentile frame intervals, draw calls, submitted vertices and the 3D render size. Screenshots go to `artifacts/checks/browser-budget/`. It uses Chromium with SwiftShader by default. Set `GPU=1` to exercise hardware acceleration. To compare with a second build, point `WEB_ROOT` at its built web directory. Example runs on Linux using six available logical CPUs follow.
+
+```sh
+taskset -c 2-7 npm run test:browser:budget
+MAP=apocalypse QUALITY=auto taskset -c 2-7 npm run test:browser:budget
+```
+
+SwiftShader uses CPU cores to render. CPU affinity constrains the whole test, including the browser and local simulation. Compare builds under identical conditions. These numbers do not predict a particular hardware GPU’s frame rate.
+
+**Reduce motion** stops wind animation, disables the turbulent view offset, dims the shell and shortens the flight of separated pieces. The authoritative collision and score are unchanged. See [device selection](../src/client/render/gpu/profile.ts), [engine](../src/client/engine.ts) and [render passes](../src/client/render/gpu/pipeline.ts).
 
 ### Sound mode
 

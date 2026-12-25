@@ -119,6 +119,7 @@ export class Planting {
         : material('leaves', { side: THREE.DoubleSide })
       if (!low) projected(geo, 'leaves', 0.32)
       const grass = new THREE.Mesh(geo, m)
+      grass.userData.fadeDistance = 95
       const apply = grass.material.onBeforeCompile
       // Smoothly taper distant grass into the painted ground texture.
       grass.material.onBeforeCompile = function (shader, renderer) {

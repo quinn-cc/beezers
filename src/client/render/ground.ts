@@ -122,6 +122,7 @@ export function turfTint(style: Layout['style']) {
 
 export function ground(map: Layout, low: boolean, tide?: Tide) {
   const mask = groundMask(map, low ? 512 : 1536)
+  if (low) mask.anisotropy = 1
   const material =
     low && !tide
       ? new THREE.MeshLambertMaterial({ map: mask })
@@ -132,9 +133,9 @@ export function ground(map: Layout, low: boolean, tide?: Tide) {
   // Damp flagstones collect rain below their high spots. Biome defaults can
   // be overridden independently by any map. Grip and collision stay unchanged.
   const wet = map.style.wetness ?? { coast: 0.21, blossom: 0.75, alpine: 0.61, mesa: 0 }[region]
-  const stone = surface('courtyard')
+  const stone = surface('courtyard', low)
   const type = region === 'alpine' ? 'snow' : region === 'mesa' ? 'grit' : 'meadow'
-  const wild = surface(type)
+  const wild = surface(type, low)
   const pavingDetail = low ? undefined : relief('courtyard'),
     wildDetail = low ? undefined : relief(type)
   const lane = new THREE.Color(map.style.lane).lerp(new THREE.Color('#fffae8'), 0.55)

@@ -679,7 +679,9 @@ export function tile(
       orm = pack(properties, 'occlusion, roughness and metalness')
     }
   })
-  return { map: tiled(map, kind), normalMap, orm }
+  tiled(map, kind)
+  if (low) map.anisotropy = 1
+  return { map, normalMap, orm }
 }
 
 export function foundryMaterial(kind: Finish, low: boolean, bothSides = false) {

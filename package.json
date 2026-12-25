@@ -48,6 +48,7 @@
     "test:attachments": "tsx scripts/attachments.ts",
     "test:audio": "tsx scripts/audio.ts",
     "test:browser": "tsx scripts/browser.ts",
+    "test:browser:budget": "tsx scripts/browser-budget.ts",
     "test:duel": "tsx scripts/duel.ts",
     "test:hud": "tsx scripts/hud.ts",
     "test:arenas": "tsx scripts/arenas.ts",

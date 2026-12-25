@@ -311,11 +311,13 @@ export class Garage {
     this.advance(t, dt, reduced)
     this.probe?.prepare(renderer)
     if (renderer.shadowMap.enabled) prepareSurfaces(renderer)
-    const { width, height } = renderer.domElement
+    const scale = plan?.sceneScale ?? 1
+    const width = Math.max(1, Math.round(renderer.domElement.width * scale))
+    const height = Math.max(1, Math.round(renderer.domElement.height * scale))
     const multi = !plan || plan.samples || plan.colorSamples
     const samples = multi && width * height < 3700000 ? device(renderer).colorSamples : 0
     const smooth = !!plan && (plan.fxaa || (!!multi && !samples))
-    if (!samples && !smooth) {
+    if (!samples && !smooth && scale === 1) {
       this.releaseFrame()
       renderer.render(this.scene, this.camera)
       return

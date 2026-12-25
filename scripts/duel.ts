@@ -234,9 +234,10 @@ try {
   await until(() => !a.door && a.z < -100, 'enter portal')
   assert.ok(a.slots.every((t) => t === 0))
   assert(a.hp && b.hp)
-  const x = g.map.size[0] / 2 - 12
-  relocate(a, initialMotion(pos(x, 0), Math.PI / 2), { protected: 0 })
-  relocate(b, initialMotion(pos(x, 17), -Math.PI / 2), { protected: 0 })
+  // Use a solid hangar wall for the ricochet. Shots cross the open map edge.
+  const x = house.at[0] - house.size[0] / 2 - 12
+  relocate(a, initialMotion(pos(x, house.at[1]), Math.PI / 2), { protected: 0 })
+  relocate(b, initialMotion(pos(x, house.at[1] + 17), -Math.PI / 2), { protected: 0 })
   g.flags.equip(a, g.catalog.flags['gruesome-killer'])
   const kills = a.kills,
     losses = a.losses

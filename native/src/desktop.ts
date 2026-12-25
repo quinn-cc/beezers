@@ -291,7 +291,13 @@ export class Desktop {
           continue
         }
         const ui = panel.frame()
-        if (onDemand && !snapshot && lastSurface === ui.serial && now - last < 1000) {
+        if (
+          onDemand &&
+          !snapshot &&
+          lastSurface === ui.serial &&
+          now - last < 1000 &&
+          (!gpu.cursorDirty() || now - last < 1000 / 120)
+        ) {
           await wait(3)
           continue
         }

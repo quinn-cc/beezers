@@ -84,6 +84,7 @@ interface Graphics {
   fullscreen(): boolean
   relative(enable: boolean): boolean
   cursor(icon: PointerIcon): void
+  cursorDirty(): boolean
   multisample(enable: boolean): void
   waitRemaining(ms: number): void
   input(enabled: boolean): void

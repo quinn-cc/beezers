@@ -255,11 +255,12 @@ void Renderer::record(Frame& f, Target& target, const FrameData& data, Stats& st
   if (!cached) combustion(cmd, f, data);
   begin(finalPass, target.fb, size);
   fullscreen(finish);
-  if (!data.instruments.empty()) {
+  const auto count = (data.instruments.size() + data.pointer.size()) / instrumentStride;
+  if (count) {
     const VkDeviceSize offset = data.dynamic.size_bytes();
     vkCmdBindVertexBuffers(cmd, 0, 1, &f.stream.handle, &offset);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, instruments);
-    vkCmdDraw(cmd, 6, uint32_t(data.instruments.size() / instrumentStride), 0, 0);
+    vkCmdDraw(cmd, 6, uint32_t(count), 0, 0);
     ++stats.calls;
   }
   vkCmdEndRenderPass(cmd);

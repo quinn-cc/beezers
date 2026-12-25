@@ -457,12 +457,13 @@ try {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
     if (checkPointer) {
-      input('grab:960,600')
+      const prefix = env.BEEZERS_SOFTWARE_CURSOR === '0' ? '' : 'full-'
+      input(prefix + 'grab:960,600', prefix + 'grab:995,615')
       const { width, height } = JSON.parse(log('LOBBY')!)
       // The fullscreen button is near the top right of the scaled panel.
       const x = Math.round((1920 - width) / 2 + 0.92 * width)
       const y = Math.round((1200 - height) / 2 + 0.06 * height)
-      input(`hover:${x},${y}`, `click:${x},${y}`)
+      input(`${prefix}hover:${x},${y}`, `click:${x},${y}`)
       await until(
         () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).fullscreen === false,
         'fullscreen button under the cursor',

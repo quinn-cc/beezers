@@ -251,8 +251,8 @@ function refresh() {
   }
   scheduleLayout()
 }
-// The offscreen document knows what is clickable. SDL owns the visible
-// cursor and closes the grab hand synchronously on mouse down.
+// The document knows what is clickable. Native input controls the visible
+// pointer and closes the grab hand synchronously on mouse down.
 let mouse: { x: number; y: number } | undefined
 let icon: PointerIcon | undefined,
   turntable = false,

@@ -106,7 +106,7 @@ struct FrameData {
   uint32_t sky;
   bool capture;
   uint32_t backdrop;  // Zero for a live scene, otherwise the frozen terrace revision.
-  Floats instruments;
+  Floats instruments, pointer;
 };
 struct Stats {
   double total = 0, shadow = 0, scene = 0, post = 0;

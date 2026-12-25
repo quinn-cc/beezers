@@ -17,7 +17,7 @@ if not d.value:
 
 
 def check_cursor(action, x, y):
-    """Read the OS cursor, which is deliberately absent from Vulkan screenshots."""
+    """Read the windowed SDL pointer independently of the game image."""
     class Image(c.Structure):
         _fields_ = [
             ("x", c.c_short), ("y", c.c_short),
@@ -74,8 +74,46 @@ def check_cursor(action, x, y):
         button(False)
 
 
+def check_fullscreen(action, x, y):
+    """XGetImage samples only the framebuffer, excluding the OS cursor."""
+    x11.XGetImage.restype = c.c_void_p
+    root = x11.XDefaultRootWindow(d)
+    gold, ink, ivory = 0xffbd36, 0x091a1d, 0xfffbe3
+
+    def check(down):
+        expected = [gold, ink, ivory if action == "full-hover" else ink,
+                    gold if down else ivory, gold if down else ink]
+        deadline = time.monotonic() + 3
+        while True:
+            image = c.c_void_p(x11.XGetImage(d, root, x, y-4, 6, 9, c.c_ulong(-1), 2))
+            assert image.value, "Missing fullscreen window"
+            try:
+                colors = [x11.XGetPixel(image, u, v) & 0xffffff for u, v in
+                          ((0, 4), (2, 4), (0, 0), (0, 8), (4, 4))]
+            finally:
+                x11.XDestroyImage(image)
+            if colors == expected:
+                return
+            assert time.monotonic() < deadline, (action, down, x, y, colors, expected)
+            time.sleep(0.01)
+
+    xtest.XTestFakeMotionEvent(d, 0, x, y, 0)
+    x11.XSync(d, False)
+    check(False)
+    if action == "full-grab":
+        try:
+            xtest.XTestFakeButtonEvent(d, 1, True, 0)
+            check(True)
+        finally:
+            xtest.XTestFakeButtonEvent(d, 1, False, 0)
+        check(False)
+
+
 for key in sys.argv[1:]:
     action, name = key.split(":", maxsplit=1)
+    if action in ("full-grab", "full-hover"):
+        check_fullscreen(action, *map(int, name.split(",")))
+        continue
     if action in ("cursor", "grab", "hover"):
         check_cursor(action, *map(int, name.split(",")))
         continue

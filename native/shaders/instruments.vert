@@ -44,5 +44,7 @@ void main(){
     p=ends.xy+corner*ends.zw;
     local=extra.xy+corner*ends.zw;
   }
-  gl_Position=vec4(2.*p*g.reserved[1].xy-1.,0.,1.);
+  // Cursor strips are already normalized to the logical window. This also
+  // works over the garage, where there is no instruments canvas.
+  gl_Position=vec4(2.*(shape.x==4. ? p : p*g.reserved[1].xy)-1.,0.,1.);
 }

@@ -12,6 +12,7 @@ layout(location=5) in vec2 mapPoint;
 layout(location=0) out vec4 target;
 
 void main(){
+  if(params.x==4.){target=tint;return;}
   vec2 point=gl_FragCoord.xy;
   if(any(lessThan(point,clip.xy)) || any(greaterThanEqual(point,clip.zw)))discard;
   vec4 c=tint;

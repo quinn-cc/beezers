@@ -38,11 +38,12 @@ export async function showroom(models: Omit<DisplayModel, 'payload'>[], browser:
     SHOWROOM_CSS: css,
     FLEET_JSON: safeJSON(data),
     SHOWROOM_JS: js.replace(/<\/script/gi, '<\\/script'),
-    NOTICES_JSON: safeJSON(
-      ['three', 'fflate', '@fontsource/barlow', '@fontsource/barlow-condensed', '@fontsource/cinzel'].map(
+    NOTICES_JSON: safeJSON([
+      'Beezers\n' + readFileSync('LICENSE', 'utf8'),
+      ...['three', 'fflate', '@fontsource/barlow', '@fontsource/barlow-condensed', '@fontsource/cinzel'].map(
         (dep) => dep + '\n' + readFileSync('node_modules/' + dep + '/LICENSE', 'utf8'),
       ),
-    ),
+    ]),
   }
   const html = readFileSync('scripts/studio/showroom.html', 'utf8').replace(
     new RegExp(Object.keys(resources).join('|'), 'g'),

@@ -2,6 +2,7 @@
 !.gitignore
 !.gitattributes
 !deploy/mail-relay/index.js
+!deploy/mail-relay/notice.json
 !deploy/mail-relay/verify.js
 !deploy/mail-relay/README.md
 !mobile/

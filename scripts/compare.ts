@@ -330,7 +330,9 @@ const page = `<!doctype html>
 <nav aria-label="Scenes">${list}</nav>
 </div>
 </main>
-<!-- Barlow and Barlow Condensed
+<!-- Beezers
+${read('LICENSE')}
+Barlow and Barlow Condensed
 ${licenses}
 -->
 <script>${compiled.outputFiles[0].text}</script>

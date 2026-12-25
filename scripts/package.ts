@@ -6,6 +6,7 @@ import { loadCatalog } from '../src/server/catalog.js'
 
 loadCatalog('content')
 const folder = 'artifacts/Beezers'
+const license = readFileSync('LICENSE')
 const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
 const licenses = ['Beezers · Third-party software notices']
 for (const name of Object.keys(manifest.dependencies)) {
@@ -136,7 +137,7 @@ const files = {
       'The development tools and full documentation are in the separate source package.',
     ].join('\n') + '\n',
   ),
-  LICENSE: readFileSync('LICENSE'),
+  LICENSE: license,
   'THIRD-PARTY.txt': encode(licenses.join('\n')),
 }
 mkdirSync('artifacts', { recursive: true })
@@ -154,6 +155,7 @@ for (const path of [
   '.gitattributes',
   'LICENSE',
   'deploy/mail-relay/index.js',
+  'deploy/mail-relay/notice.json',
   'deploy/mail-relay/verify.js',
   'deploy/mail-relay/README.md',
   'mobile/README.md',
@@ -225,6 +227,7 @@ for (const path of [
 archive('Beezers-source', code)
 if (statSync('artifacts/models', { throwIfNoEntry: false })) {
   const models = source('artifacts/models', /\.(glb|png)$/)
+  models.LICENSE = license
   const garage = 'artifacts/Beezers-garage.html'
   if (statSync(garage, { throwIfNoEntry: false })) models[garage] = readFileSync(garage)
   archive(
@@ -236,6 +239,7 @@ if (statSync(skyArt, { throwIfNoEntry: false })) {
   const inputs = source(skyArt, /[\\/](?:wind|ice|red|petal)-(?:north|east|south|west|ridge)\.png$/)
   if (Object.keys(inputs).length === 20) {
     archive('Beezers-sky-art', {
+      LICENSE: license,
       ...inputs,
       ...Object.fromEntries(
         ['highlands', 'summit', 'canyon', 'spring'].flatMap((stem) => {

@@ -18,6 +18,7 @@ try {
   // Exercise the standalone source distribution as well as the bundled server.
   const expected = new Set([
     'LICENSE',
+    'deploy/mail-relay/notice.json',
     'native/desktop-build.mjs',
     'native/desktop-build.d.mts',
     'src/shared/models/sentry.json',

@@ -1,6 +1,10 @@
 # Beezers for Linux
 
-Run the **Beezers** file. It opens the main menu on Wayland or X11. Choose the gold **Quick Play** button or start a game immediately from a terminal.
+After installing the Linux `.run` or `.deb` package, run `beezers` in a terminal to open the main menu on Wayland or X11. Use `beezers --quick` for Quick Play. The separate nightly channel uses `beezers-nightly`.
+
+The per-user installer creates the command in `~/.local/bin` and leaves existing files alone. If your shell cannot find it, add that directory to your path with `export PATH="$HOME/.local/bin:$PATH"`.
+
+For a portable download, open **Beezers** or run it from its folder.
 
 ```sh
 ./Beezers --quick

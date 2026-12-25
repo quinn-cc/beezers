@@ -5,6 +5,9 @@ import {
   mkdirSync,
   writeFileSync,
   readFileSync,
+  readlinkSync,
+  symlinkSync,
+  lstatSync,
   existsSync,
   rmSync,
   statSync,
@@ -25,9 +28,11 @@ const source = resolve(process.env.BEEZERS_RELEASES_DIR || 'artifacts/releases')
 const run = join(source, 'Beezers-Linux-x64.run')
 const deb = join(source, 'Beezers-Linux-x64.deb')
 const data = join(folder, 'Desktop data')
+const commands = join(folder, '.local', 'bin')
 const env = {
   ...process.env,
   HOME: folder,
+  PATH: commands + ':' + process.env.PATH,
   XDG_DATA_HOME: data,
   XDG_CACHE_HOME: join(folder, 'cache'),
   XDG_CONFIG_HOME: join(folder, 'config'),
@@ -38,6 +43,7 @@ const env = {
 const id = nightly ? 'beezers-nightly' : 'beezers'
 const entry = nightly ? 'io.github.quinn_cc.BeezersNightly.desktop' : 'io.github.quinn_cc.Beezers.desktop'
 const bin = join(data, id, 'Beezers')
+const cli = join(commands, id)
 const command = (tool, args) =>
   execFileSync(tool, args, { env, encoding: 'utf8', cwd: folder, timeout: 120000 })
 const host = await createHost({ root: resolve('dist/web') })
@@ -51,6 +57,8 @@ try {
     writeFileSync(join(data, 'beezers', 'Beezers'), 'stable')
   }
   command(run, ['--quiet'])
+  assert.equal(readlinkSync(cli), bin)
+  assert.equal(command(id, ['--help']), command(bin, ['--help']))
   assert.equal(command(bin, ['--help']).includes('Nightly #'), !!nightly)
   assert.match(command(bin, ['--help']), /Quick Play/)
   const desktop = join(data, 'applications', entry)
@@ -64,7 +72,7 @@ try {
   assert(statSync(join(data, 'icons/hicolor/256x256/apps', id + '.png')).size > 2048)
   const frame = join(folder, 'game.png')
   const render = await promisify(execFile)(
-    bin,
+    id,
     [
       '--offscreen',
       '--server',
@@ -127,6 +135,8 @@ try {
   const before = statSync(bin).ino
   command(run, ['--quiet'])
   assert.notEqual(statSync(bin).ino, before)
+  assert.equal(statSync(cli).ino, statSync(bin).ino)
+  assert.match(command(id, ['--help']), /Quick Play/)
   assert.match(command(bin, ['--help']), /Quick Play/)
   const broken = join(folder, 'broken.run')
   copyFileSync(run, broken)
@@ -136,7 +146,18 @@ try {
   assert.notEqual(spawnSync(broken, ['--quiet'], { env, timeout: 20000 }).status, 0)
   assert.match(command(bin, ['--help']), /Quick Play/)
   command(run, ['--uninstall'])
+  assert.equal(lstatSync(cli, { throwIfNoEntry: false }), undefined)
   assert(!existsSync(bin) && !existsSync(desktop))
+  writeFileSync(cli, '#!/bin/sh\necho custom\n', { mode: 0o755 })
+  command(run, ['--quiet'])
+  assert.equal(command(id, []), 'custom\n')
+  command(run, ['--uninstall'])
+  assert.equal(command(id, []), 'custom\n')
+  rmSync(cli)
+  symlinkSync('some-other-tool', cli)
+  command(run, ['--quiet'])
+  command(run, ['--uninstall'])
+  assert.equal(readlinkSync(cli), 'some-other-tool')
   assert.equal(JSON.parse(readFileSync(join(prefs, 'profile.json'), 'utf8')).name, 'Moon Pilot')
   const root = join(folder, 'deb')
   command('dpkg-deb', ['-x', deb, root])

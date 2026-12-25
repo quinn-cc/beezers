@@ -12,7 +12,7 @@ case "$base" in *'"'*|*'`'*|*'$'*|*'\'*|*'%'*|*'
 quiet=0
 case "${1:-}" in
   --quiet|--yes) quiet=1 ;;
-  --help) echo "Install @LABEL@ @VERSION@ for this user. Run with --quiet for unattended setup, --uninstall to remove the game."; exit 0;;
+  --help) echo "Install @LABEL@ @VERSION@ and the @COMMAND@ command for this user. Run with --quiet for unattended setup, --uninstall to remove the game."; exit 0;;
   --uninstall) if test -f "$dest/.installer"; then exec "$dest/uninstall" --quiet; fi
                echo "No Beezers installation found." >&2; exit 1;;
   '') ;;
@@ -54,7 +54,20 @@ mv -fT "$staging/beezers.png" "$icons/256x256/apps/@COMMAND@.png"
 } > "$staging/launcher"
 mv -fT "$staging/launcher" "$desktop"
 if command -v update-desktop-database >/dev/null; then update-desktop-database "$base/applications" || true; fi
-printf 'Installed @LABEL@ @VERSION@. Start it from Applications or run "%s/Beezers".\n' "$dest"
+# A stable link follows upgrades even when the game binary is replaced.
+# Never replace a user's own script or symlink (including a broken link).
+bin="$HOME/.local/bin"
+link="$bin/@COMMAND@"
+target=$(readlink -f -- "$dest/Beezers")
+if test "$(readlink -- "$link" 2>/dev/null || true)" = "$target" ||
+   { mkdir -p -- "$bin" && ln -sT -- "$target" "$link" 2>/dev/null; }; then
+  printf 'Installed @LABEL@ @VERSION@. Start it from Applications or run @COMMAND@.\n'
+  if test "$(command -v @COMMAND@ || true)" != "$link"; then
+    printf '%s\n' 'To use @COMMAND@ in this terminal, run: export PATH="$HOME/.local/bin:$PATH"'
+  fi
+else
+  printf 'Installed @LABEL@ @VERSION@. Could not create "%s". Start it from Applications or run "%s/Beezers".\n' "$link" "$dest"
+fi
 if test "$gui" = 1 && zenity --question --title="@LABEL@" --ok-label=Play --cancel-label=Close --text="@LABEL@ is installed. Play now?"; then
   "$dest/Beezers" </dev/null >/dev/null 2>&1 &
 fi

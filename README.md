@@ -6,7 +6,7 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 
 ![Quick Play on the left, Download for desktop below and the Comet on the terrace](docs/images/home.png)
 
-**[Download for desktop](https://beezers.io/downloads/)** for smoother play and richer graphics. The Vulkan client supports hardware ray tracing on compatible GPUs and shares matches with the browser game.
+**[Download for desktop](https://beezers.io/downloads/)** for smoother play and richer graphics. The Vulkan client supports hardware ray tracing on compatible GPUs and shares matches with the browser game. On Linux, launch an installed game with `beezers` or `beezers-nightly` in a terminal.
 
 **First drive** · Open [the game](https://beezers.io/). Choose **Quick Play**, then press **U**, right click or tap **Spawn** when you’re ready. Use **I J K L** to drive and steer. Press **F** or **E** to fire, **Space** to jump, **Q** to drop your flag and **U** to restart. **D** uses the held power. **R** identifies a target. Toggle scores with **S**, the console with **C**, radar with **Shift + R** and radar flags with **H**. Radar arrows point toward distant objectives. A diamond points up or down for tanks above or below you. Adjust **Radar size** independently of zoom in Settings. Choose **Controls** to reassign the keys.
 

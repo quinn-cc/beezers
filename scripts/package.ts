@@ -134,6 +134,7 @@ const files = {
       'The development tools and full documentation are in the separate source package.',
     ].join('\n') + '\n',
   ),
+  LICENSE: readFileSync('LICENSE'),
   'THIRD-PARTY.txt': encode(licenses.join('\n')),
 }
 mkdirSync('artifacts', { recursive: true })
@@ -149,6 +150,7 @@ const code: Record<string, Uint8Array> = {}
 for (const path of [
   '.gitignore',
   '.gitattributes',
+  'LICENSE',
   'deploy/mail-relay/index.js',
   'deploy/mail-relay/verify.js',
   'deploy/mail-relay/README.md',

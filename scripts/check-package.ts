@@ -17,6 +17,7 @@ const dir = mkdtempSync(join(tmpdir(), 'beezers-release-'))
 try {
   // Exercise the standalone source distribution as well as the bundled server.
   const expected = new Set([
+    'LICENSE',
     'native/desktop-build.mjs',
     'native/desktop-build.d.mts',
     'src/shared/models/sentry.json',
@@ -35,6 +36,7 @@ try {
     assert.deepEqual(Buffer.from(sources['Beezers-source/' + file] ?? []), readFileSync(file), file)
   const entries = unzipSync(readFileSync('artifacts/Beezers.zip'))
   verifyArchiveAudio(entries)
+  assert.deepEqual(Buffer.from(entries['Beezers/LICENSE']), readFileSync('LICENSE'))
   assert.ok(entries['Beezers/Play-RTX.mjs'])
   assert.ok(entries['Beezers/mod-worker.cjs'])
   const stock = JSON.parse(readFileSync('content/commands.json', 'utf8')) as { name: string }[]

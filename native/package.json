@@ -1,6 +1,7 @@
 {
   "name": "beezers-native-tools",
   "private": true,
+  "license": "0BSD",
   "type": "module",
   "description": "Build-only dependencies for the standalone Linux Vulkan client.",
   "devDependencies": {

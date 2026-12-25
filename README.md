@@ -222,3 +222,9 @@ The [steering check](scripts/steering.ts) measures a real browser driven by key 
 `npm run models` exports each high-detail model with one team livery, validates the GLB, checks two animation loops and visible pixel coverage in an independent viewer, then saves a PNG beside it in `artifacts/models/`. Pass a team ID such as `npm run models -- rays` for a single livery across the fleet. The same command creates the single-file `artifacts/Beezers-garage.html` and checks it offline. The game itself needs neither Blender nor those files.
 
 `npm run package` builds the ready-to-run `artifacts/Beezers.zip` and a separate `artifacts/Beezers-source.zip`. It also makes `artifacts/Beezers-models.zip` if model exports are present. The optional `artifacts/Beezers-sky-art.zip` contains original panorama inputs when they are available. The game and source packages both include the finished skies. `npm run check:package` extracts the game to a temporary directory, starts it independently, checks the assets, joins a match and reads a live update. The portable build includes the dependency notices in `THIRD-PARTY.txt`.
+
+## License
+
+Beezers’ original code and assets are available under the [Zero-Clause BSD license (0BSD)](LICENSE). You may use, modify and redistribute them for any purpose, including commercially, without an attribution requirement.
+
+Third-party material keeps its own terms. These include the [BZFlag recordings](public/sounds/NOTICE.txt) under [MPL 2.0](public/sounds/MPL-2.0.txt), the [Barlow fonts](public/downloads/OFL.txt), dependencies, and any separately licensed maps or mods. The portable and desktop packages include their respective notices in `THIRD-PARTY.txt` and `LICENSES.txt`.

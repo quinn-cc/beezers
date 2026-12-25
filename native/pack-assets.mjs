@@ -42,6 +42,7 @@ export function pack(tmp, portable = false) {
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
   const licenses = [
     'Beezers · software notices\n',
+    readFileSync('LICENSE', 'utf8'),
     ...['NOTICE.txt', 'MPL-2.0.txt'].map((name) => readFileSync(join('dist/web/sounds', name), 'utf8')),
   ]
   const nodeLicense = [

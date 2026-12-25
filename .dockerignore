@@ -31,6 +31,7 @@ native/panel-runtime/node_modules/
 !.prettierrc.json
 !tests/
 !README.md
+!LICENSE
 !Play-RTX.mjs
 !docs/
 !deploy/compose.yaml

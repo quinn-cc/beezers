@@ -5,7 +5,7 @@
   "family": "drive",
   "description": "Drive through buildings.",
   "color": "#aca0f8",
-  "use": { "kind": "descend" },
+  "use": { "kind": "descend", "description": "Drop through platform" },
   "motion": {
     "traverse": "forward"
   },

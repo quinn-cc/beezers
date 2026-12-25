@@ -13,7 +13,7 @@ import {
   Zap,
   VolumeX,
 } from 'lucide-preact'
-import { countLabel } from '../../shared/flag-guide.js'
+import { countLabel, flagUse } from '../../shared/flag-guide.js'
 import {
   HZ,
   teamFlagCode,
@@ -290,7 +290,7 @@ function TimingGraph({ s }: Props) {
     </span>
   )
 }
-function Tools({ s }: Props) {
+function Tools({ s, action }: Props & { action?: string }) {
   const p = s.viewer
   const { catalog: c, rules } = s.arena
   const current = p && c.flags[p.flag]
@@ -342,16 +342,7 @@ function Tools({ s }: Props) {
           {name ? (
             <>
               {image && <FlagArt image={image} />}
-              <span>
-                {p.zoned
-                  ? 'Out of phase'
-                  : p.door
-                    ? wantsTouch(s.engine.prefs)
-                      ? 'Tap ◇ to warp'
-                      : keyName(s.engine.prefs.bindings, 'use') + ' to warp'
-                    : name}
-              </span>{' '}
-              <b>{held(s, p)}</b>
+              <span>{p.zoned ? 'Out of phase' : name}</span> <b>{held(s, p)}</b>
               {p.door ? (
                 <small>{(Math.max(0, p.door.expires - s.frame.tick) / HZ).toFixed(1)}s</small>
               ) : (
@@ -368,6 +359,12 @@ function Tools({ s }: Props) {
                   <Zap aria-hidden="true" />
                   {p.charges}
                 </small>
+              )}
+              {action && (
+                <strong class="flag-use">
+                  <kbd>{wantsTouch(prefs) ? '◇' : keyName(prefs.bindings, 'use')}</kbd>
+                  {action}
+                </strong>
               )}
             </>
           ) : (
@@ -698,6 +695,10 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
   const showLog = prefs.showConsole || s.panel === 'chat'
   const retained = !!(props.keepConsole && racing && !watch && !compact && !showLog)
   const me = s.viewer
+  const action =
+    !watch && !s.error && s.panel === 'race' && s.frame.stage === 'play' && me?.hp && !me.teamFlag
+      ? flagUse(s.arena.catalog.flags[me.flag], !!me.door)
+      : undefined
   const style = {
     '--edge-shade': shading,
     '--gap': gap + 'px',
@@ -745,19 +746,20 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
           (touch ? 'mobile ' : '') +
           (watch ? 'observer ' : '') +
           (compact ? 'compact-hud ' : '') +
+          (action ? 'has-use ' : '') +
           (prefs.showRadar ? 'has-radar ' : '') +
           (showLog ? 'has-log' : '')
         }
         style={style}
       >
-        <Tools s={s} />
+        <Tools s={s} action={action} />
         {prefs.scores && <Scores s={s} />}
         {(showLog || retained) && <Console s={s} retained={retained} />}
         <HudUpdates s={s} />
         {me && s.frame.stage !== 'over' && (
           <>
             <Intro s={s} />
-            {touch && racing && !watch && !!me.hp && <Touch session={s} />}
+            {touch && racing && !watch && !!me.hp && <Touch session={s} action={action} />}
             {s.practice && (
               <button
                 class="refill"

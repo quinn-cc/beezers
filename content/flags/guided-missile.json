@@ -6,7 +6,7 @@
   "description": "Missiles chase your locked target.",
   "color": "#e8b279",
   "practice": {"distance":100,"turn":0,"hold":12},
-  "use": { "kind": "lock" },
+  "use": { "kind": "lock", "description": "Lock target" },
   "shot": {
     "seek": 1.6,
     "armingDelay": 0.5,

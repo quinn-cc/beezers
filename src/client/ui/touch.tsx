@@ -4,7 +4,7 @@ import { Diamond, Scan, Crosshair, MoveUp, Send, X } from 'lucide-preact'
 import { clamp } from '../../shared/geometry.js'
 import type { MatchView as Session } from './contract.js'
 
-export function Touch({ session: s }: { session: Session }) {
+export function Touch({ session: s, action }: { session: Session; action?: string }) {
   const controls = s.controls,
     me = s.viewer
   const knob = useRef<HTMLElement>(null)
@@ -92,11 +92,11 @@ export function Touch({ session: s }: { session: Session }) {
             <X />
           </button>
         )}
-        {me?.hp && flag?.use ? (
-          <button class="use" aria-label="Use flag" onPointerDown={() => controls.tap('use')}>
+        {action && (
+          <button class="use" aria-label={action} onPointerDown={() => controls.tap('use')}>
             <Diamond />
           </button>
-        ) : null}
+        )}
         {me?.teamFlag && (
           <button class="pass" aria-label="Pass objective" onPointerDown={() => controls.tap('pass')}>
             <Send />

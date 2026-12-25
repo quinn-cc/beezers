@@ -362,10 +362,12 @@ const sightSchema = z.strictObject({
 })
 
 const useSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('lock') }),
-  z.strictObject({ kind: z.literal('descend') }),
+  z.strictObject({ kind: z.literal('lock'), description: title.optional() }),
+  z.strictObject({ kind: z.literal('descend'), description: title.optional() }),
   z.strictObject({
     kind: z.literal('door'),
+    description: title.optional(),
+    activeDescription: title.optional(),
     speedScale: z.number().min(0.1).max(5).optional(),
     speed: z.number().min(5).max(750).optional(),
     range: z.number().min(5).max(4000).optional(),
@@ -630,7 +632,7 @@ export const flagFields = {
   shot: shotSchema.omit({ kind: true, visual: true, defeat: true, effect: true }),
   chassis: chassisSchema.pick({ shield: true, repair: true, ram: true }),
   sight: sightSchema.omit({ radar: true, cloak: true }),
-  use: useSchema.options[2].omit({ kind: true }),
+  use: useSchema.options[2].omit({ kind: true, description: true, activeDescription: true }),
   release: flagSchema.shape.release.unwrap(),
 }
 const flagSettingsSchema = z.strictObject({

@@ -6,6 +6,7 @@ import { build } from 'vite'
 import { createHost } from '../src/server/host.js'
 import { paletteFor, teamFlagCode } from '../src/shared/types.js'
 import { launchBrowser } from './chromium.js'
+import { defaultBindings } from '../src/client/bindings.js'
 
 const root = 'artifacts/.hud/web'
 const out = 'artifacts/visuals/hud'
@@ -42,18 +43,19 @@ try {
       if (m.type() === 'error') errors.push(m.text().slice(0, 700))
     })
     await p.addInitScript(
-      (i) =>
+      ({ i, bindings }) =>
         localStorage.setItem(
           'beezers.profile.v3',
           JSON.stringify({
             name: i === 0 ? 'Maverick' : 'Thunder Mountain',
+            bindings,
             muted: true,
             touch: i === 2 ? 'always' : 'never',
             panelScale: i === 1 ? 1.35 : 1,
             hudScale: i === 1 ? 1.35 : 1,
           }),
         ),
-      i,
+      { i, bindings: i === 1 ? { ...defaultBindings(), use: ['Shift+F8', ''] } : defaultBindings() },
     )
     await p.goto('http://127.0.0.1:' + port, { waitUntil: 'networkidle' })
     await localMultiplayer(p)
@@ -86,6 +88,7 @@ try {
     })
     me.protected = 0
     if (!i) {
+      assert.equal(await p.locator('.flag-use').count(), 0)
       await p.screenshot({ path: out + '/unarmed.png' })
       me.reload = 5
       me.slots = [3.6, 0, 1.7]
@@ -94,6 +97,10 @@ try {
       me.slots.fill(0)
     }
     game.flags.equip(me, game.catalog.flags[i ? 'overthruster' : 'guided-missile'])
+    const hint = p.locator('.flag-use')
+    await hint.filter({ hasText: i ? 'Drop through platform' : 'Lock target' }).waitFor()
+    assert.equal(await hint.locator('kbd').textContent(), ['D', 'Shift + F8', '◇'][i])
+    if (i === 2) await p.getByRole('button', { name: 'Drop through platform', exact: true }).waitFor()
     me.kills = 4
     me.losses = 1
     for (const { w, h, n } of cases.filter((c) => (c.touch ? 2 : c.scale ? 1 : 0) === i)) {
@@ -132,6 +139,17 @@ try {
           toolbar = box('.hud-buttons')!
         const problems: string[] = []
         const rate = box('.field-fps')!
+        const use = box('.flag-use')!
+        for (const other of [teams, toolbar, flag, clock, rate]) {
+          if (
+            use.right > other.left &&
+            use.left < other.right &&
+            use.top < other.bottom &&
+            use.bottom > other.top
+          )
+            problems.push('flag action overlaps ' + [other.x, other.y, other.width, other.height].join(','))
+        }
+        if (use.left < 0 || use.right > innerWidth) problems.push('flag action overflow')
         if (
           rate.left < 0 ||
           rate.right > clock.left ||
@@ -152,7 +170,7 @@ try {
           if (
             Math.abs(score.left - innerWidth * 0.01) > 1.3 ||
             Math.abs(team.right - innerWidth * 0.98) > 1.3 ||
-            Math.abs(teams.top - roster.top) > 0.5 ||
+            Math.abs(teams.top - Math.max(roster.top, use.bottom)) > 8 ||
             roster.bottom > log.top ||
             roster.right > teams.left ||
             roster.top < rate.bottom ||

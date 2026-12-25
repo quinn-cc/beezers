@@ -193,7 +193,7 @@ try {
   await until(() => aperture(marker, g.frame.tick).z < -g.map.size[1] / 2, 'portal beyond map')
   await page
     .locator('.flag-status')
-    .getByText(/to warp/)
+    .getByText(/Warp to portal/)
     .waitFor()
   // This flight continues outside the default radar range. Its solid cyan
   // marker must remain visible at the edge, without a hollow center.

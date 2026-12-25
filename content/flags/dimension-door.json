@@ -7,6 +7,8 @@
   "color": "#5ae8ea",
   "use": {
     "kind": "door",
+    "description": "Fire portal",
+    "activeDescription": "Warp to portal",
     "speedScale": 2.5,
     "inheritVertical": true,
     "through": true,

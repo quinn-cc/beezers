@@ -524,6 +524,40 @@
 .flag-status {
   justify-content: flex-end;
 }
+.hud:not(.compact-hud) .flag-status {
+  position: relative;
+}
+.flag-use {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.46em;
+  padding: 0.12em 0.5em 0.12em 0.16em;
+  background: #081824d9;
+  border-radius: 0.32em;
+  color: #fff8df;
+  font: 600 clamp(11px, var(--hud-font), 16px)/1.15 var(--font);
+  text-shadow: none;
+}
+.flag-use kbd {
+  background: var(--gold);
+  border: none;
+  box-shadow: none;
+  color: #11202a;
+  border-radius: 0.22em;
+  font: 800 1em/1.35 var(--font);
+  text-align: center;
+  padding: 0 0.35em;
+  min-width: 1.4em;
+}
+.hud.has-use:not(.compact-hud) .field-teams {
+  margin-top: max(
+    0px,
+    calc(var(--roof) + var(--top-row) + 1.85 * clamp(11px, var(--hud-font), 16px) - var(--board-top))
+  );
+}
 .flag-status b {
   font-size: 0.85em;
   font-weight: 700;
@@ -889,7 +923,7 @@
 @media (max-width: 560px) {
   .compact-hud .flag-updates {
     /* Both top corners contain instruments on portrait screens. */
-    top: max(calc(61px + var(--size)), calc(var(--roof) + var(--top-row) + 121px));
+    top: max(calc(61px + var(--size)), calc(var(--roof) + var(--top-row) + 121px + var(--use-row, 0px)));
     width: 94vw;
     font-size: min(1.45em, calc(4.25 * var(--font-vw, 1vw)));
   }
@@ -954,6 +988,18 @@
   top: 100%;
   right: 0;
   left: auto;
+}
+.compact-hud .flag-use {
+  font-size: 12px;
+}
+.compact-hud.has-use {
+  --use-row: 21px;
+}
+.compact-hud.has-use .hud-title .hud-buttons {
+  top: calc(100% + var(--use-row));
+}
+.compact-hud.has-use .live-scores {
+  top: calc(var(--roof) + var(--top-row) + 35px + var(--use-row));
 }
 .compact-hud .hud-title .hud-buttons button {
   width: 35px;

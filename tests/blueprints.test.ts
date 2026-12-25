@@ -12,7 +12,25 @@ import { Beams } from '../src/client/render/gpu/beams.js'
 import { Match } from '../src/server/match.js'
 import { teamFlagCode, paletteFor } from '../src/shared/types.js'
 import { encode, decode } from '../src/shared/wire.js'
-import { activeGroups, flagGroup, flagLimits } from '../src/shared/flag-guide.js'
+import { activeGroups, flagGroup, flagLimits, flagUse } from '../src/shared/flag-guide.js'
+
+test('flags own their Use prompts including the second press and older pack defaults', () => {
+  for (const f of Object.values(catalog.flags)) {
+    if (f.use) assert.ok(f.use.description, f.id)
+    else assert.equal(flagUse(f), undefined, f.id)
+  }
+  assert.equal(flagUse(undefined), undefined)
+  const original = catalog.flags['dimension-door']
+  const custom = flagSchema.parse({
+    ...original,
+    use: { kind: 'door', description: 'Send beacon', activeDescription: 'Recall beacon' },
+  })
+  assert.equal(flagUse(custom), 'Send beacon')
+  assert.equal(flagUse(custom, true), 'Recall beacon')
+  assert.equal(flagUse({ ...original, use: { kind: 'door' } }, true), 'Warp to portal')
+  assert.equal(flagUse({ ...catalog.flags['guided-missile'], use: undefined }), 'Lock target')
+  assert.ok(!flagSchema.safeParse({ ...custom, use: { kind: 'door', description: '  ' } }).success)
+})
 
 test('the guide uses actual hit, duration and use limits and only lists populated groups', () => {
   const stacked = defineFlag(

@@ -267,7 +267,9 @@ export function ground(map: Layout, low: boolean, tide?: Tide) {
         )
     }
   }
-  const mesh = new THREE.Mesh(riverPlane(map, low), material)
+  // Let Vulkan reuse the exact textures queued for this preset. Asking for
+  // the other preset after assetsReady() would start a new asynchronous load.
+  const mesh = new THREE.Mesh(riverPlane(map, low), Object.assign(material, { stone, wild }))
   mesh.rotation.x = -Math.PI / 2
   mesh.receiveShadow = true
   return mesh

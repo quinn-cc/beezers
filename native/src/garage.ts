@@ -30,7 +30,7 @@ export class Terrace {
     private p: Prefs,
   ) {
     this.place = new Garage(c, true)
-    this.meshes = new Meshes(new Materials(c.maps[c.defaults.map]))
+    this.meshes = new Meshes(new Materials())
     this.place.select(p.model, p.team, p.previewFlag, renderPlan(this.adapter, p).low)
     this.backdrop.colorSpace = T.SRGBColorSpace
   }

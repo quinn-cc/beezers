@@ -89,7 +89,7 @@ export class Scene {
       async (image) => (await canvas.loadImage(Buffer.from(image, 'base64'))) as unknown as HTMLImageElement,
     )
     this.field.resize(info.width, info.height)
-    this.meshes = new Meshes(new Materials(arena.map))
+    this.meshes = new Meshes(new Materials())
     const { map } = arena,
       { style } = map
     const w = this.u

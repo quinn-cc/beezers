@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { hash } from 'node:crypto'
-import { surface } from '../../src/client/render/gpu/surfaces.js'
-import type { Layout } from '../../src/shared/content.js'
+import type { ground } from '../../src/client/render/ground.js'
 import type { yardMaterial } from '../../src/client/render/apocalypse-ground.js'
 import { gpu } from './gpu.js'
 import { assetOf, canvas } from './platform.js'
@@ -80,7 +79,6 @@ export class Materials {
   private descriptors = new Map<string, number>()
   private seen = new WeakMap<T.Material, Paint>()
   private details = new WeakMap<T.Texture, number>()
-  constructor(private map: Layout) {}
   texture(tex?: T.Texture | null, fallback = this.white) {
     if (!tex?.image) return fallback
     const prev = this.textures.get(tex)
@@ -131,13 +129,11 @@ export class Materials {
       ids[4] = this.texture(yard.detail, this.flat)
     } else if (mat.name === 'Terrain') {
       kind = 2
-      const tag = this.map.style.biome
-      const stone = surface('courtyard')
-      const grass = surface(tag === 'alpine' ? 'snow' : tag === 'mesa' ? 'grit' : 'meadow')
+      const { stone, wild } = mat as ReturnType<typeof ground>['material']
       ids[1] = this.texture(stone)
-      ids[2] = this.texture(grass)
+      ids[2] = this.texture(wild)
       ids[3] = this.relief(stone, true)
-      ids[4] = this.relief(grass, false)
+      ids[4] = this.relief(wild, false)
     } else if (mat.name === 'Hand-set glass') kind = 3
     else if (
       mat.map?.image &&

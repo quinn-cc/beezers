@@ -14,7 +14,7 @@ import { Terrace } from './garage.js'
 import { nativeAdapter, saveScreen } from './scene.js'
 import { gameAddress } from '../../src/shared/lan.js'
 import { validatePrefs } from '../../src/client/profile.js'
-import { setLanguage } from '../../src/client/i18n.js'
+import { setLanguage, tr } from '../../src/client/i18n.js'
 import { connect, endpoint as openServer, type Room, type Endpoint } from './network.js'
 import type { Profile } from './preferences.js'
 import type { FromView } from './ipc.js'
@@ -100,7 +100,7 @@ export class Desktop {
           break
         case 'openCreator':
           if (!match && !gpu.openCreator())
-            panel.send({ type: 'lobby', error: 'Open beezers.io/mods in your browser to submit a mod.' })
+            panel.send({ type: 'lobby', error: tr('Open beezers.io/mods in your browser to submit a mod.') })
           break
         case 'preview':
           output.preview(msg.cue)
@@ -171,7 +171,10 @@ export class Desktop {
       } catch (e) {
         if (job.signal.aborted) return
         joining = undefined
-        panel.send({ type: 'lobby', error: e instanceof Error ? e.message : 'Could not reach that server.' })
+        panel.send({
+          type: 'lobby',
+          error: e instanceof Error ? e.message : tr('Could not reach that server.'),
+        })
       }
     }
     const launch = (request: JoinRequest) => {
@@ -195,7 +198,7 @@ export class Desktop {
             waiting = undefined
             panel.send({
               type: 'lobby',
-              error: err instanceof Error ? err.message : 'Could not join that match.',
+              error: err instanceof Error ? err.message : tr('Could not join that match.'),
             })
           }
         },

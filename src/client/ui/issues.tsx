@@ -143,7 +143,7 @@ export function ReportAction({
             .join('\n')}
         </pre>
       </details>
-      {problem && <p role="alert">{problem}</p>}
+      {problem && <p role="alert">{tr(problem)}</p>}
       <button
         type="button"
         class={manual ? 'primary' : 'secondary'}

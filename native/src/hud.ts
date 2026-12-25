@@ -1,6 +1,7 @@
 import { InstrumentStream } from './instrument-stream.js'
 import { Instruments } from '../../src/client/render/instruments.js'
 import { driveKeys, keyName } from '../../src/client/bindings.js'
+import { tr } from '../../src/client/i18n.js'
 import type { Frame, Pilot } from '../../src/shared/types.js'
 import type { GraphicsInfo } from './gpu.js'
 import type { Room } from './network.js'
@@ -24,17 +25,18 @@ export class Hud {
     this.console = new ConsolePort(room, scene, profile, info)
     this.console.practice = practice
     this.instruments = new Instruments(scene.field, this.stream)
-    this.log(room.arena.map.name + '    /    Room ' + room.hello.code + '    /    Vulkan', '#a1ffdd')
+    this.log(
+      tr('{map}    /    Room {code}    /    Vulkan', { map: room.arena.map.name, code: room.hello.code }),
+      '#a1ffdd',
+    )
     const b = scene.prefs.bindings
     this.log(
-      driveKeys(b) +
-        '   Drive      ' +
-        keyName(b, 'fire') +
-        '   Fire      ' +
-        keyName(b, 'use') +
-        '   Use      ' +
-        keyName(b, 'identify') +
-        '   Identify      Esc   Menu',
+      tr('{drive}   Drive      {fire}   Fire      {use}   Use      {identify}   Identify      Esc   Menu', {
+        drive: driveKeys(b),
+        fire: keyName(b, 'fire'),
+        use: keyName(b, 'use'),
+        identify: keyName(b, 'identify'),
+      }),
       '#ffe59e',
     )
   }

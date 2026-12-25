@@ -39,6 +39,9 @@ try {
   await page.route('https://beezers.io/api/rooms', (route) =>
     route.fulfill({ json: [], headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
+  await page.route('https://beezers.io/api/issues', (route) =>
+    route.fulfill({ status: 429, json: {}, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  )
   await page.goto(url)
   await locale('es')
   await button('Partida rápida').waitFor()
@@ -50,7 +53,10 @@ try {
   await capture('account-es')
   await button('Cerrar').click()
   await button('Informar de un problema').click()
-  await page.getByRole('textbox', { name: '¿Qué ha ocurrido?' }).waitFor()
+  await page.getByRole('textbox', { name: '¿Qué ha ocurrido?' }).fill('Prueba local de límites')
+  await page.getByRole('dialog').getByRole('button', { name: 'Informar de un problema' }).click()
+  await page.getByRole('alert').filter({ hasText: 'Espera diez minutos' }).waitFor()
+  await button('Reintentar envío').waitFor()
   await button('Cerrar').click()
   await button('Multijugador').click()
   await button('Servidor privado').click()

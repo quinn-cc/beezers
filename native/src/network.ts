@@ -1,5 +1,6 @@
 import { MatchStream, opening, type Welcome } from '../../src/client/match-stream.js'
 import { waitingRoom } from '../../src/client/join.js'
+import { tr } from '../../src/client/i18n.js'
 import { WebSocket } from 'ws'
 import { gameHeaders } from './signin.js'
 import { discover } from './discovery.js'
@@ -83,7 +84,7 @@ export async function connect(
   const catalog = selectedCatalog(e.catalog, req.mods)
   return new Promise<Room>((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new Error('Join cancelled'))
+      reject(new Error(tr('Join cancelled')))
       return
     }
     const socket = new WebSocket(e.url.replace(/^http/, 'ws') + '/arena', {
@@ -99,13 +100,13 @@ export async function connect(
       else reject(new Error(reason))
       socket.close()
     }
-    const timer = setTimeout(() => fail('Server did not answer'), 9000)
-    const cancel = () => fail('Join cancelled')
+    const timer = setTimeout(() => fail(tr('Server did not answer')), 9000)
+    const cancel = () => fail(tr('Join cancelled'))
     signal?.addEventListener('abort', cancel, { once: true })
     socket.on('close', () => signal?.removeEventListener('abort', cancel))
     socket.on('open', () => socket.send(JSON.stringify(req)))
     socket.on('error', (err) => fail(err.message))
-    socket.on('close', () => fail('Connection closed'))
+    socket.on('close', () => fail(tr('Connection closed')))
     socket.on('message', (msg, binary) => {
       try {
         const p = decode(binary ? (msg as ArrayBuffer) : msg.toString())

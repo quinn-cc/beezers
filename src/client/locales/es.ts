@@ -185,6 +185,7 @@ export default {
     'Conecta un mando estándar y pulsa un botón en el escenario. Navega por los menús con el ratón o la pantalla táctil.',
   'Connect game to Beezers.io': 'Conectar juego a Beezers.io',
   Connecting: 'Conectando',
+  'Connection closed': 'Conexión cerrada',
   'Connection closed. Please try again.': 'Se cerró la conexión. Vuelve a intentarlo.',
   Console: 'Consola',
   'Console end': 'Final de la consola',
@@ -204,10 +205,14 @@ export default {
   'Could not check the room. Try again.': 'No se pudo comprobar la sala. Vuelve a intentarlo.',
   'Could not connect to the account service.': 'No se pudo conectar con el servicio de cuentas.',
   'Could not connect.': 'No se pudo conectar.',
+  'Could not join that match.': 'No se pudo entrar en esa partida.',
   'Could not load the notes. Reopen to retry.':
     'No se pudieron cargar las notas. Vuelve a abrirlas para reintentar.',
   'Could not open the mod bank.': 'No se pudo abrir el catálogo de mods.',
   'Could not reach that room.': 'No se pudo conectar con esa sala.',
+  'Could not reach that server.': 'No se pudo conectar con ese servidor.',
+  'Could not reach the report service. Check your connection and try again.':
+    'No se pudo contactar con el servicio de informes. Comprueba tu conexión y vuelve a intentarlo.',
   'Could not save here. Export your JSON to keep it.':
     'No se pudo guardar aquí. Exporta el JSON para conservarlo.',
   'Could not save settings. Changes apply for this session.':
@@ -488,6 +493,7 @@ export default {
     'Entra con un código en un servidor privado o crea uno para tus amigos.',
   'Join as observer': 'Entrar como espectador',
   'Join by code': 'Entrar con código',
+  'Join cancelled': 'Entrada cancelada',
   'Joined {map}   /   {code}': 'Entrada en {map}   /   {code}',
   'Joining arena': 'Entrando en el escenario',
   Jump: 'Saltar',
@@ -533,6 +539,7 @@ export default {
   'Lobby · {count} ready': 'Sala · {count} listos',
   'Local draft': 'Borrador local',
   'Local host': 'Servidor local',
+  'Local match server {url} · Port 4173 is busy.': 'Servidor local {url} · El puerto 4173 está ocupado.',
   'Local network': 'Red local',
   'Local server': 'Servidor local',
   'Local test server · Find the message in the': 'Servidor de prueba local · El mensaje está en la carpeta',
@@ -638,6 +645,8 @@ export default {
     'Solo los jugadores de este ordenador pueden entrar en esta sala.',
   Open: 'Abierta',
   'Open beezers.io/community/#garage/': 'Abre beezers.io/community/#garage/',
+  'Open beezers.io/mods in your browser to submit a mod.':
+    'Abre beezers.io/mods en tu navegador para enviar un mod.',
   'Open community server': 'Abrir servidor de la comunidad',
   'Open play': 'Juego libre',
   'Open server': 'Abrir servidor',
@@ -788,6 +797,8 @@ export default {
   'Repair interval': 'Intervalo de reparación',
   'Repeat while held': 'Repetir al mantener pulsado',
   'Replay · ': 'Repetición · ',
+  'Report delivery could not be confirmed. Please try again later.':
+    'No se pudo confirmar la entrega del informe. Vuelve a intentarlo más tarde.',
   'Report issue': 'Informar de un problema',
   'Report sent': 'Informe enviado',
   'Required mods': 'Mods necesarios',
@@ -852,6 +863,7 @@ export default {
     'Las antorchas, los disparos y las explosiones iluminan las superficies cercanas.',
   Score: 'Puntos',
   Scoreboard: 'Marcador',
+  'Screenshot saved': 'Captura de pantalla guardada',
   Scripted: 'Con scripts',
   'Search ': 'Buscar ',
   'Search flags': 'Buscar banderas',
@@ -880,6 +892,7 @@ export default {
   Sensitivity: 'Sensibilidad',
   Server: 'Servidor',
   'Server address or invite': 'Dirección del servidor o invitación',
+  'Server did not answer': 'El servidor no respondió',
   'Server messages': 'Mensajes del servidor',
   'Server mods': 'Mods del servidor',
   'Set up LAN sharing': 'Configurar la red local',
@@ -945,6 +958,8 @@ export default {
   Sound: 'Sonido',
   'Sound mode': 'Modo de sonido',
   'Sound output': 'Salida de audio',
+  'Sound unavailable. Check the game files and system output.':
+    'Sonido no disponible. Comprueba los archivos del juego y la salida de audio del sistema.',
   Spawn: 'Aparecer',
   'Spawn / identify / restart': 'Aparecer / identificar / reiniciar',
   'Spawn / restart': 'Aparecer / reiniciar',
@@ -1063,6 +1078,8 @@ export default {
   'To publish on your own server, put the exported file in':
     'Para publicarlo en tu servidor, coloca el archivo exportado en',
   'Toggle headlights': 'Encender o apagar faros',
+  'Too many reports. Please wait ten minutes and try again.':
+    'Demasiados informes. Espera diez minutos y vuelve a intentarlo.',
   'Total captures for and against': 'Total de capturas a favor y en contra',
   Touch: 'Táctil',
   'Touch controls': 'Controles táctiles',
@@ -1260,12 +1277,15 @@ export default {
   '{count} use left': 'Queda {count} uso',
   '{count} uses': '{count} usos',
   '{count} uses left': 'Quedan {count} usos',
+  '{drive}   Drive      {fire}   Fire      {use}   Use      {identify}   Identify      Esc   Menu':
+    '{drive}   Conducir      {fire}   Disparar      {use}   Usar      {identify}   Identificar      Esc   Menú',
   '{host}’s room': 'Sala de {host}',
   '{key} controls {action}. Select your primary key to swap them.':
     '{key} controla «{action}». Selecciona la tecla principal para intercambiarlas.',
   '{key} to drop': '{key} para soltar',
   '{key} toggles half speed for the movement keys.':
     '{key} activa o desactiva la velocidad reducida con las teclas de movimiento.',
+  '{map}    /    Room {code}    /    Vulkan': '{map}    /    Sala {code}    /    Vulkan',
   '{name} win!': '¡Gana {name}!',
   '{name} wins!': '¡Gana {name}!',
   '{pilot} waits ahead for {seconds}s with {flag}.': '{pilot} espera delante durante {seconds} s con {flag}.',

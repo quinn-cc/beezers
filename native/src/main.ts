@@ -14,6 +14,7 @@ import { Hud } from './hud.js'
 import { Profile, profileSnapshot, launchFullscreen } from './preferences.js'
 import { FrameBudget } from '../../src/client/render/gpu/profile.js'
 import { frameCaps, qualities } from '../../src/client/profile.js'
+import { tr } from '../../src/client/i18n.js'
 import { botLevels, modeInfo } from '../../src/shared/types.js'
 import { clamp } from '../../src/shared/geometry.js'
 import { gameTitle } from '../../src/shared/version.mjs'
@@ -227,9 +228,9 @@ async function run() {
       const port = hud.console
       const ui = new MatchView(desktop, hud)
       const sendLights = room.send.bind(room)
-      if (e.alternate) hud.log('Local match server ' + e.url + ' · Port 4173 is busy.', '#ffdc97')
+      if (e.alternate) hud.log(tr('Local match server {url} · Port 4173 is busy.', { url: e.url }), '#ffdc97')
       if (!loaded && !o.muted)
-        hud.log('Sound unavailable. Check the game files and system output.', '#ffc381')
+        hud.log(tr('Sound unavailable. Check the game files and system output.'), '#ffc381')
       let last = performance.now(),
         rendered = 0,
         minimized = false
@@ -357,7 +358,7 @@ async function run() {
           if (shot) {
             await saveScreen(shot, width, height)
             ui.snapshot = ''
-            port.note('Screenshot saved')
+            port.note(tr('Screenshot saved'))
           }
           const submit = submissionMs(performance.now() - time, result)
           // Initial pipeline compilation is loading time, not network delay.

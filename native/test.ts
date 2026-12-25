@@ -2,6 +2,7 @@ import { desktopExecutable as path } from './desktop-build.mjs'
 import { cueIds } from '../src/shared/samples.js'
 import { installedPhone } from '../scripts/installed-phone.js'
 import { sharedAdminRoom } from './lobby-fixture.js'
+import { SavedSession } from './src/account-session.js'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
@@ -43,6 +44,17 @@ async function accountClient(origin: string) {
       {
         name: 'isolated-account-fixture',
         setup(builder) {
+          // Keep test sessions in the Linux kernel keyring. Do not prompt for
+          // the user's desktop keychain or disturb the panel's session bus.
+          builder.onLoad({ filter: /\/native\/src\/main\.ts$/ }, ({ path }) => {
+            const source = readFileSync(path, 'utf8')
+            const contents = source.replace(
+              "new AsyncEntry('Beezers · beezers.io', id)",
+              "new AsyncEntry('Beezers test', id, {linux: {store: 'keyutils'}})",
+            )
+            assert.notEqual(contents, source, 'Missing isolated keyring')
+            return { contents, loader: 'ts' }
+          })
           builder.onResolve({ filter: /\/shared\/lan\.js$/ }, (args) =>
             args.importer === resolve('native/src/signin.ts')
               ? { path: 'local', namespace: 'accounts' }
@@ -291,9 +303,12 @@ try {
         ?.hash
     const original = session()
     if (host) assert.ok(original)
+    const saved = join(temp, 'Beezers/session.json')
+    await until(() => existsSync(saved), 'saved native registration')
     await click(625, 431)
     if (host) await until(() => !session(), 'native sign out')
     else await delay(800)
+    await until(() => !existsSync(saved), 'removed native registration')
     await click(885, 43)
     if (host && !env.LOBBY) {
       await click(830, 521)
@@ -307,7 +322,7 @@ try {
       await delay(600)
       await capture('account-new-password')
       const replacement = 'new' + password
-      input(...replacement, 'Tab', ...replacement, 'Return')
+      input(...replacement, 'Tab', 'Tab', ...replacement, 'Return')
       await delay(1050)
       await capture('account-reset-complete')
       assert.ok(!session(), 'Reset should return to sign in')
@@ -319,6 +334,7 @@ try {
     await delay(925)
     await capture('account-relogin')
     if (host) await until(() => !!session() && original !== session(), 'new native session')
+    await until(() => existsSync(saved), 'saved native login')
   }
   if (observerRoom) {
     await until(() => !!log('READY'), 'observer entry')
@@ -755,7 +771,38 @@ try {
     const [exit] = await done
     assert.equal(exit, 0)
     assert.deepEqual(errors, [])
-    console.log('Verified Vulkan registration, password reset, sign in and match identity.')
+    assert.ok(fixture)
+    const restarted = spawn(
+      process.execPath,
+      [
+        fixture,
+        '--server',
+        url,
+        '--create',
+        '--bots',
+        '0',
+        '--offscreen',
+        '--frames',
+        '240',
+        '--no-update-check',
+        '--name',
+        'Guest',
+        '--quality',
+        'low',
+        ...(env.DEVICE ? ['--gpu', env.DEVICE] : []),
+      ],
+      { env: isolated, stdio: ['ignore', 'ignore', 'inherit'] },
+    )
+    proc = restarted
+    const finished = once(restarted, 'close')
+    await until(
+      () => [...host.rooms.clients].some((c) => c !== user && c.player?.name === 'raven'),
+      'restored pilot on relaunch',
+    )
+    assert.equal((await finished)[0], 0)
+    console.log(
+      'Verified Vulkan registration, password reset, sign in and restored match identity on relaunch.',
+    )
   } else if (!browser) {
     const driver = g.humans[0]
     const first = driver.z,
@@ -1033,6 +1080,15 @@ try {
   }
 } finally {
   if (proc && proc.exitCode === null) proc.kill('SIGTERM')
+  if (env.ACCOUNT === '1' && existsSync(join(temp, 'Beezers/session.json'))) {
+    const { AsyncEntry } = await import('@napi-rs/keyring')
+    const session = new SavedSession(
+      join(temp, 'Beezers'),
+      (id) => new AsyncEntry('Beezers test', id, { linux: { store: 'keyutils' } }),
+    )
+    await session.restore()
+    await session.save()
+  }
   await browser?.close()
   await host?.close()
   await originalHost?.close()

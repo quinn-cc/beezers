@@ -12,9 +12,72 @@
   color: #c0d1cb;
   letter-spacing: normal;
 }
-.account-form .auth-code {
-  letter-spacing: 0.3em;
+.account-form .password-input {
+  position: relative;
+  display: block;
+}
+.account-form .password-input input {
+  padding-right: 50px;
+}
+.account-form .password-toggle {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  color: #bed2c9;
+  border-radius: 3px;
+  padding: 0;
+}
+.account-form .password-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+.account-form .password-toggle:hover,
+.account-form .password-toggle:focus-visible {
+  background: #ffffff12;
+  color: var(--gold);
+}
+.code-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--digits), minmax(0, 1fr));
+  gap: clamp(4px, 1vw, 9px);
+  position: relative;
+  max-width: calc(var(--digits) * 62px);
+}
+.account-form .code-tiles .auth-code {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: text;
+  z-index: 1;
+}
+.code-tiles > span {
+  display: grid;
+  place-items: center;
+  height: 50px;
+  background: #0a1b1f;
+  color: #fff8e6;
+  border: 1px solid #5d7c7b;
+  border-radius: 6px;
+  font: 700 25px/1 var(--font);
   font-variant-numeric: tabular-nums;
+}
+.code-tiles > span:not(:empty) {
+  border-color: #8dbbad;
+}
+.code-tiles:focus-within > .active {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+  background: #273332;
+}
+.code-tiles:focus-within > .active:empty::before {
+  content: '';
+  height: 1em;
+  border-left: 2px solid var(--gold);
 }
 .account-links,
 .signed {

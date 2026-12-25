@@ -11,6 +11,7 @@ export type AdminList = { owner: string; admins: { name: string; added: number }
 export interface AccountState {
   enabled: boolean
   secure: boolean
+  temporary?: boolean
   delivery: 'smtp' | 'ses' | 'local' | 'off'
   player: PlayerAccount | null
   garage?: GarageState
@@ -20,6 +21,7 @@ export type CodeRequest = { challenge: string; validFor: number; resendIn: numbe
 export type VerifiedReset = { resetToken: string; validFor: number }
 export const resetCodeLength = 6
 export const registrationCodeLength = 8
+export const sessionLife = 30 * 24 * 60 * 60 * 1000
 export type AccountResult = { player: PlayerAccount | null }
 export type GroupRole = 'player' | 'admin'
 export type GroupLink = 'member' | 'operator'

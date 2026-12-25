@@ -438,6 +438,8 @@ export default {
   Headlights: 'Faros',
   Height: 'Altura',
   Held: 'Sin límite',
+  'Hide password': 'Ocultar contraseña',
+  'Hide password confirmation': 'Ocultar confirmación de contraseña',
   'Hide shots from radar': 'Ocultar disparos en el radar',
   'Hide shots from sight': 'Ocultar disparos a la vista',
   'Hide tank from radar': 'Ocultar tanque en el radar',
@@ -929,6 +931,8 @@ export default {
   'Show console': 'Mostrar consola',
   'Show flags': 'Mostrar banderas',
   'Show friendly colors on enemy radar.': 'Aparece como aliado en el radar enemigo.',
+  'Show password': 'Mostrar contraseña',
+  'Show password confirmation': 'Mostrar confirmación de contraseña',
   'Show radar': 'Mostrar radar',
   'Show scores': 'Mostrar puntuación',
   'Show teams': 'Mostrar equipos',
@@ -1052,6 +1056,8 @@ export default {
   'This browser lacks the graphics features needed for ray tracing.':
     'Este navegador no dispone de las funciones gráficas necesarias para el trazado de rayos.',
   'This computer only': 'Solo este ordenador',
+  'This device could not save your sign-in. You will be signed out when you quit.':
+    'No se pudo guardar tu sesión en este dispositivo. Se cerrará cuando salgas del juego.',
   'This host now requires group membership.': 'Este servidor ahora exige pertenecer a un grupo.',
   'This invite belongs to a different server. Open the link in a browser.':
     'Esta invitación es de otro servidor. Abre el enlace en un navegador.',

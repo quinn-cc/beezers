@@ -2,7 +2,69 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { SavedSession } from '../native/src/account-session.js'
 import { gameHeaders, signIn, type AccountEndpoint } from '../native/src/signin.js'
+
+async function vault(t: import('node:test').TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), 'beezers-signin-'))
+  t.after(() => rm(dir, { recursive: true }))
+  const tokens = new Map<string, string>()
+  const open = () =>
+    new SavedSession(dir, (id) => ({
+      getPassword: async () => tokens.get(id) ?? null,
+      setPassword: async (value) => {
+        tokens.set(id, value)
+      },
+      deleteCredential: async () => tokens.delete(id),
+    }))
+  return { dir, open, tokens, marker: join(dir, 'session.json') }
+}
+
+test('desktop restores an OS credential until sign-out or expiry, keeping the token off disk', async (t) => {
+  const { open, marker, tokens } = await vault(t)
+  const key = 'a'.repeat(43)
+  await open().save(key)
+  const data = await readFile(marker, 'utf8')
+  assert.ok(!data.includes(key))
+  const second = open()
+  assert.equal(await second.restore(), key)
+  await second.save()
+  assert.equal(await open().restore(), undefined)
+  assert.equal(tokens.size, 0)
+  await second.save(key)
+  const saved = JSON.parse(await readFile(marker, 'utf8'))
+  await writeFile(marker, JSON.stringify({ ...saved, expires: Date.now() - 1 }))
+  assert.equal(await open().restore(), undefined)
+  assert.equal(tokens.size, 0)
+})
+
+test('a locked vault cannot expose the token or erase a saved login during startup', async (t) => {
+  const { open, dir, marker } = await vault(t)
+  const key = 'b'.repeat(43)
+  const locked = () =>
+    new SavedSession(dir, () => {
+      throw Error('locked')
+    })
+  const temporary = locked()
+  await temporary.save(key)
+  assert.ok(temporary.temporary)
+  await assert.rejects(readFile(marker), { code: 'ENOENT' })
+  await open().save(key)
+  assert.equal(await locked().restore(), undefined)
+  assert.equal(await open().restore(), key)
+})
+
+test('a stale desktop process cannot delete a different saved login', async (t) => {
+  const { open } = await vault(t)
+  const first = open()
+  await first.save('a'.repeat(43))
+  await open().save('b'.repeat(43))
+  await first.save()
+  assert.equal(await open().restore(), 'b'.repeat(43))
+})
 
 test('only the official game endpoint can reuse desktop sign-in', () => {
   const auth = 'a'.repeat(43)
@@ -52,7 +114,8 @@ test(
       return reply({ challenge: 'test', token: second })
     })
     const source = await start(remote)
-    const endpoint: AccountEndpoint = { url: 'http://localhost:4173' }
+    const { open } = await vault(t)
+    const endpoint: AccountEndpoint = { url: 'http://localhost:4173', session: open() }
     const fixture: typeof fetch = (input, options) => {
       const url = new URL(String(input))
       assert.equal(url.origin, 'https://beezers.io')
@@ -105,6 +168,7 @@ test(
     assert.equal(gameHeaders(endpoint).Authorization, undefined)
     await staleGuest()
     assert.equal(endpoint.auth, first)
+    assert.equal(await open().restore(), first)
     await request('forgot')
     assert.equal(await request('verify-reset'), 200)
     assert.equal(await request('reset'), 200)
@@ -113,6 +177,7 @@ test(
     await request('logout')
     await signedIn()
     assert.equal(endpoint.auth, undefined)
+    assert.equal(await open().restore(), undefined)
     assert.equal(await request('register'), 200)
     assert.equal(await request('resend'), 200)
     assert.equal(await request('verify'), 200)
@@ -120,6 +185,7 @@ test(
     endpoint.url = 'https://beezers.io'
     await oldServer()
     assert.equal(endpoint.auth, second)
+    assert.equal(await open().restore(), second)
     assert.equal(gameHeaders(endpoint).Authorization, 'Bearer ' + second)
   },
 )

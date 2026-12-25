@@ -1,5 +1,6 @@
 import { desktopStage, failure } from './failure.js'
-import './platform.js'
+import { loadLocal } from './platform.js'
+import { SavedSession } from './account-session.js'
 import { parseArgs } from 'node:util'
 import { setImmediate as nextFrame, setTimeout as sleep } from 'node:timers/promises'
 import { DisplayPacer, submissionMs } from './cadence.js'
@@ -135,6 +136,11 @@ async function run() {
     const cat = e.catalog,
       profile = new Profile(cat, snapshot),
       p = profile.prefs
+    e.session = new SavedSession(profile.directory, (id) => {
+      const { AsyncEntry } = loadLocal('@napi-rs/keyring') as typeof import('@napi-rs/keyring')
+      return new AsyncEntry('Beezers · beezers.io', id)
+    })
+    e.auth = await e.session.restore()
     p.fullscreen = fullscreen
     if (o['frame-cap'] !== undefined) {
       if (!frameCaps.some((cap) => String(cap) === o['frame-cap']))

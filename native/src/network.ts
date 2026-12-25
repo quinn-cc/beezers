@@ -2,7 +2,7 @@ import { MatchStream, opening, type Welcome } from '../../src/client/match-strea
 import { waitingRoom } from '../../src/client/join.js'
 import { tr } from '../../src/client/i18n.js'
 import { WebSocket } from 'ws'
-import { gameHeaders } from './signin.js'
+import { gameHeaders, type AccountEndpoint } from './signin.js'
 import { discover } from './discovery.js'
 import { decode } from '../../src/shared/wire.js'
 import type { Catalog } from '../../src/shared/content.js'
@@ -27,7 +27,7 @@ export function endpoint(server?: string) {
     bundledWorker: bundled ? resolve(home, 'mod-worker.cjs') : undefined,
   })
 }
-export type Endpoint = Awaited<ReturnType<typeof endpoint>> & { auth?: string }
+export type Endpoint = Awaited<ReturnType<typeof endpoint>> & AccountEndpoint
 export class Room extends MatchStream {
   private lastPing = -Infinity
   readonly reports: BattleReport[] = []

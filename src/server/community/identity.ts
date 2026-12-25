@@ -6,6 +6,7 @@ import {
   minPasswordLength,
   registrationCodeLength,
   resetCodeLength,
+  sessionLife,
   normalizeCallsign,
   type CodeRequest,
   type PlayerAccount,
@@ -16,7 +17,7 @@ import type { Delivery } from './mail.js'
 
 const minute = 60000
 const challengeLife = 10 * minute
-export const sessionLife = 30 * 24 * 60 * minute
+export { sessionLife }
 type Account = { id: string; name: string; handle: string; salt: string; password: string }
 type Challenge = {
   hash: string

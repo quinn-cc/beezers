@@ -35,10 +35,12 @@ export function pack(tmp, portable = false) {
   ])
     add(name, join(tmp, name))
   const suffix = process.platform === 'win32' ? '-msvc' : process.platform === 'linux' ? '-gnu' : ''
-  for (const packageName of ['canvas', ['canvas', process.platform, process.arch].join('-') + suffix]) {
-    const name = 'node_modules/@napi-rs/' + packageName
-    add(name, join('native', name), /(?:\.js|\.node|\/package\.json|\/LICENSE)$/)
-  }
+  const bindings = ['canvas', 'keyring']
+  for (const binding of bindings)
+    for (const packageName of [binding, [binding, process.platform, process.arch].join('-') + suffix]) {
+      const name = 'node_modules/@napi-rs/' + packageName
+      add(name, join('native', name), /(?:\.js|\.node|\/package\.json|\/LICENSE)$/)
+    }
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'))
   const licenses = [
     'Beezers · software notices\n',
@@ -58,7 +60,11 @@ export function pack(tmp, portable = false) {
       name + ' ' + manifest.dependencies[name],
       readFileSync('node_modules/' + name + '/LICENSE', 'utf8'),
     )
-  licenses.push('@napi-rs/canvas', readFileSync('native/node_modules/@napi-rs/canvas/LICENSE', 'utf8'))
+  for (const binding of bindings)
+    licenses.push(
+      '@napi-rs/' + binding,
+      readFileSync('native/node_modules/@napi-rs/' + binding + '/LICENSE', 'utf8'),
+    )
   writeFileSync(join(tmp, 'LICENSES.txt'), licenses.join('\n\n'))
   add('LICENSES.txt', join(tmp, 'LICENSES.txt'))
   const index = Object.entries(files).map(([path, input]) => {

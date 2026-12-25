@@ -5,16 +5,16 @@
 1. Choose **Sign in** on the web or Vulkan game menu, then **Create account**.
 2. Choose a name of 3–16 characters, enter your email and choose a unique password of at least 15 characters. Spaces, periods, underscores and hyphens can go between letters and numbers.
 3. Enter the eight digits from the message within ten minutes. You can request a fresh code after one minute. The old code works until the server sends a replacement or the code expires. If you close the dialog, reopen **Sign in** on the same server to finish. Reloading the page or quitting the app clears the pending request.
-4. Sign in with the name or address when you return. A verified name takes precedence over guest names and local profile settings. Names are case insensitive. Signing out keeps your reservation. If your guest name is reserved, choose **Sign in to play** or **Change pilot name** on the join screen.
+4. After verification or sign-in, the game remembers you for up to 30 days. Use the eye button beside any password field to check what you typed. On shared devices, open **My account → Sign out** before leaving. Signing out keeps your reservation. Your verified name takes precedence over guest names and local profile settings. Names are case insensitive.
 
-The desktop client always signs in through [Beezers.io](https://beezers.io), including registration, verification and password resets. Changing game hosts or using `--server` leaves your sign-in intact. The game keeps the token in memory until sign-out or exit and only sends it to Beezers.io. Local, LAN and custom hosts receive guest game connections. You can play locally when the account service is unavailable.
+The desktop client always signs in through [Beezers.io](https://beezers.io), including registration, verification and password resets. The game saves the session token in your operating system's credential store. Only a random reference and expiry date go in `session.json` beside your preferences. If the store is unavailable, **My account** tells you that the session will last until you quit. Changing game hosts or using `--server` leaves your sign-in intact. Local, LAN and custom hosts receive guest connections. You can play locally when the account service is unavailable.
 
 In a browser, accounts belong to the site that verified them. A separately deployed site has its own directory. The website uses an HttpOnly cookie. Sessions last up to 30 days.
 
 ## Reset your password
 
 1. Open **Sign in → Forgot password?** on the server where you registered. Enter your email and choose **Send reset code**.
-2. Enter the six digits from the email and choose **Verify code** within ten minutes. If you request a replacement, use the newest code.
+2. Type or paste the six digits from the email into the tiles. Select any tile to replace its digit. Choose **Verify code** within ten minutes. If you request a replacement, use the newest code.
 3. Enter a new password of at least 15 characters and confirm it within ten minutes of verification. Choose **Reset password**. This signs you out of existing sessions.
 4. When the confirmation appears, sign in with your new password. The email field is already filled in.
 

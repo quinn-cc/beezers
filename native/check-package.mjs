@@ -16,6 +16,7 @@ import {
   existsSync,
 } from 'node:fs'
 import { join, dirname } from 'node:path'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -47,6 +48,11 @@ try {
   assert.match(run(['--help']).stdout, /Quick Play/)
   const base = join(env.XDG_CACHE_HOME, 'Beezers')
   const home = join(base, readdirSync(base)[0])
+  // --help does not access a user's vault. Check the extracted native
+  // module explicitly without creating or reading any credentials.
+  const packaged = createRequire(join(home, 'package.json'))
+  assert.ok(packaged.resolve('@napi-rs/keyring').startsWith(join(home, 'node_modules')))
+  assert.equal(typeof packaged('@napi-rs/keyring').AsyncEntry.prototype.getPassword, 'function')
   const shader = join(home, 'shaders', readdirSync(join(home, 'shaders'))[0])
   const ui = join(home, 'view.js')
   const shaderBytes = readFileSync(shader)
@@ -75,7 +81,7 @@ try {
   assert.equal(statSync(log).mode & 0o777, 0o600)
   assert.match(readFileSync(log, 'utf8'), /Headless rendering requires/)
   console.log(
-    'Verified a standalone launch, in-place update, missing shader, damaged menu, private error log and saved preferences.',
+    'Verified a standalone launch, credential module, in-place update, missing shader, damaged menu, private error log and saved preferences.',
   )
 } finally {
   rmSync(tmp, { recursive: true, force: true })

@@ -15,6 +15,7 @@ import {
   type PlayerAccount,
   type VerifiedReset,
 } from '../../shared/community.js'
+import { PasswordField, VerificationCode } from './account-fields.js'
 import './account.css'
 export { nativeMenu }
 class AccountError extends Error {
@@ -181,8 +182,10 @@ export function AccountForm({
   }, [pending])
   useEffect(() => {
     if (confirm || reset || resetComplete)
-      form.current?.querySelector<HTMLInputElement>(resetComplete ? 'input[type=password]' : 'input')?.focus()
-  }, [mode, resetComplete])
+      form.current
+        ?.querySelector<HTMLInputElement>(resetComplete ? 'input[autocomplete=current-password]' : 'input')
+        ?.focus()
+  }, [mode, resetComplete, challenge])
   useEffect(() => {
     if (!until) return
     const timer = setInterval(() => {
@@ -298,6 +301,11 @@ export function AccountForm({
           <div>
             <strong>{account.player.name}</strong>
             <p>{tr('Your pilot name is reserved.')}</p>
+            {account.temporary && (
+              <p role="status">
+                {tr('This device could not save your sign-in. You will be signed out when you quit.')}
+              </p>
+            )}
           </div>
         </div>
         {!nativeMenu() && done && (
@@ -398,53 +406,18 @@ export function AccountForm({
         </label>
       )}
       {confirm && (
-        <label class="form-label">
-          {tr('Verification code')}
-          <input
-            class="auth-code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            required
-            minLength={digits}
-            maxLength={digits}
-            pattern={'[0-9]{' + digits + '}'}
-            value={code}
-            onInput={(e) => {
-              setCode((e.currentTarget.value = e.currentTarget.value.replace(/\D/g, '')))
-            }}
-          />
-        </label>
+        <VerificationCode
+          key={challenge}
+          digits={digits}
+          value={code}
+          change={(next) => {
+            setCode(next)
+            report('')
+          }}
+        />
       )}
-      {passwordInput && (
-        <label class="form-label">
-          {reset ? tr('New password') : tr('Password')}
-          <input
-            type="password"
-            minLength={mode === 'login' ? 1 : minPasswordLength}
-            maxLength={128}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            required
-            value={password}
-            onInput={(e) => setPassword(e.currentTarget.value)}
-          />
-          {mode !== 'login' && (
-            <small>{tr('Use at least {min} characters.', { min: minPasswordLength })}</small>
-          )}
-        </label>
-      )}
-      {reset && (
-        <label class="form-label">
-          {tr('Confirm new password')}
-          <input
-            type="password"
-            autoComplete="new-password"
-            required
-            maxLength={128}
-            value={confirmation}
-            onInput={(e) => setConfirmation(e.currentTarget.value)}
-          />
-        </label>
-      )}
+      {passwordInput && <PasswordField key={mode} kind={mode} value={password} change={setPassword} />}
+      {reset && <PasswordField kind="confirm" value={confirmation} change={setConfirmation} />}
       {account.delivery === 'local' && mode !== 'login' && !reset && (
         <p class="mail-note">
           {tr('Local test server · Find the message in the')} <b>local-mail</b>{' '}

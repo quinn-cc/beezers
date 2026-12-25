@@ -439,6 +439,8 @@ export default {
   Headlights: 'Phares',
   Height: 'Hauteur',
   Held: 'Permanent',
+  'Hide password': 'Masquer le mot de passe',
+  'Hide password confirmation': 'Masquer la confirmation du mot de passe',
   'Hide shots from radar': 'Masquer les tirs sur le radar',
   'Hide shots from sight': 'Rendre les tirs invisibles',
   'Hide tank from radar': 'Masquer le char sur le radar',
@@ -931,6 +933,8 @@ export default {
   'Show console': 'Afficher la console',
   'Show flags': 'Afficher les drapeaux',
   'Show friendly colors on enemy radar.': 'Apparaissez comme un allié sur le radar ennemi.',
+  'Show password': 'Afficher le mot de passe',
+  'Show password confirmation': 'Afficher la confirmation du mot de passe',
   'Show radar': 'Afficher le radar',
   'Show scores': 'Afficher les scores',
   'Show teams': 'Afficher les équipes',
@@ -1055,6 +1059,8 @@ export default {
   'This browser lacks the graphics features needed for ray tracing.':
     'Ce navigateur ne dispose pas des fonctions graphiques nécessaires au lancer de rayons.',
   'This computer only': 'Cet ordinateur uniquement',
+  'This device could not save your sign-in. You will be signed out when you quit.':
+    'Cet appareil n’a pas pu enregistrer votre session. Vous serez déconnecté à la fermeture du jeu.',
   'This host now requires group membership.': 'Cet hôte exige désormais l’appartenance à un groupe.',
   'This invite belongs to a different server. Open the link in a browser.':
     'Cette invitation concerne un autre serveur. Ouvrez le lien dans un navigateur.',

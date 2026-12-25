@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tankOffer, tankSite } from '../../src/shared/garage.js'
 import { publicArena } from '../../src/shared/lan.js'
-export type AccountEndpoint = { url: string; auth?: string }
+import { sessionToken, type SavedSession } from './account-session.js'
+export type AccountEndpoint = { url: string; auth?: string; session?: SavedSession }
 
 export function gameHeaders(endpoint: AccountEndpoint): Record<string, string> {
   // The selected game host may be embedded, on the LAN, or supplied by an
@@ -89,13 +90,21 @@ export async function signIn(
     })
     const result = (await response.json()) as Record<string, unknown>
     if (response.ok && endpoint.auth === prior) {
-      if ((get && result.player === null) || path.endsWith('/logout')) delete endpoint.auth
-      else if (
+      if (
+        (get && result.player === null && result.enabled !== false && result.secure !== false) ||
+        path.endsWith('/logout')
+      ) {
+        delete endpoint.auth
+        if (prior) await endpoint.session?.save()
+      } else if (
         /\/(?:login|verify)$/.test(path) &&
         typeof result.token === 'string' &&
-        /^[\w-]{43}$/.test(result.token)
-      )
+        sessionToken.test(result.token)
+      ) {
         endpoint.auth = result.token
+        await endpoint.session?.save(result.token)
+      }
+      if (get && result.player && endpoint.session?.temporary) result.temporary = true
     }
     delete result.token
     res.writeHead(response.status).end(JSON.stringify(result))

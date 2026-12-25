@@ -144,7 +144,7 @@ export function convert(
     pads: [],
     pickups: [],
     balancedPickups: false,
-    respawnSpread: 0,
+    respawnSpread: 'world',
     gravity: preset.world?.gravity ?? 9.8,
   }
   if (assigned) {
@@ -204,7 +204,7 @@ export function convert(
       opts.onBuildings,
     )
     if (!p) fail(zone?.node ?? root, 'no valid location for pickup ' + (i + 1))
-    map.pickups.push({ at: pair(p), floor: p.y, pool, cooldown: 8 })
+    map.pickups.push({ at: pair(p), floor: p.y, pool, cooldown: 8, ...(zone ? { fixed: true } : {}) })
   }
   const parsed = mapSchema.parse(map)
   checkLayout(parsed, c.flags)

@@ -875,6 +875,6 @@
       }
     ]
   ],
-  "respawnSpread": 23,
+  "respawnSpread": "world",
   "balancedPickups": true
 }

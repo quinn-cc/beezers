@@ -514,7 +514,7 @@ function Console({ s, retained }: Props & { retained: boolean }) {
     if (p.teamFlag) {
       if (p.teamFlag === p.team) return tr('Carrying your team flag. Bring it home to return it.')
       if (r.mode === 'crown') return tr('Keep possession to score.')
-      if (r.mode === 'relay' && !s.frame.teamFlags[0].charged)
+      if (r.mode === 'relay' && !s.frame.teamFlags[0]?.charged)
         return touch
           ? tr('Visit a beacon. Tap the arrow to pass.')
           : tr('Visit a beacon. Use {key} to pass.', { key: key('pass') })

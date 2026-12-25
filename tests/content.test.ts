@@ -33,7 +33,7 @@ test('a standalone content pack adds a new model, palette, team, map and compose
   add('maps', {
     ...catalog.maps.windward,
     id: 'evening',
-    pickups: [{ at: catalog.maps.windward.bases[0], pool: ['jelly'] }],
+    pickups: [{ at: catalog.maps.windward.bases[0], pool: ['jelly'], fixed: true }],
   })
   const pack = loadCatalog(dir).catalog
   pack.physics.health = 3

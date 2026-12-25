@@ -7,7 +7,7 @@ import { Measurements } from '../src/server/commands/network.js'
 import { BanBook } from '../src/server/commands/moderation.js'
 import { createRegistry } from '../src/server/commands/console.js'
 import { CommandPack } from '../src/server/commands/pack.js'
-import { HZ } from '../src/shared/types.js'
+import { HZ, teamFlagCode } from '../src/shared/types.js'
 import type { Client } from '../src/server/rooms.js'
 
 const create = { ...pilot, action: 'create', rules: { ...catalog.defaults, fill: 0 } } as const
@@ -328,4 +328,108 @@ test('a room owner can disable, restore and end a round clock without accidental
   assert.equal(match.paused, false)
   await request(peer, '/gameover', /ended this round/)
   assert.equal(match.frame.stage, 'over')
+})
+
+test('flag IDs distinguish held, dropped, cooling and lifted powers in an actual room', async (t) => {
+  const { join, host } = await setup()
+  t.after(() => host.close())
+  const peer = await join(create)
+  const { code, id } = await peer.next('welcome')
+  await peer.spawn(id)
+  const room = host.rooms.rooms.get(code)!
+  const { frame, flags, goals, map, catalog } = room.match
+  const p = room.match.player(id)!
+  const count = frame.pickups.length,
+    teams = frame.teamFlags.length
+  const laser = frame.pickups.find((x) => x.flag === 'laser')!
+  const start = { ...laser }
+  await request(peer, '/flag give Finch L', /Gave L/)
+  assert.ok(laser.cooldown > 0)
+  assert.notDeepEqual([laser.x, laser.z], [start.x, start.z])
+  const held = flags.heldId(p)!
+  assert.notEqual(held, laser.id)
+  await request(peer, '/flag show', new RegExp('#' + held + ' L · carried by Finch'))
+  await request(peer, '/flag reset #' + laser.id, /Flags reset/)
+  assert.equal(laser.cooldown, 0)
+  assert.equal(p.flag, 'laser')
+  await request(peer, '/flag reset #' + held, /Flags reset/)
+  assert.equal(p.flag, '')
+  await request(peer, '/flag give Finch FP', /Gave FP/)
+  const reserve = flags.heldId(p)!
+  assert.ok(!frame.pickups.some((x) => x.id === reserve))
+  await request(peer, '/flag give Finch FP', /unavailable/)
+  await request(peer, '/flag take #0', /took FP from Finch/)
+  assert.equal(p.flag, '')
+  assert.ok(frame.pickups.some((x) => x.id === reserve && x.expires !== undefined))
+  await request(peer, '/flag reset #' + reserve, /Flags reset/)
+  assert.equal(frame.pickups.length, count)
+  assert.ok(frame.pickups.some((x) => x.id === reserve && !x.cooldown && x.expires === undefined))
+  await request(peer, '/flag up', /lifted/)
+  assert.equal(frame.pickups.length, 0)
+  assert.equal(frame.teamFlags.length, 0)
+  assert.equal(flags.lifted.length, count)
+  assert.equal(goals.lifted.length, teams)
+  for (let i = 0; i < HZ * 20; i++) flags.time()
+  assert.equal(frame.pickups.length, 0)
+  await request(peer, '/flag show', /GM · lifted/)
+  await request(peer, '/flag reset GM', /Flags reset/)
+  assert.ok(frame.pickups.length && frame.pickups.every((x) => x.flag === 'guided-missile'))
+  await request(peer, '/flag reset team', /Flags reset/)
+  assert.equal(frame.teamFlags.length, teams)
+  const red = teamFlagCode(catalog, frame.teamFlags[0].team)
+  await request(peer, '/flag give Finch ' + red, /Gave /)
+  assert.ok(p.teamFlag)
+  await request(peer, '/flag reset all noteam', /Flags reset/)
+  assert.ok(p.teamFlag)
+  assert.equal(frame.pickups.length, map.pickups.length)
+  await request(peer, '/flag reset ' + red, /Flags reset/)
+  assert.equal(p.teamFlag, '')
+  await request(peer, '/flag give #0 GM', /Gave GM/)
+  await request(peer, '/flag reset unused noteam', /Flags reset/)
+  assert.equal(p.flag, 'guided-missile')
+  await request(peer, '/flag reset team noteam', /Use .*reset/)
+  assert.equal(p.flag, 'guided-missile')
+  await request(peer, '/flag reset', /Flags reset · all/)
+  assert.equal(p.flag, '')
+  assert.equal(frame.pickups.length, count)
+  assert.equal(new Set(frame.pickups.map((x) => x.id)).size, count)
+  assert.equal(flags.lifted.length + goals.lifted.length, 0)
+})
+test('players can vote to relocate unused flags without stripping the carrier', async (t) => {
+  const { join, host } = await setup()
+  t.after(() => host.close())
+  const owner = await join(create)
+  const { code, id } = await owner.next('welcome')
+  const driver = await join({ ...pilot, name: 'Blue Jay', action: 'join', code })
+  await driver.next('welcome')
+  await owner.spawn(id)
+  const { match, control } = host.rooms.rooms.get(code)!
+  await request(owner, '/flag give Finch GM', /Gave GM/)
+  await request(driver, '/help flag', /poll flagreset/)
+  await request(driver, '/flag reset', /Requires admin/)
+  const positions = match.frame.pickups.map((x) => [x.x, x.z])
+  await request(driver, '/poll flagreset', /reset unused flags/)
+  await request(owner, '/vote yes', /Vote counted/)
+  await owner.next('notice', (m) => m.lines.some((line) => line.includes('Vote passed')))
+  match.frame.tick += 3 * HZ
+  control.poll.tick()
+  await driver.next('notice', (m) => m.lines.some((line) => line.includes('Vote enacted')))
+  assert.equal(match.player(id)!.flag, 'guided-missile')
+  assert.ok(match.frame.pickups.every((x, i) => x.x !== positions[i][0] || x.z !== positions[i][1]))
+})
+test('duration aliases and compound years work for room bans', async (t) => {
+  const { join, host } = await setup()
+  t.after(() => host.close())
+  const owner = await join(create)
+  await owner.next('welcome')
+  for (const [duration, result] of [
+    ['short', '300 min'],
+    ['default', '300 min'],
+    ['max', 'permanent'],
+    ['1y1d', '527040 min'],
+  ]) {
+    await request(owner, '/hostban sample.invalid ' + duration + ' test', /Added host ban/)
+    await request(owner, '/hostbanlist', new RegExp(result))
+    await request(owner, '/hostunban sample.invalid', /Removed ban/)
+  }
 })

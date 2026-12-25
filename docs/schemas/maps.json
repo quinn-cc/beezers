@@ -636,6 +636,9 @@
             "$ref": "#/definitions/__schema0"
           }
         },
+        "fixed": {
+          "type": "boolean"
+        },
         "cooldown": {
           "default": 8,
           "type": "number",
@@ -653,9 +656,17 @@
       "type": "boolean"
     },
     "__schema29": {
-      "type": "number",
-      "minimum": 0,
-      "maximum": 120
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120
+        },
+        {
+          "type": "string",
+          "const": "world"
+        }
+      ]
     },
     "__schema30": {
       "default": [],

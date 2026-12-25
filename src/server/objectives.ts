@@ -23,6 +23,7 @@ function teamFlag(team: string, home: Point, floor = 0): TeamFlag {
 }
 
 export class Objectives {
+  readonly lifted: TeamFlag[] = []
   private released = new WeakMap<TeamFlag, Pilot>()
   private onPedestal = new WeakSet<Pilot>()
   private away = new WeakSet<TeamFlag>()
@@ -33,6 +34,7 @@ export class Objectives {
     private readonly eliminateDefender?: (p: Pilot) => void,
   ) {}
   reset() {
+    this.lifted.length = 0
     const { rules, map, frame } = this.s
     if (rules.mode === 'capture') frame.captures = {}
     else delete frame.captures
@@ -43,6 +45,23 @@ export class Objectives {
           ? [teamFlag('*', map.relay)]
           : []
     this.crownTicks = 0
+  }
+  lift() {
+    for (const b of this.s.frame.teamFlags) this.home(b)
+    this.lifted.push(...this.s.frame.teamFlags.splice(0))
+  }
+  resetMatching(matches: (flag: TeamFlag) => boolean) {
+    const { frame, rules } = this.s
+    const selected = [...frame.teamFlags, ...this.lifted].filter(matches)
+    for (const flag of selected) {
+      const prior = this.s.player(flag.owner)
+      this.home(flag)
+      if (prior) this.released.set(flag, prior)
+      const index = this.lifted.indexOf(flag)
+      if (index !== -1) frame.teamFlags.push(...this.lifted.splice(index, 1))
+    }
+    frame.teamFlags.sort((a, b) => rules.teams.indexOf(a.team) - rules.teams.indexOf(b.team))
+    return selected.length
   }
   canCarry(p: Pilot) {
     return canCarryObjective(p.team, this.s.rules.mode)

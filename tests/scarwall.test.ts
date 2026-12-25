@@ -137,16 +137,16 @@ test('elevated flag pads stay on the same deck through pickup and redistribution
   const p = m.add('human', 'Survey', rules.teams[0], 'comet')
   assert.equal(m.frame.pickups.length, 68)
   assert.equal(new Set(m.frame.pickups.map((q) => q.flag)).size, Object.keys(catalog.flags).length)
-  for (const item of m.frame.pickups) {
+  for (const item of [...m.frame.pickups]) {
     const site = map.pickups[item.id]
     if (!site.floor) continue
-    Object.assign(p, at(site.at, site.floor))
+    Object.assign(p, at([item.x, item.z], item.y))
     m.flags.update(p, false, false)
     assert.ok(p.flag)
+    m.flags.clear(p)
     assert.ok(item.flight)
     assert.equal(item.flight.landing, site.floor)
     assert.equal(support(map, item), site.floor)
-    m.flags.clear(p)
   }
 })
 

@@ -140,7 +140,7 @@ export function resetFlags(room: Room, key = 'all', noTeam = false) {
   const { frame, flags, goals, catalog } = room.match
   const all = key === 'all' || key === '*',
     free = key === 'unused'
-  const teamFlag = frame.teamFlags.filter(
+  const teams = goals.resetMatching(
     (b) =>
       !noTeam &&
       (all ||
@@ -150,22 +150,15 @@ export function resetFlags(room: Room, key = 'all', noTeam = false) {
         key === b.team),
   )
   const match = (id: string) => id === key || catalog.flags[id]?.code.toLowerCase() === key
-  const spots = frame.pickups.filter(
-    (x) => all || free || match(x.flag) || String(x.id) === key.replace(/^#/, ''),
-  )
-  const held = frame.pilots.filter((p) => p.flag && (all || match(p.flag)))
-  requireValue(all || free || spots.length + held.length + teamFlag.length, 'No matching flags in play.')
+  const index = /^#?\d+$/.test(key) ? Number(key.replace(/^#/, '')) : -1
+  const held = frame.pilots.filter((p) => p.flag && (all || match(p.flag) || flags.heldId(p) === index))
   for (const p of held) {
     flags.clear(p)
     p.handoff = 0.5
   }
-  for (const b of teamFlag) goals.home(b)
-  if (all) flags.reset()
-  else
-    for (const site of spots) {
-      if (site.expires !== undefined) frame.pickups.splice(frame.pickups.indexOf(site), 1)
-      else site.cooldown = 0
-    }
+  if (all) return flags.reset()
+  const powers = flags.resetMatching((x) => free || match(x.flag) || x.id === index)
+  requireValue(free || powers + held.length + teams, 'No matching flags in play.')
 }
 export function game(api: ServerAPI) {
   api.provide('variables', ({ context: { control, peer }, args, definition }) => {
@@ -226,11 +219,14 @@ export function game(api: ServerAPI) {
     'Handicap mode is off. All drivers start with the same performance.',
     ...room.match.frame.pilots.map((p) => p.name + ' · ' + pilotScore(p) + ' net · 0% handicap'),
   ])
-  api.provide('flags', ({ context: { room }, args, definition }) => {
+  api.provide('flags', ({ context: { room, control, peer }, args, definition }) => {
     const { frame, goals, catalog, flags } = room.match
     const [op, key, code, last] = args.map((s) => s.toLowerCase())
     if (op === 'show') {
+      requireValue(args.length === 1, syntax(definition))
       const rows = [
+        ...goals.lifted.map((b) => teamFlagCode(catalog, b.team) + ' · lifted'),
+        ...flags.lifted.map((p) => '#' + p.id + ' ' + catalog.flags[p.flag].code + ' · lifted'),
         ...frame.teamFlags.map(
           (b) =>
             teamFlagCode(catalog, b.team) +
@@ -245,21 +241,27 @@ export function game(api: ServerAPI) {
             catalog.flags[p.flag].code +
             ' · ' +
             [p.x, p.z, p.y].map(Math.round).join(' ') +
-            (p.cooldown ? ' · cooling' : ''),
+            (p.cooldown ? ' · cooling' : p.expires !== undefined ? ' · dropped' : ' · ready'),
         ),
-        ...frame.pilots.filter((p) => p.flag).map((p) => p.name + ' · ' + catalog.flags[p.flag].code),
+        ...frame.pilots
+          .filter((p) => p.flag)
+          .map((p) => '#' + flags.heldId(p) + ' ' + catalog.flags[p.flag].code + ' · carried by ' + p.name),
       ]
       return rows.length ? rows : 'No flags in this room.'
     }
     if (op === 'reset') {
+      requireValue(
+        args.length <= 2 || (args.length === 3 && code === 'noteam' && ['all', 'unused', '*'].includes(key)),
+        'Use /flag reset [all, unused, team, code or #ID] [noteam].',
+      )
       resetFlags(room, key, code === 'noteam')
       return 'Flags reset · ' + (key ?? 'all')
     }
     if (op === 'up') {
-      for (const p of frame.pilots) if (p.flag) flags.clear(p)
-      frame.pickups = frame.pickups.filter((i) => i.expires === undefined)
-      for (const i of frame.pickups) i.cooldown = room.match.map.pickups[i.id].cooldown
-      return 'Power flags lifted. Each will return after its cooldown.'
+      requireValue(args.length === 1, syntax(definition))
+      flags.lift()
+      goals.lift()
+      return 'Flags lifted. Use /flag reset to bring them back.'
     }
     requireValue(key && ['give', 'take', 'drop'].includes(op), syntax(definition))
     const pilot = member(room, args[1]).pilot
@@ -274,31 +276,32 @@ export function game(api: ServerAPI) {
       pilot.handoff = 0.75
     }
     if (op !== 'give') {
+      requireValue(args.length === 2, syntax(definition))
       requireValue(current || pilot.flag, 'That tank carries no flag.')
       requireValue(
         op !== 'drop' || !insideCover(pilot, room.match),
         'Drive clear of the building before dropping the flag.',
       )
-      clear(op === 'drop')
-      return pilot.name + (op === 'drop' ? ' dropped the flag.' : ' released the flag.')
+      const label = current ? teamFlagCode(catalog, current.team) : catalog.flags[pilot.flag].code
+      clear(!insideCover(pilot, room.match))
+      if (op === 'drop') return pilot.name + ' dropped the flag.'
+      control.broadcast([peer.name + ' took ' + label + ' from ' + pilot.name + '.'], 'admin')
+      return
     }
     requireValue(code, 'Choose a flag code or #ID.')
-    const item = frame.pickups.find((i) => '#' + i.id === code)
-    const f = Object.values(catalog.flags).find(
-      (f) => !f.sticky && (f.code.toLowerCase() === code || f.id === code || f.id === item?.flag),
+    requireValue(args.length === 3 || (args.length === 4 && last === 'force'), syntax(definition))
+    const item = frame.pickups.find(
+      (i) =>
+        !i.cooldown &&
+        ('#' + i.id === code || i.flag === code || catalog.flags[i.flag].code.toLowerCase() === code),
     )
     const teamFlag = frame.teamFlags.find((b) => teamFlagCode(catalog, b.team).toLowerCase() === code)
-    requireValue(f || teamFlag, 'Unknown or unavailable flag.')
+    requireValue(item || teamFlag, 'Unknown or unavailable flag.')
     requireValue(!teamFlag || goals.canCarry(pilot), 'Rogues cannot carry team objectives.')
     requireValue(!teamFlag?.owner || last === 'force', 'The flag is held. Use force to transfer it.')
     clear()
-    if (f) {
-      flags.equip(pilot, f)
-      if (item) {
-        if (item.expires !== undefined) frame.pickups.splice(frame.pickups.indexOf(item), 1)
-        else item.cooldown = room.match.map.pickups[item.id].cooldown
-      }
-    } else if (teamFlag) goals.assign(teamFlag, pilot)
+    if (item) flags.collect(pilot, item)
+    else if (teamFlag) goals.assign(teamFlag, pilot)
     return 'Gave ' + code.toUpperCase() + ' to ' + pilot.name + '.'
   })
 }

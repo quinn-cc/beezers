@@ -492,6 +492,13 @@ export function canCarryObjective(team: string, mode: Mode) {
 export function allied(a: Pick<Pilot, 'team' | 'id'>, b: Pick<Pilot, 'team' | 'id'>, mode: Mode) {
   return a.id === b.id || (hasTeam(a.team, mode) && a.team === b.team)
 }
+export function enabledFlags({ catalog, rules }: Arena) {
+  return Object.values(catalog.flags).filter(
+    (f) =>
+      rules.flagSettings?.[f.id]?.enabled !== false &&
+      (rules.flags === 'all' || (rules.flags === 'boosts' && !f.sticky)),
+  )
+}
 export function teamFlagCode(c: Catalog, team: string) {
   if (team === '*') return '◇'
   const t = c.teams[team]

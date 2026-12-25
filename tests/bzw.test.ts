@@ -200,6 +200,14 @@ test('install BZW maps with separate surfaces, public rooms, matching local rule
   const sw = map.pickups.find((p) => p.pool?.length === 1 && p.pool[0] === 'shock-wave')
   assert.deepEqual(sw?.at, [0, 0])
   assert.equal(sw?.floor, 8)
+  assert.equal(map.respawnSpread, 'world')
+  assert.ok(sw?.fixed)
+  const pinned = map.pickups.indexOf(sw)
+  const free = game.frame.pickups.filter((p) => !map.pickups[p.id].fixed)
+  game.flags.reset()
+  const placed = game.frame.pickups.find((p) => p.id === pinned)!
+  assert.deepEqual([placed.x, placed.z, placed.y], [0, 0, 8])
+  assert.ok(free.some((p) => game.frame.pickups.find((q) => q.id === p.id)?.x !== p.x))
   assert.deepEqual(map.size, [160, 160])
   assert.deepEqual(map.bases, [
     [-54, 0],

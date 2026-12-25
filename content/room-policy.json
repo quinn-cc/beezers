@@ -2,15 +2,28 @@
   "pages": {
     "welcome": [
       "Pick a team and cross the arena. White flags carry an unknown power until pickup.",
-      "The command browser shows the current command list and finds players by slot."
+      "Press / to enter a command. Tab completes commands, player names and options."
     ],
     "controls": [
       "Drive with I, J, K and L. Fire with F, jump with Space and drop a flag with Q.",
       "Press U to restart after a knockout. Open Settings to change your key bindings."
     ],
     "flags": [
-      "Each arena starts with the full non-penalty set. Powers can be released at any time.",
+      "Stock arenas start with every enabled power. Press Q to drop a power.",
+      "Use /poll flagreset to request a reset of unused flags. See /help flag for admin commands.",
       "Use the Flag Guide in the garage for a private test drive."
+    ],
+    "flag": [
+      "Admins can use /flag show for flag IDs, codes and status. Press Tab after a subcommand to see options.",
+      "/flag reset returns all flags, including carried ones. Add unused to leave carried flags alone.",
+      "/flag reset team returns team flags. Add noteam after all or unused to exclude team flags.",
+      "/flag reset GM resets a type. /flag reset #5 selects a single flag. /flag up removes flags until reset.",
+      "/flag give \"Blue Sky\" GM assigns an available flag. /flag take #2 makes the driver in slot 2 drop theirs.",
+      "Players can request a vote with /poll flagreset."
+    ],
+    "poll": [
+      "Use /poll flagreset to reset unused flags, /poll set to propose a room setting, or /poll kill, kick or ban followed by a name.",
+      "Check /poll status. Vote with /vote yes or /vote no. Admins can use /veto."
     ]
   },
   "words": [],

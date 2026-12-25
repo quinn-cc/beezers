@@ -15,6 +15,7 @@ export class State implements Arena {
   tell?: (pilot: string, message: string) => void
   readonly map
   readonly random
+  readonly pickupRandom
   serial = 0
   readonly frame: Frame<Pickup & { flag: string }> = {
     tick: 0,
@@ -37,6 +38,8 @@ export class State implements Arena {
   ) {
     this.map = catalog.maps[rules.map]
     this.random = randomSeed(seed)
+    // A difficult landing search must not change shot rolls or bot decisions.
+    this.pickupRandom = randomSeed(seed ^ 0x70616473)
   }
   choose<T>(a: readonly T[]) {
     return a[Math.floor(this.random() * a.length)]

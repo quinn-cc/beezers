@@ -1399,5 +1399,5 @@
   ],
   "balancedPickups": true,
   "pads": [],
-  "respawnSpread": 52
+  "respawnSpread": "world"
 }

@@ -2728,7 +2728,7 @@
     ]
   ],
   "balancedPickups": true,
-  "respawnSpread": 23,
+  "respawnSpread": "world",
   "pickups": [
     {
       "at": [

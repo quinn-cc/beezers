@@ -122,7 +122,7 @@
     { "at": [-360, -189] }
   ],
   "balancedPickups": true,
-  "respawnSpread": 0,
+  "respawnSpread": "world",
   "gates": [
     [
       { "at": [-390.5, 200], "floor": 29, "halfDepth": 0.5, "halfWidth": 6.12, "height": 10, "yaw": -90 },

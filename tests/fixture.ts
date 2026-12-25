@@ -15,6 +15,7 @@ const penalties = readdirSync('tests/fixtures/penalties').map((file) =>
 const fixtures = Object.fromEntries(penalties.map((f) => [f.id, f]))
 const empty: Layout = {
   ...catalog.maps.windward,
+  respawnSpread: 0,
   blocks: [],
   gates: [],
   pads: [],

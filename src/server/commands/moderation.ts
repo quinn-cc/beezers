@@ -15,14 +15,15 @@ type Ban = {
   master?: boolean
 }
 function duration(token: string) {
-  if (/^(forever|permanent|0)$/i.test(token)) return Infinity
-  const units: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 }
+  if (/^(forever|permanent|max|0)$/i.test(token)) return Infinity
+  if (/^(short|default)$/i.test(token)) token = '5h'
+  const units: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800, y: 31536000 }
   let seconds = 0
   requireValue(
-    /^(?:[0-9]+[smhdw])+$/i.test(token) || /^\d+$/.test(token),
-    'Use a duration such as 30m, 2h, 1w or forever.',
+    /^(?:[0-9]+[smhdwy])+$/i.test(token) || /^\d+$/.test(token),
+    'Use a duration such as 30m, 2h, 1w, 1y, short or forever.',
   )
-  for (const t of token.toLowerCase().matchAll(/([0-9]+)([smhdw]?)/g))
+  for (const t of token.toLowerCase().matchAll(/([0-9]+)([smhdwy]?)/g))
     seconds += Number(t[1]) * units[t[2] || 'm']
   requireValue(
     seconds > 0 && seconds <= 315360000,

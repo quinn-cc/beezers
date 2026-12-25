@@ -567,6 +567,7 @@ const pickupSchema = z.strictObject({
   at: point,
   floor: elevation.optional(),
   pool: z.array(id).min(1).optional(),
+  fixed: z.boolean().optional(),
   cooldown: z.number().min(1).max(60).default(8),
 })
 
@@ -610,7 +611,7 @@ export const mapSchema = z
     wetlands: z.array(wetlandSchema).max(24).optional(),
     pickups: z.array(pickupSchema).max(256),
     balancedPickups: z.boolean().default(false),
-    respawnSpread: z.number().min(0).max(120).optional(),
+    respawnSpread: z.union([z.number().min(0).max(120), z.literal('world')]).optional(),
     pads: z.array(padSchema).max(50).default([]),
     gates: z
       .array(z.tuple([gateSchema, gateSchema]))

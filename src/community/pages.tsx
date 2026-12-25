@@ -120,8 +120,8 @@ export function Updates() {
         <h3>In the cockpit</h3>
         <p>
           Steer with the keyboard until you move the mouse. Hold Space for consecutive jumps. Radar shows flag
-          carriers and relative height. Carry your own team flag home or protect it on the move. Only a Seer can
-          identify a pilot using Stealth or Cloaking.
+          carriers and relative height. Carry your own team flag home or protect it on the move. Only a Seer
+          can identify a pilot using Stealth or Cloaking.
         </p>
         <p>
           Desktop starts in fullscreen at a 60 FPS limit. Select windowed mode or change the frame cap in
@@ -257,6 +257,18 @@ export function Privacy() {
           Forum posts, feedback and pilot names are public. Members and invited hosts can see group details.
           Keep personal information out of posts. Signing out leaves account information, group records and
           posts on the server.
+        </p>
+      </section>
+      <section>
+        <h3>Private issue reports</h3>
+        <p>
+          Choose Report issue to send diagnostics to Beezers.io. Reports include the time, build, system and
+          graphics details, error, available stack locations and any note you enter. Leave personal
+          information and secrets out of notes. You can report as a guest.
+        </p>
+        <p>
+          Site admins and authorized read-only support tools can review reports for up to 30 days. We use your
+          IP address to limit requests. The report record omits your IP, account and chat history.
         </p>
       </section>
       <section>

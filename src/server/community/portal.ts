@@ -16,7 +16,28 @@ import { Marketplace } from './marketplace.js'
 import { MAX_SUBMISSION_BYTES, type ModRecord } from '../../shared/mods.js'
 import type { Catalog } from '../../shared/content.js'
 import { publicArena } from '../../shared/lan.js'
+import { issuePath } from '../../shared/issues.js'
+import { Issues } from './issues.js'
 
+// Permit installed phone clients only on the official service. Local servers
+// keep their existing origin checks.
+export function phoneOrigin(req: IncomingMessage) {
+  if (req.headers.host !== 'beezers.io') return
+  const origin = req.headers.origin
+  if (origin === 'https://app.beezers.io' || origin === 'beezers://app.beezers.io') return origin
+}
+// A locally hosted game may submit anonymous diagnostics to the official
+// service. This exception applies only to the write-only intake.
+export function reportOrigin(req: IncomingMessage) {
+  const origin = req.headers.origin
+  if (
+    req.headers.host === 'beezers.io' &&
+    origin &&
+    /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(origin)
+  )
+    return origin
+  return phoneOrigin(req)
+}
 export interface PortalOptions {
   database: string
   bundledWorker?: string
@@ -97,12 +118,9 @@ async function readPackage(req: IncomingMessage) {
     clearTimeout(deadline)
   }
 }
-async function read(req: IncomingMessage) {
-  if (
-    req.headers['content-type']?.split(';')[0] !== 'application/json' ||
-    req.headers['x-beezers'] !== 'account'
-  )
-    throw new Problem('Use the Beezers sign-in form.', 403)
+export async function readForm(req: IncomingMessage, form = 'account') {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json' || req.headers['x-beezers'] !== form)
+    throw new Problem('Use the Beezers form.', 403)
   const raw = await readBytes(req, 16384)
   try {
     return JSON.parse(raw.toString('utf8')) as unknown
@@ -113,6 +131,7 @@ async function read(req: IncomingMessage) {
 type Context = { agent: Agent; ip: string; cookie: string; secure: boolean; https: boolean }
 export class Portal {
   readonly accounts: Accounts
+  readonly issues: Issues
   readonly groups: Groups
   readonly forum: Forum
   readonly garage: Garage
@@ -167,6 +186,7 @@ export class Portal {
         config.ownerRegistration,
         config.ownerId,
       )
+      this.issues = new Issues(this.accounts)
     } catch (e) {
       store.close()
       throw e
@@ -245,6 +265,32 @@ export class Portal {
     const origin = (ctx.https ? 'https://' : 'http://') + req.headers.host
     const method = req.method ?? ''
     const community = path.startsWith('/api/community/')
+    // A write-only, credential-free endpoint. No account lookup, game host
+    // forwarding or cross-origin permission on the private inbox.
+    if (path === issuePath) {
+      const allowed = reportOrigin(req)
+      if (
+        !secure ||
+        (!allowed &&
+          ((req.headers.origin && req.headers.origin !== origin) ||
+            req.headers['sec-fetch-site'] === 'cross-site'))
+      )
+        throw new Problem('Use the Beezers report service.', 403)
+      if (allowed) {
+        res.setHeader('Access-Control-Allow-Origin', allowed)
+        res.setHeader('Vary', 'Origin')
+        if (method === 'OPTIONS') {
+          res.setHeader('Access-Control-Allow-Methods', 'POST')
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Beezers')
+          return res.writeHead(204).end()
+        }
+      }
+      if (method !== 'POST') throw new Problem('Submit a report using POST.', 405)
+      this.issues.limits.take('submit:' + ip, 6, 600000)
+      this.issues.limits.take('submit-total', 120, 60000)
+      if (Number(req.headers['content-length']) > 16384) throw new Problem('Request is too long.', 413)
+      return send(res, 201, this.issues.submit(await readForm(req, 'issue')))
+    }
     if (
       (req.headers.origin && req.headers.origin !== origin) ||
       req.headers['sec-fetch-site'] === 'cross-site'
@@ -272,7 +318,20 @@ export class Portal {
     }
     if (!secure) throw new Problem('Sign in using this server’s HTTPS address or the local computer.', 403)
     const auth = this.accounts
+    const report = /^\/api\/community\/issues(?:\/([a-f0-9]{24}))?$/.exec(path)
+    const readers = path === '/api/community/issue-readers'
+    if (req.headers.authorization && (readers || (report && method !== 'GET')))
+      throw new Problem('Issue readers have read-only access.', 403)
     if (community && method === 'GET') {
+      if (report) {
+        this.issues.limits.take('read:' + ip, 240, 60000)
+        return send(
+          res,
+          200,
+          this.issues.read(me, req.headers.authorization, new URL(req.url ?? '/', origin), report[1]),
+        )
+      }
+      if (readers) return send(res, 200, this.issues.readers(me))
       if (path === '/api/community/support')
         return send(res, 200, this.config.support?.status ?? { enabled: false, test: false })
       if (path === '/api/community/admins') return send(res, 200, this.admins(me))
@@ -326,7 +385,7 @@ export class Portal {
         await this.marketplace.submit(me, () => readPackage(req), format === 'application/zip'),
       )
     }
-    const data = await read(req)
+    const data = await readForm(req)
     if (me && !this.active(me)) throw new Problem('Please sign in again.', 401)
     if (path === '/api/account/garage') {
       // Only browser sessions on the official site can place an order.
@@ -353,6 +412,11 @@ export class Portal {
         return send(res, 200, await this.config.support.handle(data))
       }
       if (!me) throw new Problem('Sign in first.', 401)
+      if (readers) {
+        this.issues.limits.take('manage:' + me.id, 20, 60000)
+        return send(res, 200, this.issues.readers(me, data))
+      }
+      if (report?.[1]) return send(res, 200, this.issues.change(me, report[1], data))
       if (path === '/api/community/mods' && this.marketplace) {
         auth.limits.take('mod-action:' + me.id, 45, 60000)
         return send(res, 200, this.marketplace.change(me, data))
@@ -400,6 +464,7 @@ export class Portal {
   }
   async close() {
     await Promise.allSettled(this.pending)
+    this.issues.close()
     this.accounts.db.close()
   }
 }

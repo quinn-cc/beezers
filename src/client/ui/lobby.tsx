@@ -12,6 +12,7 @@ import { ReadyRoom } from './ready.js'
 import { Loading, type LoadingState } from './loading.js'
 import { AccountProvider, AccountForm, useAccount, nativeMenu } from './account.js'
 import { Popup } from './common.js'
+import { ManualReport, ReportAction } from './issues.js'
 import { Home, type MenuProps, type Screen } from './home.js'
 import { GarageMenu } from './garage.js'
 import { useLayoutEffect, useState } from 'preact/hooks'
@@ -136,6 +137,7 @@ function Content(input: LobbyProps) {
         </Popup>
       )}
       {screen === 'settings' && <Settings {...props} gpu={gpu} sound={sound} close={close} />}
+      {screen === 'report' && <ManualReport close={close} />}
       {screen === 'quick' && <Quick {...props} close={close} />}
       {screen === 'guide' && <Guide {...props} close={close} />}
       {(pending || error) && (
@@ -146,6 +148,14 @@ function Content(input: LobbyProps) {
           <div class="stack">
             {pending && <div class="loader" />}
             {error && <p>{error}</p>}
+            {error && !needsAccount && (
+              <ReportAction
+                key={error}
+                kind="connection"
+                reason={error}
+                where={disconnected ? 'match' : 'join'}
+              />
+            )}
             {needsAccount ? (
               <>
                 {!player && account?.secure && (

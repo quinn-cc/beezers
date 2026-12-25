@@ -2,6 +2,7 @@ import { roomVisibility, practiceSite, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
   Check,
+  Bug,
   Copy,
   Flag,
   Crown,
@@ -23,6 +24,7 @@ import { localRoomOnly } from './lan.js'
 import type { MatchView as Session } from './contract.js'
 import { Emblem, PilotMark, Popup } from './common.js'
 import { ControlsHelp, Settings } from './options.js'
+import { ManualReport, ReportAction } from './issues.js'
 
 export { Chat } from './chat.js'
 export interface MatchProps {
@@ -84,6 +86,8 @@ export function RoomLink({ code }: { code: string }) {
   )
 }
 function Menu({ session: s, leave }: MatchProps) {
+  const [reporting, setReporting] = useState(false)
+  if (reporting) return <ManualReport close={() => setReporting(false)} />
   const {
     welcome: w,
     arena: { rules, map },
@@ -119,10 +123,14 @@ function Menu({ session: s, leave }: MatchProps) {
               Controls
             </button>
           </div>
-          <button class="secondary" onClick={() => s.shortcut('commands')}>
-            <Terminal />
-            Commands
-          </button>
+          <div class="menu-pair">
+            <button class="secondary" onClick={() => s.shortcut('commands')}>
+              <Terminal /> Commands
+            </button>
+            <button class="secondary" onClick={() => setReporting(true)}>
+              <Bug /> Report issue
+            </button>
+          </div>
           <button data-ui-sound="drop" class="exit-match" onClick={leave}>
             <LogOut />
             Leave match
@@ -297,6 +305,7 @@ export function MatchPanels(props: MatchProps) {
       <Popup title="Disconnected" close={props.leave}>
         <div class="stack">
           <p>{s.error}</p>
+          <ReportAction key={s.error} kind="connection" where="match" reason={s.error} />
           {s.error === membershipEnded && !nativeMenu() && (
             <a class="secondary" href="/community/#groups">
               View group invitations

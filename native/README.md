@@ -80,6 +80,12 @@ The build needs Linux x86-64, glibc, a compatible Vulkan device and driver, SDL 
 
 The game loads all sound effects directly from its bundled assets. The Audio tab includes volume, a sound mode selector and an output meter. The portal cameras share an HDR atlas for up to four live views. Use `node --import tsx native/gates.ts` after a native build to test both round and rectangular gates. Set `RAYS=0 MSAA=1` for the fallback path.
 
+## Troubleshooting
+
+For a crash, missing driver or another error, choose **Report issue** to send a diagnostic summary to Beezers.io. You can also use the bug icon on the home screen to describe a problem. No sign-in is required. Closing a prompt skips the upload. The [reporting guide](../docs/ISSUE-REPORTS.md) covers privacy and administrator access.
+
+Linux fullscreen draws the cursor alongside the game to avoid flicker on systems that present the mouse separately. Windowed mode uses the system pointer. For comparison, `BEEZERS_SOFTWARE_CURSOR=0 beezers` uses the system pointer in fullscreen too.
+
 ## Local files
 
 - Preferences and bindings live under `~/.config/Beezers`.

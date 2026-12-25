@@ -7,6 +7,7 @@ import { useEffect, useState } from 'preact/hooks'
 import {
   UserRound,
   BadgeCheck,
+  Bug,
   Download,
   Heart,
   MessageSquarePlus,
@@ -35,6 +36,7 @@ import { Carousel, Emblem, TankIcon } from './common.js'
 import { canDrive, tankOffer, tankPrice } from '../../shared/garage.js'
 
 export type Screen =
+  | 'report'
   | 'mods'
   | 'account'
   | 'register'
@@ -172,6 +174,9 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
   }, [])
   return (
     <div class="tools">
+      <button class="icon" onClick={() => show('report')} title="Report issue" aria-label="Report issue">
+        <Bug />
+      </button>
       {account?.enabled && account.secure && (
         <button
           class={'profile auth-trigger' + (account.player ? ' signed-in' : '')}

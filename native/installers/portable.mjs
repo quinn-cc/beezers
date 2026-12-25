@@ -101,15 +101,23 @@ if (win) {
     .replaceAll('VER_TEXT', JSON.stringify(version))
     .replaceAll('VER_NUM', version.replaceAll('.', ',') + ',0')
   writeFileSync(join(tmp, 'version.rc'), script)
+  writeFileSync(
+    join(tmp, 'beezers-version.hpp'),
+    'constexpr char beezersVersion[] = ' + JSON.stringify(gameVersion) + ';\n',
+  )
   run('rc.exe', ['/nologo', '/fo', join(tmp, 'icon.res'), join(tmp, 'version.rc')])
   run(
     'cl.exe',
     [
       ...args,
+      '/I' + tmp,
       resolve(tools, 'windows.cpp'),
       join(tmp, 'icon.res'),
       '/link',
       'user32.lib',
+      'comctl32.lib',
+      'winhttp.lib',
+      'bcrypt.lib',
       '/SUBSYSTEM:WINDOWS',
       '/OUT:' + bin,
     ],

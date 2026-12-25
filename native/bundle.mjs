@@ -2,7 +2,7 @@ import { build } from 'esbuild'
 export async function bundleGame(tmp) {
   const main = tmp + '/game.cjs'
   await build({
-    entryPoints: ['native/src/main.ts'],
+    entryPoints: ['native/src/launch.ts'],
     platform: 'node',
     format: 'cjs',
     target: 'node22',

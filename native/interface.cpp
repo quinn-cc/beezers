@@ -297,6 +297,19 @@ WebKitHardwareAccelerationPolicy menuPolicy(int width, int height) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (argc == 2 && !g_strcmp0(argv[1], "--issue-dialog")) {
+    const char* text = g_getenv("BEEZERS_DIALOG_TEXT");
+    const char* action = g_getenv("BEEZERS_DIALOG_ACTION");
+    if (!text || !gtk_init_check(nullptr, nullptr)) return 4;
+    auto* dialog = gtk_message_dialog_new(nullptr, GTK_DIALOG_MODAL, GTK_MESSAGE_INFO,
+                                          GTK_BUTTONS_CLOSE, "%s", text);
+    gtk_window_set_title(GTK_WINDOW(dialog), "Beezers");
+    if (action && *action) gtk_dialog_add_button(GTK_DIALOG(dialog), action, GTK_RESPONSE_ACCEPT);
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_CLOSE);
+    const int choice = gtk_dialog_run(GTK_DIALOG(dialog));
+    gtk_widget_destroy(dialog);
+    return choice == GTK_RESPONSE_ACCEPT ? 42 : 0;
+  }
   if (argc != 5 || !g_str_has_prefix(argv[1], "http://127.0.0.1:")) return 2;
   int width = std::clamp(std::atoi(argv[2]), 1, side), height = std::clamp(std::atoi(argv[3]), 1, side);
   target = static_cast<unsigned char*>(mmap(nullptr, capacity, PROT_READ | PROT_WRITE, MAP_SHARED, 3, 0));

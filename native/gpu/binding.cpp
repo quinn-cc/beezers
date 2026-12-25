@@ -188,6 +188,7 @@ napi_value info(Call& c) {
   c.put(out, "width", r.size.width);
   c.put(out, "height", r.size.height);
   c.put(out, "device", c.string(r.name()));
+  c.put(out, "diagnostics", c.string(r.diagnostics));
   c.put(out, "present", c.string(r.presentation()));
   c.put(out, "rayQuery", c.boolean(r.queries));
   c.put(out, "rayTriangles", r.rayTriangles);
@@ -223,7 +224,17 @@ napi_value open(Call& c) {
   if (auto gpu = c.field("gpu")) o.gpu = c.text(gpu);
   o.title = c.text(c.field("title"));
   auto graphics = std::make_unique<Renderer>();
-  graphics->open(o);
+  try {
+    graphics->open(o);
+  } catch (const std::exception& e) {
+    // Adapter selection can fail before info() is available. Keep structured
+    // diagnostics separate from the short message shown to the player.
+    napi_value error;
+    ok(napi_create_error(c.env, nullptr, c.string(e.what()), &error));
+    c.put(error, "graphics", c.string(graphics->diagnostics));
+    ok(napi_throw(c.env, error));
+    return nullptr;
+  }
   if (graphics->window && !o.hidden && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) == 0)
     c.session->attachPad();
   c.session->graphics = std::move(graphics);

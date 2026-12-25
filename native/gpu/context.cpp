@@ -5,6 +5,13 @@
 
 namespace sky {
 namespace {
+std::string apiVersion(uint32_t version) {
+  return std::to_string(VK_VERSION_MAJOR(version)) + "." + std::to_string(VK_VERSION_MINOR(version)) +
+         "." + std::to_string(VK_VERSION_PATCH(version));
+}
+std::runtime_error sdlFailure(const char* step) {
+  return std::runtime_error(std::string(step) + " · " + SDL_GetError());
+}
 VKAPI_ATTR VkBool32 VKAPI_CALL diagnose(VkDebugUtilsMessageSeverityFlagBitsEXT level,
                                         VkDebugUtilsMessageTypeFlagsEXT,
                                         const VkDebugUtilsMessengerCallbackDataEXT* info, void* user) {
@@ -35,7 +42,8 @@ void Renderer::open(const Options& options) {
     SDL_SetHint("SDL_APP_NAME", "Beezers");
     SDL_SetHint("SDL_VIDEO_X11_WMCLASS","Beezers");
     SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS","Beezers");
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) throw std::runtime_error(SDL_GetError());
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) throw sdlFailure("SDL video initialization");
+    if (const char* video = SDL_GetCurrentVideoDriver()) diagnostics = std::string("SDL ") + video + ". ";
     SDL_Rect area{};
     // SDL retains this size for the first switch back to windowed mode.
     if (opts.fitWindow && !SDL_GetDisplayUsableBounds(0, &area)) {
@@ -48,7 +56,7 @@ void Renderer::open(const Options& options) {
     if (opts.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
     window = SDL_CreateWindow(opts.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                               opts.width, opts.height, flags);
-    if (!window) throw std::runtime_error(SDL_GetError());
+    if (!window) throw sdlFailure("SDL Vulkan window creation");
     SDL_SetWindowMinimumSize(window, 640, 400);
     if (auto* icon = SDL_CreateRGBSurfaceWithFormatFrom(appIcon, iconSize, iconSize, 32,
                                                        iconSize * 4, SDL_PIXELFORMAT_RGBA32)) {
@@ -57,10 +65,10 @@ void Renderer::open(const Options& options) {
     }
     unsigned count = 0;
     if (!SDL_Vulkan_GetInstanceExtensions(window, &count, nullptr))
-      throw std::runtime_error(SDL_GetError());
+      throw sdlFailure("Count Vulkan window extensions");
     extensions.resize(count);
     if (!SDL_Vulkan_GetInstanceExtensions(window, &count, extensions.data()))
-      throw std::runtime_error(SDL_GetError());
+      throw sdlFailure("Read Vulkan window extensions");
   }
 #ifdef __APPLE__
   if (std::none_of(extensions.begin(), extensions.end(), [](const char* name) {
@@ -75,6 +83,7 @@ void Renderer::open(const Options& options) {
   uint32_t api = VK_API_VERSION_1_1;
   check(vkEnumerateInstanceVersion(&api), "Get Vulkan version");
   app.apiVersion = std::min(api, VK_API_VERSION_1_2);
+  diagnostics += "Vulkan loader " + apiVersion(api) + ", requested " + apiVersion(app.apiVersion) + ". ";
   if (app.apiVersion < VK_API_VERSION_1_2) opts.disableQueries = true;
   VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
   ci.pApplicationInfo = &app;
@@ -87,7 +96,7 @@ void Renderer::open(const Options& options) {
     ci.enabledLayerCount = 1;
     ci.ppEnabledLayerNames = &layer;
   }
-  check(vkCreateInstance(&ci, nullptr, &instance), "Cannot start Vulkan 1.1");
+  check(vkCreateInstance(&ci, nullptr, &instance), "Vulkan instance creation failed");
   if (opts.validate) {
     auto create = reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(
         vkGetInstanceProcAddr(instance, "vkCreateDebugUtilsMessengerEXT"));
@@ -103,7 +112,7 @@ void Renderer::open(const Options& options) {
     check(create(instance, &msg, nullptr, &reporter), "Validation setup");
   }
   if (window && !SDL_Vulkan_CreateSurface(window, instance, &surface))
-    throw std::runtime_error(SDL_GetError());
+    throw sdlFailure("Vulkan display surface creation");
   selectDevice();
   VkCommandPoolCreateInfo pc{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
   pc.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
@@ -119,34 +128,61 @@ void Renderer::open(const Options& options) {
 void Renderer::selectDevice() {
   uint32_t count = 0;
   check(vkEnumeratePhysicalDevices(instance, &count, nullptr), "Enumerate adapters");
+  diagnostics += "Adapters found: " + std::to_string(count) + ". ";
+  require(count > 0, "The Vulkan loader found no graphics adapters");
   std::vector<VkPhysicalDevice> list(count);
   check(vkEnumeratePhysicalDevices(instance, &count, list.data()), "Read adapters");
+  list.resize(count);
   int best = -1;
   for (auto candidate : list) {
     VkPhysicalDeviceProperties p{};
     vkGetPhysicalDeviceProperties(candidate, &p);
-    if (p.apiVersion < VK_API_VERSION_1_1 || p.limits.maxImageDimension2D < 4096) continue;
-    if (!opts.gpu.empty() && std::string(p.deviceName).find(opts.gpu) == std::string::npos) continue;
+    auto describe = [&](const char* reason) {
+      if (diagnostics.size() >= 800) return;
+      char ids[80]{};
+      std::snprintf(ids, sizeof(ids), " [0x%04x:0x%04x, driver 0x%08x]", p.vendorID, p.deviceID, p.driverVersion);
+      diagnostics += std::string(p.deviceName) + ids + " Vulkan " + apiVersion(p.apiVersion) + " " + reason + ". ";
+    };
+    if (p.apiVersion < VK_API_VERSION_1_1) {
+      describe("requires Vulkan 1.1");
+      continue;
+    }
+    if (p.limits.maxImageDimension2D < 4096) {
+      describe("texture size limit below 4096");
+      continue;
+    }
+    if (!opts.gpu.empty() && std::string(p.deviceName).find(opts.gpu) == std::string::npos) {
+      describe("excluded by GPU selection");
+      continue;
+    }
     VkFormatProperties fmt{}, d{};
     vkGetPhysicalDeviceFormatProperties(candidate, hdr, &fmt);
     vkGetPhysicalDeviceFormatProperties(candidate, depth, &d);
     constexpr auto needed = VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT |
                             VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
                             VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-    if ((fmt.optimalTilingFeatures & needed) != needed ||
-        !(d.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT))
+    if ((fmt.optimalTilingFeatures & needed) != needed) {
+      describe("missing required HDR format features");
       continue;
+    }
+    if (!(d.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)) {
+      describe("cannot sample depth format");
+      continue;
+    }
     uint32_t families = 0;
     vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families, nullptr);
     std::vector<VkQueueFamilyProperties> queues(families);
     vkGetPhysicalDeviceQueueFamilyProperties(candidate, &families, queues.data());
+    bool graphicsCompute = false, present = false;
     for (uint32_t i = 0; i < families; i++) {
       if (!(queues[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) || !(queues[i].queueFlags & VK_QUEUE_COMPUTE_BIT))
         continue;
+      graphicsCompute = true;
       VkBool32 ok = true;
       if (surface)
         check(vkGetPhysicalDeviceSurfaceSupportKHR(candidate, i, surface, &ok), "Check presentation");
       if (!ok) continue;
+      present = true;
       const int score = p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU     ? 100
                         : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ? 60
                         : p.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU            ? 0
@@ -160,6 +196,7 @@ void Renderer::selectDevice() {
         timings = validBits > 0 && p.limits.timestampComputeAndGraphics;
       }
     }
+    describe(present ? "available" : graphicsCompute ? "cannot present to this display" : "no graphics and compute queue");
   }
   require(gpu, "No suitable Vulkan graphics device for this display and GPU selection");
   vkGetPhysicalDeviceMemoryProperties(gpu, &memory);

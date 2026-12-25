@@ -4,6 +4,8 @@ import { once } from 'node:events'
 import { type Writable, type Readable } from 'node:stream'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { nativeLan } from './lan.js'
+import { issuePath } from '../../src/shared/issues.js'
+import { forwardIssue } from './issue-bridge.js'
 import { lanPath, publicArena } from '../../src/shared/lan.js'
 import { openGarageSite, signIn } from './signin.js'
 import { portablePanel } from './portable-panel.js'
@@ -48,6 +50,7 @@ async function localPage(endpoint: Endpoint) {
     if (req.headers.host === host && path.startsWith('/api/mods'))
       return serveMods(req, res, directory ? publicArena : endpoint.url, host, token)
     if (req.headers.host === host && path === lanPath) return nativeLan(req, res, endpoint, host, token)
+    if (path === issuePath) return forwardIssue(req, res, host, token)
     if (path.startsWith('/api/garage-site/')) return openGarageSite(req, res, host, token, gpu.openGarage)
     if (req.headers.host === host && path.startsWith('/api/account/'))
       return signIn(req, res, endpoint, host, token)

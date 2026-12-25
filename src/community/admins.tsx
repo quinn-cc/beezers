@@ -3,6 +3,7 @@ import { ShieldCheck, ShieldMinus, UserPlus } from 'lucide-preact'
 import type { AdminList } from '../shared/community.js'
 import { request } from '../client/ui/account.js'
 import { useCommunity } from './api.js'
+import { IssueReaders } from './issues.js'
 
 export function Admins() {
   const { data, set, refresh, busy, state, run } = useCommunity<AdminList>('admins')
@@ -32,8 +33,11 @@ export function Admins() {
         {refresh}
       </div>
       <p>
-        Site admins can moderate the forums and run commands in the official public arenas. Private hosts
-        manage their own{' '}
+        Site admins can read{' '}
+        <a class="line-link" href="#issues">
+          private issue reports
+        </a>
+        , moderate the forums and run commands in the official public arenas. Private hosts manage their own{' '}
         <a class="line-link" href="#groups">
           permission groups
         </a>
@@ -107,6 +111,7 @@ export function Admins() {
       )}
       {notice && <p role="status">{notice}</p>}
       {state}
+      <IssueReaders />
     </div>
   )
 }

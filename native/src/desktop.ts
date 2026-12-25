@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Screen } from '../../src/client/ui/home.js'
 import type { JoinRequest, WaitingRoom } from '../../src/shared/types.js'
 import { gpu, type GraphicsInfo } from './gpu.js'
+import { currentDevice } from './failure.js'
 import { DesktopUpdates } from './updates.js'
 import { PanelHost } from './panel.js'
 import { quitsGame } from './controls.js'
@@ -73,6 +74,7 @@ export class Desktop {
         case 'ready':
           panel.send({
             type: 'hello',
+            diagnostics: currentDevice(),
             prefs: profile.prefs,
             gpu: nativeAdapter(this.info),
             server: endpoint.url,

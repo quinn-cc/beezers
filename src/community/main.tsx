@@ -9,6 +9,7 @@ import { TankShop } from './garage.js'
 import { Groups } from './groups.js'
 import { SupportPage } from './support.js'
 import { Admins } from './admins.js'
+import { IssueInbox } from './issues.js'
 import { About, Updates, Privacy } from './pages.js'
 import { Heart, ShieldCheck } from 'lucide-preact'
 import { Feedback, NewFeedback } from './feedback.js'
@@ -26,6 +27,8 @@ function Home() {
   const groups = page === 'groups'
   const signing = page === 'account' || page === 'register'
   const owner = account?.player?.role === 'owner'
+  const admin = owner || account?.player?.role === 'admin'
+  const issues = page === 'issues'
   const info =
     page === 'garage'
       ? 'Supporter tanks'
@@ -44,7 +47,7 @@ function Home() {
                   : page === 'admins'
                     ? 'Admins'
                     : ''
-  const title = info || (groups ? 'Groups' : signing ? 'Account' : 'Forums')
+  const title = issues ? 'Issue reports' : info || (groups ? 'Groups' : signing ? 'Account' : 'Forums')
   useEffect(() => {
     const next = () => {
       go(location.hash)
@@ -81,7 +84,7 @@ function Home() {
       </header>
       <div class="site-notice">
         <div class="wrap">
-          <h1>{info || 'Community'}</h1>
+          <h1>{issues ? title : info || 'Community'}</h1>
         </div>
       </div>
       <nav class="sections" aria-label="Community">
@@ -109,6 +112,11 @@ function Home() {
           <a href="#about" aria-current={page === 'about' ? 'page' : undefined}>
             About
           </a>
+          {admin && (
+            <a href="#issues" aria-current={issues ? 'page' : undefined}>
+              Reports
+            </a>
+          )}
           {owner && (
             <a href="#admins" aria-current={page === 'admins' ? 'page' : undefined}>
               <ShieldCheck />
@@ -142,6 +150,12 @@ function Home() {
           <Marketplace section={key} item={offset} key={route} />
         ) : !account ? (
           <p role="status">Checking your account…</p>
+        ) : issues && me ? (
+          admin ? (
+            <IssueInbox key={route} id={valid} query={query} />
+          ) : (
+            <p>Only site administrators can view private reports.</p>
+          )
         ) : page === 'admins' ? (
           owner ? (
             <Admins />
@@ -158,7 +172,7 @@ function Home() {
               </p>
             </div>
           )
-        ) : !account.enabled || !account.secure || signing || (!me && groups) ? (
+        ) : !account.enabled || !account.secure || signing || (!me && (groups || issues)) ? (
           <div class="access">
             <div>
               <h2>
@@ -171,9 +185,11 @@ function Home() {
                       : 'Pilot account'}
               </h2>
               <p>
-                {groups
-                  ? 'Sign in to invite pilots, share a group with a host or accept an invitation.'
-                  : 'Use the same pilot name on the web and in the desktop game when you play on this server.'}
+                {issues
+                  ? 'Sign in with a site administrator account to view private reports.'
+                  : groups
+                    ? 'Sign in to invite pilots, share a group with a host or accept an invitation.'
+                    : 'Use the same pilot name on the web and in the desktop game when you play on this server.'}
               </p>
               {me && (
                 <a class="line-link" href="#groups">

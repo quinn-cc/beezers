@@ -11,6 +11,7 @@ import type { Message, Feed, FlagNotice, Group, Panel } from '../../src/client/m
 import type { Shortcut } from '../../src/client/input.js'
 import type { Review } from '../../src/client/match-stream.js'
 import type { Screen } from '../../src/client/ui/home.js'
+import type { IssueDevice } from '../../src/shared/issues.js'
 import type { Welcome } from './network.js'
 
 // Panel hit boxes and absolute pointer positions are fractions of the viewport.
@@ -53,6 +54,7 @@ export type ToView =
   | { type: 'upgrade'; state: UpgradeState | null }
   | {
       type: 'hello'
+      diagnostics: IssueDevice
       catalog: Catalog
       prefs: Prefs
       server: string

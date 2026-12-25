@@ -44,7 +44,7 @@ export function Popup({
     function tab(e: KeyboardEvent) {
       if (e.key !== 'Tab' || !node) return
       const els = node.querySelectorAll<HTMLElement>(
-        'button:not(:disabled),input:not(:disabled),select:not(:disabled),[href]',
+        'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),summary,[href]',
       )
       const first = els[0],
         last = els[els.length - 1]

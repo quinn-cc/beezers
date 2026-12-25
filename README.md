@@ -27,6 +27,8 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 | ![Three tanks on a high stone viaduct above the meadow](docs/images/highcross.png) | ![Two tanks at the ramp between moonlit towers with stained glass](docs/images/ashfall.png) |
 | Four hilltop bases overlook a lower circuit. Take a corner portal up to the viaducts. | Two keeps face each other across the valley. Cross the high galleries or drive through the crypts with your headlights on. |
 
+**Report a problem privately** · Select **Report issue** after an error or use the bug icon in the game menu. Guests can send a diagnostic report and get a receipt. [Issue reports](docs/ISSUE-REPORTS.md) explains what is sent, where the desktop stores errors and how admins can review them.
+
 **Share feedback** · Browse [player feedback](https://beezers.io/feedback), [suggest a feature](https://beezers.io/suggest) or [report a bug](https://beezers.io/bugs). Verified pilots can post and reply.
 
 **Wade through Tidal Basin** · Pick Tidal Basin in the arena selector to drive through water and mud. The bridges preserve full speed. The radar marks water in teal and mud in ochre.
@@ -190,6 +192,7 @@ npm run build
 npm run test:browser
 npm run test:practice
 npm run test:accounts
+npm run test:issues
 npm run test:browser:budget
 npm run phone:build
 npm run test:marketplace -- --play

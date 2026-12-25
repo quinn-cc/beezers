@@ -116,7 +116,17 @@ export class Store {
       id INTEGER PRIMARY KEY, actor TEXT NOT NULL REFERENCES accounts(id),
       target TEXT NOT NULL, action TEXT NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL
     ) STRICT;
-    PRAGMA user_version=4;
+    CREATE TABLE IF NOT EXISTS issue_reports(
+      seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE,
+      received INTEGER NOT NULL, resolved INTEGER, report TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS issue_age ON issue_reports(received);
+    CREATE TABLE IF NOT EXISTS issue_readers(
+      id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, hash TEXT NOT NULL UNIQUE,
+      owner TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, created INTEGER NOT NULL,
+      expires INTEGER NOT NULL, lastUsed INTEGER
+    ) STRICT;
+    PRAGMA user_version=5;
   `)
   }
   private stmt(sql: string) {

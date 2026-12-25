@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import { isSea } from 'node:sea'
+import { desktopStage } from './failure.js'
 import { unpack } from './resources.js'
 import { resolve, join } from 'node:path'
 import { readFile } from 'node:fs/promises'
@@ -7,6 +8,7 @@ import * as THREE from 'three'
 
 if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Beezers loaded the application bundle.')
 export const bundled = isSea() || !!process.env.BEEZERS_BUNDLE
+desktopStage('assets')
 export const home = unpack()
 export const assets = bundled ? join(home, 'web') : resolve('public')
 export const content = process.env.CONTENT_DIR

@@ -1,0 +1,79 @@
+.report-filter {
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  gap: 12px;
+}
+.report-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 22px;
+  padding-block: 21px;
+}
+.report-item:hover {
+  background: #1f363c;
+}
+.report-item strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 20px;
+  margin: 5px 0;
+}
+.report-fields {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.report-fields div {
+  display: grid;
+  grid-template-columns: 155px 1fr;
+  gap: 8px;
+}
+.report-fields dt {
+  color: var(--muted);
+}
+.report-fields dd {
+  margin: 0;
+}
+.issue-note {
+  color: var(--light);
+  border-left: 3px solid var(--gold);
+  padding-left: 16px;
+}
+.issue-detail,
+.issue-readers {
+  overflow-wrap: anywhere;
+}
+.issue-detail pre {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  margin-bottom: 0;
+  color: var(--muted);
+}
+.issue-readers {
+  margin-top: 24px;
+}
+.issue-readers input[readonly] {
+  font-family: monospace;
+}
+@media (max-width: 620px) {
+  .report-filter {
+    grid-template-columns: 1fr auto;
+  }
+  .report-filter input {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .report-item {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .report-item time {
+    grid-row: 2;
+  }
+  .report-fields div {
+    grid-template-columns: 1fr;
+    gap: 1px;
+  }
+}

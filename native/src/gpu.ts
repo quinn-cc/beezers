@@ -1,4 +1,5 @@
 import { home, loadLocal } from './platform.js'
+import { desktopStage } from './failure.js'
 import { cursorNames, pointerImage } from '../../src/client/pointers.js'
 import { gameTitle } from '../../src/shared/version.mjs'
 import { join } from 'node:path'
@@ -23,6 +24,7 @@ export interface GraphicsOptions {
 }
 export interface GraphicsInfo {
   device: string
+  diagnostics: string
   width: number
   height: number
   present: string
@@ -134,7 +136,9 @@ interface Graphics {
 }
 export const emptySurface: Surface = { pixels: new Uint8Array(4), width: 1, height: 1, serial: 0xffffffff }
 if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loading SDL and the Vulkan loader')
+desktopStage('module')
 export const gpu = loadLocal(join(home, 'beezers.node')) as Graphics
+desktopStage('launch')
 if (process.env.BEEZERS_TRACE_STARTUP === '1') console.log('Loaded renderer')
 export function open(o: GraphicsOptions) {
   return gpu.open(

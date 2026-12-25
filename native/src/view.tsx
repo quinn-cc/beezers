@@ -4,6 +4,7 @@ import { wheel } from './wheel.js'
 import { UpgradeDialog } from './upgrade-dialog.js'
 import type { UpgradeState } from './ipc.js'
 import { Lobby } from '../../src/client/ui/lobby.js'
+import { issueContext, watchIssues } from '../../src/client/ui/issues.js'
 import { menuDismissed, mountMenuSounds } from '../../src/client/ui/menu-sounds.js'
 import { afterPaint, arenaLoading, type LoadingState } from '../../src/client/ui/loading.js'
 import { Hud } from '../../src/client/ui/hud.js'
@@ -199,6 +200,7 @@ function begin(msg: Extract<ToView, { type: 'begin' }>): MatchView {
 }
 function refresh() {
   if (!app) return
+  issueContext(session ? 'match' : pending ? 'join' : 'lobby', app.diagnostics)
   if (session) {
     session.engine.prefs = app.prefs
     session.engine.gpu = app.gpu
@@ -515,6 +517,9 @@ window.addEventListener('resize', sizeUnits)
 sizeUnits()
 window.addEventListener('resize', scheduleLayout)
 window.addEventListener('error', (e) => tell({ type: 'failure', message: String(e.message) }))
+watchIssues(() => {
+  if (session?.panel === 'race') session.show('menu')
+})
 window.addEventListener('unhandledrejection', (e) => tell({ type: 'failure', message: String(e.reason) }))
 window.beezersPanel?.listen(window.onNativePacket)
 tell({ type: 'ready', pixelRatio: window.devicePixelRatio })

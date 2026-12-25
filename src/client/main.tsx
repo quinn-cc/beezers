@@ -12,6 +12,7 @@ import { menuDismissed, mountMenuSounds } from './ui/menu-sounds.js'
 import { afterPaint, arenaLoading, type LoadingState } from './ui/loading.js'
 import { Session, JoinDenied, connect } from './session.js'
 import { Hud } from './ui/hud.js'
+import { browserDevice, issueContext, ReportAction, watchIssues } from './ui/issues.js'
 import type { JoinRequest, WaitingRoom } from '../shared/types.js'
 import './ui/style.css'
 import './ui/panels.css'
@@ -49,6 +50,7 @@ function App({ engine }: { engine: Engine }) {
   const abort = useRef<AbortController | null>(null)
   const leave = (home = false) => {
     engine.switch()
+    issueContext('lobby')
     setPlaying(undefined)
     if (home || !playing?.welcome.entry) show('home')
   }
@@ -95,6 +97,7 @@ function App({ engine }: { engine: Engine }) {
     select(gameCatalog)
     if (pending || engine.active) return
     const ctrl = new AbortController()
+    issueContext('join')
     abort.current = ctrl
     setPending(true)
     setLoading(arenaLoading(request, gameCatalog, () => ctrl.abort(), worldName))
@@ -124,6 +127,7 @@ function App({ engine }: { engine: Engine }) {
       )
       for (const event of early) ws.onmessage?.call(ws, event)
       engine.switch(game)
+      issueContext('match')
       setPlaying(game)
       if (!welcome.entry) show('home')
       if (location.search.includes('room=')) history.replaceState(null, '', location.pathname)
@@ -134,6 +138,7 @@ function App({ engine }: { engine: Engine }) {
         setError(e instanceof Error ? e.message : 'Could not connect.')
       }
     } finally {
+      if (!engine.active) issueContext('lobby')
       queue(undefined)
       setLoading(undefined)
       setPending(false)
@@ -166,11 +171,16 @@ function App({ engine }: { engine: Engine }) {
 }
 
 async function main() {
+  let engine: Engine | undefined
+  watchIssues(() => {
+    if (engine?.active instanceof Session) engine.active.show('menu')
+  })
   installPointers()
   document.title = gameTitle
   const ui = document.querySelector<HTMLDivElement>('#ui')!
   const canvas = document.querySelector('canvas')!
   try {
+    issueContext('server')
     await prepareTransport()
     const catalog: Catalog = await arenaData('/api/catalog', { signal: AbortSignal.timeout(12000) }).then(
       (r) => r.json(),
@@ -179,20 +189,24 @@ async function main() {
     delete catalog.art
     delete catalog.sounds
     await document.fonts.load('700 226px "Barlow Condensed"')
-    const engine = new Engine(canvas, catalog, readPrefs(catalog))
-    mountMenuSounds(ui, (cue) => engine.sound.menu(cue))
+    issueContext('graphics')
+    engine = new Engine(canvas, catalog, readPrefs(catalog))
+    issueContext('lobby', browserDevice(engine.gpu.name))
+    const sound = engine.sound
+    mountMenuSounds(ui, (cue) => sound.menu(cue))
     render(<App engine={engine} />, ui)
   } catch (error) {
     console.error(error)
     render(
       <section class="scrim">
         <div class="popup">
-          <div class="pop-body">
+          <div class="pop-body stack">
             <h2>Unable to start</h2>
             <p>
               Beezers needs a connection to the game server and WebGL 2 graphics. Check the server and browser
               graphics settings, then retry.
             </p>
+            <ReportAction kind="startup" reason={error} />
             <button class="primary" onClick={() => location.reload()}>
               Retry
             </button>

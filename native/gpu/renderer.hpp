@@ -134,6 +134,7 @@ class Renderer {
   void plume(Bytes flow, Bytes vapor);
   Stats render(const FrameData&);
   void resize() { rebuild = true; }
+  std::string diagnostics;
   const char* name() const { return properties.deviceName; }
   uint32_t samples() const { return sampleCount; }
   uint32_t maxSamples() const { return supportedSamples; }

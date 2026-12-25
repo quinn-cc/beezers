@@ -1,4 +1,4 @@
-import { failure } from './failure.js'
+import { desktopStage, failure } from './failure.js'
 import './platform.js'
 import { parseArgs } from 'node:util'
 import { setImmediate as nextFrame, setTimeout as sleep } from 'node:timers/promises'
@@ -107,6 +107,7 @@ async function run() {
   if (o.tracing && !['auto', 'on', 'off'].includes(o.tracing)) throw Error('Unknown tracing mode')
   const snapshot = profileSnapshot()
   const fullscreen = launchFullscreen(o, snapshot)
+  desktopStage('graphics')
   const info = open({
     fitWindow: !o.width && !o.height,
     disableQueries: o.tracing === 'off',
@@ -126,6 +127,7 @@ async function run() {
   try {
     console.log('VULKAN ' + JSON.stringify(info))
     if (o.info) return
+    desktopStage('server', info)
     e = await endpoint(o.server)
     // The lobby can switch to a public host while the embedded one stays open.
     const embeddedHost = e.local ? e.url : undefined
@@ -183,15 +185,18 @@ async function run() {
       positive(o.bots, cat.defaults.fill, 0, cat.defaults.capacity),
     )
     const auto = o.join || o.watch || o.create || o.quick || o.benchmark || o.practice || o.offscreen
+    desktopStage('interface')
     desktop = new Desktop(e, profile, info)
     await desktop.open(!!o.offscreen && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY)
     let practice = flag ?? ''
     if (auto) {
+      desktopStage('join')
       room = await connect(e, request)
       if (!target) await desktop.loading(room.arena.map.name)
     } else if (!o['no-update-check'] && !o.hidden && !target) void desktop.updates.check()
     while (!closing && !desktop.quit) {
       if (!room) {
+        desktopStage('lobby')
         const chosen = await desktop.lobby(() => closing, target, o.capture)
         if (!chosen) break
         room = chosen.room
@@ -199,6 +204,7 @@ async function run() {
         width = info.width
         height = info.height
       }
+      desktopStage('match')
       gpu.input(false)
       console.log(
         'ROOM ' +
@@ -443,6 +449,7 @@ async function run() {
       desktop.panel.send({ type: 'lobby', error: reason })
       room = undefined
     }
+    desktopStage('shutdown')
   } finally {
     room?.leave()
     hud?.dispose()

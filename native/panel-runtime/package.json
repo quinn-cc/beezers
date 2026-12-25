@@ -2,7 +2,7 @@
   "name": "beezers-offscreen",
   "version": "1.0.0",
   "private": true,
-  "license": "0BSD",
+  "license": "MIT",
   "main": "index.cjs",
   "devDependencies": {
     "electron": "45.7.0"

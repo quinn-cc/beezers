@@ -225,6 +225,6 @@ The [steering check](scripts/steering.ts) measures a real browser driven by key 
 
 ## License
 
-Beezers’ original code and assets are available under the [Zero-Clause BSD license (0BSD)](LICENSE). You may use, modify and redistribute them for any purpose, including commercially, without an attribution requirement.
+Beezers’ original code and assets are available under the [MIT License](LICENSE). Include the copyright and permission notice in copies or substantial portions of the software.
 
 Third-party material keeps its own terms. These include the [BZFlag recordings](public/sounds/NOTICE.txt) under [MPL 2.0](public/sounds/MPL-2.0.txt), the [Barlow fonts](public/downloads/OFL.txt), dependencies, and any separately licensed maps or mods. The portable and desktop packages include their respective notices in `THIRD-PARTY.txt` and `LICENSES.txt`.

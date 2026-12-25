@@ -95,6 +95,9 @@ try {
       await p.waitForTimeout(260)
       await p.screenshot({ path: out + '/reload.png' })
       me.slots.fill(0)
+      game.flags.equip(me, game.catalog.flags.shield)
+      await p.locator('.flag-hits').waitFor()
+      assert.equal(await p.locator('.flag-use').count(), 0)
     }
     game.flags.equip(me, game.catalog.flags[i ? 'overthruster' : 'guided-missile'])
     const hint = p.locator('.flag-use')

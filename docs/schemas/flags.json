@@ -710,6 +710,13 @@
             "kind": {
               "type": "string",
               "const": "lock"
+            },
+            "description": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema1"
+                }
+              ]
             }
           },
           "required": [
@@ -723,6 +730,13 @@
             "kind": {
               "type": "string",
               "const": "descend"
+            },
+            "description": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema1"
+                }
+              ]
             }
           },
           "required": [
@@ -736,6 +750,20 @@
             "kind": {
               "type": "string",
               "const": "door"
+            },
+            "description": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema1"
+                }
+              ]
+            },
+            "activeDescription": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/__schema1"
+                }
+              ]
             },
             "speedScale": {
               "type": "number",

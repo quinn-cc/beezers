@@ -349,11 +349,6 @@ export function AccountForm({
         </div>
       )}
       {reset && <p role="status">Code verified. Choose a new password for {pending?.email}.</p>}
-      {nativeMenu() && (
-        <p class="auth-host">
-          Server · {document.querySelector<HTMLMetaElement>('meta[name="game-server"]')?.content}
-        </p>
-      )}
       {registering && (
         <label class="form-label">
           Pilot name

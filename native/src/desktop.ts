@@ -230,7 +230,6 @@ export class Desktop {
           if (!job.signal.aborted) {
             const { catalog, url } = service
             const { endpoint, profile } = this
-            if (endpoint.url !== url) delete endpoint.auth
             if (endpoint.catalog.revision !== catalog.revision) {
               const defaults = validatePrefs(catalog, profile.prefs)
               Object.assign(profile.prefs, defaults)

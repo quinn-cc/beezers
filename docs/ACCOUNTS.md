@@ -7,7 +7,9 @@
 3. Enter the eight digits from the message within ten minutes. You can request a fresh code after one minute. The old code works until the server sends a replacement or the code expires. If you close the dialog, reopen **Sign in** on the same server to finish. Reloading the page or quitting the app clears the pending request.
 4. Sign in with the name or address when you return. A verified name takes precedence over guest names and local profile settings. Names are case insensitive. Signing out keeps your reservation. If your guest name is reserved, choose **Sign in to play** or **Change pilot name** on the join screen.
 
-An account belongs to the service that verified it. You can join different hosts’ matches on the same service. A separately deployed server has its own directory. To use the same account on desktop, connect to the same address, for example with `Beezers --server https://play.example.org`. The desktop game keeps the token in memory until you quit or sign out. The website uses an HttpOnly cookie. Sessions last up to 30 days.
+The desktop client always signs in through [Beezers.io](https://beezers.io), including registration, verification and password resets. Changing game hosts or using `--server` leaves your sign-in intact. The game keeps the token in memory until sign-out or exit and only sends it to Beezers.io. Local, LAN and custom hosts receive guest game connections. You can play locally when the account service is unavailable.
+
+In a browser, accounts belong to the site that verified them. A separately deployed site has its own directory. The website uses an HttpOnly cookie. Sessions last up to 30 days.
 
 ## Reset your password
 

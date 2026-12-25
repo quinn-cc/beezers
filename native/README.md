@@ -18,7 +18,7 @@ The title bar shows **Beezers - MAJOR.MINOR.PATCH**. The installed game starts i
 
 ## Public multiplayer and bots
 
-Open **Multiplayer** to browse the [public lobby](https://beezers.io/?multiplayer). Pick a room and team, then press **U** or right-click to spawn. Press **F12** to quit immediately, including from a menu or match. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Connecting to the public host is optional.
+Open **Multiplayer** to browse the [public lobby](https://beezers.io/?multiplayer). Pick a room and team, then press **U** or right-click to spawn. Press **F12** to quit immediately, including from a menu or match. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Sign-in and password resets always use Beezers.io. The client keeps your login in memory across changes of game host. Local and custom hosts allow guest play and never receive your Beezers.io session.
 
 For a local Neural match, open the strip below **Flag Guide**, select **Neural** and choose **Play now**. From the command line, use `./Beezers --quick --difficulty neural`. The [server-side bot](../docs/BOTS.md) works without Python or a GPU for inference.
 

@@ -1,9 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tankOffer, tankSite } from '../../src/shared/garage.js'
+import { publicArena } from '../../src/shared/lan.js'
 export type AccountEndpoint = { url: string; auth?: string }
 
 export function gameHeaders(endpoint: AccountEndpoint): Record<string, string> {
-  return { 'X-Beezers-Native': '1', ...(endpoint.auth ? { Authorization: 'Bearer ' + endpoint.auth } : {}) }
+  // The selected game host may be embedded, on the LAN, or supplied by an
+  // invite. Only the official origin may receive the desktop account token.
+  const auth = endpoint.url === publicArena && endpoint.auth
+  return { 'X-Beezers-Native': '1', ...(auth ? { Authorization: 'Bearer ' + auth } : {}) }
 }
 
 // A local menu command, completely separate from the account proxy. It never
@@ -41,6 +45,7 @@ export async function signIn(
   endpoint: AccountEndpoint,
   host: string,
   nonce: string,
+  request = fetch,
 ) {
   res.setHeader('Content-Type', 'application/json')
   res.setHeader('Cache-Control', 'no-store')
@@ -49,6 +54,7 @@ export async function signIn(
   const path = req.url ?? ''
   const get = path === '/api/account/session'
   if (
+    req.headers.host !== host ||
     req.headers['x-beezers-view'] !== nonce ||
     req.headers['x-beezers'] !== 'account' ||
     !(get
@@ -58,12 +64,6 @@ export async function signIn(
         /^\/api\/account\/(?:register|login|verify|forgot|verify-reset|reset|resend|logout)$/.test(path))
   )
     return fail('Use the Beezers menu.')
-  const base = endpoint.url
-  const server = new URL(base)
-  if (server.protocol !== 'https:' && !['127.0.0.1', 'localhost', '[::1]'].includes(server.hostname)) {
-    if (get) return res.end(JSON.stringify({ enabled: true, secure: false, player: null, delivery: 'off' }))
-    return fail('Use the secure server address to sign in.')
-  }
   try {
     const chunks: Buffer[] = []
     let total = 0
@@ -72,20 +72,22 @@ export async function signIn(
       if (total > 16384) return fail('Request too long.', 413)
       chunks.push(chunk)
     }
-    if (base !== endpoint.url) return fail('The game server changed. Sign in again.')
     // A focus refresh can finish after a login or logout. A response
     // belonging to the old session must never clear a newer credential.
     const prior = endpoint.auth
     const body = get ? undefined : Buffer.concat(chunks).toString('utf8')
-    const response = await fetch(base + path, {
+    const response = await request(publicArena + path, {
       method: req.method,
-      headers: { ...gameHeaders(endpoint), 'Content-Type': 'application/json', 'X-Beezers': 'account' },
+      headers: {
+        ...gameHeaders({ url: publicArena, auth: prior }),
+        'Content-Type': 'application/json',
+        'X-Beezers': 'account',
+      },
       body,
       redirect: 'error',
       signal: AbortSignal.timeout(30000),
     })
     const result = (await response.json()) as Record<string, unknown>
-    if (base !== endpoint.url) return fail('The game server changed. Sign in again.')
     if (response.ok && endpoint.auth === prior) {
       if ((get && result.player === null) || path.endsWith('/logout')) delete endpoint.auth
       else if (

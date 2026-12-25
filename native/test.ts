@@ -22,6 +22,43 @@ import { HZ, pos } from '../src/shared/types.js'
 import { flight } from '../src/shared/shots.js'
 
 const env = process.env
+// Only the account integration fixture substitutes its own isolated service.
+// Build it under the temporary test directory. The installed application
+// has no account host override, including via --server or the environment.
+async function accountClient(origin: string) {
+  assert.match(origin, /^https?:\/\/(?:127\.0\.0\.1|localhost):\d+$/)
+  const { build } = await import('esbuild')
+  const outfile = join(temp, 'account-test.cjs')
+  let injected = false
+  await build({
+    entryPoints: ['native/src/main.ts'],
+    platform: 'node',
+    format: 'cjs',
+    target: 'node22',
+    bundle: true,
+    outfile,
+    external: ['vite', 'bufferutil', 'utf-8-validate', '@napi-rs/canvas'],
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.url': '""' },
+    plugins: [
+      {
+        name: 'isolated-account-fixture',
+        setup(builder) {
+          builder.onResolve({ filter: /\/shared\/lan\.js$/ }, (args) =>
+            args.importer === resolve('native/src/signin.ts')
+              ? { path: 'local', namespace: 'accounts' }
+              : undefined,
+          )
+          builder.onLoad({ filter: /.*/, namespace: 'accounts' }, () => {
+            injected = true
+            return { contents: 'export const publicArena=' + JSON.stringify(origin) }
+          })
+        },
+      },
+    ],
+  })
+  assert.ok(injected, 'Refusing to run account tests against the public site')
+  return outfile
+}
 // The Compose test supplies a disposable HTTPS origin and a private SMTP
 // sink. Restrict test credentials to that loopback host.
 const deployed: { origin: string; key: string; mailbox: string } | undefined =
@@ -120,9 +157,11 @@ try {
       ['native/check-input.py', ...keys.map((k) => (k.includes(':') ? k : 'key:' + k))],
       { env: isolated },
     )
+  const fixture = env.ACCOUNT === '1' ? await accountClient(url) : undefined
   const client = spawn(
-    path,
+    fixture ? process.execPath : path,
     [
+      ...(fixture ? [fixture] : []),
       '--no-update-check',
       '--server',
       launchUrl,
@@ -145,7 +184,7 @@ try {
       ...(env.VALIDATE === '0' ? [] : ['--validate']),
       ...(env.DEVICE ? ['--gpu', env.DEVICE] : []),
     ],
-    { cwd: temp, env: isolated, stdio: ['ignore', 'pipe', 'pipe'] },
+    { cwd: fixture ? process.cwd() : temp, env: isolated, stdio: ['ignore', 'pipe', 'pipe'] },
   )
   proc = client
   createInterface({ input: client.stderr }).on('line', (line) => {
@@ -218,9 +257,9 @@ try {
     await capture('account-start')
     await click(885, 43)
     await capture('account-login')
-    await click(438, 537)
+    await click(438, 521)
     await capture('account-register')
-    await click(445, 266)
+    await click(445, 282)
     input(
       'down:Control_L',
       'a',
@@ -257,7 +296,7 @@ try {
     else await delay(800)
     await click(885, 43)
     if (host && !env.LOBBY) {
-      await click(830, 537)
+      await click(830, 521)
       await capture('account-forgot')
       await click(477, 397)
       input(...emailKeys, 'Return')

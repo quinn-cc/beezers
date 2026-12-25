@@ -2,7 +2,23 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { once } from 'node:events'
 import { createServer, type Server } from 'node:http'
-import { signIn, type AccountEndpoint } from '../native/src/signin.js'
+import { gameHeaders, signIn, type AccountEndpoint } from '../native/src/signin.js'
+
+test('only the official game endpoint can reuse desktop sign-in', () => {
+  const auth = 'a'.repeat(43)
+  const url = 'https://beezers.io'
+  assert.equal(gameHeaders({ url, auth }).Authorization, 'Bearer ' + auth)
+  for (const other of [
+    'http://127.0.0.1:4173',
+    'http://localhost',
+    'http://beezers.io',
+    'https://beezers.io:8090',
+    'https://beezers.io.example.org',
+    'https://example.org',
+  ]) {
+    assert.deepEqual(gameHeaders({ url: other, auth }), { 'X-Beezers-Native': '1' })
+  }
+})
 
 async function start(server: Server) {
   server.listen(0, '127.0.0.1')
@@ -36,10 +52,20 @@ test(
       return reply({ challenge: 'test', token: second })
     })
     const source = await start(remote)
-    const endpoint: AccountEndpoint = { url: 'http://' + source }
+    const endpoint: AccountEndpoint = { url: 'http://localhost:4173' }
+    const fixture: typeof fetch = (input, options) => {
+      const url = new URL(String(input))
+      assert.equal(url.origin, 'https://beezers.io')
+      assert.equal(options?.redirect, 'error')
+      assert.equal(
+        new Headers(options?.headers).get('Authorization'),
+        endpoint.auth ? 'Bearer ' + endpoint.auth : null,
+      )
+      return fetch('http://' + source + url.pathname, options)
+    }
     const nonce = '/panel/fixture'
     const helper = createServer((req, res) => {
-      void signIn(req, res, endpoint, address, nonce)
+      void signIn(req, res, endpoint, address, nonce, fixture)
     })
     const address = await start(helper)
     t.after(() => {
@@ -75,6 +101,8 @@ test(
     const staleGuest = await suspend()
     assert.equal(await request('login'), 200)
     assert.equal(endpoint.auth, first)
+    endpoint.url = 'https://community.example.org'
+    assert.equal(gameHeaders(endpoint).Authorization, undefined)
     await staleGuest()
     assert.equal(endpoint.auth, first)
     await request('forgot')
@@ -85,10 +113,13 @@ test(
     await request('logout')
     await signedIn()
     assert.equal(endpoint.auth, undefined)
+    assert.equal(await request('register'), 200)
+    assert.equal(await request('resend'), 200)
+    assert.equal(await request('verify'), 200)
     const oldServer = await suspend()
-    endpoint.url = 'http://127.0.0.1:4173'
-    endpoint.auth = second
+    endpoint.url = 'https://beezers.io'
     await oldServer()
     assert.equal(endpoint.auth, second)
+    assert.equal(gameHeaders(endpoint).Authorization, 'Bearer ' + second)
   },
 )

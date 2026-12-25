@@ -423,7 +423,12 @@ test('desktop only opens a fixed website preview and syncs the website purchase 
         opened.push(url)
         return true
       })
-    } else void signIn(req, res, endpoint, address, nonce)
+    } else
+      void signIn(req, res, endpoint, address, nonce, (input, options) => {
+        const url = new URL(String(input))
+        assert.equal(url.origin, 'https://beezers.io')
+        return fetch(base + url.pathname, options)
+      })
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')

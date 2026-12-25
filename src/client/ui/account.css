@@ -5,16 +5,12 @@
   min-width: 0;
 }
 .account-form .form-label small,
-.account-form .auth-host,
 .account-form .mail-note {
   font-size: 14px;
   font-weight: 500;
   line-height: 1.35;
   color: #c0d1cb;
   letter-spacing: normal;
-}
-.account-form .auth-host {
-  overflow-wrap: anywhere;
 }
 .account-form .auth-code {
   letter-spacing: 0.3em;

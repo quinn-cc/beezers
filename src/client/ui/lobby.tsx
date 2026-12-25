@@ -45,8 +45,8 @@ export function Lobby(input: LobbyProps) {
     <>
       {active && <Loading {...active} />}
       {(!active || !input.pending) && (
-        <AccountProvider key={input.serverKey}>
-          <Content {...input} />
+        <AccountProvider>
+          <Content key={input.serverKey} {...input} />
         </AccountProvider>
       )}
     </>

@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { useLayoutEffect, useMemo, useState, useRef } from 'preact/hooks'
 import { Send, X, Terminal } from 'lucide-preact'
 import { hasTeam } from '../../shared/types.js'
@@ -112,9 +113,9 @@ function Composer({ s }: { s: Session }) {
       {slash ? (
         <div class="command-box">
           <header>
-            <b>{browsing ? 'Commands' : 'Command'}</b>
+            <b>{browsing ? tr('Commands') : tr('Command')}</b>
             <span>
-              {s.commands.rank} · {s.welcome.quick ? 'Quick Play' : s.welcome.code}
+              {s.commands.rank} · {s.welcome.quick ? tr('Quick Play') : s.welcome.code}
             </span>
           </header>
           {entries.length > 0 ? (
@@ -122,7 +123,7 @@ function Composer({ s }: { s: Session }) {
               data-ui-sound="none"
               role="listbox"
               ref={list}
-              aria-label="Commands"
+              aria-label={tr('Commands')}
               class="command-items"
               onScroll={
                 expanded
@@ -146,15 +147,15 @@ function Composer({ s }: { s: Session }) {
             {selected || definition ? (
               <>
                 <b>{syntax(selected ?? definition!)}</b>
-                {selected?.target === 0 ? <span>← → {targetName ?? 'Player'}</span> : null}
+                {selected?.target === 0 ? <span>← → {targetName ?? tr('Player')}</span> : null}
                 {!selected ? <small>{definition?.summary}</small> : null}
               </>
             ) : (
-              <span>Unknown command. Use /? to list commands.</span>
+              <span>{tr('Unknown command. Use /? to list commands.')}</span>
             )}
           </div>
           {entries.length > 0 && (
-            <footer>↑ ↓ Browse　 Tab / Shift+Tab Cycle　 Enter Select　 Esc Close</footer>
+            <footer>{tr('↑ ↓ Browse　 Tab / Shift+Tab Cycle　 Enter Select　 Esc Close')}</footer>
           )}
         </div>
       ) : null}
@@ -169,7 +170,7 @@ function Composer({ s }: { s: Session }) {
           <button
             class="chat-channel"
             type="button"
-            aria-label="Browse commands"
+            aria-label={tr('Browse commands')}
             onClick={() => {
               setText('/')
               select(0)
@@ -181,8 +182,8 @@ function Composer({ s }: { s: Session }) {
           </button>
         ) : s.to ? (
           <select
-            title="Change recipient with Left and Right"
-            aria-label="Message recipient"
+            title={tr('Change recipient with Left and Right')}
+            aria-label={tr('Message recipient')}
             value={s.to}
             onChange={(e) => {
               if (!e.currentTarget.value) return
@@ -193,7 +194,7 @@ function Composer({ s }: { s: Session }) {
           >
             {gone && (
               <option disabled value={s.to}>
-                Player left
+                {tr('Player left')}
               </option>
             )}
             {recipients.map((p) => (
@@ -213,21 +214,21 @@ function Composer({ s }: { s: Session }) {
               input.current?.focus()
             }}
           >
-            {team ? 'Team' : 'All'}
+            {team ? tr('Team') : tr('All')}
           </button>
         )}
         <input
           ref={input}
           value={text}
-          aria-label="Chat message"
+          aria-label={tr('Chat message')}
           placeholder={
             gone && !slash
-              ? 'Choose another recipient'
+              ? tr('Choose another recipient')
               : s.to && !slash
-                ? 'Direct message  ·  ← → to switch players'
+                ? tr('Direct message  ·  ← → to switch players')
                 : team && !slash
-                  ? 'Message your team…'
-                  : 'Say something…'
+                  ? tr('Message your team…')
+                  : tr('Say something…')
           }
           maxLength={slash ? 500 : 140}
           {...(definition?.sensitive && line.includes(' ')
@@ -304,10 +305,10 @@ function Composer({ s }: { s: Session }) {
             }
           }}
         />
-        <button data-ui-sound="none" type="submit" aria-label="Send" disabled={!slash && gone}>
+        <button data-ui-sound="none" type="submit" aria-label={tr('Send')} disabled={!slash && gone}>
           <Send />
         </button>
-        <button data-ui-sound="drop" type="button" aria-label="Cancel chat" onClick={close}>
+        <button data-ui-sound="drop" type="button" aria-label={tr('Cancel chat')} onClick={close}>
           <X />
         </button>
       </form>

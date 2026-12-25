@@ -22,6 +22,7 @@ export interface AudioStatus {
 }
 export interface Live {
   frame: Frame
+  usingGamepad: boolean
   watching: boolean
   review?: Review
   selected: string
@@ -54,6 +55,7 @@ export type ToView =
   | { type: 'upgrade'; state: UpgradeState | null }
   | {
       type: 'hello'
+      languages: string[]
       diagnostics: IssueDevice
       catalog: Catalog
       prefs: Prefs

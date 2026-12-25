@@ -182,6 +182,22 @@ napi_value audioInfo(Call& c) {
   c.put(out, "returns", a.returns);
   return out;
 }
+napi_value preferredLocales(Call& c) {
+  napi_value list;
+  ok(napi_create_array(c.env, &list));
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+  std::unique_ptr<SDL_Locale, decltype(&SDL_free)> locales(SDL_GetPreferredLocales(), SDL_free);
+  if (locales) {
+    for (uint32_t i = 0; locales.get()[i].language; ++i) {
+      const auto& locale = locales.get()[i];
+      std::string tag(locale.language);
+      if (locale.country) tag += std::string("-") + locale.country;
+      ok(napi_set_element(c.env, list, i, c.string(tag)));
+    }
+  }
+#endif
+  return list;
+}
 napi_value info(Call& c) {
   auto& r = c.session->get();
   auto out = c.object();
@@ -540,6 +556,7 @@ napi_value init(napi_env env, napi_value exports) {
   EXPOSE(open);
   EXPOSE(openGarage);
   EXPOSE(openCreator);
+  EXPOSE(preferredLocales);
   EXPOSE(info);
   EXPOSE(geometry);
   EXPOSE(retire);

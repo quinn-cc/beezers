@@ -1,3 +1,4 @@
+import { tr, quantity } from '../i18n.js'
 import { menuDismissed } from './menu-sounds.js'
 import { awaitingSpawn, byScore, pilotScore } from '../../shared/pilots.js'
 import { rogue } from '../../shared/teams.js'
@@ -13,12 +14,11 @@ import {
   Zap,
   VolumeX,
 } from 'lucide-preact'
-import { countLabel, flagUse } from '../../shared/flag-guide.js'
+import { flagUse } from '../../shared/flag-guide.js'
 import {
   HZ,
   teamFlagCode,
   canCarryObjective,
-  goalLabel,
   individual,
   modeInfo,
   paletteFor,
@@ -31,7 +31,7 @@ import { consoleParts } from '../console-text.js'
 import type { MatchView as Session } from './contract.js'
 import { wantsTouch, silenced, toggleAudio } from '../profile.js'
 import { hudEdges, hudFont, panelLayout, scoreLayout } from '../render/instruments.js'
-import { clock, PilotMark } from './common.js'
+import { clock, goalText, PilotMark } from './common.js'
 import { Chat, MatchPanels, type MatchProps } from './match-panels.js'
 import { Touch } from './touch.js'
 import { ReadyRoom } from './ready.js'
@@ -85,13 +85,13 @@ function Roster({ s, slots }: Props & { slots: number }) {
     visible[own >= 0 ? own : Math.min(visible.length, capacity - 1)] = p
   }
   return (
-    <section class="field-roster" aria-label="Live scoreboard">
+    <section class="field-roster" aria-label={tr('Live scoreboard')}>
       <div class="roster-line heading">
-        <span>Score</span>
-        <span>W / L</span>
-        {!choosing && <span>Vs</span>}
-        <span aria-label="Account status" />
-        <span>Callsign</span>
+        <span>{tr('Score')}</span>
+        <span>{tr('W / L')}</span>
+        {!choosing && <span>{tr('Vs')}</span>}
+        <span aria-label={tr('Account status')} />
+        <span>{tr('Callsign')}</span>
       </div>
       {visible.map((v) => {
         const same = !choosing && v.id === p?.id
@@ -123,9 +123,9 @@ function Roster({ s, slots }: Props & { slots: number }) {
             key={v.id}
             class={line}
             style={style}
-            aria-label={'Observe ' + v.name}
+            aria-label={tr('Observe ') + v.name}
             aria-pressed={same}
-            title={'Observe ' + v.name + ' from their cockpit'}
+            title={tr('Observe ') + v.name + tr(' from their cockpit')}
             onClick={() => s.observe(v.id)}
           >
             {cells}
@@ -136,12 +136,16 @@ function Roster({ s, slots }: Props & { slots: number }) {
           </div>
         )
       })}
-      {visible.length < rows.length && <div class="roster-more">+{rows.length - visible.length} more</div>}
+      {visible.length < rows.length && (
+        <div class="roster-more">
+          +{rows.length - visible.length} {tr('more')}
+        </div>
+      )}
       {!!observers.length && (
-        <section class="observer-list" aria-label="Observers">
+        <section class="observer-list" aria-label={tr('Observers')}>
           {observers.map((o, i) => (
             <div class="roster-line observer-line" key={o.id}>
-              <span>{i === 0 ? 'Observers' : ''}</span>
+              <span>{i === 0 ? tr('Observers') : ''}</span>
               <PilotMark badge={o.badge} />
               <span class="callsign">
                 <span>{o.name}</span>
@@ -162,11 +166,11 @@ function Teams({ s }: Props) {
   return (
     <section
       class={'field-teams' + (solo ? ' individual' : '')}
-      aria-label={solo ? 'Individual scores' : 'Team scores'}
+      aria-label={solo ? tr('Individual scores') : tr('Team scores')}
     >
       <div class="team-line heading">
-        <span>{solo ? 'Leaders' : 'Team'}</span>
-        <span>{r.mode === 'capture' ? 'Captures' : 'Points'}</span>
+        <span>{solo ? tr('Leaders') : tr('Team')}</span>
+        <span>{r.mode === 'capture' ? tr('Captures') : tr('Points')}</span>
       </div>
       {standings(f, a)
         .slice(0, solo ? 4 : 6)
@@ -179,8 +183,8 @@ function Teams({ s }: Props) {
                 <b
                   title={
                     viewer && viewer !== entry.team
-                      ? 'Your captures against ' + entry.name + ' – their captures against you'
-                      : 'Total captures for and against'
+                      ? tr('Your captures against {team} – their captures against you', { team: entry.name })
+                      : tr('Total captures for and against')
                   }
                 >
                   {record.join('–')}
@@ -200,8 +204,8 @@ function Actions({ s }: Props) {
     <div class="hud-buttons">
       {(silenced(s.engine.prefs) || s.engine.sound.state === 'Audio paused') && (
         <button
-          aria-label="Resume sound"
-          title={'Resume sound · ' + keyName(s.engine.prefs.bindings, 'mute')}
+          aria-label={tr('Resume sound')}
+          title={tr('Resume sound · ') + keyName(s.engine.prefs.bindings, 'mute')}
           onClick={() => {
             if (silenced(s.engine.prefs)) s.update(toggleAudio(s.engine.prefs))
             s.engine.sound.unlock()
@@ -213,26 +217,30 @@ function Actions({ s }: Props) {
       {(!s.engine.prefs.worldFlags || !s.engine.prefs.radarFlags) && (
         <button
           class="restore-flags"
-          title="Show world and radar flags"
-          aria-label="Show flags"
+          title={tr('Show world and radar flags')}
+          aria-label={tr('Show flags')}
           onClick={() => s.update({ worldFlags: true, radarFlags: true })}
         >
-          Show flags
+          {tr('Show flags')}
         </button>
       )}
       {!s.watching && s.engine.prefs.chat && !s.practice && (
         <button
           onClick={() => s.shortcut('chat')}
-          aria-label="Chat"
-          title={'Chat · ' + keyName(s.engine.prefs.bindings, 'chat')}
+          aria-label={tr('Chat')}
+          title={tr('Chat · ') + keyName(s.engine.prefs.bindings, 'chat')}
         >
           <MessageSquare />
         </button>
       )}
-      <button onClick={() => s.shortcut('scores')} aria-label="Scoreboard" title="Detailed scores">
+      <button
+        onClick={() => s.shortcut('scores')}
+        aria-label={tr('Scoreboard')}
+        title={tr('Detailed scores')}
+      >
         <ListOrdered />
       </button>
-      <button onClick={() => s.show('menu')} aria-label="Match menu" title="Menu · Esc">
+      <button onClick={() => s.show('menu')} aria-label={tr('Match menu')} title={tr('Menu · Esc')}>
         <Menu />
       </button>
     </div>
@@ -257,8 +265,10 @@ function TimingGraph({ s }: Props) {
     paths[severity] += 'M' + x + ' 28v-' + height
   }
   return (
-    <span class="field-trace" aria-label="Frame timing history">
-      <span>{pacing.hz ? pacing.hz + ' Hz · ' + scale.toFixed(1) + ' ms budget' : 'Variable cadence'}</span>
+    <span class="field-trace" aria-label={tr('Frame timing history')}>
+      <span>
+        {pacing.hz ? pacing.hz + ' Hz · ' + scale.toFixed(1) + tr(' ms budget') : tr('Variable cadence')}
+      </span>
       <svg aria-hidden="true" viewBox="0 0 200 28" preserveAspectRatio="none">
         <path stroke="#fff7" d="M0 20H200" />
         {paths.map((d, i) => (
@@ -266,23 +276,25 @@ function TimingGraph({ s }: Props) {
         ))}
       </svg>
       <span>
-        {stats.frames ? stats.misses + ' late' : '5 s'} · {stats.peak.toFixed(1)} ms peak
+        {stats.frames ? stats.misses + ' late' : '5 s'} · {stats.peak.toFixed(1)} {tr('ms peak')}
       </span>
       <span class="gpu-sample">
-        GPU {stats.gpu ? stats.gpu.toFixed(1) + ' ms' : '–'} · {s.ping} ms ping
+        GPU {stats.gpu ? stats.gpu.toFixed(1) + ' ms' : '–'} · {s.ping} {tr('ms ping')}
       </span>
       {s.commands.debug === 4 && (
         <>
-          <span>Draw peak {stats.submit.toFixed(1)} ms</span>
           <span>
-            Rays {s.engine.canvas.dataset.rayBudget === 'off' ? 'off' : 'on'} ·{' '}
+            {tr('Draw peak')} {stats.submit.toFixed(1)} ms
+          </span>
+          <span>
+            {tr('Rays')} {s.engine.canvas.dataset.rayBudget === 'off' ? 'off' : 'on'} ·{' '}
             {s.engine.canvas.dataset.fire === 'volume'
-              ? 'Volumes ' + (s.engine.canvas.dataset.plumes ?? 0)
-              : 'Particles'}
+              ? tr('Volumes ') + (s.engine.canvas.dataset.plumes ?? 0)
+              : tr('Particles')}
           </span>
           {!s.watching && (
             <span>
-              Correction {(stats.correction * 100).toFixed(1)} cm · {stats.turn.toFixed(2)}°
+              {tr('Correction')} {(stats.correction * 100).toFixed(1)} cm · {stats.turn.toFixed(2)}°
             </span>
           )}
         </>
@@ -302,15 +314,15 @@ function Tools({ s, action }: Props & { action?: string }) {
   const name = p?.teamFlag
     ? p.teamFlag === '*'
       ? rules.mode === 'relay'
-        ? 'Baton'
-        : 'Crown'
-      : c.teams[p.teamFlag].name + ' flag'
-    : current?.name
+        ? tr('Baton')
+        : tr('Crown')
+      : tr('{team} flag', { team: c.teams[p.teamFlag].name })
+    : current && tr(current.name)
   const hue = p?.teamFlag ? paletteFor(c, p.teamFlag).hud : current?.color
   return (
     <>
       {prefs.showFps && (
-        <span class="field-fps" aria-label="Frames per second">
+        <span class="field-fps" aria-label={tr('Frames per second')}>
           {s.engine.counter.fps || '–'} FPS
           {prefs.showFrameTime && s.timings ? (
             <TimingGraph s={s} />
@@ -319,7 +331,7 @@ function Tools({ s, action }: Props & { action?: string }) {
             s.engine.counter.p95 > 0 && (
               <>
                 {' · '}
-                {s.engine.counter.p95.toFixed(1)} ms p95 · {s.engine.counter.peak.toFixed(1)} max
+                {s.engine.counter.p95.toFixed(1)} ms p95 · {s.engine.counter.peak.toFixed(1)} {tr('max')}
                 {s.engine.pacing.divisor > 1 ? ' · 1/' + s.engine.pacing.divisor : ''}
               </>
             )
@@ -329,40 +341,48 @@ function Tools({ s, action }: Props & { action?: string }) {
       <div class="hud-title">
         <span class="field-name" style={{ color: p ? paletteFor(c, p.team).hud : '#ffffff' }}>
           <span>
-            {p?.name ?? 'Observer'}
-            {p?.team === rogue && ' (Rogue)'}
+            {p?.name ?? tr('Observer')}
+            {p?.team === rogue && tr(' (Rogue)')}
           </span>
           {p && <b>{pilotScore(p)}</b>}
         </span>
         <span
           class="flag-status"
-          aria-label={p?.teamFlag === '*' ? 'Current objective' : name ? 'Current flag' : undefined}
+          aria-label={p?.teamFlag === '*' ? tr('Current objective') : name ? tr('Current flag') : undefined}
           style={{ color: hue }}
         >
           {name ? (
             <>
               {image && <FlagArt image={image} />}
-              <span>{p.zoned ? 'Out of phase' : name}</span> <b>{held(s, p)}</b>
+              <span>{p.zoned ? tr('Out of phase') : name}</span> <b>{held(s, p)}</b>
               {p.door ? (
                 <small>{(Math.max(0, p.door.expires - s.frame.tick) / HZ).toFixed(1)}s</small>
               ) : (
                 p.duration > 0 && <small>{Math.ceil(p.duration)}s</small>
               )}
               {p.shield > 0 && (
-                <small class="flag-hits" aria-label={countLabel(p.shield, 'shield hit') + ' left'}>
+                <small
+                  class="flag-hits"
+                  aria-label={quantity(p.shield, '{count} shield hit left', '{count} shield hits left')}
+                >
                   <Shield aria-hidden="true" />
                   {p.shield}
                 </small>
               )}
               {p.charges > 0 && (
-                <small class="flag-uses" aria-label={countLabel(p.charges, 'use') + ' left'}>
+                <small
+                  class="flag-uses"
+                  aria-label={quantity(p.charges, '{count} use left', '{count} uses left')}
+                >
                   <Zap aria-hidden="true" />
                   {p.charges}
                 </small>
               )}
               {action && (
                 <strong class="flag-use">
-                  <kbd>{wantsTouch(prefs) ? '◇' : keyName(prefs.bindings, 'use')}</kbd>
+                  <kbd>
+                    {s.usingGamepad ? 'RB' : wantsTouch(prefs) ? '◇' : keyName(prefs.bindings, 'use')}
+                  </kbd>
                   {action}
                 </strong>
               )}
@@ -380,18 +400,18 @@ function Tools({ s, action }: Props & { action?: string }) {
           )}
           <span class={s.delayed ? 'late' : ''}>
             {s.delayed
-              ? 'Connecting'
+              ? tr('Connecting')
               : awaitingSpawn(p)
-                ? 'Ready'
+                ? tr('Ready')
                 : !p.hp
-                  ? 'Out'
+                  ? tr('Out')
                   : p.protected > 0
-                    ? 'Protected'
+                    ? tr('Protected')
                     : p.cooldown > 0
-                      ? 'Loading ' + p.cooldown.toFixed(1)
+                      ? tr('Loading ') + p.cooldown.toFixed(1)
                       : p.lock
-                        ? 'Locked'
-                        : 'Ready'}
+                        ? tr('Locked')
+                        : tr('Ready')}
           </span>
         </div>
       )}
@@ -460,51 +480,58 @@ function Console({ s, retained }: Props & { retained: boolean }) {
   }, [end])
   const flag = p && c.flags[p.flag]
   const hint = () => {
-    if (!p) return 'Waiting for players'
+    if (!p) return tr('Waiting for players')
     if (s.watching)
-      return 'Observer   /   Click a player or use ' + key('previous') + ' and ' + key('next') + ' to switch'
-    if (awaitingSpawn(p)) return touch ? 'Tap to spawn' : 'Spawn with ' + key('restart') + ' or right click'
+      return tr('Observer   /   Click a player or use {previous} and {next} to switch', {
+        previous: key('previous'),
+        next: key('next'),
+      })
+    if (awaitingSpawn(p))
+      return touch ? tr('Tap to spawn') : tr('Spawn with {key} or right click', { key: key('restart') })
     if (!p.hp)
       return p.queued
-        ? 'Restart queued'
+        ? tr('Restart queued')
         : touch
-          ? 'Tap to restart'
-          : 'Restart with ' + key('restart') + ' or right click'
+          ? tr('Tap to restart')
+          : tr('Restart with {key} or right click', { key: key('restart') })
     if (
       p.flag &&
       canCarryObjective(p.team, r.mode) &&
       s.frame.teamFlags.some((b) => !b.owner && dist(b, p) < 10)
     )
       return flag.sticky
-        ? 'Sticky flag blocks pickup.'
-        : 'Drop ' + flag.code + (touch ? ' with ×' : ' with ' + key('drop')) + ' to take the objective.'
+        ? tr('Sticky flag blocks pickup.')
+        : tr('Drop {flag} with {key} to take the objective.', {
+            flag: flag.code,
+            key: touch ? '×' : key('drop'),
+          })
     if (flag && s.engine.prefs.help)
       return (
-        flag.description +
+        tr(flag.description) +
         '   ' +
-        (flag.sticky ? 'Sticky' : touch ? 'Tap × to drop' : key('drop') + ' to drop')
+        (flag.sticky ? tr('Sticky') : touch ? tr('Tap × to drop') : tr('{key} to drop', { key: key('drop') }))
       )
     if (p.teamFlag) {
-      if (p.teamFlag === p.team) return 'Carrying your team flag. Bring it home to return it.'
-      if (r.mode === 'crown') return 'Keep possession to score.'
+      if (p.teamFlag === p.team) return tr('Carrying your team flag. Bring it home to return it.')
+      if (r.mode === 'crown') return tr('Keep possession to score.')
       if (r.mode === 'relay' && !s.frame.teamFlags[0].charged)
         return touch
-          ? 'Visit a beacon. Tap the arrow to pass.'
-          : 'Visit a beacon. Use ' + key('pass') + ' to pass.'
-      return 'Return to your base and touch down.'
+          ? tr('Visit a beacon. Tap the arrow to pass.')
+          : tr('Visit a beacon. Use {key} to pass.', { key: key('pass') })
+      return tr('Return to your base and touch down.')
     }
     if (p.team === rogue && (r.mode === 'capture' || r.mode === 'relay'))
-      return 'Rogue   /   Fight every tank. Only teams can carry the objective.'
+      return tr('Rogue   /   Fight every tank. Only teams can carry the objective.')
     return s.practice
       ? touch
-        ? 'Tap Refill to restore your flag.'
-        : 'Use ' + key('refill') + ' to restore your practice flag.'
-      : modeInfo[r.mode].name + '   /   ' + goalLabel(r)
+        ? tr('Tap Refill to restore your flag.')
+        : tr('Use {key} to restore your practice flag.', { key: key('refill') })
+      : tr(modeInfo[r.mode].name) + '   /   ' + goalText(r)
   }
   return (
     <section
       class={'field-log' + (composing ? ' composing' : '')}
-      aria-label="Console"
+      aria-label={tr('Console')}
       aria-hidden={retained || undefined}
       inert={retained}
     >
@@ -519,16 +546,16 @@ function Console({ s, retained }: Props & { retained: boolean }) {
               s.change()
             }}
           >
-            {label}
+            {tr(label)}
           </button>
         ))}
         <span>
-          {s.practice ? 'Practice' : s.welcome.quick ? 'Quick Play' : s.welcome.code} · {s.ping} ms
+          {s.practice ? tr('Practice') : s.welcome.quick ? tr('Quick Play') : s.welcome.code} · {s.ping} ms
         </span>
         {docked && <Actions s={s} />}
       </div>
       <div ref={element} class="console-lines" role="log" aria-live="polite">
-        {lines.length ? lines : <div class="no-log">No messages yet.</div>}
+        {lines.length ? lines : <div class="no-log">{tr('No messages yet.')}</div>}
       </div>
       {composing ? (
         <Chat session={s} />
@@ -570,7 +597,7 @@ function HudUpdates({ s }: Props) {
       )}
       {alert && (
         <div class="flag-alert" role="alert">
-          Flag alert!
+          {tr('Flag alert!')}
         </div>
       )}
       {note && (
@@ -591,18 +618,17 @@ function Intro({ s }: Props) {
   if (f.stage === 'ready')
     return (
       <div class="center-title countdown">
-        <span>{s.practice ? c.flags[s.practice].name : modeInfo[rules.mode].name}</span>
+        <span>{tr(s.practice ? c.flags[s.practice].name : modeInfo[rules.mode].name)}</span>
         <b key={Math.ceil(f.remaining)}>{Math.max(1, Math.ceil(f.remaining))}</b>
       </div>
     )
   if (!p.hp) {
     const first = awaitingSpawn(p)
-    const action = first ? 'spawn' : 'restart'
     return (
       <div class={'center-title ' + (first ? 'spawn' : 'knockout')}>
-        <span>{first ? s.arena.map.name : s.lastKnockout || 'Knocked out'}</span>
+        <span>{first ? s.arena.map.name : s.lastKnockout || tr('Knocked out')}</span>
         {s.watching ? (
-          <strong>Waiting for {action}</strong>
+          <strong>{first ? tr('Waiting for spawn') : tr('Waiting for restart')}</strong>
         ) : (first || c.physics.manualRestart) && !p.queued ? (
           <button
             onClick={() => s.controls.tap('restart')}
@@ -612,14 +638,18 @@ function Intro({ s }: Props) {
             }}
             class="respawn"
             data-ui-sound="none"
-            aria-label={first ? 'Spawn' : 'Restart'}
+            aria-label={first ? tr('Spawn') : tr('Restart')}
           >
             {wantsTouch(s.engine.prefs)
-              ? 'Tap to ' + action
-              : 'Press ' + keyName(s.engine.prefs.bindings, 'restart') + ' or right click to ' + action}
+              ? first
+                ? tr('Tap to spawn')
+                : tr('Tap to restart')
+              : tr(first ? 'Press {key} or right click to spawn' : 'Press {key} or right click to restart', {
+                  key: keyName(s.engine.prefs.bindings, 'restart'),
+                })}
           </button>
         ) : (
-          <strong>{first ? 'Spawning…' : 'Restarting in ' + Math.ceil(p.respawn) + 's'}</strong>
+          <strong>{first ? tr('Spawning…') : tr('Restarting in ') + Math.ceil(p.respawn) + 's'}</strong>
         )}
       </div>
     )
@@ -635,26 +665,26 @@ function Intro({ s }: Props) {
 function ObserverControls({ s }: Props) {
   return (
     <div class="spectate">
-      <button onClick={() => s.shortcut('previous')} aria-label="Previous driver">
+      <button onClick={() => s.shortcut('previous')} aria-label={tr('Previous driver')}>
         <ChevronLeft />
       </button>
       <div>
         <button
           class="leader-switch"
           aria-pressed={s.followingLeader}
-          aria-label="Follow leader"
-          title="Automatically follow the highest score"
+          aria-label={tr('Follow leader')}
+          title={tr('Automatically follow the highest score')}
           onClick={() => s.observe()}
         >
-          {s.followingLeader ? 'Following leader' : 'Follow leader'}
+          {s.followingLeader ? tr('Following leader') : tr('Follow leader')}
         </button>
         <b>
           {s.review
-            ? 'Replay · ' + s.review.name + ' · ' + s.review.status
-            : (s.viewer?.name ?? 'Waiting for drivers')}
+            ? tr('Replay · ') + s.review.name + ' · ' + s.review.status
+            : (s.viewer?.name ?? tr('Waiting for drivers'))}
         </b>
       </div>
-      <button onClick={() => s.shortcut('next')} aria-label="Next driver">
+      <button onClick={() => s.shortcut('next')} aria-label={tr('Next driver')}>
         <ChevronRight />
       </button>
     </div>
@@ -695,10 +725,11 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
   const showLog = prefs.showConsole || s.panel === 'chat'
   const retained = !!(props.keepConsole && racing && !watch && !compact && !showLog)
   const me = s.viewer
-  const action =
+  const use =
     !watch && !s.error && s.panel === 'race' && s.frame.stage === 'play' && me?.hp && !me.teamFlag
       ? flagUse(s.arena.catalog.flags[me.flag], !!me.door)
       : undefined
+  const action = use && tr(use)
   const style = {
     '--edge-shade': shading,
     '--gap': gap + 'px',
@@ -718,10 +749,10 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
             <div class="entry-world">
               <b>{map.name}</b>
               <span>
-                {entry.title ?? 'Private match'} · {modeInfo[rules.mode].name}
+                {entry.title ?? tr('Private match')} · {tr(modeInfo[rules.mode].name)}
               </span>
               {s.frame.stage === 'over' ? (
-                <span>Round over</span>
+                <span>{tr('Round over')}</span>
               ) : (
                 rules.minutes > 0 && <time>{clock(s.frame.remaining)}</time>
               )}
@@ -767,8 +798,8 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
                 onClick={() => s.shortcut('refill')}
                 disabled={!me.hp || s.frame.stage !== 'play'}
               >
-                {!touch && <kbd>{keyName(prefs.bindings, 'refill')}</kbd>}Refill{' '}
-                {s.arena.catalog.flags[s.practice].name}
+                {!touch && <kbd>{keyName(prefs.bindings, 'refill')}</kbd>}
+                {tr('Refill')} {tr(s.arena.catalog.flags[s.practice].name)}
               </button>
             )}
           </>

@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { roomVisibility, practiceSite, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
@@ -15,14 +16,14 @@ import {
 } from 'lucide-preact'
 import { membershipEnded } from '../../shared/community.js'
 import { nativeMenu } from './account.js'
-import { goalLabel, individual, modeInfo, paletteFor, teamFlagCode } from '../../shared/types.js'
+import { individual, modeInfo, paletteFor, teamFlagCode } from '../../shared/types.js'
 import { byScore, pilotScore } from '../../shared/pilots.js'
 import { rogue } from '../../shared/teams.js'
 import { standings } from '../../shared/vision.js'
 import { invite } from '../profile.js'
 import { localRoomOnly } from './lan.js'
 import type { MatchView as Session } from './contract.js'
-import { Emblem, PilotMark, Popup } from './common.js'
+import { Emblem, PilotMark, Popup, goalText } from './common.js'
 import { ControlsHelp, Settings } from './options.js'
 import { ManualReport, ReportAction } from './issues.js'
 
@@ -57,25 +58,29 @@ export function RoomLink({ code }: { code: string }) {
     <div class="share">
       <div class="copy-row">
         <span>
-          Room <b>{code}</b>
+          {tr('Room')} <b>{code}</b>
         </span>
         <button class="secondary compact" onClick={copy}>
           {state === 'copied' ? (
             <>
               <Check />
-              Copied
+              {tr('Copied')}
             </>
           ) : (
             <>
               <Copy />
-              {practiceSite() ? 'Copy tab link' : localRoomOnly() ? 'Copy local link' : 'Copy invite'}
+              {practiceSite()
+                ? tr('Copy tab link')
+                : localRoomOnly()
+                  ? tr('Copy local link')
+                  : tr('Copy invite')}
             </>
           )}
         </button>
       </div>
       {state === 'manual' && (
         <input
-          title="Select and copy this invite"
+          title={tr('Select and copy this invite')}
           readOnly
           ref={field}
           value={invite(code)}
@@ -95,45 +100,45 @@ function Menu({ session: s, leave }: MatchProps) {
   const resume = () => s.show('race')
   return (
     <Popup
-      title={s.practice ? 'Practice' : map.name}
-      tag={s.practice ? undefined : w.quick ? 'Quick Play' : roomVisibility(!w.private)}
+      title={s.practice ? tr('Practice') : map.name}
+      tag={s.practice ? undefined : w.quick ? tr('Quick Play') : roomVisibility(!w.private)}
       close={resume}
       extra="match-menu"
     >
       <div class="stack">
         <div class="stack tight">
-          <h3>{modeInfo[rules.mode].name}</h3>
-          <p>{modeInfo[rules.mode].description}</p>
-          {w.quick && <p class="small">Solo match with bots. You have all room commands.</p>}
-          <p class="small">The match continues while this menu is open.</p>
+          <h3>{tr(modeInfo[rules.mode].name)}</h3>
+          <p>{tr(modeInfo[rules.mode].description)}</p>
+          {w.quick && <p class="small">{tr('Solo match with bots. You have all room commands.')}</p>}
+          <p class="small">{tr('The match continues while this menu is open.')}</p>
         </div>
         {!s.practice && !w.quick && !singleTab() && <RoomLink code={w.code} />}
         <div class="stack tight">
           <button data-ui-sound="drop" class="primary" onClick={resume}>
             <Play fill="currentColor" />
-            Resume
+            {tr('Resume')}
           </button>
           <div class="menu-pair">
             <button class="secondary" onClick={() => s.show('settings')}>
               <Cog />
-              Settings
+              {tr('Settings')}
             </button>
             <button class="secondary" onClick={() => s.show('controls')}>
               <Keyboard />
-              Controls
+              {tr('Controls')}
             </button>
           </div>
           <div class="menu-pair">
             <button class="secondary" onClick={() => s.shortcut('commands')}>
-              <Terminal /> Commands
+              <Terminal /> {tr('Commands')}
             </button>
             <button class="secondary" onClick={() => setReporting(true)}>
-              <Bug /> Report issue
+              <Bug /> {tr('Report issue')}
             </button>
           </div>
           <button data-ui-sound="drop" class="exit-match" onClick={leave}>
             <LogOut />
-            Leave match
+            {tr('Leave match')}
           </button>
         </div>
       </div>
@@ -156,9 +161,13 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
   return (
     <Popup
       title={
-        over ? (winner ? winner.name + (individual(r.mode) ? ' wins!' : ' win!') : 'Draw') : 'Scoreboard'
+        over
+          ? winner
+            ? tr(individual(r.mode) ? '{name} wins!' : '{name} win!', { name: winner.name })
+            : tr('Draw')
+          : tr('Scoreboard')
       }
-      tag={'Round ' + f.round}
+      tag={tr('Round ') + f.round}
       close={close}
       wide
       extra="score-popup"
@@ -166,9 +175,15 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
       <div class="stack">
         <div class="score-context">
           <span>
-            {a.map.name} · {modeInfo[r.mode].name}
+            {a.map.name} · {tr(modeInfo[r.mode].name)}
           </span>
-          <span>{r.goal > 0 ? 'First to ' + goalLabel(r) : r.minutes > 0 ? 'Timed round' : 'Open play'}</span>
+          <span>
+            {r.goal > 0
+              ? tr('First to {goal}', { goal: goalText(r) })
+              : r.minutes > 0
+                ? tr('Timed round')
+                : tr('Open play')}
+          </span>
         </div>
         {!individual(r.mode) && (
           <div class="score-teams">
@@ -184,16 +199,19 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
         <table>
           <thead>
             <tr>
-              <th class="status-col" aria-label="Account status" />
-              <th>Pilot</th>
-              <th class="held-col">Flag</th>
-              <th aria-sort="descending" title="Knockouts minus losses and team kills, plus point transfers">
-                Score
+              <th class="status-col" aria-label={tr('Account status')} />
+              <th>{tr('Pilot')}</th>
+              <th class="held-col">{tr('Flag')}</th>
+              <th
+                aria-sort="descending"
+                title={tr('Knockouts minus losses and team kills, plus point transfers')}
+              >
+                {tr('Score')}
               </th>
-              <th>Pts</th>
-              <th title="Knockouts">KOs</th>
-              <th title="Times knocked out">Out</th>
-              <th class="assist-col">Assists</th>
+              <th>{tr('Pts')}</th>
+              <th title={tr('Knockouts')}>{tr('KOs')}</th>
+              <th title={tr('Times knocked out')}>{tr('Out')}</th>
+              <th class="assist-col">{tr('Assists')}</th>
             </tr>
           </thead>
           <tbody>
@@ -214,16 +232,16 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
                         type="button"
                         class="pick-pilot"
                         aria-pressed={p.id === s.viewer?.id}
-                        aria-label={'Observe ' + p.name}
+                        aria-label={tr('Observe ') + p.name}
                       >
                         {p.name}
                       </button>
                     ) : (
                       <strong>{p.name}</strong>
                     )}
-                    {p.id === w.id && <i>You</i>}
-                    {p.bot && <i>Bot</i>}
-                    {p.team === rogue && <i class="rogue">Rogue</i>}
+                    {p.id === w.id && <i>{tr('You')}</i>}
+                    {p.bot && <i>{tr('Bot')}</i>}
+                    {p.team === rogue && <i class="rogue">{tr('Rogue')}</i>}
                     {p.teamFlag === '*' ? (
                       r.mode === 'crown' ? (
                         <Crown size={16} color="#ffdc7a" />
@@ -258,7 +276,7 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
             <tbody class="score-observers">
               <tr>
                 <th scope="rowgroup" colSpan={8}>
-                  Observers
+                  {tr('Observers')}
                 </th>
               </tr>
               {s.observers.map((o) => (
@@ -269,7 +287,7 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
                   <td colSpan={7}>
                     <div class="roster-name">
                       <strong>{o.name}</strong>
-                      {o.id === w.id && <i>You</i>}
+                      {o.id === w.id && <i>{tr('You')}</i>}
                     </div>
                   </td>
                 </tr>
@@ -280,16 +298,16 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
         <div class="result-foot">
           <span>
             {over
-              ? 'Next round in ' + Math.ceil(f.remaining) + 's'
+              ? tr('Next round in ') + Math.ceil(f.remaining) + 's'
               : s.ping + ' ms · ' + pilots.length + (pilots.length === 1 ? ' driver' : ' drivers')}
           </span>
           {over ? (
             <button data-ui-sound="drop" class="secondary compact" onClick={leave}>
-              Leave match
+              {tr('Leave match')}
             </button>
           ) : (
             <button data-ui-sound="drop" class="primary compact" onClick={close}>
-              Back to match
+              {tr('Back to match')}
             </button>
           )}
         </div>
@@ -302,17 +320,17 @@ export function MatchPanels(props: MatchProps) {
   const s = props.session
   if (s.error)
     return (
-      <Popup title="Disconnected" close={props.leave}>
+      <Popup title={tr('Disconnected')} close={props.leave}>
         <div class="stack">
-          <p>{s.error}</p>
+          <p>{tr(s.error)}</p>
           <ReportAction key={s.error} kind="connection" where="match" reason={s.error} />
           {s.error === membershipEnded && !nativeMenu() && (
             <a class="secondary" href="/community/#groups">
-              View group invitations
+              {tr('View group invitations')}
             </a>
           )}
           <button data-ui-sound="drop" class="primary" onClick={props.leave}>
-            Main menu
+            {tr('Main menu')}
           </button>
         </div>
       </Popup>

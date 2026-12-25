@@ -1,17 +1,18 @@
+import { quantity, tr } from '../i18n.js'
 import { menuDismissed } from './menu-sounds.js'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-preact'
 import { crests } from '../render/pennant.js'
 import { paletteFor, type Badge } from '../../shared/types.js'
-import type { Catalog, Model, Team } from '../../shared/content.js'
+import type { Catalog, Model, Team, Rules } from '../../shared/content.js'
 
 export interface PopupProps {
   close: () => void
 }
 export function Close({ close }: PopupProps) {
   return (
-    <button data-ui-sound="drop" class="icon close" onClick={close} aria-label="Close">
+    <button data-ui-sound="drop" class="icon close" onClick={close} aria-label={tr('Close')}>
       <X />
     </button>
   )
@@ -93,7 +94,7 @@ export function Popup({
   )
 }
 export function PilotMark({ badge }: { badge?: Badge }) {
-  const label = badge === '@' ? 'Admin' : badge === '+' ? 'Registered' : undefined
+  const label = badge === '@' ? tr('Admin') : badge === '+' ? tr('Registered') : undefined
   return (
     <strong class="pilot-mark" title={label} aria-label={label} aria-hidden={label ? undefined : true}>
       {badge}
@@ -132,7 +133,7 @@ export function Picker<T extends string>({
           aria-pressed={value === k}
           class={value === k ? 'chosen' : ''}
         >
-          {name}
+          {tr(name)}
         </button>
       ))}
     </div>
@@ -157,7 +158,7 @@ export function Carousel({
   models,
   choose,
   caption,
-  describe = (m) => 'Choose ' + m.name,
+  describe = (m) => tr('Choose ') + m.name,
 }: {
   model: Model
   models: Model[]
@@ -169,9 +170,9 @@ export function Carousel({
     choose(models[(models.findIndex((m) => m.id === model.id) + by + models.length) % models.length].id)
   const multiple = models.length > 1
   return (
-    <div class="carousel" role="group" aria-label="Tank previews">
+    <div class="carousel" role="group" aria-label={tr('Tank previews')}>
       {multiple && (
-        <button class="nav-arrow" onClick={() => next(-1)} aria-label="Previous tank">
+        <button class="nav-arrow" onClick={() => next(-1)} aria-label={tr('Previous tank')}>
           <ChevronLeft />
         </button>
       )}
@@ -196,7 +197,7 @@ export function Carousel({
         )}
       </div>
       {multiple && (
-        <button class="nav-arrow" onClick={() => next(1)} aria-label="Next tank">
+        <button class="nav-arrow" onClick={() => next(1)} aria-label={tr('Next tank')}>
           <ChevronRight />
         </button>
       )}
@@ -246,6 +247,19 @@ export function TankIcon() {
     </svg>
   )
 }
-export const roundDuration = (minutes: number) => (minutes === 0 ? 'No time limit' : minutes + ' min')
+export function goalText({ goal, mode }: Pick<Rules, 'goal' | 'mode'>) {
+  if (!goal) return tr('No score limit')
+  switch (mode) {
+    case 'capture':
+      return quantity(goal, '{count} capture', '{count} captures')
+    case 'relay':
+      return quantity(goal, '{count} delivery', '{count} deliveries')
+    case 'crown':
+      return quantity(goal, '{count} second', '{count} seconds')
+    default:
+      return quantity(goal, '{count} knockout', '{count} knockouts')
+  }
+}
+export const roundDuration = (minutes: number) => (minutes === 0 ? tr('No time limit') : minutes + ' min')
 export const clock = (seconds: number) =>
   Math.floor(Math.ceil(seconds) / 60) + ':' + String(Math.ceil(seconds) % 60).padStart(2, '0')

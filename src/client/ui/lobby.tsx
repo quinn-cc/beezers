@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import {
   nameClaimed,
   membershipEnded,
@@ -128,7 +129,7 @@ function Content(input: LobbyProps) {
       {screen === 'controls' && <ControlsHelp close={close} update={update} prefs={prefs} />}
       {screen === 'pilot' && <PilotForm {...props} close={close} />}
       {(screen === 'account' || screen === 'register') && (
-        <Popup title={player ? 'My account' : 'Player account'} close={close} extra="account">
+        <Popup title={player ? tr('My account') : tr('Player account')} close={close} extra="account">
           <AccountForm
             start={screen === 'register' ? 'register' : 'login'}
             initialName={prefs.name}
@@ -142,12 +143,12 @@ function Content(input: LobbyProps) {
       {screen === 'guide' && <Guide {...props} close={close} />}
       {(pending || error) && (
         <Popup
-          title={pending ? 'Joining arena' : disconnected ? 'Disconnected' : 'Unable to join'}
+          title={pending ? tr('Joining arena') : disconnected ? tr('Disconnected') : tr('Unable to join')}
           close={cancel}
         >
           <div class="stack">
             {pending && <div class="loader" />}
-            {error && <p>{error}</p>}
+            {error && <p>{tr(error)}</p>}
             {error && !needsAccount && (
               <ReportAction
                 key={error}
@@ -160,20 +161,20 @@ function Content(input: LobbyProps) {
               <>
                 {!player && account?.secure && (
                   <button class="primary" onClick={() => recover('account')}>
-                    Sign in to play
+                    {tr('Sign in to play')}
                   </button>
                 )}
                 {reserved && (
                   <button class="secondary" onClick={() => recover('pilot')}>
-                    Change pilot name
+                    {tr('Change pilot name')}
                   </button>
                 )}
                 {restricted && player && nativeMenu() && (
-                  <p>Ask the host to check your access before rejoining.</p>
+                  <p>{tr('Ask the host to check your access before rejoining.')}</p>
                 )}
                 {restricted && player && !nativeMenu() && (
                   <a class="secondary" href="/community/#groups">
-                    View group invitations
+                    {tr('View group invitations')}
                   </a>
                 )}
               </>
@@ -181,12 +182,12 @@ function Content(input: LobbyProps) {
               error &&
               !disconnected && (
                 <button class="primary" onClick={reload}>
-                  Reload game
+                  {tr('Reload game')}
                 </button>
               )
             )}
             <button data-ui-sound="drop" class={disconnected ? 'primary' : 'secondary'} onClick={cancel}>
-              {pending ? 'Cancel' : disconnected ? 'Main menu' : 'Back'}
+              {pending ? tr('Cancel') : disconnected ? tr('Main menu') : tr('Back')}
             </button>
           </div>
         </Popup>

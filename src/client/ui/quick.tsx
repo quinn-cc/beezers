@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { installedWorld } from '../../shared/installed-worlds.js'
 import { lineupFor } from '../../shared/layout.js'
 import { useState } from 'preact/hooks'
@@ -225,8 +226,8 @@ const description: Record<Level, string> = {
 }
 export function BotPicker({ value, change }: { value: Level; change: (level: Level) => void }) {
   return (
-    <Row title="Bot difficulty" description={description[value]}>
-      <Picker label="Bot difficulty" options={levels} value={value} change={change} />
+    <Row title={tr('Bot difficulty')} description={tr(description[value])}>
+      <Picker label={tr('Bot difficulty')} options={levels} value={value} change={change} />
     </Row>
   )
 }
@@ -241,22 +242,22 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
     close()
   }
   return (
-    <Popup title="Quick Play" close={close} wide extra="quick">
+    <Popup title={tr('Quick Play')} close={close} wide extra="quick">
       <div class="stack">
-        <h3>Game mode</h3>
+        <h3>{tr('Game mode')}</h3>
         <div class="mode-cards">
           {modes.map((id) => {
             const Icon = symbols[id]
             return (
               <button key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>
                 <Icon />
-                {modeInfo[id].name}
+                {tr(modeInfo[id].name)}
               </button>
             )
           })}
         </div>
-        <p class="mode-hint">{modeInfo[mode].description}</p>
-        <h3>Map</h3>
+        <p class="mode-hint">{tr(modeInfo[mode].description)}</p>
+        <h3>{tr('Map')}</h3>
         <div class="map-cards">
           {ordered(c.maps).map((m) => (
             <button
@@ -276,12 +277,12 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
             </button>
           ))}
         </div>
-        <p class="mode-hint">{layout.description}</p>
+        <p class="mode-hint">{tr(layout.description)}</p>
         <BotPicker value={difficulty} change={setDifficulty} />
       </div>
       <div class="actions">
         <button class="secondary" onClick={apply}>
-          Save choice
+          {tr('Save choice')}
         </button>
         <button
           class="primary"
@@ -291,7 +292,7 @@ export function Quick({ prefs: p, catalog: c, close, update, launch }: MenuProps
           }}
         >
           <Play fill="currentColor" />
-          Play now
+          {tr('Play now')}
         </button>
       </div>
     </Popup>

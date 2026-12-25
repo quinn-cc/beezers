@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { practiceSite, phoneApp, desktopApp as nativeMenu } from '../transport.js'
 import { createContext, type ComponentChildren } from 'preact'
 import { useContext, useEffect, useState, useCallback, useRef } from 'preact/hooks'
@@ -40,7 +41,7 @@ export async function request<T>(action: string, body?: unknown): Promise<T> {
   })
   const value = await response.json()
   if (!response.ok)
-    throw new AccountError(value.error || 'The server could not complete that request.', response.status)
+    throw new AccountError(value.error || tr('The server could not complete that request.'), response.status)
   return value as T
 }
 // Survives closing a dialog, but stays in the current server's in-memory
@@ -173,7 +174,7 @@ export function AccountForm({
         setCode('')
         setPassword('')
         setConfirmation('')
-        report('Verification expired. Request a new code.')
+        report(tr('Verification expired. Request a new code.'))
       }
       expires.current = 0
     }
@@ -228,7 +229,7 @@ export function AccountForm({
         return
       }
       if (!player && confirm && code.length !== digits)
-        throw Error('Enter the ' + digits + ' digits in your email.')
+        throw Error(tr('Enter the {digits} digits in your email.', { digits }))
       if (!player && pending?.mode === 'verify-reset') {
         const details = await request<VerifiedReset>('account/verify-reset', { challenge, code })
         setCode('')
@@ -242,8 +243,8 @@ export function AccountForm({
       }
       if (!player && pending?.mode === 'reset') {
         if (password.length < minPasswordLength)
-          throw Error('Use at least ' + minPasswordLength + ' characters for your new password.')
-        if (password !== confirmation) throw Error('The passwords do not match. Enter them again.')
+          throw Error(tr('Use at least {min} characters for your new password.', { min: minPasswordLength }))
+        if (password !== confirmation) throw Error(tr('The passwords do not match. Enter them again.'))
         await request('account/reset', {
           resetToken: pending.resetToken,
           password,
@@ -266,26 +267,27 @@ export function AccountForm({
       done?.()
     } catch (error) {
       if (reset && error instanceof AccountError && error.status === 410) switchTo('forgot')
-      report(error instanceof Error ? error.message : 'Could not connect to the account service.')
+      report(error instanceof Error ? error.message : tr('Could not connect to the account service.'))
     } finally {
       working(false)
     }
   }
-  if (!account) return <div role="status">Checking your account…</div>
+  if (!account) return <div role="status">{tr('Checking your account…')}</div>
   if (!account.enabled)
     return (
       <div class="account-form">
-        <p>Accounts are unavailable on this server.</p>
+        <p>{tr('Accounts are unavailable on this server.')}</p>
         <button class="secondary" onClick={refresh}>
-          Retry
+          {tr('Retry')}
         </button>
       </div>
     )
   if (!account.secure)
     return (
       <p>
-        Sign in on this server’s HTTPS address or from the computer hosting the game. You can still play on
-        the LAN as a guest.
+        {tr(
+          'Sign in on this server’s HTTPS address or from the computer hosting the game. You can still play on the LAN as a guest.',
+        )}
       </p>
     )
   if (account.player)
@@ -295,23 +297,23 @@ export function AccountForm({
           <BadgeCheck />
           <div>
             <strong>{account.player.name}</strong>
-            <p>Your pilot name is reserved.</p>
+            <p>{tr('Your pilot name is reserved.')}</p>
           </div>
         </div>
         {!nativeMenu() && done && (
           <a class="secondary" href="/community/">
             <UsersRound />
-            Groups and forums
+            {tr('Groups and forums')}
           </a>
         )}
         {error && (
           <p role="alert" class="error-text">
-            {error}
+            {tr(error)}
           </p>
         )}
         <button class="secondary" disabled={busy} onClick={() => void perform()}>
           <LogOut />
-          Sign out
+          {tr('Sign out')}
         </button>
       </div>
     )
@@ -331,27 +333,34 @@ export function AccountForm({
     >
       {mode === 'login' &&
         (resetComplete ? (
-          <p role="status">Password reset. Sign in with your new password.</p>
+          <p role="status">{tr('Password reset. Sign in with your new password.')}</p>
         ) : (
-          <p>Sign in to use your reserved pilot name.</p>
+          <p>{tr('Sign in to use your reserved pilot name.')}</p>
         ))}
-      {registering && <p>Verify your email to reserve a pilot name on this server.</p>}
-      {mode === 'forgot' && <p>Enter the email you registered with to request a new password.</p>}
+      {registering && <p>{tr('Verify your email to reserve a pilot name on this server.')}</p>}
+      {mode === 'forgot' && <p>{tr('Enter the email you registered with to request a new password.')}</p>}
       {confirm && (
         <div class="signed" role="status">
           <Mail />
           <div>
-            <strong>Check your email</strong>
+            <strong>{tr('Check your email')}</strong>
             <p>
-              Enter the {digits}-digit code sent to {pending?.email}. It expires in 10 minutes.
+              {tr('Enter the {digits}-digit code sent to {email}. It expires in 10 minutes.', {
+                digits,
+                email: pending?.email ?? '',
+              })}
             </p>
           </div>
         </div>
       )}
-      {reset && <p role="status">Code verified. Choose a new password for {pending?.email}.</p>}
+      {reset && (
+        <p role="status">
+          {tr('Code verified. Choose a new password for {email}.', { email: pending?.email ?? '' })}
+        </p>
+      )}
       {registering && (
         <label class="form-label">
-          Pilot name
+          {tr('Pilot name')}
           <input
             required
             maxLength={16}
@@ -360,12 +369,12 @@ export function AccountForm({
             value={name}
             onInput={(e) => setName(e.currentTarget.value)}
           />
-          <small>{accountNameHelp}</small>
+          <small>{tr(accountNameHelp)}</small>
         </label>
       )}
       {mode === 'login' && (
         <label class="form-label">
-          Pilot name or email
+          {tr('Pilot name or email')}
           <input
             required
             autoComplete="username"
@@ -377,7 +386,7 @@ export function AccountForm({
       )}
       {(registering || mode === 'forgot') && (
         <label class="form-label">
-          Email
+          {tr('Email')}
           <input
             required
             type="email"
@@ -390,7 +399,7 @@ export function AccountForm({
       )}
       {confirm && (
         <label class="form-label">
-          Verification code
+          {tr('Verification code')}
           <input
             class="auth-code"
             inputMode="numeric"
@@ -408,7 +417,7 @@ export function AccountForm({
       )}
       {passwordInput && (
         <label class="form-label">
-          {reset ? 'New password' : 'Password'}
+          {reset ? tr('New password') : tr('Password')}
           <input
             type="password"
             minLength={mode === 'login' ? 1 : minPasswordLength}
@@ -418,12 +427,14 @@ export function AccountForm({
             value={password}
             onInput={(e) => setPassword(e.currentTarget.value)}
           />
-          {mode !== 'login' && <small>Use at least {minPasswordLength} characters.</small>}
+          {mode !== 'login' && (
+            <small>{tr('Use at least {min} characters.', { min: minPasswordLength })}</small>
+          )}
         </label>
       )}
       {reset && (
         <label class="form-label">
-          Confirm new password
+          {tr('Confirm new password')}
           <input
             type="password"
             autoComplete="new-password"
@@ -436,23 +447,25 @@ export function AccountForm({
       )}
       {account.delivery === 'local' && mode !== 'login' && !reset && (
         <p class="mail-note">
-          Local test server · Find the message in the <b>local-mail</b> folder in your Beezers data directory.
-          No email leaves this computer.
+          {tr('Local test server · Find the message in the')} <b>local-mail</b>{' '}
+          {tr('folder in your Beezers data directory. No email leaves this computer.')}
         </p>
       )}
       {!hasMail && !pending && (
         <p class="mail-note">
-          Registration and password resets need a mail server. Ask the host to configure email delivery.
+          {tr(
+            'Registration and password resets need a mail server. Ask the host to configure email delivery.',
+          )}
         </p>
       )}
       {error && (
         <p role="alert" class="error-text">
-          {error}
+          {tr(error)}
         </p>
       )}
       <button class="primary" type="submit" disabled={busy || (!hasMail && !pending && mode !== 'login')}>
         {registering ? <UserPlus /> : confirm ? <BadgeCheck /> : <KeyRound />}
-        {busy ? 'Please wait…' : labels[mode]}
+        {busy ? tr('Please wait…') : tr(labels[mode])}
       </button>
       <div class="account-links">
         {mode === 'login' ? (
@@ -463,10 +476,10 @@ export function AccountForm({
               disabled={!hasMail || busy}
               onClick={() => switchTo('register')}
             >
-              Create account
+              {tr('Create account')}
             </button>
             <button class="link" type="button" disabled={!hasMail || busy} onClick={() => switchTo('forgot')}>
-              Forgot password?
+              {tr('Forgot password?')}
             </button>
           </>
         ) : (
@@ -479,7 +492,7 @@ export function AccountForm({
               onClick={() => switchTo('login')}
             >
               <ArrowLeft />
-              Back to sign in
+              {tr('Back to sign in')}
             </button>
             {confirm && (
               <button
@@ -488,7 +501,7 @@ export function AccountForm({
                 disabled={!hasMail || !!remaining || busy}
                 onClick={() => void perform(true)}
               >
-                {remaining ? 'Resend in ' + remaining + 's' : 'Resend code'}
+                {remaining ? tr('Resend in ') + remaining + 's' : tr('Resend code')}
               </button>
             )}
           </>

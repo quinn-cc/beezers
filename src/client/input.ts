@@ -96,6 +96,10 @@ export abstract class ControlState {
   private edges = new Set<Tap | 'fire'>()
   private pointerTravel = 0
   private padButtons = 0
+  private padActive = false
+  get usingGamepad() {
+    return this.padActive
+  }
   private pad = axesAndButtons()
   private fingers = axesAndButtons()
   protected dead = false
@@ -124,6 +128,7 @@ export abstract class ControlState {
     this.pointerTravel = 0
   }
   protected mouseDown(button: number) {
+    this.padActive = false
     if (button === 0) {
       this.firing.add('mouse')
       this.edges.add('fire')
@@ -150,6 +155,7 @@ export abstract class ControlState {
       this.pointer.y = y
     }
     this.pointer.active = true
+    if (Math.abs(dx) + Math.abs(dy) > 1) this.padActive = false
   }
   protected wheel(up: boolean, shift: boolean, ctrl: boolean) {
     if (shift) return up ? 'closer' : 'farther'
@@ -182,6 +188,7 @@ export abstract class ControlState {
     const { bindings, keyEdges } = this.prefs()
     const action = actionFor(bindings, code, shift)
     if (!action) return null
+    this.padActive = false
     if (repeat && action !== 'downPage' && action !== 'upPage') return
     const chord = shift && bindings[action].includes('Shift+' + code) ? 'Shift+' + code : code
     const edge = keyEdges[chord]
@@ -207,6 +214,9 @@ export abstract class ControlState {
   protected updatePad(buttons: number, drive: number, turn: number, menu: boolean) {
     const pressed = buttons & ~this.padButtons
     this.padButtons = buttons
+    // An idle connected pad (including slight stick drift) shouldn't replace
+    // a player's chosen key in the HUD.
+    if (pressed || (!menu && (Math.abs(drive) > 0.2 || Math.abs(turn) > 0.2))) this.padActive = true
     if (pressed & start) return 'menu'
     if (menu) return
     this.pad.drive = Math.abs(drive) > 0.14 ? drive : 0

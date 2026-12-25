@@ -174,6 +174,7 @@ export class MatchView {
     const { counter, pacing, canvas } = s.engine
     const { history } = s.timings ?? {}
     const live: Live = {
+      usingGamepad: hud.controls.usingGamepad,
       frame: { ...frame, shots: [], echoes: [], events: [], reports: undefined },
       watching: s.watching,
       review: room.review,

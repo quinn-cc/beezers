@@ -1,15 +1,9 @@
+import { language, quantity, tr } from '../i18n.js'
 import { keyName } from '../bindings.js'
 import { wantsTouch } from '../profile.js'
 import { useState, useMemo, useRef, useLayoutEffect } from 'preact/hooks'
 import { Play, Search, X } from 'lucide-preact'
-import {
-  activeGroups,
-  countLabel,
-  flagGroup,
-  flagGroups,
-  flagLimits,
-  type FlagGroup,
-} from '../../shared/flag-guide.js'
+import { activeGroups, flagGroup, flagGroups, flagLimits, type FlagGroup } from '../../shared/flag-guide.js'
 import { Picker, Popup, type PopupProps } from './common.js'
 import { joinPrefs } from '../join.js'
 import type { MenuProps } from './home.js'
@@ -28,29 +22,44 @@ const tips: Record<Kind, string> = {
 export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & PopupProps) {
   const [filter, setFilter] = useState<Kind>('all')
   const [search, find] = useState('')
-  const query = search.toLocaleLowerCase().trim()
+  const query = search.toLocaleLowerCase(language).trim()
   const scroll = useRef<HTMLDivElement>(null)
   const { list, pack } = useMemo(() => {
     const all = Object.values(c.flags)
-    const list: [Kind, string][] = [['all', 'All']]
+    const list: [Kind, string][] = [['all', tr('All')]]
     for (const key of activeGroups(all)) list.push([key, flagGroups[key]])
     const pack = all
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => tr(a.name).localeCompare(tr(b.name), language))
       .map((f) => {
         const family = flagGroup(f)
-        const [limit, ...more] = flagLimits(f)
+        const [limit, ...more] = flagLimits(f, (n, noun) =>
+          noun === 'hit'
+            ? quantity(n, '{count} hit', '{count} hits')
+            : quantity(n, '{count} use', '{count} uses'),
+        )
         return {
           f,
           family,
           limit,
           extra: more.join(' · '),
-          keywords: [f.name, f.code, f.description, f.family, family, f.shot.kind, f.shot.effect]
+          keywords: [
+            f.name,
+            tr(f.name),
+            f.code,
+            f.description,
+            tr(f.description),
+            tr(flagGroups[family]),
+            f.family,
+            family,
+            f.shot.kind,
+            f.shot.effect,
+          ]
             .join(' ')
-            .toLocaleLowerCase(),
+            .toLocaleLowerCase(language),
         }
       })
     return { list, pack }
-  }, [c.flags])
+  }, [c.flags, language])
   const flags = pack.filter(
     ({ family, keywords }) => (filter === 'all' || family === filter) && (!query || keywords.includes(query)),
   )
@@ -58,35 +67,42 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
     if (scroll.current) scroll.current.scrollTop = 0
   }, [query, filter])
   return (
-    <Popup title="Flag guide" tag={countLabel(pack.length, 'power')} close={close} wide extra="guide">
+    <Popup
+      title={tr('Flag guide')}
+      tag={quantity(pack.length, '{count} power', '{count} powers')}
+      close={close}
+      wide
+      extra="guide"
+    >
       <div class="guide-top stack tight">
         <div class="search-field">
           <Search />
           <input
             type="search"
-            placeholder="Name, code or effect"
-            aria-label="Search flags"
+            placeholder={tr('Name, code or effect')}
+            aria-label={tr('Search flags')}
             value={search}
             onInput={(e) => find(e.currentTarget.value)}
             autoComplete="off"
           />
           {search && (
-            <button aria-label="Clear search" onClick={() => find('')}>
+            <button aria-label={tr('Clear search')} onClick={() => find('')}>
               <X />
             </button>
           )}
         </div>
-        {list.length > 2 && <Picker options={list} label="Flag family" value={filter} change={setFilter} />}
+        {list.length > 2 && (
+          <Picker options={list} label={tr('Flag family')} value={filter} change={setFilter} />
+        )}
         <p>
-          {tips[filter]}
+          {tr(tips[filter])}{' '}
           {filter === 'all' &&
             (wantsTouch(p)
-              ? ' Tap × to drop a flag. In practice, tap Refill to get it back.'
-              : ' Use ' +
-                keyName(p.bindings, 'drop') +
-                ' or middle click to drop it. In practice, press ' +
-                keyName(p.bindings, 'refill') +
-                ' to get it back.')}
+              ? tr('Tap × to drop a flag. In practice, tap Refill to get it back.')
+              : tr('Use {drop} or middle click to drop it. In practice, press {refill} to get it back.', {
+                  drop: keyName(p.bindings, 'drop'),
+                  refill: keyName(p.bindings, 'refill'),
+                }))}
         </p>
       </div>
       <div class="guide-list" ref={scroll}>
@@ -96,22 +112,22 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
             <article key={f.id} style={{ '--flag': f.color }}>
               <div class="power-header">
                 <span class="cloth">{f.code}</span>
-                <b>{f.name}</b>
-                <strong>{limit}</strong>
+                <b>{tr(f.name)}</b>
+                <strong>{tr(limit)}</strong>
               </div>
-              <p>{f.description}</p>
+              <p>{tr(f.description)}</p>
               <div class="guide-bottom">
                 {image && <FlagArt image={image} />}
                 <div class="family">
-                  <span>{flagGroups[family]}</span>
+                  <span>{tr(flagGroups[family])}</span>
                   {extra.length > 0 && <span>{extra}</span>}
                 </div>
                 <button
-                  aria-label={'Test drive ' + f.name}
+                  aria-label={tr('Test drive {name}', { name: tr(f.name) })}
                   onClick={() => launch({ ...joinPrefs(p, c), action: 'practice', flag: f.id })}
                 >
                   <Play fill="currentColor" />
-                  Test drive
+                  {tr('Test drive')}
                 </button>
               </div>
             </article>
@@ -119,7 +135,7 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
         })}
         {!flags.length && (
           <div class="empty-state">
-            <h3>No flags found</h3>
+            <h3>{tr('No flags found')}</h3>
             <button
               class="secondary compact"
               onClick={() => {
@@ -127,7 +143,7 @@ export function Guide({ prefs: p, catalog: c, close, launch }: MenuProps & Popup
                 setFilter('all')
               }}
             >
-              Clear filters
+              {tr('Clear filters')}
             </button>
           </div>
         )}

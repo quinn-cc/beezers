@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import type { Catalog } from '../../shared/content.js'
 import type { JoinRequest } from '../../shared/types.js'
 
@@ -42,13 +43,13 @@ export function Loading({ map, cancel }: LoadingState) {
   return (
     <section class="scrim arena-loading" role="status">
       <div>
-        <span>Loading arena</span>
+        <span>{tr('Loading arena')}</span>
         <h2>{map || '\u00a0'}</h2>
         <div class="loader" />
       </div>
       {cancel && (
         <button class="secondary" onClick={cancel}>
-          Cancel
+          {tr('Cancel')}
         </button>
       )}
     </section>

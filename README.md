@@ -27,6 +27,8 @@ An original multiplayer arcade tank game set among mountain forts, spring garden
 | ![Three tanks on a high stone viaduct above the meadow](docs/images/highcross.png) | ![Two tanks at the ramp between moonlit towers with stained glass](docs/images/ashfall.png) |
 | Four hilltop bases overlook a lower circuit. Take a corner portal up to the viaducts. | Two keeps face each other across the valley. Cross the high galleries or drive through the crypts with your headlights on. |
 
+**Change language** · Open **Settings → Gameplay → Language**. Automatic follows your browser or desktop language, with English as the fallback. Choose English, Español or Français to keep that setting on this device. See the [translation guide](docs/LANGUAGES.md).
+
 **Report a problem privately** · Select **Report issue** after an error or use the bug icon in the game menu. Guests can send a diagnostic report and get a receipt. [Issue reports](docs/ISSUE-REPORTS.md) explains what is sent, where the desktop stores errors and how admins can review them.
 
 **Share feedback** · Browse [player feedback](https://beezers.io/feedback), [suggest a feature](https://beezers.io/suggest) or [report a bug](https://beezers.io/bugs). Verified pilots can post and reply.
@@ -157,7 +159,7 @@ A browser or operating system may reserve some function keys. **Controls** on th
 
 **Choose what to carry** · Each stock map starts a normal round with all 39 powers. Invisible Bullet hides shots from radar. Cloaked Bullet hides them from sight while leaving a radar trail. Seer reveals both. Loose power flags are white. Carry Identify to see each visible flag’s name above it and its code on the cloth. Team flags match their tanks. Each tank has color plates on both sides and the front bumper. You have one slot, so drop your power before picking up a rival team flag. Powers last until dropped, lost or spent. Useless (US) is the intentional no-effect flag. The [power index](docs/POWERS.md) comes from the same JSON as the guide.
 
-**Use a flag** · Press **D** with Guided Missile to lock or switch targets. With Dimension Door, the first press sends a glowing portal through buildings at 2.5× normal shot speed. Follow its solid cyan dot on the radar. The portal inherits your movement, even during a jump. Press again before the timer runs out to warp without using a shot or resetting speed. The portal keeps flying through walls, the ground and the map edge for up to 3.5 seconds. If your tank cannot fit at the destination, you stay in place and see **Portal blocked**. Either attempt closes the portal. With Oscillation Overthruster, press **D** on a raised surface to sink through one floor. Press again after landing to descend another level.
+**Use a flag** · When a flag has an action, the upper-right HUD shows the action and your bound key, **RB** on a controller or **◇** on touch. Press **D** with Guided Missile to lock or switch targets. With Dimension Door, the first press sends a glowing portal through buildings at 2.5× normal shot speed. Follow its solid cyan dot on the radar. The portal inherits your movement, even during a jump. Press again before the timer runs out to warp without using a shot or resetting speed. The portal keeps flying through walls, the ground and the map edge for up to 3.5 seconds. If your tank cannot fit at the destination, you stay in place and see **Portal blocked**. Either attempt closes the portal. With Oscillation Overthruster, press **D** on a raised surface to sink through one floor. Press again after landing to descend another level.
 
 ![The cyan Dimension Door portal with the warp timer in the upper right](docs/images/match.png)
 
@@ -193,6 +195,7 @@ npm run test:browser
 npm run test:practice
 npm run test:accounts
 npm run test:issues
+npm run test:languages
 npm run test:browser:budget
 npm run phone:build
 npm run test:marketplace -- --play

@@ -1,5 +1,6 @@
 import { activeCatalog } from '../../src/shared/world.js'
 import { render } from 'preact'
+import { setLanguage } from '../../src/client/i18n.js'
 import { wheel } from './wheel.js'
 import { UpgradeDialog } from './upgrade-dialog.js'
 import type { UpgradeState } from './ipc.js'
@@ -58,9 +59,15 @@ function switchServer(url: string, code: string, view?: ServerView) {
 let commands: CommandInfo[] = []
 const update: Update = (patch) => {
   app.prefs = { ...app.prefs, ...patch }
+  if (patch.language) syncLanguage()
   sound.prefs = app.prefs
   tell({ type: 'options', patch })
   refresh()
+}
+function syncLanguage() {
+  void setLanguage(app.prefs.language, app.languages).then((changed) => {
+    if (changed) refresh()
+  })
 }
 function show(next: Screen) {
   if (next === 'home') {
@@ -103,6 +110,7 @@ function live(data: Live) {
   const me = data.frame.pilots.find((v) => v.id === data.selected) ?? data.frame.pilots[0]
   return {
     frame: data.frame,
+    usingGamepad: data.usingGamepad,
     watching: data.watching,
     review: data.review,
     viewer: me,
@@ -356,6 +364,7 @@ window.onNativePacket = (msg) => {
       break
     case 'hello':
       app = msg
+      syncLanguage()
       sound = new NativeMixer(msg.audio, msg.prefs)
       document.querySelector<HTMLMetaElement>('meta[name="game-server"]')!.content = msg.server
       refresh()
@@ -366,6 +375,7 @@ window.onNativePacket = (msg) => {
       app.server = msg.url
       app.catalog = msg.catalog
       app.prefs = msg.prefs
+      syncLanguage()
       app.alternate = false
       sound.prefs = msg.prefs
       inviteCode = msg.code
@@ -376,6 +386,7 @@ window.onNativePacket = (msg) => {
       break
     case 'options':
       app.prefs = msg.prefs
+      syncLanguage()
       sound.prefs = msg.prefs
       refresh()
       break

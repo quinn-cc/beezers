@@ -4,6 +4,8 @@ After installing the Linux `.run` or `.deb` package, run `beezers` in a terminal
 
 The per-user installer creates the command in `~/.local/bin` and leaves existing files alone. If your shell cannot find it, add that directory to your path with `export PATH="$HOME/.local/bin:$PATH"`.
 
+The game reads your desktop language preferences at launch. **Settings → Gameplay → Language** lets you choose English, Español or Français for this device. Automatic falls back to English. All three languages are included for offline play.
+
 For a portable download, open **Beezers** or run it from its folder.
 
 ```sh
@@ -44,7 +46,7 @@ Open **Multiplayer → LAN & hosts** to search the local network or enter an inv
 
 For internet games, choose **Multiplayer → Private server → Host on Beezers.io**. Friends can enter your six-character code in **Join by code** and select **Find room on Beezers.io** if they started locally. For LAN games, paste the full invite there and confirm the address with **Connect**. Codes are specific to a server. **This computer only** keeps a room on the host computer. Drivers choose **Ready up**, then the host presses **Start match**. Public listings are set up by [server operators](../docs/MODS.md).
 
-Choose **Sign in → Create account** to reserve your pilot name. The local game uses test mail under `~/.local/share/Beezers/local-mail`. Real email verification and account sharing require the same HTTPS game server. Open its `/community/` in a browser to manage play groups, admin groups or forums.
+Choose **Sign in → Create account** to reserve your pilot name. Enter the code from your email to verify it. Open [Community](https://beezers.io/community/) in a browser to manage play groups, admin groups or forums.
 
 You can specify the server and room on the command line.
 

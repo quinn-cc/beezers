@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { menuDismissed } from './menu-sounds.js'
 import { useLayoutEffect, useState } from 'preact/hooks'
 import { RotateCcw, X } from 'lucide-preact'
@@ -57,7 +58,7 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
       }
       shift = ''
       if (e.altKey || e.metaKey || (e.ctrlKey && !e.code.startsWith('Control'))) {
-        notify('Use a single key or Shift and a key.')
+        notify(tr('Use a single key or Shift and a key.'))
         return
       }
       assign(id, slot, (e.shiftKey ? 'Shift+' : '') + e.code)
@@ -86,12 +87,12 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
     <div class="key-editor">
       <div class="key-tools">
         <div class="key-response">
-          <strong>Key response</strong>
+          <strong>{tr('Key response')}</strong>
           <Picker
-            label="Key response"
+            label={tr('Key response')}
             options={[
-              ['smooth', 'Smooth'],
-              ['direct', 'Direct'],
+              ['smooth', tr('Smooth')],
+              ['direct', tr('Direct')],
             ]}
             value={prefs.response}
             change={(response) => update({ response })}
@@ -101,8 +102,8 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
           <span role="status" aria-live="polite">
             {message ||
               (listening
-                ? 'Press a key for ' + actions[listening.id][0] + '. Esc cancels.'
-                : 'Select a key to change it. Used keys swap places.')}
+                ? tr('Press a key for {action}. Esc cancels.', { action: tr(actions[listening.id][0]) })
+                : tr('Select a key to change it. Used keys swap places.'))}
           </span>
           {listening ? (
             <button
@@ -113,7 +114,7 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
                 notify('')
               }}
             >
-              Cancel
+              {tr('Cancel')}
             </button>
           ) : confirm ? (
             <>
@@ -122,10 +123,10 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
                 onClick={() => {
                   update({ bindings: defaultBindings(), keyEdges: {}, response: 'direct' })
                   ask(false)
-                  notify('Default bindings restored.')
+                  notify(tr('Default bindings restored.'))
                 }}
               >
-                Reset all
+                {tr('Reset all')}
               </button>
               <button
                 class="key-reset"
@@ -135,7 +136,7 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
                   notify('')
                 }}
               >
-                Cancel
+                {tr('Cancel')}
               </button>
             </>
           ) : (
@@ -143,11 +144,11 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
               class="key-reset"
               onClick={() => {
                 ask(true)
-                notify('Reset every keyboard binding?')
+                notify(tr('Reset every keyboard binding?'))
               }}
             >
               <RotateCcw size={14} />
-              Defaults
+              {tr('Defaults')}
             </button>
           )}
         </div>
@@ -156,13 +157,13 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
         <div key={id} class="bind-action">
           {headings[id] && (
             <div class="bind-line bind-head">
-              <strong>{headings[id]}</strong>
-              <span>Primary</span>
-              <span>Alternate</span>
+              <strong>{tr(headings[id])}</strong>
+              <span>{tr('Primary')}</span>
+              <span>{tr('Alternate')}</span>
             </div>
           )}
           <div class="bind-line">
-            <span>{actions[id][0]}</span>
+            <span>{tr(actions[id][0])}</span>
             {([0, 1] as const).map((slot) => {
               const code = prefs.bindings[id][slot]
               const active = listening?.id === id && listening.slot === slot
@@ -170,7 +171,9 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
                 <div key={slot} class="key-slot">
                   <button
                     class={'bind-key' + (active ? ' listening' : '')}
-                    aria-label={actions[id][0] + (slot ? ' alternate' : ' primary')}
+                    aria-label={tr(slot ? '{action} alternate' : '{action} primary', {
+                      action: tr(actions[id][0]),
+                    })}
                     aria-pressed={active}
                     onClick={() => {
                       listen(active ? undefined : { id, slot })
@@ -178,12 +181,12 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
                       ask(false)
                     }}
                   >
-                    {active ? 'Press key' : labelKey(code) || '+'}
+                    {active ? tr('Press key') : labelKey(code) || '+'}
                   </button>
                   {slot === 1 && code && (
                     <button
                       class="clear-key"
-                      aria-label={'Clear ' + actions[id][0] + ' alternate'}
+                      aria-label={tr('Clear {action} alternate', { action: tr(actions[id][0]) })}
                       onClick={() => {
                         ask(false)
                         assign(id, 1, '')
@@ -199,8 +202,9 @@ export function KeyboardEditor({ prefs, update }: { prefs: Prefs; update: Update
         </div>
       ))}
       <p>
-        Esc always opens the match menu. Your bindings are saved on this device. Some browser shortcuts may
-        take priority.
+        {tr(
+          'Esc always opens the match menu. Your bindings are saved on this device. Some browser shortcuts may take priority.',
+        )}
       </p>
     </div>
   )

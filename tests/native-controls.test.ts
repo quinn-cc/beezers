@@ -113,7 +113,10 @@ test('native controller dead zone and action edges match a standard browser pad'
   const read = () => c.sample(Infinity, false, 1280, 720)
   const pad = (buttons: number, drive = 0.1, turn = -0.1, menu = false) =>
     c.gamepad({ type: 'pad', buttons, drive, turn, age: 0 }, menu)
+  pad(0)
+  assert.equal(c.usingGamepad, false)
   pad(1 | 2 | 4 | 8 | 32 | 128, 0.75, -0.8)
+  assert.equal(c.usingGamepad, true)
   assert.deepEqual(read(), {
     ...neutral(),
     jump: true,
@@ -138,4 +141,7 @@ test('native controller dead zone and action edges match a standard browser pad'
   assert.equal(pad(256), 'roster')
   pad(0, 0, 0)
   assert.deepEqual(read(), neutral())
+  c.event({ type: 'down', code: 7, repeat: false, age: 0, mod: 0 }, 1280, 720)
+  assert.equal(c.usingGamepad, false)
+  assert.equal(read().use, true)
 })

@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { donationUrl } from '../../shared/support.js'
 import { arenaData, practiceSite, phoneApp } from '../transport.js'
 import { gameVersion } from '../../shared/version.mjs'
@@ -103,31 +104,36 @@ function Connection() {
         <div class={'online ' + (ms === -1 ? 'offline' : '')}>
           <Signal size={18} strokeWidth={3} />
           {phoneApp()
-            ? 'Offline ready'
+            ? tr('Offline ready')
             : ms === undefined
-              ? 'Connecting'
+              ? tr('Connecting')
               : ms < 0
-                ? 'Offline'
+                ? tr('Offline')
                 : practiceSite()
-                  ? 'Local host'
-                  : 'Online'}
+                  ? tr('Local host')
+                  : tr('Online')}
           {!practiceSite() && ms !== undefined && ms >= 0 && <span>{ms} ms</span>}
         </div>
         {account?.enabled && account.secure && !nativeMenu() && (
-          <a class="quiet community-link" href="/community/" aria-label="Community" title="Groups and forums">
+          <a
+            class="quiet community-link"
+            href="/community/"
+            aria-label={tr('Community')}
+            title={tr('Groups and forums')}
+          >
             <UsersRound size={18} />
-            <span>Community</span>
+            <span>{tr('Community')}</span>
           </a>
         )}
         {account?.enabled && account.secure && !nativeMenu() && !phoneApp() && (
           <a
             class="quiet community-link feedback-link"
             href="/community/#feedback"
-            aria-label="Feedback"
-            title="Suggest a feature or report a bug"
+            aria-label={tr('Feedback')}
+            title={tr('Suggest a feature or report a bug')}
           >
             <MessageSquarePlus size={18} />
-            <span>Feedback</span>
+            <span>{tr('Feedback')}</span>
           </a>
         )}
         {!phoneApp() &&
@@ -139,24 +145,25 @@ function Connection() {
               href={donationUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Donate"
-              title="Support Beezers on Stripe"
+              aria-label={tr('Donate')}
+              title={tr('Support Beezers on Stripe')}
             >
               <Heart size={17} />
-              <span>Donate</span>
+              <span>{tr('Donate')}</span>
             </a>
           )}
       </div>
       {downloads && !nativeMenu() && (
-        <a href="/downloads/" class="download-client" title="Beezers for Windows, macOS and Linux">
+        <a href="/downloads/" class="download-client" title={tr('Beezers for Windows, macOS and Linux')}>
           <span class="download-icon">
             <Download size={22} strokeWidth={2.25} />
           </span>
           <span class="download-message">
             <strong>
-              Download<span> for desktop</span>
+              {tr('Download')}
+              <span> {tr('for desktop')}</span>
             </strong>
-            <small id="desktop-benefits">Get smoother play and richer graphics.</small>
+            <small id="desktop-benefits">{tr('Get smoother play and richer graphics.')}</small>
           </span>
           <ChevronRight class="download-next" size={18} />
         </a>
@@ -174,28 +181,33 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
   }, [])
   return (
     <div class="tools">
-      <button class="icon" onClick={() => show('report')} title="Report issue" aria-label="Report issue">
+      <button
+        class="icon"
+        onClick={() => show('report')}
+        title={tr('Report issue')}
+        aria-label={tr('Report issue')}
+      >
         <Bug />
       </button>
       {account?.enabled && account.secure && (
         <button
           class={'profile auth-trigger' + (account.player ? ' signed-in' : '')}
-          aria-label={account.player ? 'My account' : 'Sign in'}
+          aria-label={account.player ? tr('My account') : tr('Sign in')}
           onClick={() => show('account')}
         >
           {account.player ? <BadgeCheck /> : <UserRound />}
-          <span>{account.player ? 'My account' : 'Sign in'}</span>
+          <span>{account.player ? tr('My account') : tr('Sign in')}</span>
         </button>
       )}
-      <button class="profile" onClick={() => show('pilot')} aria-label="Edit pilot">
+      <button class="profile" onClick={() => show('pilot')} aria-label={tr('Edit pilot')}>
         <Emblem team={catalog.teams[prefs.team]} catalog={catalog} />
         <span>{prefs.name}</span>
         <Pencil size={15} strokeWidth={2.8} />
       </button>
       <button
         class="icon"
-        title={silenced(prefs) ? 'Unmute' : 'Mute'}
-        aria-label={silenced(prefs) ? 'Unmute' : 'Mute'}
+        title={silenced(prefs) ? tr('Unmute') : tr('Mute')}
+        aria-label={silenced(prefs) ? tr('Unmute') : tr('Mute')}
         onClick={() => update(toggleAudio(prefs))}
       >
         {silenced(prefs) ? <VolumeX /> : <Volume2 />}
@@ -208,13 +220,18 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
               fullscreen ? document.exitFullscreen() : document.documentElement.requestFullscreen()
             ).catch(() => {})
           }}
-          aria-label="Fullscreen"
-          title="Fullscreen"
+          aria-label={tr('Fullscreen')}
+          title={tr('Fullscreen')}
         >
           {fullscreen ? <Minimize /> : <Maximize />}
         </button>
       )}
-      <button class="icon" onClick={() => show('settings')} title="Settings" aria-label="Settings">
+      <button
+        class="icon"
+        onClick={() => show('settings')}
+        title={tr('Settings')}
+        aria-label={tr('Settings')}
+      >
         <Settings />
       </button>
     </div>
@@ -237,50 +254,50 @@ export function Home(
   return (
     <main class="home">
       <TopTools {...props} />
-      <nav class="menu" aria-label="Main menu">
+      <nav class="menu" aria-label={tr('Main menu')}>
         <h1>
           <img src="/beezers.svg" alt="Beezers" draggable={false} />
         </h1>
         <div class="buttons">
           <button class="bar go" onClick={() => launch(quickRequest(p, c))}>
             <Play class="lead" fill="currentColor" />
-            Quick Play
+            {tr('Quick Play')}
             <ChevronsRight class="tail" />
           </button>
           <button class="bar" onClick={() => show('rooms')}>
             <UsersRound class="lead" />
-            Multiplayer
+            {tr('Multiplayer')}
             <ChevronRight class="tail" />
           </button>
           <button class="bar" onClick={garage}>
             <TankIcon />
-            Garage
+            {tr('Garage')}
             <ChevronRight class="tail" />
           </button>
           <button class="bar" onClick={() => show('mods')}>
             <PackageOpen class="lead" />
-            Mod Bank
+            {tr('Mod Bank')}
             <ChevronRight class="tail" />
           </button>
           <button class="bar" onClick={() => show('guide')}>
             <Flag class="lead" />
-            Flag Guide
+            {tr('Flag Guide')}
             <ChevronRight class="tail" />
           </button>
         </div>
         <button
           class="match-select"
-          aria-label="Choose mode and map"
-          title="Quick Play mode, map and bots"
+          aria-label={tr('Choose mode and map')}
+          title={tr('Quick Play mode, map and bots')}
           onClick={() => show('quick')}
         >
-          <span>{modeInfo[p.mode].name}</span>
+          <span>{tr(modeInfo[p.mode].name)}</span>
           <i />
           {c.maps[p.map].name}
           {p.difficulty === 'neural' && (
             <>
               <i />
-              <span>Neural</span>
+              <span>{tr('Neural')}</span>
             </>
           )}
           <SlidersHorizontal size={17} />
@@ -293,14 +310,16 @@ export function Home(
           choose={choose}
           describe={(model) => {
             const item = locked(model.id)
-            return item ? 'Preview ' + model.name + ', locked, ' + tankPrice(item) : 'Choose ' + model.name
+            return item
+              ? tr('Preview ') + model.name + ', locked, ' + tankPrice(item)
+              : tr('Choose ') + model.name
           }}
           caption={
             <div class="tank-caption" aria-live="polite" aria-atomic="true">
               {offer ? (
                 <button
-                  aria-label={'View ' + current.name + ' in Garage, locked, ' + tankPrice(offer)}
-                  title={'View ' + current.name + ' in Garage'}
+                  aria-label={tr('View ') + current.name + tr(' in Garage, locked, ') + tankPrice(offer)}
+                  title={tr('View ') + current.name + tr(' in Garage')}
                   onClick={garage}
                 >
                   <strong>{current.name}</strong>
@@ -310,9 +329,9 @@ export function Home(
                   </span>
                 </button>
               ) : shown !== p.model ? (
-                <button aria-label={'Equip ' + current.name} onClick={() => choose(shown)}>
+                <button aria-label={tr('Equip ') + current.name} onClick={() => choose(shown)}>
                   <strong>{current.name}</strong>
-                  <span class="tank-price">Equip</span>
+                  <span class="tank-price">{tr('Equip')}</span>
                 </button>
               ) : (
                 <strong>{current.name}</strong>
@@ -326,12 +345,17 @@ export function Home(
       </div>
       <div class="corner-right">
         <span class="game-version">v{gameVersion}</span>
-        <button class="quiet" aria-label="Controls" title="Controls" onClick={() => show('controls')}>
-          <Keyboard size={21} /> <span>Controls</span>
+        <button
+          class="quiet"
+          aria-label={tr('Controls')}
+          title={tr('Controls')}
+          onClick={() => show('controls')}
+        >
+          <Keyboard size={21} /> <span>{tr('Controls')}</span>
         </button>
         {props.quit && (
-          <button class="quiet" aria-label="Quit" title="Quit" onClick={props.quit}>
-            <Power size={19} /> <span>Quit</span>
+          <button class="quiet" aria-label={tr('Quit')} title={tr('Quit')} onClick={props.quit}>
+            <Power size={19} /> <span>{tr('Quit')}</span>
           </button>
         )}
       </div>

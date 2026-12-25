@@ -1,3 +1,4 @@
+import { language, tr } from '../i18n.js'
 import { menuDismissed } from './menu-sounds.js'
 import {
   currentServer,
@@ -43,7 +44,7 @@ import {
 } from '../../shared/content.js'
 import { botLevels, modeInfo, type RoomInfo } from '../../shared/types.js'
 import { ordered } from '../profile.js'
-import { clock, roundDuration, Picker, Switch, type PopupProps } from './common.js'
+import { clock, goalText, roundDuration, Picker, Switch, type PopupProps } from './common.js'
 import { joinPrefs, newRules } from '../join.js'
 import type { MenuProps } from './home.js'
 import { Row } from './options.js'
@@ -61,10 +62,10 @@ function ReloadCatalog() {
   return (
     <div class="empty-state">
       <RotateCw />
-      <h3>New blueprints available</h3>
-      <p>The host changed its content since you opened the game.</p>
+      <h3>{tr('New blueprints available')}</h3>
+      <p>{tr('The host changed its content since you opened the game.')}</p>
       <button class="primary" onClick={() => location.reload()}>
-        Reload game
+        {tr('Reload game')}
       </button>
     </div>
   )
@@ -128,11 +129,11 @@ function Preview({ room, catalog: c }: { room: RoomInfo; catalog: Catalog }) {
 function Requirements({ room, local }: { room: RoomInfo; local: ReadonlySet<string> }) {
   return (
     <div class="stack tight requirements mod-status">
-      {room.mods.length > 0 && <h3>Required mods</h3>}
+      {room.mods.length > 0 && <h3>{tr('Required mods')}</h3>}
       {room.mods.length ? (
         room.mods.map((m) => <ModLabel key={m.sha256} info={m} ready={local.has(m.sha256)} />)
       ) : (
-        <p>No mods required.</p>
+        <p>{tr('No mods required.')}</p>
       )}
     </div>
   )
@@ -150,27 +151,29 @@ function WorldDetails({
     w = room.world,
     mode = modeInfo[r.mode]
   const settings = [
-    ['Mode', mode.name],
-    ['Goal', r.goal ? r.goal + ' ' + mode.unit : 'No score limit'],
-    ['Round', roundDuration(r.minutes)],
-    ['Players', 'Up to ' + r.capacity],
-    ...(r.maxPerTeam ? [['Per team', 'Up to ' + r.maxPerTeam]] : []),
-    ['Bots', r.fill ? 'Fill to ' + r.fill + ' · ' + botLevels[r.difficulty] : 'Off'],
-    ['Flags', r.flags === 'none' ? 'Off' : r.flags === 'all' ? 'All' : 'Positive'],
-    ['Jumping', r.jump ? 'On' : 'Off'],
-    ['Ricochets', r.ricochet ? 'On' : 'Off'],
+    [tr('Mode'), tr(mode.name)],
+    [tr('Goal'), goalText(r)],
+    [tr('Round'), roundDuration(r.minutes)],
+    [tr('Players'), tr('Up to ') + r.capacity],
+    ...(r.maxPerTeam ? [[tr('Per team'), tr('Up to ') + r.maxPerTeam]] : []),
+    [tr('Bots'), r.fill ? tr('Fill to ') + r.fill + ' · ' + tr(botLevels[r.difficulty]) : tr('Off')],
+    [tr('Flags'), r.flags === 'none' ? tr('Off') : r.flags === 'all' ? tr('All') : tr('Positive')],
+    [tr('Jumping'), r.jump ? tr('On') : tr('Off')],
+    [tr('Ricochets'), r.ricochet ? tr('On') : tr('Off')],
     ...(r.mode === 'capture'
-      ? [['Defenders explode on capture', r.captureWipe === false ? 'Off' : 'On']]
+      ? [[tr('Defenders explode on capture'), r.captureWipe === false ? tr('Off') : tr('On')]]
       : []),
-    ...(r.mode !== 'solo' && r.mode !== 'crown' ? [['Friendly fire', r.friendlyFire ? 'On' : 'Off']] : []),
-    ['Spawn', r.randomSpawn || r.mode === 'solo' ? 'Anywhere' : 'Bases'],
-    ['Gravity', w.gravity + ' m/s²'],
-    ['World', w.size.join(' × ') + ' m'],
+    ...(r.mode !== 'solo' && r.mode !== 'crown'
+      ? [[tr('Friendly fire'), r.friendlyFire ? tr('On') : tr('Off')]]
+      : []),
+    [tr('Spawn'), r.randomSpawn || r.mode === 'solo' ? tr('Anywhere') : tr('Bases')],
+    [tr('Gravity'), w.gravity + ' m/s²'],
+    [tr('World'), w.size.join(' × ') + ' m'],
     ...extraSettings(r, catalog, room.mods),
   ]
   return (
     <div class="stack room-detail">
-      <p>{w.description}</p>
+      <p>{tr(w.description)}</p>
       <Requirements room={room} local={local} />
       <dl class="room-settings">
         {settings.map(([label, value]) => (
@@ -190,12 +193,13 @@ function WorldDetails({
         {allowsRogues(r) && (
           <span>
             <i style={{ background: roguePalette.body }} />
-            Rogue
+            {tr('Rogue')}
           </span>
         )}
       </div>
       <p class="small">
-        {w.buildings} structures · {w.gates} gate pairs · {r.flags === 'none' ? 0 : w.pickups} flag sites
+        {w.buildings} {tr('structures ·')} {w.gates} {tr('gate pairs ·')} {r.flags === 'none' ? 0 : w.pickups}{' '}
+        {tr('flag sites')}
       </p>
     </div>
   )
@@ -249,7 +253,7 @@ function RoomCard({
     if (needsApp) return confirm(action)
     if (room.remote) return
     if (directory && !publicHost()) {
-      if (!/^[A-Z2-9]{6}$/.test(room.code)) return warn('Invalid public room code.')
+      if (!/^[A-Z2-9]{6}$/.test(room.code)) return warn(tr('Invalid public room code.'))
       if (switchServer)
         switchServer(publicArena, room.code, { screen: 'code', action, worldName: room.world.name })
       else location.assign(publicArena + '/?room=' + room.code + '&play=' + action)
@@ -285,7 +289,7 @@ function RoomCard({
         room.world.name,
       )
     } catch (e) {
-      warn(e instanceof Error ? e.message : 'Incompatible mod set.')
+      warn(e instanceof Error ? e.message : tr('Incompatible mod set.'))
     }
   }
   const version = room.mods.map((m) => m.name + ' v' + m.version).join(', ')
@@ -301,16 +305,19 @@ function RoomCard({
             role="dialog"
             ref={prompt}
             tabIndex={-1}
-            aria-label="Open community server"
+            aria-label={tr('Open community server')}
           >
-            <h3>Visit {new URL(room.remote).host}?</h3>
+            <h3>
+              {tr('Visit')} {new URL(room.remote).host}?
+            </h3>
             <p class="small">
-              This server is run independently. Your Beezers sign-in stays here. Check the server and its
-              required mods before joining.
+              {tr(
+                'This server is run independently. Your Beezers sign-in stays here. Check the server and its required mods before joining.',
+              )}
             </p>
             <div class="mod-actions">
               <button data-ui-sound="drop" class="secondary compact" onClick={() => ask(false)}>
-                Cancel
+                {tr('Cancel')}
               </button>
               <button
                 class="primary compact"
@@ -321,7 +328,7 @@ function RoomCard({
                   else location.assign(origin + '/?room=' + room.code)
                 }}
               >
-                Open server
+                {tr('Open server')}
               </button>
             </div>
           </div>
@@ -331,7 +338,7 @@ function RoomCard({
             ref={prompt}
             role="dialog"
             tabIndex={-1}
-            aria-label="Beezers app required"
+            aria-label={tr('Beezers app required')}
             onKeyDown={(e) => {
               if (e.key === 'Escape' && !e.repeat && !e.isComposing) {
                 e.stopPropagation()
@@ -341,15 +348,17 @@ function RoomCard({
             }}
           >
             <h3>
-              {room.world.name} requires {version}
+              {room.world.name} {tr('requires')} {version}
             </h3>
             <p>
-              Mods are only available in the installed game. Download Beezers for the full experience and{' '}
-              {intent === 'watch' ? 'to join this world as an observer' : 'to join this world'}.
+              {tr(
+                'Mods are only available in the installed game. Download Beezers for the full experience and',
+              )}{' '}
+              {intent === 'watch' ? tr('to join this world as an observer') : tr('to join this world')}.
             </p>
             <div class="mod-actions">
               <button data-ui-sound="drop" class="secondary compact" onClick={() => confirm(undefined)}>
-                Cancel
+                {tr('Cancel')}
               </button>
               <DownloadGame />
             </div>
@@ -360,10 +369,10 @@ function RoomCard({
             ref={prompt}
             tabIndex={-1}
             role="dialog"
-            aria-label="Download required mods"
+            aria-label={tr('Download required mods')}
           >
             <h3>
-              {'Download ' +
+              {tr('Download ') +
                 missing.length +
                 ' ' +
                 (missing.length === 1 ? 'mod' : 'mods') +
@@ -375,8 +384,9 @@ function RoomCard({
             </h3>
             <Requirements room={room} local={library.saved} />
             <p class="small">
-              This server provides the blueprints. Beezers checks each file before using it and keeps a copy
-              for later visits.
+              {tr(
+                'This server provides the blueprints. Beezers checks each file before using it and keeps a copy for later visits.',
+              )}
             </p>
             <div class="mod-actions">
               <button
@@ -387,7 +397,7 @@ function RoomCard({
                   confirm(undefined)
                 }}
               >
-                Cancel
+                {tr('Cancel')}
               </button>
               <button
                 class="primary compact"
@@ -396,8 +406,10 @@ function RoomCard({
               >
                 <Download />
                 {library.busy
-                  ? 'Checking files…'
-                  : 'Download & ' + (intent === 'join' ? 'join' : 'observe') + ' · ' + modSize(total)}
+                  ? tr('Checking files…')
+                  : (intent === 'join' ? tr('Download & join') : tr('Download & observe')) +
+                    ' · ' +
+                    modSize(total)}
               </button>
             </div>
           </div>
@@ -406,47 +418,54 @@ function RoomCard({
             <div class="room-preview">{preview}</div>
             <div class="room-title">
               <div class="server-name">
-                {room.title ?? (room.waiting ? room.waiting.leader + '’s room' : 'Private room')} ·{' '}
-                {room.code}
+                {room.title ??
+                  (room.waiting
+                    ? tr('{host}’s room', { host: room.waiting.leader })
+                    : tr('Private room'))}{' '}
+                · {room.code}
               </div>
               <h3>{room.world.name}</h3>
-              {room.author && <span class="server-author">By {room.author}</span>}
+              {room.author && (
+                <span class="server-author">
+                  {tr('By')} {room.author}
+                </span>
+              )}
               {address && <span class="server-address">{address}</span>}
               <b>
-                {r.maxPerTeam ? r.teams.length + ' teams of ' + r.maxPerTeam + ' · ' : ''}
-                {allowsRogues(r) && (r.mode === 'solo' ? 'Rogue · ' : 'Rogue allowed · ')}
-                {modeInfo[r.mode].name} · {roundDuration(r.minutes)}
+                {r.maxPerTeam ? r.teams.length + tr(' teams of ') + r.maxPerTeam + ' · ' : ''}
+                {allowsRogues(r) && (r.mode === 'solo' ? tr('Rogue · ') : tr('Rogue allowed · '))}
+                {tr(modeInfo[r.mode].name)} · {roundDuration(r.minutes)}
               </b>
-              {room.membersOnly && <span class="small">Members only</span>}
+              {room.membersOnly && <span class="small">{tr('Members only')}</span>}
               <div class="room-counts">
-                <span title="Players">
+                <span title={tr('Players')}>
                   <UsersRound />
                   {room.humans}/{r.capacity}
                 </span>
                 {!r.fill && !room.bots ? (
-                  <span>No bots</span>
+                  <span>{tr('No bots')}</span>
                 ) : (
-                  <span title="Bots">
+                  <span title={tr('Bots')}>
                     <Bot />
                     {room.bots}
                   </span>
                 )}
-                <span title="Observers">
+                <span title={tr('Observers')}>
                   <Eye />
                   {room.viewers}
                 </span>
                 <span>
                   {room.idle
-                    ? 'Open'
+                    ? tr('Open')
                     : room.waiting
-                      ? 'Lobby · ' + room.waiting.ready + ' ready'
+                      ? tr('Lobby · {count} ready', { count: room.waiting.ready })
                       : room.stage === 'play'
                         ? r.minutes === 0
-                          ? 'In play'
+                          ? tr('In play')
                           : clock(room.remaining)
                         : room.stage === 'ready'
-                          ? 'Starting'
-                          : 'Results'}
+                          ? tr('Starting')
+                          : tr('Results')}
                 </span>
               </div>
             </div>
@@ -463,20 +482,20 @@ function RoomCard({
         <div class="directory-controls">
           {room.remote && !needsApp ? (
             <button class="secondary compact" onClick={() => ask(true)}>
-              Visit host
+              {tr('Visit host')}
             </button>
           ) : (
             <>
               <button class="secondary compact" disabled={library.busy} onClick={() => enter('watch')}>
                 <Eye />
-                Join as observer
+                {tr('Join as observer')}
               </button>
               <button
                 class="primary compact join-server"
                 disabled={full || library.busy}
                 onClick={() => enter('join')}
               >
-                {full ? 'Full' : 'Join'}
+                {full ? tr('Full') : tr('Join')}
               </button>
             </>
           )}
@@ -523,7 +542,7 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
         ),
         (room) => roomFields(room, directory),
       ),
-    [rooms, directory],
+    [rooms, directory, language],
   )
   const visible = matches(index, query)
   const key = (room: RoomInfo) => (room.remote ?? '') + '/' + room.code
@@ -535,17 +554,17 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
       <button
         class="directory-row server-row"
         key={key(room)}
-        aria-label={'Preview ' + room.world.name}
+        aria-label={tr('Preview ') + room.world.name}
         aria-description={[
           room.title,
-          modeInfo[room.rules.mode].name,
-          room.humans + ' of ' + room.rules.capacity + ' players',
+          tr(modeInfo[room.rules.mode].name),
+          tr('{players} of {capacity} players', { players: room.humans, capacity: room.rules.capacity }),
         ].join(', ')}
         aria-controls="directory-detail"
         aria-pressed={active === room}
         onClick={() => select(key(room))}
       >
-        <span class={'directory-symbol ' + room.rules.mode} title={modeInfo[room.rules.mode].name}>
+        <span class={'directory-symbol ' + room.rules.mode} title={tr(modeInfo[room.rules.mode].name)}>
           <Icon aria-hidden="true" />
         </span>
         <span class="directory-name">
@@ -564,30 +583,30 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
     <DirectoryBrowser
       source={
         practiceSite()
-          ? 'Rooms in this browser'
+          ? tr('Rooms in this browser')
           : directory
-            ? 'Public servers · beezers.io'
-            : 'Rooms on ' + new URL(currentServer()).host
+            ? tr('Public servers · beezers.io')
+            : tr('Rooms on ') + new URL(currentServer()).host
       }
-      label="servers"
-      placeholder="Name, IP, author, mode or mod"
+      label={'servers'}
+      placeholder={tr('Name, IP, author, mode or mod')}
       query={query}
       change={filter}
       refresh={() => reload((n) => n + 1)}
       count={visible.length}
       icon={WorldMap}
-      hint="See the map, teams and rules before joining."
+      hint={tr('See the map, teams and rules before joining.')}
       selected={active ? key(active) : undefined}
       detail={
         active && (
           <RoomCard key={key(active)} {...props} directory={directory && !active.remote} room={active} />
         )
       }
-      footer={phoneApp() && <p>Play online as a guest. Quick Play and flag practice work offline.</p>}
+      footer={phoneApp() && <p>{tr('Play online as a guest. Quick Play and flag practice work offline.')}</p>}
     >
       {failed ? (
         <p class="error-text" role="alert">
-          Couldn’t load the room list. Check the connection and refresh.
+          {tr('Couldn’t load the room list. Check the connection and refresh.')}
         </p>
       ) : !rooms ? (
         <div class="loader" />
@@ -596,15 +615,15 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
       ) : !index.length ? (
         <div class="empty-state">
           <UsersRound />
-          <h3>No public servers configured</h3>
-          <p>Join a private server with a code or host one for friends.</p>
+          <h3>{tr('No public servers configured')}</h3>
+          <p>{tr('Join a private server with a code or host one for friends.')}</p>
         </div>
       ) : !visible.length ? (
-        <p class="directory-empty">No matching servers</p>
+        <p class="directory-empty">{tr('No matching servers')}</p>
       ) : (
         <>
           {visible.filter((room) => !room.remote).map(row)}
-          {partners.length > 0 && <h3>Community servers</h3>}
+          {partners.length > 0 && <h3>{tr('Community servers')}</h3>}
           {partners.map(row)}
         </>
       )}
@@ -672,8 +691,9 @@ function Code(props: MenuProps & { initial: string }) {
           warn('')
           return
         }
-        if (rx.status === 404) throw new Error('Room not found. Check the code and server with your host.')
-        if (!rx.ok) throw new Error('Could not check the room. Try again.')
+        if (rx.status === 404)
+          throw new Error(tr('Room not found. Check the code and server with your host.'))
+        if (!rx.ok) throw new Error(tr('Could not check the room. Try again.'))
         const result = await rx.json()
         if (!ctrl.signal.aborted) {
           setRoom(result)
@@ -682,7 +702,7 @@ function Code(props: MenuProps & { initial: string }) {
       } catch (e) {
         if (!ctrl.signal.aborted) {
           setRoom(undefined)
-          warn(e instanceof Error ? e.message : 'Could not reach that room.')
+          warn(e instanceof Error ? e.message : tr('Could not reach that room.'))
         }
       }
       if (!ctrl.signal.aborted) poll = setTimeout(query, 4400)
@@ -701,13 +721,15 @@ function Code(props: MenuProps & { initial: string }) {
     <div class="stack">
       {!destination && !local && <RoomHost switchServer={props.switchServer} screen="code" code={code} />}
       <div class="code-entry">
-        <h3>Room code</h3>
+        <h3>{tr('Room code')}</h3>
         <p>
           {practiceSite()
-            ? 'Use a room code from another tab of this browser.'
+            ? tr('Use a room code from another tab of this browser.')
             : local
-              ? 'Enter a six-character code for Beezers.io or this computer. For LAN games, paste the full invite link.'
-              : 'Enter the six-character room code or paste an invite link.'}
+              ? tr(
+                  'Enter a six-character code for Beezers.io or this computer. For LAN games, paste the full invite link.',
+                )
+              : tr('Enter the six-character room code or paste an invite link.')}
         </p>
         <input
           type="text"
@@ -716,7 +738,7 @@ function Code(props: MenuProps & { initial: string }) {
           value={code}
           autoComplete="off"
           spellcheck={false}
-          aria-label="Room code"
+          aria-label={tr('Room code')}
           onPaste={(e) => {
             // Replace a previous code when pasting an entire invitation.
             const text = e.clipboardData?.getData('text/plain')
@@ -742,32 +764,34 @@ function Code(props: MenuProps & { initial: string }) {
             disabled={code.length !== 6}
             onClick={online}
           >
-            <Globe2 /> Find room on Beezers.io
+            <Globe2 /> {tr('Find room on Beezers.io')}
           </button>
         )}
       </div>
       {invalid ? (
         <p role="alert" class="error-text">
-          Paste a full invite link or enter the six-character code.
+          {tr('Paste a full invite link or enter the six-character code.')}
         </p>
       ) : destination ? (
         canSwitch ? (
           <div class="server-current invite-destination">
             <Server />
             <div>
-              <b>Room {code}</b>
+              <b>
+                {tr('Room')} {code}
+              </b>
               <p>{destination}</p>
             </div>
             <button
               class="primary compact"
               onClick={() => openRoomServer(destination, code, props.switchServer)}
             >
-              Connect
+              {tr('Connect')}
             </button>
           </div>
         ) : (
           <p role="alert" class="error-text">
-            This invite belongs to a different server. Open the link in a browser.
+            {tr('This invite belongs to a different server. Open the link in a browser.')}
           </p>
         )
       ) : error ? (
@@ -901,7 +925,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
             c,
           )
         } catch (error) {
-          warn(error instanceof Error ? error.message : 'Check your room settings.')
+          warn(error instanceof Error ? error.message : tr('Check your room settings.'))
         }
       }}
     >
@@ -909,14 +933,14 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
       <div class="tip">
         <LockKeyhole />
         {singleTab()
-          ? 'Play against bots in this tab.'
+          ? tr('Play against bots in this tab.')
           : practiceSite()
-            ? 'Use the room code in another tab of this browser.'
+            ? tr('Use the room code in another tab of this browser.')
             : localRoomOnly()
-              ? 'Only players on this computer can join this room.'
+              ? tr('Only players on this computer can join this room.')
               : publicHost()
-                ? 'Private server · Friends can join on Beezers.io with your six-character code.'
-                : 'Share the invite link so friends connect to this server.'}
+                ? tr('Private server · Friends can join on Beezers.io with your six-character code.')
+                : tr('Share the invite link so friends connect to this server.')}
       </div>
       {supportsMods() && (
         <PrivateMods
@@ -958,8 +982,8 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
           <MapArt map={map} catalog={roomTeams} teams={rules.teams} />
           <div class="stack tight">
             <label class="form-label">
-              Map
-              <select aria-label="Map" value={r.map} onChange={(e) => changeMap(e.currentTarget.value)}>
+              {tr('Map')}
+              <select aria-label={tr('Map')} value={r.map} onChange={(e) => changeMap(e.currentTarget.value)}>
                 {ordered(c.maps).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
@@ -968,15 +992,15 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
               </select>
             </label>
             <label class="form-label">
-              Mode
+              {tr('Mode')}
               <select
-                aria-label="Mode"
+                aria-label={tr('Mode')}
                 value={r.mode}
                 onChange={(e) => update({ mode: e.currentTarget.value as Mode })}
               >
                 {modes.map((id) => (
                   <option key={id} value={id}>
-                    {modeInfo[id].name}
+                    {tr(modeInfo[id].name)}
                   </option>
                 ))}
               </select>
@@ -986,20 +1010,20 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
         <div class="stack tight">
           <div class="numeric-grid">
             <NumberField
-              label="Player limit"
+              label={tr('Player limit')}
               items={numberRange(Math.max(2, rules.teams.length), MAX_PLAYERS)}
               value={r.capacity}
               change={(capacity) => update({ capacity })}
             />
             <NumberField
-              label="Fill with bots to"
+              label={tr('Fill with bots to')}
               items={numberRange(0, Math.min(MAX_BOTS, r.capacity))}
               value={r.fill}
               zero="Off"
               change={(fill) => update({ fill })}
             />
             <NumberField
-              label="Time limit"
+              label={tr('Time limit')}
               items={numberRange(0, 30)}
               zero="No time limit"
               unit=" min"
@@ -1007,7 +1031,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
               change={(minutes) => update({ minutes })}
             />
             <NumberField
-              label={'Goal · ' + info.unit}
+              label={tr('Goal · ') + tr(info.unit)}
               items={numberRange(0, 200)}
               zero="No score limit"
               value={r.goal}
@@ -1015,7 +1039,7 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
             />
             {!solo && (
               <NumberField
-                label="Limit per team"
+                label={tr('Limit per team')}
                 items={[0, ...numberRange(seatsPerTeam(r), r.capacity)]}
                 zero="No team limit"
                 value={r.maxPerTeam ?? 0}
@@ -1028,9 +1052,9 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
             <div class="team-tags">
               <span>
                 <i style={{ background: roguePalette.body }} />
-                Rogue
+                {tr('Rogue')}
               </span>
-              <p>Everyone plays for themselves.</p>
+              <p>{tr('Everyone plays for themselves.')}</p>
             </div>
           ) : (
             <TeamList
@@ -1045,64 +1069,67 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
       </div>
       <div class="form-list">
         {r.fill > 0 && <BotPicker value={r.difficulty} change={(difficulty) => update({ difficulty })} />}
-        <Row title="Power flags">
+        <Row title={tr('Power flags')}>
           <Picker
-            label="Power flags"
+            label={tr('Power flags')}
             value={r.flags}
             change={(flags) => update({ flags })}
             options={
               Object.values(c.flags).some((f) => f.sticky)
                 ? [
-                    ['all', 'All'],
-                    ['boosts', 'Boosts only'],
-                    ['none', 'Off'],
+                    ['all', tr('All')],
+                    ['boosts', tr('Boosts only')],
+                    ['none', tr('Off')],
                   ]
                 : [
-                    ['boosts', 'Boosts only'],
-                    ['none', 'Off'],
+                    ['boosts', tr('Boosts only')],
+                    ['none', tr('Off')],
                   ]
             }
           />
         </Row>
         {!solo && (
           <Row
-            title="Allow Rogues"
-            description="Independent gray tanks can fight anyone, including each other."
+            title={tr('Allow Rogues')}
+            description={tr('Independent gray tanks can fight anyone, including each other.')}
           >
-            <Switch label="Allow Rogues" on={!!r.rogues} toggle={(rogues) => update({ rogues })} />
+            <Switch label={tr('Allow Rogues')} on={!!r.rogues} toggle={(rogues) => update({ rogues })} />
           </Row>
         )}
         {r.mode === 'capture' && (
           <Row
-            title="Defenders explode on capture"
-            description="Destroy every surviving tank on the team that lost its flag."
+            title={tr('Defenders explode on capture')}
+            description={tr('Destroy every surviving tank on the team that lost its flag.')}
           >
             <Switch
-              label="Defenders explode on capture"
+              label={tr('Defenders explode on capture')}
               on={r.captureWipe !== false}
               toggle={(captureWipe) => update({ captureWipe })}
             />
           </Row>
         )}
         {!solo && (
-          <Row title="Random spawns" description="Start anywhere with open space. Turn off for team bases.">
+          <Row
+            title={tr('Random spawns')}
+            description={tr('Start anywhere with open space. Turn off for team bases.')}
+          >
             <Switch
-              label="Random spawns"
+              label={tr('Random spawns')}
               on={r.randomSpawn}
               toggle={(randomSpawn) => update({ randomSpawn })}
             />
           </Row>
         )}
-        <Row title="Jumping">
-          <Switch label="Jumping" on={r.jump} toggle={(jump) => update({ jump })} />
+        <Row title={tr('Jumping')}>
+          <Switch label={tr('Jumping')} on={r.jump} toggle={(jump) => update({ jump })} />
         </Row>
-        <Row title="Ricochets" description="Shots bounce off walls while they have range left.">
-          <Switch label="Ricochets" on={r.ricochet} toggle={(ricochet) => update({ ricochet })} />
+        <Row title={tr('Ricochets')} description={tr('Shots bounce off walls while they have range left.')}>
+          <Switch label={tr('Ricochets')} on={r.ricochet} toggle={(ricochet) => update({ ricochet })} />
         </Row>
         {r.mode !== 'solo' && r.mode !== 'crown' && (
-          <Row title="Friendly fire">
+          <Row title={tr('Friendly fire')}>
             <Switch
-              label="Friendly fire"
+              label={tr('Friendly fire')}
               on={r.friendlyFire}
               toggle={(friendlyFire) => update({ friendlyFire })}
             />
@@ -1111,8 +1138,11 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
       </div>
       <WorldSettings catalog={c} rules={r} mods={mods} change={update} />
       <div class="stack tight room-access">
-        <Row title="Wait in lobby" description="Chat and check who’s ready before the match begins.">
-          <Switch label="Wait in lobby" on={lobby} toggle={wait} />
+        <Row
+          title={tr('Wait in lobby')}
+          description={tr('Chat and check who’s ready before the match begins.')}
+        >
+          <Switch label={tr('Wait in lobby')} on={lobby} toggle={wait} />
         </Row>
       </div>
       {issue && (
@@ -1122,7 +1152,11 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
       )}
       <button class="primary" type="submit" disabled={!eligible || !!initial}>
         <Plus />
-        {singleTab() ? 'Create bot match' : practiceSite() ? 'Create code-only room' : 'Create private room'}
+        {singleTab()
+          ? tr('Create bot match')
+          : practiceSite()
+            ? tr('Create code-only room')
+            : tr('Create private room')}
       </button>
     </form>
   )
@@ -1136,20 +1170,20 @@ export function Rooms(props: MenuProps & PopupProps) {
     return view === 'host' || (view === 'code' && !singleTab()) ? view : 'browse'
   })
   const tabs = [
-    ['browse', UsersRound, practiceSite() ? 'Browse' : 'Public lobby'],
-    ['code', KeyRound, 'Join by code'],
-    ['host', Plus, 'Private server'],
-    ['servers', Network, 'LAN & hosts'],
+    ['browse', UsersRound, practiceSite() ? tr('Browse') : tr('Public lobby')],
+    ['code', KeyRound, tr('Join by code')],
+    ['host', Plus, tr('Private server')],
+    ['servers', Network, tr('LAN & hosts')],
   ] as const
   return (
     <DirectoryScreen
-      title="Multiplayer"
+      title={tr('Multiplayer')}
       close={props.close}
       extra="rooms"
       section={tab}
       split={tab === 'browse'}
       sidebar={
-        <nav class="directory-sidebar server-tabs" aria-label="Multiplayer">
+        <nav class="directory-sidebar server-tabs" aria-label={tr('Multiplayer')}>
           {tabs
             .filter(
               ([id]) =>

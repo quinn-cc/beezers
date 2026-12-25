@@ -29,10 +29,10 @@ export function activeGroups(flags: Flag[]) {
 export function countLabel(n: number, noun: string) {
   return n + ' ' + noun + (n === 1 ? '' : 's')
 }
-export function flagLimits(f: Flag) {
+export function flagLimits(f: Flag, count: (n: number, noun: 'hit' | 'use') => string = countLabel) {
   const limits: string[] = []
   if (f.duration) limits.push(f.duration + 's')
-  if (f.chassis.shield) limits.push(countLabel(f.chassis.shield, 'hit'))
-  if (f.charges) limits.push(countLabel(f.charges, 'use'))
+  if (f.chassis.shield) limits.push(count(f.chassis.shield, 'hit'))
+  if (f.charges) limits.push(count(f.charges, 'use'))
   return limits.length ? limits : ['Held']
 }

@@ -55,6 +55,7 @@ interface Graphics {
   open(o: GraphicsOptions & { shaders: string; title: string }, ...pointers: Uint8Array[]): GraphicsInfo
   openGarage(url: string): boolean
   openCreator(): boolean
+  preferredLocales(): string[]
   info(): GraphicsInfo
   geometry(points: Float32Array, indices: Uint32Array, temporary?: boolean): number
   rayMesh(positions: Float32Array): number

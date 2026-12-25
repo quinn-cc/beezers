@@ -1,3 +1,5 @@
+import { tr } from './i18n.js'
+
 // One physical key can belong to only one action. Keep all display labels here so
 // a saved change reaches both gameplay and the instructions in the interface.
 export const actions = {
@@ -154,20 +156,23 @@ export const keyName = (b: Bindings, a: Action) => labelKey(b[a][0])
 export const driveKeys = (b: Bindings) =>
   (['forward', 'left', 'reverse', 'right'] as const).map((a) => keyName(b, a)).join(' ')
 export function changeBinding(original: Bindings, id: Action, slot: Slot, code: string) {
-  if (code === 'F12') return { error: 'F12 is reserved for fast quit.' } as const
+  if (code === 'F12') return { error: tr('F12 is reserved for fast quit.') } as const
   if (code && !allowed.test(code))
-    return { error: 'Choose a letter, number, arrow or another game key.' } as const
+    return { error: tr('Choose a letter, number, arrow or another game key.') } as const
   const map = structuredClone(original)
   const previous = map[id][slot]
-  if (previous === code) return { map, note: 'No change.' } as const
+  if (previous === code) return { map, note: tr('No change.') } as const
   const prior = code ? actionFor(original, code) : undefined
   if (!code && !map[id][slot === 0 ? 1 : 0])
-    return { error: 'Keep one key assigned to this action.' } as const
+    return { error: tr('Keep one key assigned to this action.') } as const
   if (prior) {
     const other = map[prior].indexOf(code)
     if (!previous && prior !== id && !map[prior][1 - other])
       return {
-        error: labelKey(code) + ' controls ' + actions[prior][0] + '. Select your primary key to swap them.',
+        error: tr('{key} controls {action}. Select your primary key to swap them.', {
+          key: labelKey(code),
+          action: tr(actions[prior][0]),
+        }),
       } as const
     map[prior][other] = previous
   }
@@ -175,9 +180,9 @@ export function changeBinding(original: Bindings, id: Action, slot: Slot, code: 
   for (const a of allActions) if (!map[a][0]) map[a].reverse()
   const note =
     prior && prior !== id
-      ? 'Swapped with ' + actions[prior][0] + '.'
+      ? tr('Swapped with {action}.', { action: tr(actions[prior][0]) })
       : code
-        ? actions[id][0] + ' set to ' + labelKey(code) + '.'
-        : 'Alternate removed.'
+        ? tr('{action} set to {key}.', { action: tr(actions[id][0]), key: labelKey(code) })
+        : tr('Alternate removed.')
   return { map, note } as const
 }

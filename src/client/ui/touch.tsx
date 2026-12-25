@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { useEffect, useRef } from 'preact/hooks'
 import type { TargetedPointerEvent } from 'preact'
 import { Diamond, Scan, Crosshair, MoveUp, Send, X } from 'lucide-preact'
@@ -39,7 +40,7 @@ export function Touch({ session: s, action }: { session: Session; action?: strin
       <div
         class="stick"
         role="application"
-        aria-label="Drive and steer"
+        aria-label={tr('Drive and steer')}
         onPointerDown={(e) => {
           if (owner.current !== undefined) return
           owner.current = e.pointerId
@@ -55,7 +56,7 @@ export function Touch({ session: s, action }: { session: Session; action?: strin
       <div class="touch-actions">
         <button
           class="fire"
-          aria-label="Fire"
+          aria-label={tr('Fire')}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId)
             controls.holdFire(true)
@@ -68,7 +69,7 @@ export function Touch({ session: s, action }: { session: Session; action?: strin
         {(s.arena.rules.jump || !!flag?.motion.lift) && flag?.motion.lift !== 0 && (
           <button
             class="jump"
-            aria-label="Jump"
+            aria-label={tr('Jump')}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId)
               controls.touch.jump = true
@@ -82,13 +83,13 @@ export function Touch({ session: s, action }: { session: Session; action?: strin
         )}
         <button
           class="boost"
-          aria-label={me?.hp ? 'Identify' : 'Restart'}
+          aria-label={me?.hp ? tr('Identify') : tr('Restart')}
           onPointerDown={() => controls.tap('context')}
         >
           <Scan />
         </button>
         {((flag && !flag.sticky) || me?.teamFlag) && (
-          <button class="drop" aria-label="Drop flag" onPointerDown={() => controls.tap('drop')}>
+          <button class="drop" aria-label={tr('Drop flag')} onPointerDown={() => controls.tap('drop')}>
             <X />
           </button>
         )}
@@ -98,7 +99,7 @@ export function Touch({ session: s, action }: { session: Session; action?: strin
           </button>
         )}
         {me?.teamFlag && (
-          <button class="pass" aria-label="Pass objective" onPointerDown={() => controls.tap('pass')}>
+          <button class="pass" aria-label={tr('Pass objective')} onPointerDown={() => controls.tap('pass')}>
             <Send />
           </button>
         )}

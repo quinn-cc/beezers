@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { Check, LockKeyhole, RefreshCw, ArrowUpRight } from 'lucide-preact'
 import { useEffect, useState } from 'preact/hooks'
 import {
@@ -65,36 +66,39 @@ function Purchase({
   }
 
   // Packaged guest apps have no account or payment flow.
-  if (phoneApp()) return <div class="tank-action">Preview only · Guest play</div>
+  if (phoneApp()) return <div class="tank-action">{tr('Preview only · Guest play')}</div>
   return (
     <div class="tank-action">
       <button class="secondary" disabled={opening} onClick={visit}>
-        Buy {offer.name} on Beezers.io <ArrowUpRight />
+        {tr('Buy')} {offer.name} {tr('on Beezers.io')} <ArrowUpRight />
       </button>
       {error ? (
-        <span role="status">Open beezers.io/community/#garage/{offer.model} in your browser.</span>
+        <span role="status">
+          {tr('Open beezers.io/community/#garage/')}
+          {offer.model} {tr('in your browser.')}
+        </span>
       ) : connected && account?.player ? (
         <div class="tank-buttons">
           <span>
-            {pending ? 'Use pilot ' : 'Pilot · '}
+            {pending ? tr('Use pilot ') : tr('Pilot · ')}
             <b>{account.player.name}</b>
-            {pending ? ' on the website.' : ''}
+            {pending ? tr(' on the website.') : ''}
           </span>
           <button class="link" onClick={refresh}>
-            <RefreshCw /> Refresh garage
+            <RefreshCw /> {tr('Refresh garage')}
           </button>
         </div>
       ) : connected && account?.secure ? (
         <button class="link" onClick={sign}>
-          Sign in to sync tanks
+          {tr('Sign in to sync tanks')}
         </button>
       ) : nativeMenu() && !connected ? (
         <>
-          <span>Use the same pilot on Beezers.io to equip your tank.</span>
+          <span>{tr('Use the same pilot on Beezers.io to equip your tank.')}</span>
           <HostedGarage switchServer={switchServer} model={offer.model} />
         </>
       ) : (
-        <span>Unlocks on your Beezers.io pilot account.</span>
+        <span>{tr('Unlocks on your Beezers.io pilot account.')}</span>
       )}
     </div>
   )
@@ -127,13 +131,13 @@ export function GarageMenu({
     <main class="garage-menu">
       <div class="garage-list">
         <div class="garage-heading">
-          <h2>Garage</h2>
+          <h2>{tr('Garage')}</h2>
           <span>
-            {models.filter((m) => canDrive(m.id, owned)).length} / {models.length} unlocked
+            {models.filter((m) => canDrive(m.id, owned)).length} / {models.length} {tr('unlocked')}
           </span>
         </div>
-        <p class="tank-terms">Supporter tanks are cosmetic. Same hitbox, speed and firepower.</p>
-        <div class="vehicle-grid" role="group" aria-label="Tank model">
+        <p class="tank-terms">{tr('Supporter tanks are cosmetic. Same hitbox, speed and firepower.')}</p>
+        <div class="vehicle-grid" role="group" aria-label={tr('Tank model')}>
           {models.map((m) => {
             const item = tankOffer(m.id)
             const available = canDrive(m.id, owned)
@@ -148,11 +152,17 @@ export function GarageMenu({
                 {m.name}
                 <small>
                   {m.id === p.model ? (
-                    <Check aria-label="Equipped" />
+                    <Check aria-label={tr('Equipped')} />
                   ) : (
-                    !available && <LockKeyhole aria-label="Locked" />
+                    !available && <LockKeyhole aria-label={tr('Locked')} />
                   )}
-                  {!item ? 'Free' : available ? 'Owned' : phoneApp() ? 'Preview' : tankPrice(item)}
+                  {!item
+                    ? tr('Free')
+                    : available
+                      ? tr('Owned')
+                      : phoneApp()
+                        ? tr('Preview')
+                        : tankPrice(item)}
                 </small>
               </button>
             )
@@ -170,12 +180,14 @@ export function GarageMenu({
           ) : (
             shown !== p.model && (
               <button class="secondary equip-tank" onClick={() => choose(shown)}>
-                Equip {current.name}
+                {tr('Equip')} {current.name}
               </button>
             )
           )}
         </div>
-        <h3>Preferred team · {c.teams[p.team].name}</h3>
+        <h3>
+          {tr('Preferred team ·')} {c.teams[p.team].name}
+        </h3>
         <TeamPick
           team={p.team}
           catalog={c}
@@ -184,33 +196,36 @@ export function GarageMenu({
         />
         {styles.length > 0 && (
           <label class="flag-fit">
-            <span>Flag preview</span>
+            <span>{tr('Flag preview')}</span>
             <select
-              aria-label="Flag preview"
+              aria-label={tr('Flag preview')}
               value={p.previewFlag}
               onChange={(e) => update({ previewFlag: e.currentTarget.value })}
             >
-              <option value="">Standard</option>
+              <option value="">{tr('Standard')}</option>
               {styles.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name} · {f.code}
+                  {tr(f.name)} · {f.code}
                 </option>
               ))}
             </select>
           </label>
         )}
         <button data-ui-sound="drop" class="primary" onClick={() => show('home')}>
-          Done
+          {tr('Done')}
         </button>
       </div>
       <div class="model-nav">
         <Carousel models={models} model={current} choose={choose} />
       </div>
       <div class="corner-right">
-        <span class="quiet">{locked ? 'Preview · ' : ''}Drag to rotate</span>
+        <span class="quiet">
+          {locked ? tr('Preview · ') : ''}
+          {tr('Drag to rotate')}
+        </span>
       </div>
       {signing && (
-        <Popup title="Player account" close={() => sign(false)} extra="account">
+        <Popup title={tr('Player account')} close={() => sign(false)} extra="account">
           <AccountForm initialName={p.name} done={() => sign(false)} />
         </Popup>
       )}

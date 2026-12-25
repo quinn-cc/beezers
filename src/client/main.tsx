@@ -1,11 +1,12 @@
 import { prepareTransport, arenaData, publicHost } from './transport.js'
 import { gameTitle } from '../shared/version.mjs'
+import { setLanguage, tr } from './i18n.js'
 import { render } from 'preact'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Catalog } from '../shared/content.js'
 import { Engine } from './engine.js'
 import { installPointers } from './pointers.js'
-import { readPrefs, save, type Update } from './profile.js'
+import { storedProfile, storedLanguage, validatePrefs, save, type Update } from './profile.js'
 import type { MenuProps, Screen } from './ui/home.js'
 import { Lobby } from './ui/lobby.js'
 import { menuDismissed, mountMenuSounds } from './ui/menu-sounds.js'
@@ -22,6 +23,15 @@ import './ui/lobby.css'
 function App({ engine }: { engine: Engine }) {
   const catalog = engine.catalog
   const [prefs, change] = useState(engine.prefs)
+  const [, redraw] = useState(0)
+  useLayoutEffect(() => {
+    const sync = async () => {
+      if (await setLanguage(prefs.language)) redraw((v) => v + 1)
+    }
+    void sync()
+    window.addEventListener('languagechange', sync)
+    return () => window.removeEventListener('languagechange', sync)
+  }, [prefs.language])
   const entry = new URLSearchParams(location.search)
   const [screen, show] = useState<Screen>(
     entry.get('room') || entry.has('multiplayer')
@@ -116,7 +126,7 @@ function App({ engine }: { engine: Engine }) {
         ws.close()
         return
       }
-      if (ws.readyState !== WebSocket.OPEN) throw new JoinDenied('Connection closed. Please try again.')
+      if (ws.readyState !== WebSocket.OPEN) throw new JoinDenied(tr('Connection closed. Please try again.'))
       const game = new Session(
         engine,
         socket,
@@ -135,7 +145,7 @@ function App({ engine }: { engine: Engine }) {
       socket?.close()
       if (!ctrl.signal.aborted) {
         if (!(e instanceof JoinDenied)) console.error(e)
-        setError(e instanceof Error ? e.message : 'Could not connect.')
+        setError(e instanceof Error ? e.message : tr('Could not connect.'))
       }
     } finally {
       if (!engine.active) issueContext('lobby')
@@ -179,6 +189,8 @@ async function main() {
   document.title = gameTitle
   const ui = document.querySelector<HTMLDivElement>('#ui')!
   const canvas = document.querySelector('canvas')!
+  const profile = storedProfile()
+  const localizing = setLanguage(storedLanguage(profile))
   try {
     issueContext('server')
     await prepareTransport()
@@ -188,27 +200,30 @@ async function main() {
     // Mount custom flag assets only from verified packs.
     delete catalog.art
     delete catalog.sounds
-    await document.fonts.load('700 226px "Barlow Condensed"')
+    const prefs = validatePrefs(catalog, profile)
+    await Promise.all([document.fonts.load('700 226px "Barlow Condensed"'), localizing])
     issueContext('graphics')
-    engine = new Engine(canvas, catalog, readPrefs(catalog))
+    engine = new Engine(canvas, catalog, prefs)
     issueContext('lobby', browserDevice(engine.gpu.name))
     const sound = engine.sound
     mountMenuSounds(ui, (cue) => sound.menu(cue))
     render(<App engine={engine} />, ui)
   } catch (error) {
     console.error(error)
+    await localizing
     render(
       <section class="scrim">
         <div class="popup">
           <div class="pop-body stack">
-            <h2>Unable to start</h2>
+            <h2>{tr('Unable to start')}</h2>
             <p>
-              Beezers needs a connection to the game server and WebGL 2 graphics. Check the server and browser
-              graphics settings, then retry.
+              {tr(
+                'Beezers needs a connection to the game server and WebGL 2 graphics. Check the server and browser graphics settings, then retry.',
+              )}
             </p>
             <ReportAction kind="startup" reason={error} />
             <button class="primary" onClick={() => location.reload()}>
-              Retry
+              {tr('Retry')}
             </button>
           </div>
         </div>

@@ -1,7 +1,8 @@
+import { tr } from './i18n.js'
 import type { ClientCommands } from './commands.js'
 import { guidedThreat, worldCue } from './cues.js'
 import { combatLine, combatReport } from './combat-report.js'
-import { reportNames, type DriverName } from './console-text.js'
+import { reportLine, type DriverName } from './console-text.js'
 import { dist } from '../shared/geometry.js'
 import {
   paletteFor,
@@ -95,9 +96,9 @@ export abstract class MatchConsole {
       this.flagAlertUntil = 0
       this.lastKnockout = ''
       this.zoom = 1
-      this.log('Round ' + round, '#f7df9a', 'server')
+      this.log(tr('Round ') + round, '#f7df9a', 'server')
     }
-    if (reports) for (const line of reports) this.record({ text: line.text, names: reportNames(line) })
+    if (reports) for (const line of reports) this.record(reportLine(line))
     return changed
   }
   log(text: string, color?: string, group?: Group, prefix?: string) {
@@ -156,9 +157,9 @@ export abstract class MatchConsole {
     if (this.chat.length > 60) this.chat.shift()
     const actor = this.frame.pilots.find((pilot) => pilot.id === p.id)
     const recipient = p.to && mine ? this.frame.pilots.find((pilot) => pilot.id === p.to) : undefined
-    const label = p.to ? (mine ? 'To ' : 'From ') : p.team ? '[Team] ' : ''
+    const label = p.to ? (mine ? tr('To ') : tr('From ')) : p.team ? tr('[Team] ') : ''
     const named = p.to && mine ? recipient : actor
-    const name = p.to && mine ? (recipient?.name ?? 'player') : p.name
+    const name = p.to && mine ? (recipient?.name ?? tr('player')) : p.name
     const prefix = label + name
     const names = named && speaker({ name, team: named.team }, label.length + (p.action ? 2 : 0))
     const line = this.record(
@@ -207,21 +208,23 @@ export abstract class MatchConsole {
       this.nemesis = e.other ?? ''
       this.lastKnockout = combatReport(e, this.arena, other)
     } else if (e.kind === 'blast' && actor && e.other === self.id) {
-      notice('Defeated ' + actor.name, '#ffde47', 1240)
+      notice(tr('Defeated {pilot}', { pilot: actor.name }), '#ffde47', 1240)
     }
     if (mine && e.kind === 'spawn') {
       this.lastKnockout = ''
       this.zoom = 1
     }
-    if (mine && e.kind === 'door' && e.info === 'blocked') announce('Portal blocked', '#ffca8b', 1150)
+    if (mine && e.kind === 'door' && e.info === 'blocked') announce(tr('Portal blocked'), '#ffca8b', 1150)
     if (mine && e.kind === 'clean' && e.info && catalog.flags[e.info]?.sticky)
-      announce('Sticky flag cleared', '#7bf9ca')
+      announce(tr('Sticky flag cleared'), '#7bf9ca')
     if (e.kind === 'score') {
       const captured = e.info && catalog.teams[e.info]
       if (captured) {
         const side = e.team && catalog.teams[e.team]?.name
         this.record({
-          text: (actor?.name ?? side ?? 'A driver') + ' captured the ' + captured.name + ' flag',
+          text:
+            (actor?.name ?? side ?? tr('A driver')) +
+            tr(' captured the {team} flag', { team: captured.name }),
           names: actor && speaker(actor),
         })
         if (this.watching) return
@@ -229,7 +232,7 @@ export abstract class MatchConsole {
         if (lost || e.team === self.team) {
           if (lost) this.flagAlertUntil = 0
           this.flagNotice = {
-            text: lost ? 'Your flag was captured!' : 'Flag captured!',
+            text: lost ? tr('Your flag was captured!') : tr('Flag captured!'),
             detail: actor ? actor.name + (side ? ' (' + side + ')' : '') : side,
             warning: lost,
             time: now + (lost ? 4000 : 3000),
@@ -237,14 +240,15 @@ export abstract class MatchConsole {
           this.change()
         }
       } else if (actor) {
-        const text = actor.name + ' scored!'
+        const text = actor.name + tr(' scored!')
         this.record({ text, names: speaker(actor) })
         notice(text, color, 2650)
       }
     }
     if (e.kind === 'take' && actor) {
       if (e.team === '*') {
-        if (mine) notice(this.arena.rules.mode === 'relay' ? 'Baton secured' : 'Crown secured', '#ffdb44')
+        if (mine)
+          notice(this.arena.rules.mode === 'relay' ? tr('Baton secured') : tr('Crown secured'), '#ffdb44')
       } else if (this.watching) return
       else {
         // A hit, drop or knockout in this snapshot cannot erase a team alert.
@@ -252,7 +256,7 @@ export abstract class MatchConsole {
         else if (e.team === self.team) this.flagAlertUntil = 0
         if (cue?.cue === 'take' || (mine && e.team !== self.team))
           this.flagNotice = {
-            text: 'Team flag grab!',
+            text: tr('Team flag grab!'),
             warning: false,
             time: now + 3000,
           }
@@ -260,17 +264,17 @@ export abstract class MatchConsole {
       }
     }
     if (e.kind === 'charge' && actor) {
-      const text = actor.name + ' charged the baton!'
+      const text = actor.name + tr(' charged the baton!')
       this.record({ text, names: speaker(actor) })
       notice(text, '#ffdd57')
     }
     if (e.kind === 'return' && e.team === self.team) {
       this.flagAlertUntil = 0
-      this.log('Your team flag is back home')
+      this.log(tr('Your team flag is back home'))
     }
     if ((e.kind === 'join' || e.kind === 'leave') && e.info && !mine && !(actor?.bot ?? /^b\d+$/.test(e.who)))
       this.record({
-        text: e.info + (e.kind === 'join' ? ' joined' : ' left'),
+        text: e.info + (e.kind === 'join' ? tr(' joined') : tr(' left')),
         names: e.team ? speaker({ name: e.info, team: e.team }) : undefined,
       })
     return cue
@@ -287,7 +291,7 @@ export abstract class MatchConsole {
     if (threat && now - this.warningAt >= 800) {
       this.warningAt = now
       pan = ((threat.x - viewer.x) * Math.cos(viewer.yaw) + (threat.z - viewer.z) * Math.sin(viewer.yaw)) / 36
-      if (!this.incoming) this.log('Guided shot locked on you', '#ffb268')
+      if (!this.incoming) this.log(tr('Guided shot locked on you'), '#ffb268')
     }
     this.incoming = !!threat
     return pan

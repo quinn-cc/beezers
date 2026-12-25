@@ -14,6 +14,7 @@ import { Terrace } from './garage.js'
 import { nativeAdapter, saveScreen } from './scene.js'
 import { gameAddress } from '../../src/shared/lan.js'
 import { validatePrefs } from '../../src/client/profile.js'
+import { setLanguage } from '../../src/client/i18n.js'
 import { connect, endpoint as openServer, type Room, type Endpoint } from './network.js'
 import type { Profile } from './preferences.js'
 import type { FromView } from './ipc.js'
@@ -29,6 +30,7 @@ export class Desktop {
   private meterAt = 0
   private meter = false
   private active = false
+  private readonly languages = gpu.preferredLocales()
   constructor(
     readonly endpoint: Endpoint,
     readonly profile: Profile,
@@ -44,6 +46,7 @@ export class Desktop {
     )
   }
   async open(headless: boolean) {
+    await setLanguage(this.profile.prefs.language, this.languages)
     const clips = this.output.open()
     this.active = !headless
     if (this.active) await this.panel.open(this.endpoint, this.info)
@@ -63,6 +66,7 @@ export class Desktop {
     this.panel.send({ type: 'full', value: fullscreen })
   }
   options = () => {
+    void setLanguage(this.profile.prefs.language, this.languages)
     this.panel.send({ type: 'options', prefs: this.profile.prefs })
   }
   poll(match: boolean) {
@@ -74,6 +78,7 @@ export class Desktop {
         case 'ready':
           panel.send({
             type: 'hello',
+            languages: this.languages,
             diagnostics: currentDevice(),
             prefs: profile.prefs,
             gpu: nativeAdapter(this.info),
@@ -104,6 +109,7 @@ export class Desktop {
           this.meter = msg.enabled
           break
         case 'options':
+          if (msg.patch.language) void setLanguage(msg.patch.language, this.languages)
           if (match) actions.push(msg)
           else {
             profile.patch(msg.patch)

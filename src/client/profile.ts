@@ -2,6 +2,7 @@ import { starterModel } from '../shared/garage.js'
 import { phoneApp, publicArena } from './transport.js'
 import type { Pacing } from './frame-rate.js'
 import { defaultBindings, parseBindings, type Bindings } from './bindings.js'
+import { languages, type LanguageChoice } from './languages.js'
 import type { Catalog, Mode } from '../shared/content.js'
 import { botLevels, modeInfo, type HeadlightMode } from '../shared/types.js'
 
@@ -13,6 +14,7 @@ export const frameCaps = [30, 60, 90, 120, 144, 165, 240, 0]
 export const qualities = ['auto', 'low', 'medium', 'high', 'ultra'] as const
 export const qualityChoices = qualities.map((id) => [id, id[0].toUpperCase() + id.slice(1)] as const)
 export type Prefs = {
+  language: LanguageChoice
   name: string
   team: string
   model: string
@@ -71,6 +73,7 @@ const key = 'beezers.profile.v3'
 export function defaultPrefs(catalog: Catalog): Prefs {
   const { defaults } = catalog
   const p: Prefs = {
+    language: 'auto',
     name: 'Maverick',
     team: defaults.teams[0],
     model: starterModel(catalog.models),
@@ -166,6 +169,7 @@ export function validatePrefs(catalog: Catalog, input: unknown): Prefs {
 }
 
 export const preferenceChoices = {
+  language: ['auto', ...languages],
   quality: qualities,
   frameCap: frameCaps.map(String),
   pacing: ['auto', 'native', 'half'],
@@ -198,12 +202,25 @@ export function decodePrefs(catalog: Catalog, json: string) {
   }
 }
 
-export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>) {
+// Read once before the host responds. The language is independent of the
+// catalog, so a connection failure can be displayed in the player's language.
+export function storedProfile(storage?: Pick<Storage, 'getItem'>) {
   try {
-    return decodePrefs(catalog, (storage ?? localStorage).getItem(key) ?? '{}')
+    const data: unknown = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data
   } catch {
-    return defaultPrefs(catalog)
+    /* Storage may be blocked or the profile may be damaged. */
   }
+  return {}
+}
+
+export function storedLanguage(profile: object): LanguageChoice {
+  const choice = 'language' in profile ? profile.language : undefined
+  return preferenceChoices.language.find((code) => code === choice) ?? 'auto'
+}
+
+export function readPrefs(catalog: Catalog, storage?: Pick<Storage, 'getItem'>) {
+  return validatePrefs(catalog, storedProfile(storage))
 }
 export function save(p: Prefs, storage?: Pick<Storage, 'setItem'>) {
   try {

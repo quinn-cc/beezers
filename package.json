@@ -30,6 +30,7 @@
     "test:practice": "node scripts/site/build.mjs --check && node scripts/site/preview.mjs --check --smoke",
     "test:accounts": "tsx scripts/accounts.ts",
     "test:issues": "tsx scripts/issue-reports.ts",
+    "test:languages": "tsx scripts/languages.ts",
     "reports": "tsx scripts/reports.ts",
     "test:support": "tsx scripts/support.ts",
     "test:installer": "node native/installers/test-linux.mjs",

@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { render } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import { Bug, Check } from 'lucide-preact'
@@ -80,7 +81,7 @@ export function ReportAction({
     try {
       done(await submit(payload))
     } catch (e) {
-      fail(e instanceof Error ? e.message : 'Could not send the report. Please retry.')
+      fail(e instanceof Error ? e.message : tr('Could not send the report. Please retry.'))
     } finally {
       work(false)
       sending.current = false
@@ -91,9 +92,9 @@ export function ReportAction({
       <div class="issue-success" role="status">
         <Check />{' '}
         <div>
-          Report sent
+          {tr('Report sent')}
           <small>
-            Receipt <code>{receipt}</code>
+            {tr('Receipt')} <code>{receipt}</code>
           </small>
         </div>
       </div>
@@ -102,23 +103,28 @@ export function ReportAction({
     <div class="stack tight issue-action">
       {manual && (
         <label>
-          What happened?
+          {tr('What happened?')}
           <textarea
             maxLength={1000}
             rows={4}
             disabled={busy}
-            placeholder="Describe what went wrong. Leave out names, passwords and private codes."
+            placeholder={tr('Describe what went wrong. Leave out names, passwords and private codes.')}
             value={note}
             onInput={(e) => edit(e.currentTarget.value)}
           />
         </label>
       )}
       <p class="small">
-        Send {manual ? 'your note' : 'this error'}, build, system and graphics details privately to
-        Beezers.io. No sign-in needed.
+        {manual
+          ? tr(
+              'Send your note, build, system and graphics details privately to Beezers.io. No sign-in needed.',
+            )
+          : tr(
+              'Send this error, build, system and graphics details privately to Beezers.io. No sign-in needed.',
+            )}
       </p>
       <details>
-        <summary>View report details</summary>
+        <summary>{tr('View report details')}</summary>
         <pre>
           {[
             payload.message,
@@ -145,7 +151,7 @@ export function ReportAction({
         disabled={busy || (manual && !note.trim())}
       >
         <Bug />
-        {busy ? 'Sending…' : problem ? 'Retry report' : 'Report issue'}
+        {busy ? tr('Sending…') : problem ? tr('Retry report') : tr('Report issue')}
       </button>
     </div>
   )
@@ -153,7 +159,7 @@ export function ReportAction({
 
 export function ManualReport({ close }: { close: () => void }) {
   return (
-    <Popup title="Report issue" close={close}>
+    <Popup title={tr('Report issue')} close={close}>
       <ReportAction manual kind="other" reason="Player report" />
     </Popup>
   )
@@ -169,7 +175,7 @@ export function watchIssues(onInterrupt: () => void) {
     if (showing) return
     const message =
       issueText(reason instanceof Error ? reason.message : typeof reason === 'string' ? reason : '') ||
-      'Unexpected game error'
+      tr('Unexpected game error')
     if (last === message && performance.now() - dismissed < 30000) return
     showing = true
     last = message
@@ -193,13 +199,13 @@ export function watchIssues(onInterrupt: () => void) {
     }
     window.addEventListener('keydown', escape, true)
     render(
-      <Popup title={kind === 'graphics' ? 'Graphics interrupted' : 'Game error'} close={close}>
+      <Popup title={kind === 'graphics' ? tr('Graphics interrupted') : tr('Game error')} close={close}>
         <div class="stack">
           <p>{message}</p>
           <ReportAction kind={kind} reason={reason} where={when} />
           {!desktopApp() && (
             <button class="primary" onClick={() => location.reload()}>
-              Reload game
+              {tr('Reload game')}
             </button>
           )}
         </div>
@@ -218,7 +224,7 @@ export function watchIssues(onInterrupt: () => void) {
   canvas?.addEventListener('webglcontextlost', () => {
     clearTimeout(lost)
     lost = window.setTimeout(
-      () => show('graphics', 'WebGL lost its connection to the graphics device.'),
+      () => show('graphics', tr('WebGL lost its connection to the graphics device.')),
       2500,
     )
   })

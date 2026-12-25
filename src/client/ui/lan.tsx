@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { practiceSite, phoneApp, publicArena, currentServer, publicHost } from '../transport.js'
 import { useState, useEffect } from 'preact/hooks'
 import { ArrowRight, Check, Globe2, Network, Radio, Search, Server, WifiOff } from 'lucide-preact'
@@ -30,7 +31,7 @@ async function lan(action: LanRequest): Promise<LanStatus> {
     body: JSON.stringify(action),
   })
   const data = await reply.json()
-  if (!reply.ok) throw Error(data.error ?? 'Could not check network sharing.')
+  if (!reply.ok) throw Error(data.error ?? tr('Could not check network sharing.'))
   return data
 }
 // The host may be listening on loopback and a second, LAN-only address.
@@ -85,19 +86,20 @@ export function HostLocation({
   return (
     <div class="empty-state host-location">
       <Globe2 />
-      <h3>Where will you play?</h3>
+      <h3>{tr('Where will you play?')}</h3>
       <p>
-        For friends on other networks, create a private room on Beezers.io. Your friends can enter your code
-        there or follow your invite link.
+        {tr(
+          'For friends on other networks, create a private room on Beezers.io. Your friends can enter your code there or follow your invite link.',
+        )}
       </p>
       <button class="primary" onClick={() => hostOnline(switchServer)}>
-        Host on Beezers.io <ArrowRight />
+        {tr('Host on Beezers.io')} <ArrowRight />
       </button>
       <button class="secondary" onClick={network}>
-        <Network /> Set up LAN sharing
+        <Network /> {tr('Set up LAN sharing')}
       </button>
       <button class="link" onClick={local}>
-        This computer only
+        {tr('This computer only')}
       </button>
     </div>
   )
@@ -112,7 +114,7 @@ export function HostedGarage({ switchServer, model }: Pick<MenuProps, 'switchSer
         else location.assign(publicArena + '/?garage=' + encodeURIComponent(model))
       }}
     >
-      <Globe2 /> Connect game to Beezers.io <ArrowRight />
+      <Globe2 /> {tr('Connect game to Beezers.io')} <ArrowRight />
     </button>
   )
 }
@@ -129,13 +131,13 @@ export function RoomHost({
   return (
     <div class="subhead room-sources">
       <span class="small">
-        {screen === 'code' ? 'Looking up rooms on ' : 'Hosting on '}
-        <b>{official ? 'Beezers.io' : local ? 'this computer only' : new URL(address).host}</b>
+        {screen === 'code' ? tr('Looking up rooms on ') : tr('Hosting on ')}
+        <b>{official ? 'Beezers.io' : local ? tr('this computer only') : new URL(address).host}</b>
       </span>
       {!official && screen === 'host' && (
         <button class="link" type="button" onClick={() => hostOnline(switchServer)}>
           <Globe2 />
-          Use Beezers.io
+          {tr('Use Beezers.io')}
         </button>
       )}
       {!official && screen === 'code' && (
@@ -144,7 +146,7 @@ export function RoomHost({
           type="button"
           onClick={() => openRoomServer(publicArena, complete ? code : '', switchServer)}
         >
-          <Globe2 /> {complete ? 'Find room on Beezers.io' : 'Use Beezers.io'}
+          <Globe2 /> {complete ? tr('Find room on Beezers.io') : tr('Use Beezers.io')}
         </button>
       )}
     </div>
@@ -171,7 +173,7 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
       if (info.servers) list(info.servers)
       if (!info.choices.includes(interfaceIP)) choose(info.choices[0] ?? '')
     } catch (e) {
-      warn(e instanceof Error ? e.message : 'Could not check the network.')
+      warn(e instanceof Error ? e.message : tr('Could not check the network.'))
     } finally {
       mark('')
     }
@@ -185,7 +187,7 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
       if (switchServer) switchServer(url, code)
       else location.assign(url + '/' + (code ? '?room=' + code : ''))
     } catch (e) {
-      warn(e instanceof Error ? e.message : 'Invalid game address.')
+      warn(e instanceof Error ? e.message : tr('Invalid game address.'))
     }
   }
   const remote = !localHost(new URL(currentServer()).hostname)
@@ -194,12 +196,12 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
       <div class="server-current">
         <Server />
         <div>
-          <b>Current server</b>
+          <b>{tr('Current server')}</b>
           <p>{currentServer()}</p>
         </div>
         {nativeMenu() && remote && (
           <button class="link" onClick={() => open('127.0.0.1:4173')}>
-            Local server
+            {tr('Local server')}
           </button>
         )}
       </div>
@@ -211,7 +213,7 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
         }}
       >
         <label class="form-label">
-          Server address or invite
+          {tr('Server address or invite')}
           <input
             value={address}
             required
@@ -219,11 +221,11 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
             autoCapitalize="off"
             spellcheck={false}
             onInput={(e) => edit(e.currentTarget.value)}
-            placeholder="192.168.1.42:4173 or https://…"
+            placeholder={tr('192.168.1.42:4173 or https://…')}
           />
         </label>
         <button class="primary compact" disabled={!address.trim()}>
-          Connect <ArrowRight />
+          {tr('Connect')} <ArrowRight />
         </button>
       </form>
       {error && (
@@ -234,14 +236,14 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
       {available ? (
         <div class="stack tight network-area">
           <div class="subhead">
-            <h3>Local network</h3>
+            <h3>{tr('Local network')}</h3>
             <button
               class="secondary compact"
               disabled={!!busy}
               onClick={() => void perform({ kind: 'scan' })}
             >
               <Search />
-              {busy === 'scan' ? 'Searching…' : 'Find servers'}
+              {busy === 'scan' ? tr('Searching…') : tr('Find servers')}
             </button>
           </div>
           {results?.length ? (
@@ -251,15 +253,15 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
                 <div>
                   <b>{entry.name}</b>
                   <p>
-                    {entry.url} · {entry.players} playing · {entry.rooms} public{' '}
+                    {entry.url} · {entry.players} {tr('playing ·')} {entry.rooms} {tr('public')}{' '}
                     {entry.rooms === 1 ? 'room' : 'rooms'}
                   </p>
                 </div>
                 {entry.protocol !== PROTOCOL ? (
-                  <span class="small">Different version</span>
+                  <span class="small">{tr('Different version')}</span>
                 ) : (
                   <button class="secondary compact" onClick={() => open(entry.url)}>
-                    Connect
+                    {tr('Connect')}
                   </button>
                 )}
               </div>
@@ -267,46 +269,48 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
           ) : (
             <p class="small">
               {results
-                ? 'No other games answered. Try the address from the host.'
-                : 'Find other Beezers servers on your Wi-Fi or Ethernet network.'}
+                ? tr('No other games answered. Try the address from the host.')
+                : tr('Find other Beezers servers on your Wi-Fi or Ethernet network.')}
             </p>
           )}
         </div>
       ) : (
         <p class="small">
-          Enter the address shown on the host computer. To search the LAN, use the desktop game or run the
-          browser game locally.
+          {tr(
+            'Enter the address shown on the host computer. To search the LAN, use the desktop game or run the browser game locally.',
+          )}
         </p>
       )}
       {status?.local && (status.sharing || !status.fixed) && (
         <div class="stack tight network-area">
           <div class="subhead">
-            <h3>Host on this computer</h3>
+            <h3>{tr('Host on this computer')}</h3>
             {status.sharing && (
               <span class="lan-enabled">
                 <Check />
-                Sharing
+                {tr('Sharing')}
               </span>
             )}
           </div>
           {status.sharing ? (
             <>
               <p class="small">
-                Choose Private server and create a room. Friends on this network can follow your invite or
-                open this address and enter your room code.
+                {tr(
+                  'Choose Private server and create a room. Friends on this network can follow your invite or open this address and enter your room code.',
+                )}
               </p>
               {status.addresses.map((url) => (
                 <input
                   key={url}
                   readOnly
                   value={url}
-                  aria-label="LAN address"
+                  aria-label={tr('LAN address')}
                   onFocus={(e) => e.currentTarget.select()}
                 />
               ))}
               {status.note && <p class="small">{status.note}</p>}
               {status.fixed ? (
-                <p class="small">Restart the server without LAN mode to stop sharing.</p>
+                <p class="small">{tr('Restart the server without LAN mode to stop sharing.')}</p>
               ) : (
                 <div class="lan-row">
                   <button
@@ -315,11 +319,11 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
                     onClick={() => (confirm ? void perform({ kind: 'stop' }) : ask(true))}
                   >
                     <WifiOff />
-                    {confirm ? 'Disconnect LAN players' : 'Stop sharing'}
+                    {confirm ? tr('Disconnect LAN players') : tr('Stop sharing')}
                   </button>
                   {confirm && (
                     <button data-ui-sound="drop" class="link" onClick={() => ask(false)}>
-                      Cancel
+                      {tr('Cancel')}
                     </button>
                   )}
                 </div>
@@ -328,11 +332,13 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
           ) : status.choices.length ? (
             <>
               <p class="small">
-                Let people on a trusted network open this game as guests. Private rooms still need a code.
+                {tr(
+                  'Let people on a trusted network open this game as guests. Private rooms still need a code.',
+                )}
               </p>
               <div class="lan-row">
                 <select
-                  aria-label="Network address"
+                  aria-label={tr('Network address')}
                   value={interfaceIP}
                   onChange={(e) => choose(e.currentTarget.value)}
                 >
@@ -346,12 +352,12 @@ export function Servers({ switchServer }: { switchServer: MenuProps['switchServe
                   onClick={() => void perform({ kind: 'share', address: interfaceIP })}
                 >
                   <Network />
-                  Share on LAN
+                  {tr('Share on LAN')}
                 </button>
               </div>
             </>
           ) : (
-            <p class="small">No private IPv4 connection available for sharing.</p>
+            <p class="small">{tr('No private IPv4 connection available for sharing.')}</p>
           )}
         </div>
       )}

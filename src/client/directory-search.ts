@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { communityOrigin, publicArena, publicListingIP } from '../shared/lan.js'
 import type { ModRef } from '../shared/mods.js'
 import { allowsRogues } from '../shared/teams.js'
@@ -48,11 +49,13 @@ export function roomFields(room: RoomInfo, directory: boolean) {
     room.code,
     world.name,
     world.description,
+    tr(world.description),
     rules.map,
     room.author,
     origin && origin + '/?room=' + room.code,
     ...ips,
     modeInfo[rules.mode].name,
+    tr(modeInfo[rules.mode].name),
     rules.mode,
     rules.mode === 'capture' && 'CTF',
     rules.mode === 'solo' && 'FFA',

@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import { MatchStream, opening, type Welcome } from './match-stream.js'
 import { arenaSocket, phoneApp } from './transport.js'
 import { waitingRoom } from './join.js'
@@ -97,6 +98,9 @@ export class Session extends MatchConsole implements ActiveView {
   get watching() {
     return this.stream.watching
   }
+  get usingGamepad() {
+    return this.controls.usingGamepad
+  }
   get prediction() {
     return this.stream.prediction
   }
@@ -180,14 +184,17 @@ export class Session extends MatchConsole implements ActiveView {
     const { frame } = welcome
     this.send({ op: 'ping', time: performance.now() })
     this.log(
-      (welcome.watch ? 'Watching ' : 'Joined ') + this.arena.map.name + '   /   ' + welcome.code,
+      tr(welcome.watch ? 'Watching {map}   /   {code}' : 'Joined {map}   /   {code}', {
+        map: this.arena.map.name,
+        code: welcome.code,
+      }),
       '#b5e9ec',
       'server',
     )
     if (!welcome.watch && wantsTouch(engine.prefs)) {
-      this.log('Steer with the left stick. Tap the large circle to fire.', '#dcece1', 'server')
+      this.log(tr('Steer with the left stick. Tap the large circle to fire.'), '#dcece1', 'server')
       this.log(
-        'Tap ↑ to jump, scan to identify, the diamond to use a flag and × to drop.',
+        tr('Tap ↑ to jump, scan to identify, the diamond to use a flag and × to drop.'),
         '#dcece1',
         'server',
       )
@@ -196,39 +203,38 @@ export class Session extends MatchConsole implements ActiveView {
       const key = (a: Action) => keyName(bindings, a)
       const mode = engine.prefs.steering
       this.log(
-        'Drive with ' +
-          driveKeys(bindings) +
-          (mode === 'keys'
-            ? '.'
+        tr(
+          mode === 'keys'
+            ? 'Drive with {keys}.'
             : mode === 'lock'
-              ? ' or click to lock the pointer.'
-              : ' or the mouse. Center the pointer to stop.'),
+              ? 'Drive with {keys} or click to lock the pointer.'
+              : 'Drive with {keys} or the mouse. Center the pointer to stop.',
+          { keys: driveKeys(bindings) },
+        ),
         '#dcece1',
         'server',
       )
       this.log(
-        'Fire   ' +
-          key('fire') +
-          ' or left click      Jump   ' +
-          key('jump') +
-          '      Drop   ' +
-          key('drop') +
-          '      Use   ' +
-          key('use') +
-          '      Identify   ' +
-          key('identify') +
-          '      Spawn / restart   ' +
-          key('restart'),
+        tr(
+          'Fire   {fire} or left click      Jump   {jump}      Drop   {drop}      Use   {use}      Identify   {identify}      Spawn / restart   {restart}',
+          {
+            fire: key('fire'),
+            jump: key('jump'),
+            drop: key('drop'),
+            use: key('use'),
+            identify: key('identify'),
+            restart: key('restart'),
+          },
+        ),
         '#dcece1',
         'server',
       )
       this.log(
-        key('roster') +
-          ' for scores, ' +
-          key('radar') +
-          ' for radar, ' +
-          key('console') +
-          ' for console and Esc for controls.',
+        tr('{scores} for scores, {radar} for radar, {console} for console and Esc for controls.', {
+          scores: key('roster'),
+          radar: key('radar'),
+          console: key('console'),
+        }),
         '#dcece1',
         'server',
       )
@@ -238,16 +244,16 @@ export class Session extends MatchConsole implements ActiveView {
       const partner = identifyTarget(this.viewer, frame, this.arena)
       if (partner?.bot && dist(this.viewer, partner) <= demo.distance + 0.01) {
         const power = catalog.flags[partner.flag]
-        const fire = wantsTouch(engine.prefs) ? 'Tap fire' : 'Press ' + keyName(engine.prefs.bindings, 'fire')
+        const fire = wantsTouch(engine.prefs)
+          ? tr('Tap fire to try your flag.')
+          : tr('Press {key} to try your flag.', { key: keyName(engine.prefs.bindings, 'fire') })
         this.log(
-          partner.name +
-            ' waits ahead for ' +
-            demo.hold +
-            's' +
-            (power ? ' with ' + power.name : '') +
-            '. ' +
-            fire +
-            ' to try your flag.',
+          tr(
+            power ? '{pilot} waits ahead for {seconds}s with {flag}.' : '{pilot} waits ahead for {seconds}s.',
+            { pilot: partner.name, seconds: demo.hold, flag: power ? tr(power.name) : '' },
+          ) +
+            ' ' +
+            fire,
           '#ffdd8d',
           'server',
         )

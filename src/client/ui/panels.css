@@ -190,6 +190,11 @@
   font-size: 14px;
   min-width: 50px;
 }
+select.language-picker {
+  width: auto;
+  max-width: 70%;
+  padding: 8px 11px;
+}
 select.frame-cap {
   width: 146px;
   padding: 8px 11px;
@@ -777,6 +782,9 @@ kbd {
   .options .selector button {
     padding-inline: 5px;
     font-size: 13px;
+  }
+  .options .stack > .selector button {
+    flex: 1 0 auto;
   }
 }
 .sound-heading {

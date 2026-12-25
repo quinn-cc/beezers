@@ -1,3 +1,4 @@
+import { tr } from '../../src/client/i18n.js'
 import { Download, RotateCw } from 'lucide-preact'
 import { Popup } from '../../src/client/ui/common.js'
 import type { UpgradeState } from './ipc.js'
@@ -10,7 +11,7 @@ export function UpgradeDialog({ state, dismiss, start }: Props) {
   const failed = stage === 'failed'
   return (
     <Popup
-      title={failed ? 'Update interrupted' : 'Game update'}
+      title={failed ? tr('Update interrupted') : tr('Game update')}
       close={dismiss}
       extra={'upgrade-dialog' + (stage === 'install' ? ' installing' : '')}
     >
@@ -20,46 +21,50 @@ export function UpgradeDialog({ state, dismiss, start }: Props) {
           <div>
             <h3>Beezers {version}</h3>
             <p>
-              Installed {current} · {size}
+              {tr('Installed')} {current} · {size}
             </p>
           </div>
         </div>
         {busy ? (
           <div class="upgrade-meter" role="status">
-            <progress value={percent} max={100} aria-label="Download progress" />
+            <progress value={percent} max={100} aria-label={tr('Download progress')} />
             {stage === 'install'
               ? target === 'linux'
-                ? 'Installing Beezers…'
-                : 'Opening the system installer…'
+                ? tr('Installing Beezers…')
+                : tr('Opening the system installer…')
               : percent === 100
-                ? 'Verifying download…'
-                : 'Downloading · ' + percent + '%'}
+                ? tr('Verifying download…')
+                : tr('Downloading · ') + percent + '%'}
           </div>
         ) : failed ? (
           <p role="alert">
             {state.problem === 'verify'
-              ? 'The download failed verification. Beezers discarded the file. Try downloading it again.'
+              ? tr('The download failed verification. Beezers discarded the file. Try downloading it again.')
               : state.problem === 'install'
-                ? 'The installer couldn’t finish. Check your system permissions and free disk space.'
-                : 'The download couldn’t finish. Check your connection and free disk space, or try again later.'}
+                ? tr('The installer couldn’t finish. Check your system permissions and free disk space.')
+                : tr(
+                    'The download couldn’t finish. Check your connection and free disk space, or try again later.',
+                  )}
           </p>
         ) : (
           <p>
             {target === 'linux'
-              ? 'Install the new version for this user and restart Beezers.'
-              : 'Beezers will verify the download, open the installer and close the game. Follow the system prompts to finish.'}{' '}
-            Your settings will be kept.
+              ? tr('Install the new version for this user and restart Beezers.')
+              : tr(
+                  'Beezers will verify the download, open the installer and close the game. Follow the system prompts to finish.',
+                )}{' '}
+            {tr('Your settings will be kept.')}
           </p>
         )}
         {stage !== 'install' && (
           <div class="actions">
             <button data-ui-sound="drop" class="secondary" onClick={dismiss}>
-              {busy ? 'Cancel download' : 'Later'}
+              {busy ? tr('Cancel download') : tr('Later')}
             </button>
             {!busy && (
               <button class="primary" onClick={start}>
                 {failed ? <RotateCw /> : <Download />}
-                {failed ? 'Try again' : 'Update now'}
+                {failed ? tr('Try again') : tr('Update now')}
               </button>
             )}
           </div>

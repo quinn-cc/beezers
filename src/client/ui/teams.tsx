@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Check, ChevronLeft, Pencil, Plus, X } from 'lucide-preact'
 import { type TeamDesign, type Catalog, teamDesignSchema } from '../../shared/content.js'
@@ -23,7 +24,7 @@ export function TeamList({ catalog, teams, limit, edit, change }: TeamsProps) {
   return (
     <section class="team-list">
       <div class="team-count">
-        <b>Teams</b>
+        <b>{tr('Teams')}</b>
         <small>
           {teams.length} / {limit}
         </small>
@@ -33,7 +34,7 @@ export function TeamList({ catalog, teams, limit, edit, change }: TeamsProps) {
           p = paletteFor(pack, id)
         return (
           <div class="lineup-team" key={id}>
-            <button type="button" class="edit-team" aria-label={'Edit ' + t.name} onClick={() => edit(i)}>
+            <button type="button" class="edit-team" aria-label={tr('Edit ') + t.name} onClick={() => edit(i)}>
               <ColorChip color={p.body} />
               <div>
                 <b>{t.name}</b>
@@ -44,7 +45,7 @@ export function TeamList({ catalog, teams, limit, edit, change }: TeamsProps) {
             <button
               type="button"
               class="remove-team"
-              aria-label={'Remove ' + t.name}
+              aria-label={tr('Remove ') + t.name}
               onClick={() => change(teams.filter((_, k) => k !== i))}
             >
               <X size={16} />
@@ -55,18 +56,18 @@ export function TeamList({ catalog, teams, limit, edit, change }: TeamsProps) {
       {teams.length < limit && (
         <button type="button" class="secondary compact make-team" onClick={() => edit(teams.length)}>
           <Plus size={18} />
-          Create team
+          {tr('Create team')}
         </button>
       )}
       {teams.length < 2 && (
         <p class="small">
-          {!teams.length ? 'Create at least two teams to start.' : 'Create one more team to start.'}
+          {!teams.length ? tr('Create at least two teams to start.') : tr('Create one more team to start.')}
         </p>
       )}
       {teams.length > limit && (
         <p class="error-text">
-          This map has {limit} bases. Remove {teams.length - limit}{' '}
-          {teams.length - limit === 1 ? 'team' : 'teams'} or choose a larger map.
+          {tr('This map has')} {limit} {tr('bases. Remove')} {teams.length - limit}{' '}
+          {teams.length - limit === 1 ? 'team' : 'teams'} {tr('or choose a larger map.')}
         </p>
       )}
     </section>
@@ -105,7 +106,7 @@ export function TeamEditor({
   }, [])
   const option: TeamDesign = { palette, ...(text.trim() ? { name: text.trim() } : {}) }
   let error = ''
-  if (!teamDesignSchema.safeParse(option).success) error = 'Choose a name of up to 28 characters.'
+  if (!teamDesignSchema.safeParse(option).success) error = tr('Choose a name of up to 28 characters.')
   else
     try {
       roomCatalog(catalog, designRules(catalog, [...others, option]))
@@ -126,17 +127,17 @@ export function TeamEditor({
           data-ui-sound="drop"
           type="button"
           class="icon"
-          aria-label="Back to room"
+          aria-label={tr('Back to room')}
           onClick={() => done()}
         >
           <ChevronLeft size={18} />
         </button>
-        <h3>{current ? 'Edit team' : 'Create team'}</h3>
+        <h3>{current ? tr('Edit team') : tr('Create team')}</h3>
       </div>
       <div class="team-fields">
         <div class="form-label">
-          Team color
-          <div class="swatches" role="group" aria-label="Team color">
+          {tr('Team color')}
+          <div class="swatches" role="group" aria-label={tr('Team color')}>
             {choices.map((p) => {
               const busy = taken.has(p.body.toLowerCase())
               const active = p.id === palette
@@ -151,17 +152,17 @@ export function TeamEditor({
                 >
                   <ColorChip color={p.body} />
                   <span>{p.name}</span>
-                  {active ? <Check size={18} /> : busy ? <small>Taken</small> : null}
+                  {active ? <Check size={18} /> : busy ? <small>{tr('Taken')}</small> : null}
                 </button>
               )
             })}
           </div>
         </div>
         <label class="form-label">
-          Team name{' '}
+          {tr('Team name')}{' '}
           <input
             type="text"
-            aria-label="Team name"
+            aria-label={tr('Team name')}
             maxLength={28}
             autoComplete="off"
             value={text}
@@ -176,11 +177,11 @@ export function TeamEditor({
             </span>
           )}
           <button data-ui-sound="drop" type="button" class="secondary compact" onClick={() => done()}>
-            Cancel
+            {tr('Cancel')}
           </button>
           <button class="primary compact" type="submit" disabled={!!error}>
             <Check size={18} />
-            {current ? 'Save team' : 'Add team'}
+            {current ? tr('Save team') : tr('Add team')}
           </button>
         </div>
       </div>

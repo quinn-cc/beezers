@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { roomVisibility, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import {
@@ -64,7 +65,7 @@ function TeamSelection({
   }, [state])
   return (
     <Popup
-      title="Choose a team"
+      title={tr('Choose a team')}
       close={close}
       wide
       extra={'team-choice' + (folded ? ' folded' : '')}
@@ -77,8 +78,8 @@ function TeamSelection({
             </span>
             <button
               class="icon fold-teams"
-              title={folded ? 'Show teams' : 'Hide teams'}
-              aria-label={folded ? 'Show teams' : 'Hide teams'}
+              title={folded ? tr('Show teams') : tr('Hide teams')}
+              aria-label={folded ? tr('Show teams') : tr('Hide teams')}
               aria-expanded={!folded}
               onClick={() => fold(!folded)}
             >
@@ -93,10 +94,10 @@ function TeamSelection({
           <div class="choice-map">
             <MapArt map={map} catalog={c} teams={rules.teams} />
             <div>
-              <small>{title ?? 'Private match'}</small>
+              <small>{title ?? tr('Private match')}</small>
               <h3>{map.name}</h3>
               <p>
-                {modeInfo[rules.mode].name} · {roundDuration(rules.minutes)}
+                {tr(modeInfo[rules.mode].name)} · {roundDuration(rules.minutes)}
               </p>
             </div>
             <span aria-live="polite">
@@ -104,7 +105,7 @@ function TeamSelection({
             </span>
           </div>
         )}
-        {full && <p role="status">All seats are taken. You can join when a player leaves.</p>}
+        {full && <p role="status">{tr('All seats are taken. You can join when a player leaves.')}</p>}
         {error && (
           <p role="alert" class="error-text">
             {error}
@@ -123,7 +124,7 @@ function TeamSelection({
                 class="choice-team"
                 data-team={id}
                 style={{ '--paint': paint.body, '--ink': paint.hud }}
-                aria-label={'Join ' + team.name}
+                aria-label={tr('Join ') + team.name}
                 aria-describedby={'lineup-' + id}
                 disabled={!!pending || full || taken}
                 onClick={() => {
@@ -135,7 +136,7 @@ function TeamSelection({
                 <span class="choice-title">
                   <Emblem catalog={c} team={team} />
                   <b>{team.name}</b>
-                  <small>{taken ? 'Full' : members.length}</small>
+                  <small>{taken ? tr('Full') : members.length}</small>
                   {!taken && <ArrowRight />}
                 </span>
                 <span
@@ -145,17 +146,19 @@ function TeamSelection({
                 >
                   {id === rogue && (
                     <span class="choice-empty">
-                      {overField ? 'Fight everyone' : 'Fight everyone, including other Rogues.'}
+                      {overField ? tr('Fight everyone') : tr('Fight everyone, including other Rogues.')}
                     </span>
                   )}
                   {members.length
                     ? members.map((p) => (
                         <span key={p.id}>
                           {p.name}
-                          {p.bot && <small> Bot</small>}
+                          {p.bot && <small> {tr('Bot')}</small>}
                         </span>
                       ))
-                    : (!overField || id !== rogue) && <span class="choice-empty">No players yet</span>}
+                    : (!overField || id !== rogue) && (
+                        <span class="choice-empty">{tr('No players yet')}</span>
+                      )}
                 </span>
               </button>
             )
@@ -183,9 +186,9 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
   const map = c.maps[s.rules.map]
   return (
     <Popup
-      title="Match lobby"
+      title={tr('Match lobby')}
       close={close}
-      tag={s.membersOnly ? 'Members only' : roomVisibility(s.listed)}
+      tag={s.membersOnly ? tr('Members only') : tr(roomVisibility(s.listed))}
       wide
       extra="waiting"
     >
@@ -195,12 +198,12 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
           <div>
             <h3>{map.name}</h3>
             <p>
-              {modeInfo[s.rules.mode].name} · {roundDuration(s.rules.minutes)}
+              {tr(modeInfo[s.rules.mode].name)} · {roundDuration(s.rules.minutes)}
             </p>
             <span class="small">
-              {drivers.length} of {s.rules.capacity} drivers
+              {drivers.length} {tr('of')} {s.rules.capacity} {tr('drivers')}
               {drivers.length < s.rules.fill
-                ? ' · ' + (s.rules.fill - drivers.length) + ' bots at start'
+                ? ' · ' + (s.rules.fill - drivers.length) + tr(' bots at start')
                 : ''}
             </span>
           </div>
@@ -209,9 +212,9 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
         <div class="wait-grid">
           <div class="wait-box">
             <h3>
-              Players{' '}
+              {tr('Players')}{' '}
               <small>
-                {ready} / {drivers.length} ready
+                {ready} / {drivers.length} {tr('ready')}
               </small>
             </h3>
             <div class="wait-roster">
@@ -221,31 +224,31 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
                   <div>
                     <strong>
                       {p.name}
-                      {p.id === s.id && <small> (you)</small>}
+                      {p.id === s.id && <small> {tr('(you)')}</small>}
                     </strong>
                     <p class="small">
-                      {p.watch ? 'Observer' : c.teams[p.team].name + ' · ' + c.models[p.model].name}
+                      {p.watch ? tr('Observer') : c.teams[p.team].name + ' · ' + c.models[p.model].name}
                     </p>
                   </div>
                   {!p.watch &&
                     (p.id === s.leader ? (
                       <span class="leader">
                         <Crown />
-                        Host
+                        {tr('Host')}
                       </span>
                     ) : p.ready ? (
                       <span class="checked">
                         <Check />
-                        Ready
+                        {tr('Ready')}
                       </span>
                     ) : (
-                      <small>Waiting</small>
+                      <small>{tr('Waiting')}</small>
                     ))}
                   {lead && p.id !== s.id && (
                     <button
                       class="link"
-                      aria-label={'Remove ' + p.name}
-                      title="Remove from lobby"
+                      aria-label={tr('Remove ') + p.name}
+                      title={tr('Remove from lobby')}
                       onClick={() => {
                         if (remove === p.id) {
                           send({ kind: 'remove', id: p.id })
@@ -253,7 +256,7 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
                         } else target(p.id)
                       }}
                     >
-                      {remove === p.id ? 'Remove?' : <UserMinus />}
+                      {remove === p.id ? tr('Remove?') : <UserMinus />}
                     </button>
                   )}
                 </div>
@@ -261,7 +264,7 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
             </div>
           </div>
           <div class="wait-box">
-            <h3>Lobby chat</h3>
+            <h3>{tr('Lobby chat')}</h3>
             <div ref={history} class="wait-history" role="log" aria-live="polite">
               {s.chat.length ? (
                 s.chat.map((line) => (
@@ -270,7 +273,7 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
                   </p>
                 ))
               ) : (
-                <p class="small">Messages here are visible to everyone in the lobby.</p>
+                <p class="small">{tr('Messages here are visible to everyone in the lobby.')}</p>
               )}
             </div>
             <form
@@ -285,12 +288,17 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
             >
               <input
                 maxLength={180}
-                aria-label="Lobby message"
-                placeholder="Type a message…"
+                aria-label={tr('Lobby message')}
+                placeholder={tr('Type a message…')}
                 value={message}
                 onInput={(e) => compose(e.currentTarget.value)}
               />
-              <button data-ui-sound="none" aria-label="Send message" disabled={!message.trim()} class="icon">
+              <button
+                data-ui-sound="none"
+                aria-label={tr('Send message')}
+                disabled={!message.trim()}
+                class="icon"
+              >
                 <Send />
               </button>
             </form>
@@ -304,21 +312,21 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
         <div class="wait-actions">
           <button data-ui-sound="drop" class="secondary" onClick={close}>
             <LogOut />
-            Leave lobby
+            {tr('Leave lobby')}
           </button>
           <p class="small">
             {lead
               ? all
-                ? 'Start now or wait for more players.'
-                : 'Waiting for other drivers.'
+                ? tr('Start now or wait for more players.')
+                : tr('Waiting for other drivers.')
               : me?.watch || me?.ready
-                ? 'Waiting for the host to start.'
-                : 'Ready up to start the match.'}
+                ? tr('Waiting for the host to start.')
+                : tr('Ready up to start the match.')}
           </p>
           {lead ? (
             <button class="primary" disabled={!all} onClick={() => send({ kind: 'start' })}>
               <Play fill="currentColor" />
-              Start match
+              {tr('Start match')}
             </button>
           ) : (
             !me?.watch && (
@@ -327,7 +335,7 @@ function PrivateLobby({ catalog, state: s, send, close }: RoomProps<LobbyState>)
                 onClick={() => send({ kind: 'ready', value: !me?.ready })}
               >
                 <Check />
-                {me?.ready ? 'Not ready' : 'Ready up'}
+                {me?.ready ? tr('Not ready') : tr('Ready up')}
               </button>
             )
           )}

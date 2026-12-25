@@ -1,3 +1,4 @@
+import { tr } from './i18n.js'
 import type { Arena, Combatant, GameEvent } from '../shared/types.js'
 import type { DriverName } from './console-text.js'
 
@@ -6,14 +7,14 @@ function describe(p: Combatant, { catalog, rules }: Arena) {
   const held =
     p.teamFlag === '*'
       ? rules.mode === 'relay'
-        ? 'the baton'
-        : 'the crown'
+        ? tr('the baton')
+        : tr('the crown')
       : p.teamFlag
-        ? 'the ' + catalog.teams[p.teamFlag].name + ' flag'
+        ? tr('the {team} flag', { team: catalog.teams[p.teamFlag].name })
         : flag
-          ? flag.name + ' (' + flag.code + ')'
-          : 'no flag'
-  return p.name + ' (' + catalog.teams[p.team].name + ') with ' + held
+          ? tr(flag.name) + ' (' + flag.code + ')'
+          : tr('no flag')
+  return p.name + tr(' ({team}) with {flag}', { team: catalog.teams[p.team].name, flag: held })
 }
 
 // Browser and desktop use the same event-time snapshot. A dropped flag, a
@@ -24,17 +25,17 @@ export function combatLine(
   other?: Combatant,
 ): { text: string; names?: DriverName[] } {
   const source = e.source ?? other
-  if (e.kind === 'blast' && e.info === 'capture') return { text: 'Your flag was captured' }
-  if (e.kind !== 'identify' && e.who === e.other) return { text: 'shot myself' }
-  if (!source) return { text: e.kind === 'identify' ? 'No tank in sight' : 'Knocked out' }
+  if (e.kind === 'blast' && e.info === 'capture') return { text: tr('Your flag was captured') }
+  if (e.kind !== 'identify' && e.who === e.other) return { text: tr('shot myself') }
+  if (!source) return { text: e.kind === 'identify' ? tr('No tank in sight') : tr('Knocked out') }
   const prefix =
     e.kind === 'identify'
       ? e.info === 'lock'
-        ? 'Locked on '
+        ? tr('Locked on ')
         : ''
       : e.info === 'contact'
-        ? 'Run over by '
-        : 'Shot by '
+        ? tr('Run over by ')
+        : tr('Shot by ')
   return {
     text: prefix + describe(source, arena),
     names: [{ start: prefix.length, length: source.name.length, team: source.team }],

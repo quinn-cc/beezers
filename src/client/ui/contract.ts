@@ -44,6 +44,7 @@ export type MatchView = Pick<
   | 'to'
   | 'update'
   | 'watching'
+  | 'usingGamepad'
   | 'observers'
   | 'observe'
   | 'followingLeader'

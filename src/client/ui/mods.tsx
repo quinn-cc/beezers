@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
   Check,
@@ -35,7 +36,7 @@ import { DirectoryBrowser, DirectoryScreen } from './directory.js'
 import { MapArt } from './quick.js'
 import './mods.css'
 
-const failure = (e: unknown) => (e instanceof Error ? e.message : 'Could not open the mod bank.')
+const failure = (e: unknown) => (e instanceof Error ? e.message : tr('Could not open the mod bank.'))
 export function useMods(required?: ModRef[], directory = false) {
   const [items, set] = useState<ModRef[]>([])
   const [revision, refresh] = useState(0)
@@ -92,13 +93,13 @@ export function useMods(required?: ModRef[], directory = false) {
         if (!record) {
           next.delete(info.sha256)
           replace(new Set(next))
-          throw Error(info.name + ' is missing or damaged. Download it again.')
+          throw Error(info.name + tr(' is missing or damaged. Download it again.'))
         }
         records.set(info.sha256, record)
       }
       for (const info of refs) {
         if (records.has(info.sha256)) continue
-        if (!downloadMissing) throw Error(info.name + ' needs to be downloaded.')
+        if (!downloadMissing) throw Error(info.name + tr(' needs to be downloaded.'))
         const record = await download(info, ctrl.signal, directory)
         if (ctrl.signal.aborted) return
         next.add(info.sha256)
@@ -144,12 +145,12 @@ export function ModLabel({ info, ready }: { info: ModRef; ready?: boolean }) {
       <small title={'SHA-256 ' + info.sha256}>
         {info.author} · {modSize(info.bytes)} ·{' '}
         {ready === undefined
-          ? 'Local draft'
+          ? tr('Local draft')
           : ready
-            ? 'Installed'
+            ? tr('Installed')
             : supportsMods()
-              ? 'Download required'
-              : 'App required'}
+              ? tr('Download required')
+              : tr('App required')}
       </small>
     </div>
   )
@@ -175,7 +176,7 @@ export function PrivateMods({
     opening.current = initial
     const info = library.items.find((item) => item.sha256 === initial)
     if (!info || !library.saved.has(initial)) {
-      if (!library.error) warn('This release is no longer installed or available. Refresh the Mod Bank.')
+      if (!library.error) warn(tr('This release is no longer installed or available. Refresh the Mod Bank.'))
       started()
     } else if (picked.some((m) => m.info.sha256 === initial)) started()
     else void toggle(info, false).finally(started)
@@ -184,7 +185,7 @@ export function PrivateMods({
     warn('')
     const selected = picked.find((v) => v.info.sha256 === info.sha256)
     if (!selected && picked.length >= MAX_ROOM_MODS) {
-      warn('Choose up to ' + MAX_ROOM_MODS + ' mods.')
+      warn(tr('Choose up to ') + MAX_ROOM_MODS + ' mods.')
       return
     }
     const item = selected ?? (await library.acquire([info], downloadMissing))?.get(info.sha256)
@@ -201,10 +202,13 @@ export function PrivateMods({
   return (
     <details class="select-mods" open={!!issue || !!library.error}>
       <summary>
-        Server mods <span>{picked.length ? picked.map((m) => m.info.name).join(', ') : 'None'}</span>
+        {tr('Server mods')}{' '}
+        <span>{picked.length ? picked.map((m) => m.info.name).join(', ') : tr('None')}</span>
       </summary>
       <div class="stack tight">
-        <p class="small">Choose mods before selecting a world. Everyone joining needs the same versions.</p>
+        <p class="small">
+          {tr('Choose mods before selecting a world. Everyone joining needs the same versions.')}
+        </p>
         {library.items.map((info) => {
           const active = picked.some((m) => m.info.sha256 === info.sha256)
           return (
@@ -217,7 +221,11 @@ export function PrivateMods({
                 aria-pressed={active}
                 onClick={() => void toggle(info)}
               >
-                {active ? 'Remove' : library.saved.has(info.sha256) ? 'Enable' : 'Download & enable'}
+                {active
+                  ? tr('Remove')
+                  : library.saved.has(info.sha256)
+                    ? tr('Enable')
+                    : tr('Download & enable')}
               </button>
             </div>
           )
@@ -229,7 +237,7 @@ export function PrivateMods({
         )}
         {!library.items.length && library.error && (
           <button type="button" class="secondary compact" onClick={library.reload}>
-            Retry
+            {tr('Retry')}
           </button>
         )}
       </div>
@@ -272,7 +280,7 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
   const test = useMemo(() => {
     try {
       if (new TextEncoder().encode(source).length > MAX_MOD_BYTES)
-        throw Error('The installed mod must fit in 3 MiB.')
+        throw Error(tr('The installed mod must fit in 3 MiB.'))
       const mod = compileMod(JSON.parse(source))
       const c = applyMods(catalog, [mod.pack])
       const map = mod.pack.variants?.[0] ?? mod.pack.maps?.[0]
@@ -284,9 +292,9 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
   function save() {
     try {
       localStorage.setItem(draftKey, source)
-      setStatus('Draft saved on this device.')
+      setStatus(tr('Draft saved on this device.'))
     } catch {
-      setStatus('Could not save here. Export your JSON to keep it.')
+      setStatus(tr('Could not save here. Export your JSON to keep it.'))
     }
   }
   function write() {
@@ -302,20 +310,21 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
   return (
     <section class="stack studio">
       <div class="subhead">
-        <h3>Blueprint editor</h3>
+        <h3>{tr('Blueprint editor')}</h3>
         <button data-ui-sound="drop" class="link" onClick={close}>
           <X />
-          Close
+          {tr('Close')}
         </button>
       </div>
       <p class="small">
-        Edit the sample or paste a blueprint. Give each setting a label and default, then use its ID in a
-        trigger. Drafts stay on this device.
+        {tr(
+          'Edit the sample or paste a blueprint. Give each setting a label and default, then use its ID in a trigger. Drafts stay on this device.',
+        )}
       </p>
       <div class="studio-grid">
         <textarea
           spellcheck={false}
-          aria-label="Mod blueprint"
+          aria-label={tr('Mod blueprint')}
           value={source}
           onInput={(e) => {
             edit(e.currentTarget.value)
@@ -326,7 +335,7 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
           {test.mod ? (
             <>
               <span class="mod-ready">
-                <Check /> Valid pack
+                <Check /> {tr('Valid pack')}
               </span>
               {test.map && <MapArt map={test.map} catalog={test.catalog!} />}
               <ModLabel info={test.mod.info} />
@@ -342,24 +351,24 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
       </div>
       <div class="mod-actions">
         <button class="secondary compact" onClick={save}>
-          Save draft
+          {tr('Save draft')}
         </button>
         <button class="primary compact" disabled={!test.mod} onClick={write}>
           <FileJson />
-          Export JSON
+          {tr('Export JSON')}
         </button>
       </div>
       {status && <p role="status">{status}</p>}
       <p class="small">
-        To publish on your own server, put the exported file in <code>content/mods/</code>, run{' '}
-        <code>npm run validate</code> and restart the host. To share it with everyone,{' '}
+        {tr('To publish on your own server, put the exported file in')} <code>content/mods/</code>
+        {tr(', run')} <code>npm run validate</code> {tr('and restart the host. To share it with everyone,')}{' '}
         <a
           class="link"
           href={(practiceSite() ? publicArena : '') + '/community/#mods/submit'}
           target="_blank"
           rel="noopener noreferrer"
         >
-          submit it for review
+          {tr('submit it for review')}
         </a>
         .
       </p>
@@ -370,7 +379,7 @@ export function DownloadGame() {
   return (
     <a class="primary compact get-beezers" href={downloadPage} rel="noopener noreferrer" target="_blank">
       <Download />
-      Download Beezers
+      {tr('Download Beezers')}
     </a>
   )
 }
@@ -396,10 +405,10 @@ export function ModBank({
   const web = !supportsMods()
   const [category, select] = useState('all')
   const categories = [
-    ['all', PackageOpen, 'All mods'],
-    ['installed', Check, 'Installed'],
-    ['settings', SlidersHorizontal, 'Configurable'],
-    ['scripted', Code2, 'Scripted'],
+    ['all', PackageOpen, tr('All mods')],
+    ['installed', Check, tr('Installed')],
+    ['settings', SlidersHorizontal, tr('Configurable')],
+    ['scripted', Code2, tr('Scripted')],
   ] as const
   const index = useMemo(() => searchIndex(items, modFields), [items])
   const visible = matches(index, search).filter((item) => {
@@ -412,7 +421,7 @@ export function ModBank({
   const ready = info && saved.has(info.sha256)
   return (
     <DirectoryScreen
-      title="Mod Bank"
+      title={tr('Mod Bank')}
       extra="mod-bank"
       split={!writing}
       close={close}
@@ -422,13 +431,13 @@ export function ModBank({
             {web && (
               <button class="secondary compact" onClick={() => show(true)}>
                 <Pencil />
-                Create mod
+                {tr('Create mod')}
               </button>
             )}
             {openCreator && (
               <button class="secondary compact" onClick={openCreator}>
                 <Pencil />
-                Submit a mod
+                {tr('Submit a mod')}
               </button>
             )}
           </>
@@ -436,7 +445,7 @@ export function ModBank({
       }
       sidebar={
         !writing && (
-          <nav class="directory-sidebar server-tabs" aria-label="Mod filters">
+          <nav class="directory-sidebar server-tabs" aria-label={tr('Mod filters')}>
             {categories
               .filter(([id]) => id !== 'installed' || !web)
               .map(([id, Icon, name]) => (
@@ -460,14 +469,14 @@ export function ModBank({
         <DirectoryBrowser
           source="Published mods · beezers.io"
           label="mods"
-          placeholder="Name, author, version or feature"
+          placeholder={tr('Name, author, version or feature')}
           query={search}
           change={filter}
           refresh={reload}
           count={visible.length}
           checking={busy}
           icon={PackageOpen}
-          hint="Explore screenshots, creator notes and world settings."
+          hint={tr('Explore screenshots, creator notes and world settings.')}
           selected={info?.sha256}
           detail={
             info && (
@@ -477,23 +486,25 @@ export function ModBank({
                   <div class="mod-byline">
                     <h2>{info.name}</h2>
                     <p>
-                      By <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
+                      {tr('By')} <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
                     </p>
                   </div>
                   <p class="mod-description">{info.description}</p>
                   <ModSettings info={info} />
                   {info.notes && <ModNotes origin={origin} info={info} />}
                   {web ? (
-                    <p class="small">Download Beezers to install mods and play in modded worlds.</p>
+                    <p class="small">{tr('Download Beezers to install mods and play in modded worlds.')}</p>
                   ) : (
                     <p class="small">
                       {ready
-                        ? 'Installed. Create a private world to customize this mod and invite friends.'
-                        : 'Downloading adds the mod to this device. Only worlds that enable it will use it.'}
+                        ? tr('Installed. Create a private world to customize this mod and invite friends.')
+                        : tr(
+                            'Downloading adds the mod to this device. Only worlds that enable it will use it.',
+                          )}
                     </p>
                   )}
                   <details class="mod-file">
-                    <summary>File details</summary>
+                    <summary>{tr('File details')}</summary>
                     <code>
                       API {info.api} · SHA-256 {info.sha256}
                     </code>
@@ -511,7 +522,7 @@ export function ModBank({
                         disabled={busy}
                         onClick={() => createWorld(info.sha256)}
                       >
-                        {publicHost() ? 'Create world' : 'Create world on Beezers.io'}
+                        {publicHost() ? tr('Create world') : tr('Create world on Beezers.io')}
                       </button>
                     )}
                     <button
@@ -522,12 +533,12 @@ export function ModBank({
                       {ready ? (
                         <>
                           <Trash2 />
-                          Uninstall
+                          {tr('Uninstall')}
                         </>
                       ) : (
                         <>
                           <Download />
-                          Download
+                          {tr('Download')}
                         </>
                       )}
                     </button>
@@ -545,10 +556,10 @@ export function ModBank({
                 rel="noopener noreferrer"
               >
                 <Pencil />
-                Submit a mod for review
+                {tr('Submit a mod for review')}
               </a>
             ) : (
-              !openCreator && <p class="small">Submit a mod for review at beezers.io/mods.</p>
+              !openCreator && <p class="small">{tr('Submit a mod for review at beezers.io/mods.')}</p>
             )
           }
         >
@@ -562,14 +573,14 @@ export function ModBank({
           ) : !visible.length ? (
             <p class="directory-empty">
               {search.trim()
-                ? 'No matching mods'
+                ? tr('No matching mods')
                 : error
-                  ? 'Mod Bank unavailable'
+                  ? tr('Mod Bank unavailable')
                   : category === 'installed'
-                    ? 'No mods installed'
+                    ? tr('No mods installed')
                     : category === 'all'
-                      ? 'No mods published yet'
-                      : 'No matching mods'}
+                      ? tr('No mods published yet')
+                      : tr('No matching mods')}
             </p>
           ) : (
             visible.map((entry) => (
@@ -588,7 +599,7 @@ export function ModBank({
                   <small>{entry.author}</small>
                 </span>
                 <span class="directory-count">
-                  {saved.has(entry.sha256) && <Check aria-label="Installed" />}v{entry.version}
+                  {saved.has(entry.sha256) && <Check aria-label={tr('Installed')} />}v{entry.version}
                 </span>
               </button>
             ))

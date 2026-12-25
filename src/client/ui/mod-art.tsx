@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { ChevronLeft, ChevronRight, PackageOpen } from 'lucide-preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { ModRef } from '../../shared/mods.js'
@@ -37,13 +38,17 @@ export function ModGallery({ info, origin, hero }: Preview & { hero?: boolean })
       <ModArt info={info} origin={origin} index={index} />
       {count > 1 && (
         <div class="mod-gallery-controls">
-          <button type="button" aria-label="Previous image" onClick={() => show((index + count - 1) % count)}>
+          <button
+            type="button"
+            aria-label={tr('Previous image')}
+            onClick={() => show((index + count - 1) % count)}
+          >
             <ChevronLeft />
           </button>
           <span aria-live="polite">
             {index + 1} / {count}
           </span>
-          <button type="button" aria-label="Next image" onClick={() => show((index + 1) % count)}>
+          <button type="button" aria-label={tr('Next image')} onClick={() => show((index + 1) % count)}>
             <ChevronRight />
           </button>
         </div>
@@ -91,19 +96,19 @@ export function ModNotes({ info, origin = '' }: Preview) {
   }, [open, notes, origin, info.sha256])
   return (
     <details class="mod-notes mod-file" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Creator notes and license</summary>
+      <summary>{tr('Creator notes and license')}</summary>
       {notes ? (
         <>
           {notes.readme && <pre>{notes.readme}</pre>}
           {notes.license && (
             <>
-              <h4>License</h4>
+              <h4>{tr('License')}</h4>
               <pre>{notes.license}</pre>
             </>
           )}
         </>
       ) : (
-        <p role="status">{error ? 'Could not load the notes. Reopen to retry.' : 'Loading…'}</p>
+        <p role="status">{error ? tr('Could not load the notes. Reopen to retry.') : tr('Loading…')}</p>
       )}
     </details>
   )
@@ -113,28 +118,28 @@ export function ModSettings({ info, explain = false }: { info: ModRef; explain?:
   if (!info.settings?.length) return null
   return (
     <section class="mod-settings">
-      <h4>World settings</h4>
-      {explain && <p>Hosts can adjust these when creating a world.</p>}
+      <h4>{tr('World settings')}</h4>
+      {explain && <p>{tr('Hosts can adjust these when creating a world.')}</p>}
       <dl>
         {info.settings.map((s) => (
           <div key={s.id}>
             <dt>{s.label}</dt>
             <dd>
-              {explain && 'Default '}
+              {explain && tr('Default ')}
               {'min' in s ? (
                 <>
                   {s.default}
                   {s.unit && ' ' + s.unit}
                   <small>
-                    {explain && 'Range '}
+                    {explain && tr('Range ')}
                     {s.min}–{s.max}
                     {explain && s.unit && ' ' + s.unit}
                   </small>
                 </>
               ) : s.default ? (
-                'On'
+                tr('On')
               ) : (
-                'Off'
+                tr('Off')
               )}
             </dd>
           </div>

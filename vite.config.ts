@@ -93,7 +93,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'three', test: /[\\/]node_modules[\\/]three[\\/]/ },
-            { name: 'preact', test: /[\\/]node_modules[\\/]preact[\\/]/ },
+            { name: 'preact', test: /[\\/]node_modules[\\/](?:lucide-)?preact[\\/]/ },
           ],
         },
       },

@@ -2,6 +2,8 @@ import { renderPlan, type Adapter } from '../render/gpu/profile.js'
 import { useAccount, nativeMenu } from './account.js'
 import { KeyboardEditor } from './keyboard.js'
 import { keyName } from '../bindings.js'
+import { automaticLanguage, tr } from '../i18n.js'
+import { languageNames, languages } from '../languages.js'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState, useRef } from 'preact/hooks'
 import type { SoundPanel as Sound } from './contract.js'
@@ -141,40 +143,40 @@ function SoundOutput({ sound }: { sound: Sound }) {
       sound.preview('fire')
     } catch (e) {
       if ((e as Error).name !== 'AbortError')
-        explain('Could not switch output. Check your browser audio settings.')
+        explain(tr('Could not switch output. Check your browser audio settings.'))
     }
   }
   return (
     <div class="stack tight output-check">
       <div class="sound-heading">
-        <strong>{state === 'Playing' ? 'Audio ready' : state}</strong>
-        <meter ref={level} min={0} max={1} aria-label="Output level" />
+        <strong>{tr(state === 'Playing' ? 'Audio ready' : state)}</strong>
+        <meter ref={level} min={0} max={1} aria-label={tr('Output level')} />
         {state === 'Audio paused' && (
           <button data-ui-sound="none" class="secondary compact" onClick={() => sound.preview('fire')}>
-            Resume
+            {tr('Resume')}
           </button>
         )}
       </div>
       {sound.canRoute && (options.length > 0 || output || devices?.selectAudioOutput) && (
         <div class="output-select">
           <select
-            aria-label="Sound output"
+            aria-label={tr('Sound output')}
             value={output}
             onChange={(e) => void route(e.currentTarget.value)}
           >
-            <option value="">System default</option>
+            <option value="">{tr('System default')}</option>
             {options.map((d) => (
               <option key={d.deviceId} value={d.deviceId}>
-                {d.label || 'Selected output'}
+                {d.label || tr('Selected output')}
               </option>
             ))}
             {output && !options.some((d) => d.deviceId === output) && (
-              <option value={output}>Selected output</option>
+              <option value={output}>{tr('Selected output')}</option>
             )}
           </select>
           {devices?.selectAudioOutput && (
             <button data-ui-sound="none" class="secondary compact" onClick={() => void route()}>
-              Choose output
+              {tr('Choose output')}
             </button>
           )}
         </div>
@@ -182,8 +184,12 @@ function SoundOutput({ sound }: { sound: Sound }) {
       <p class="small">
         {reason ||
           (sound.local
-            ? 'If the meter moves but you hear nothing, check the selected output in your system settings.'
-            : 'If the meter moves but you hear nothing, check the tab’s mute setting and your system output.')}
+            ? tr(
+                'If the meter moves but you hear nothing, check the selected output in your system settings.',
+              )
+            : tr(
+                'If the meter moves but you hear nothing, check the tab’s mute setting and your system output.',
+              ))}
       </p>
     </div>
   )
@@ -191,14 +197,16 @@ function SoundOutput({ sound }: { sound: Sound }) {
 function SoundMode({ prefs, update }: { prefs: Prefs; update: Update }) {
   return (
     <Row
-      title="Sound mode"
-      description="Ray-traced sound follows walls and adds delayed echoes. Regular uses direct stereo sound."
+      title={tr('Sound mode')}
+      description={tr(
+        'Ray-traced sound follows walls and adds delayed echoes. Regular uses direct stereo sound.',
+      )}
     >
       <Picker
-        label="Sound mode"
+        label={tr('Sound mode')}
         options={[
-          ['regular', 'Regular'],
-          ['traced', 'Ray-traced'],
+          ['regular', tr('Regular')],
+          ['traced', tr('Ray-traced')],
         ]}
         value={prefs.reflections ? 'traced' : 'regular'}
         change={(mode) => update({ reflections: mode === 'traced' })}
@@ -215,12 +223,15 @@ function DisplayMode({ desktop }: { desktop: boolean }) {
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
   return (
-    <Row title="Display mode" description={desktop ? 'Saved for the next launch.' : 'Applies to this tab.'}>
+    <Row
+      title={tr('Display mode')}
+      description={desktop ? tr('Saved for the next launch.') : tr('Applies to this tab.')}
+    >
       <Picker
-        label="Display mode"
+        label={tr('Display mode')}
         options={[
-          ['fullscreen', 'Fullscreen'],
-          ['windowed', 'Windowed'],
+          ['fullscreen', tr('Fullscreen')],
+          ['windowed', tr('Windowed')],
         ]}
         value={full ? 'fullscreen' : 'windowed'}
         change={(mode) => {
@@ -255,39 +266,41 @@ export function Settings({
     ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
   const power =
     plan.sceneScale < 1
-      ? (p.quality === 'auto' ? 'Auto selected Low. ' : '') +
-        '3D resolution ' +
-        Math.round(plan.sceneScale * 100) +
-        '%. Menus and HUD stay sharp.'
+      ? (p.quality === 'auto' ? tr('Auto selected Low. ') : '') +
+        tr('3D resolution {percent}%. Menus and HUD stay sharp.', {
+          percent: Math.round(plan.sceneScale * 100),
+        })
       : p.quality === 'auto' && gpu.pressure > 0
-        ? 'Auto reduced ' + (plan.low ? 'lighting and effects' : 'effects') + ' for frame rate.'
+        ? plan.low
+          ? tr('Auto reduced lighting and effects for frame rate.')
+          : tr('Auto reduced effects for frame rate.')
         : plan.low
-          ? 'Low uses static flags, fewer particles and sprite explosions.'
+          ? tr('Low uses static flags, fewer particles and sprite explosions.')
           : plan.ultra
             ? plan.volumes
-              ? 'Raymarched explosions with thermal lighting and supersampled edges.'
-              : 'Highest detail and supersampled edges.'
+              ? tr('Raymarched explosions with thermal lighting and supersampled edges.')
+              : tr('Highest detail and supersampled edges.')
             : plan.high
               ? plan.volumes
-                ? 'High detail with sharp shadows and volumetric fire.'
-                : 'High detail with sharp shadows.'
+                ? tr('High detail with sharp shadows and volumetric fire.')
+                : tr('High detail with sharp shadows.')
               : p.quality === 'medium'
-                ? 'Dynamic lighting with a smaller effects budget.'
-                : 'Balanced for this device.'
+                ? tr('Dynamic lighting with a smaller effects budget.')
+                : tr('Balanced for this device.')
   const [keysOpen, openKeys] = useState(false)
   const [advanced, setAdvanced] = useState(false)
   const [tab, setTab] = useState<'play' | 'video' | 'hud' | 'audio'>('play')
   if (keysOpen) return <ControlsHelp prefs={p} update={update} close={() => openKeys(false)} />
   return (
-    <Popup title="Settings" close={close} extra="options">
+    <Popup title={tr('Settings')} close={close} extra="options">
       <div class="stack">
         <div class="selector">
           {(
             [
-              ['play', MousePointer2, 'Gameplay'],
-              ['video', Monitor, 'Graphics'],
-              ['hud', PanelsTopLeft, 'HUD'],
-              ['audio', Volume2, 'Audio'],
+              ['play', MousePointer2, tr('Gameplay')],
+              ['video', Monitor, tr('Graphics')],
+              ['hud', PanelsTopLeft, tr('HUD')],
+              ['audio', Volume2, tr('Audio')],
             ] as const
           ).map(([id, Icon, label]) => (
             <button
@@ -303,35 +316,52 @@ export function Settings({
         </div>
         {tab === 'play' && (
           <div class="form-list">
+            <Row title={tr('Language')}>
+              <select
+                class="language-picker"
+                aria-label={tr('Language')}
+                value={p.language}
+                onChange={(e) => update({ language: e.currentTarget.value as Prefs['language'] })}
+              >
+                <option value="auto">
+                  {tr('Automatic')} · {languageNames[automaticLanguage]}
+                </option>
+                {languages.map((id) => (
+                  <option key={id} value={id} lang={id}>
+                    {languageNames[id]}
+                  </option>
+                ))}
+              </select>
+            </Row>
             <button class="secondary" onClick={() => openKeys(true)}>
               <Keyboard />
-              Customize controls
+              {tr('Customize controls')}
             </button>
             <Row
-              title="Mouse steering"
+              title={tr('Mouse steering')}
               description={
                 p.steering === 'classic'
-                  ? 'Point away from the center to drive. Return to the center to stop.'
+                  ? tr('Point away from the center to drive. Return to the center to stop.')
                   : p.steering === 'lock'
-                    ? 'Click the arena to lock the pointer. Esc releases it.'
-                    : 'Turn with the keyboard.'
+                    ? tr('Click the arena to lock the pointer. Esc releases it.')
+                    : tr('Turn with the keyboard.')
               }
             >
               <Picker
-                label="Mouse steering"
+                label={tr('Mouse steering')}
                 options={[
-                  ['classic', 'Center'],
-                  ['lock', 'Lock'],
-                  ['keys', 'Off'],
+                  ['classic', tr('Center')],
+                  ['lock', tr('Lock')],
+                  ['keys', tr('Off')],
                 ]}
                 value={p.steering}
                 change={(steering) => update({ steering })}
               />
             </Row>
             {p.steering !== 'keys' && (
-              <Row title="Sensitivity">
+              <Row title={tr('Sensitivity')}>
                 <Slider
-                  label="Sensitivity"
+                  label={tr('Sensitivity')}
                   value={p.sensitivity}
                   range={preferenceRanges.sensitivity}
                   change={(sensitivity) => update({ sensitivity })}
@@ -339,168 +369,179 @@ export function Settings({
               </Row>
             )}
             <Row
-              title="Headlights"
-              description={`Auto responds to dark tunnels. ${keyName(p.bindings, 'headlights')} switches to manual and toggles your lights.`}
+              title={tr('Headlights')}
+              description={tr(
+                'Auto responds to dark tunnels. {key} switches to manual and toggles your lights.',
+                { key: keyName(p.bindings, 'headlights') },
+              )}
             >
               <Picker
-                label="Headlights"
+                label={tr('Headlights')}
                 options={[
-                  ['auto', 'Auto'],
-                  ['on', 'Manual on'],
-                  ['off', 'Manual off'],
+                  ['auto', tr('Auto')],
+                  ['on', tr('Manual on')],
+                  ['off', tr('Manual off')],
                 ]}
                 value={p.headlights}
                 change={(headlights) => update({ headlights })}
               />
             </Row>
-            <Row title="Radar range">
+            <Row title={tr('Radar range')}>
               <Picker
-                label="Radar range"
+                label={tr('Radar range')}
                 options={[
-                  ['0', 'Near'],
-                  ['1', 'Mid'],
-                  ['2', 'Far'],
+                  ['0', tr('Near')],
+                  ['1', tr('Mid')],
+                  ['2', tr('Far')],
                 ]}
                 value={String(Math.max(0, Math.round(p.radar)))}
                 change={(v) => update({ radar: +v })}
               />
             </Row>
             <Row
-              title="Slow keyboard"
-              description={keyName(p.bindings, 'slow') + ' toggles half speed for the movement keys.'}
+              title={tr('Slow keyboard')}
+              description={tr('{key} toggles half speed for the movement keys.', {
+                key: keyName(p.bindings, 'slow'),
+              })}
             >
-              <Switch label="Slow keyboard" on={p.slow} toggle={(slow) => update({ slow })} />
+              <Switch label={tr('Slow keyboard')} on={p.slow} toggle={(slow) => update({ slow })} />
             </Row>
-            <Row title="Flag attachments" description="Show changes to tank models while a power is held.">
+            <Row
+              title={tr('Flag attachments')}
+              description={tr('Show changes to tank models while a power is held.')}
+            >
               <Switch
-                label="Flag attachments"
+                label={tr('Flag attachments')}
                 on={p.attachments}
                 toggle={(attachments) => update({ attachments })}
               />
             </Row>
-            <Row title="Touch controls">
+            <Row title={tr('Touch controls')}>
               <Picker
-                label="Touch controls"
+                label={tr('Touch controls')}
                 options={[
-                  ['auto', 'Auto'],
-                  ['always', 'On'],
-                  ['never', 'Off'],
+                  ['auto', tr('Auto')],
+                  ['always', tr('On')],
+                  ['never', tr('Off')],
                 ]}
                 value={p.touch}
                 change={(touch) => update({ touch })}
               />
             </Row>
-            <Row title="Match chat">
-              <Switch label="Match chat" on={p.chat} toggle={(chat) => update({ chat })} />
+            <Row title={tr('Match chat')}>
+              <Switch label={tr('Match chat')} on={p.chat} toggle={(chat) => update({ chat })} />
             </Row>
           </div>
         )}
         {tab === 'video' && (
           <div class="form-list">
-            <div class="gpu-summary" aria-label="Graphics device">
+            <div class="gpu-summary" aria-label={tr('Graphics device')}>
               <div>
-                <b>{gpu.software ? 'Software rendering' : adapter}</b>
+                <b>{gpu.software ? tr('Software rendering') : adapter}</b>
                 <span>
-                  {plan.hdr ? 'HDR lighting' : 'Standard lighting'} ·{' '}
-                  {plan.tracing ? 'Ray tracing on' : 'Raster lighting'} ·{' '}
-                  {plan.aaLabel === 'Off' ? 'AA off' : plan.aaLabel}
+                  {plan.hdr ? tr('HDR lighting') : tr('Standard lighting')} ·{' '}
+                  {plan.tracing ? tr('Ray tracing on') : tr('Raster lighting')} ·{' '}
+                  {plan.aaLabel === 'Off' ? tr('AA off') : plan.aaLabel}
                 </span>
               </div>
               <strong>{sound.local ? 'Vulkan' : 'WebGL 2'}</strong>
             </div>
             {primeHint && (
               <p class="render-note">
-                This window uses Intel graphics. If you have NVIDIA PRIME, run <code>node Play-RTX.mjs</code>{' '}
-                in the game folder to use the NVIDIA GPU in a separate browser profile.
+                {tr('This window uses Intel graphics. If you have NVIDIA PRIME, run')}{' '}
+                <code>node Play-RTX.mjs</code>{' '}
+                {tr('in the game folder to use the NVIDIA GPU in a separate browser profile.')}
               </p>
             )}
-            <Row title="Quality" description={power}>
+            <Row title={tr('Quality')} description={power}>
               <Picker
-                label="Quality"
+                label={tr('Quality')}
                 options={qualityChoices}
                 value={p.quality}
                 change={(quality) => update({ quality })}
               />
             </Row>
             {document.fullscreenEnabled && <DisplayMode desktop={!!sound.local} />}
-            <Row title="Frame cap" description="Limit rendered frames per second.">
+            <Row title={tr('Frame cap')} description={tr('Limit rendered frames per second.')}>
               <select
-                aria-label="Frame cap"
+                aria-label={tr('Frame cap')}
                 class="frame-cap"
                 value={p.frameCap}
                 onChange={(ev) => update({ frameCap: Number(ev.currentTarget.value) })}
               >
                 {frameCaps.map((cap) => (
                   <option key={cap} value={cap}>
-                    {cap ? cap + ' FPS' : 'Unlimited'}
+                    {cap ? cap + ' FPS' : tr('Unlimited')}
                   </option>
                 ))}
               </select>
             </Row>
             <Row
-              title="Reduce motion"
-              description="Disable motion blur and reduce particles, flashes and garage movement."
+              title={tr('Reduce motion')}
+              description={tr('Disable motion blur and reduce particles, flashes and garage movement.')}
             >
-              <Switch label="Reduce motion" on={p.reduced} toggle={(reduced) => update({ reduced })} />
+              <Switch label={tr('Reduce motion')} on={p.reduced} toggle={(reduced) => update({ reduced })} />
             </Row>
             <button
               class="secondary compact graphics-advanced"
               aria-expanded={advanced}
               onClick={() => setAdvanced(!advanced)}
             >
-              Advanced
+              {tr('Advanced')}
               {advanced ? <ChevronUp /> : <ChevronDown />}
             </button>
             {advanced && (
               <>
                 <Row
-                  title="Frame pacing"
-                  description="Auto evens out frame times at high refresh rates. Half rate uses every second refresh. The frame cap still applies."
+                  title={tr('Frame pacing')}
+                  description={tr(
+                    'Auto evens out frame times at high refresh rates. Half rate uses every second refresh. The frame cap still applies.',
+                  )}
                 >
                   <Picker
-                    label="Frame pacing"
+                    label={tr('Frame pacing')}
                     options={[
-                      ['auto', 'Auto'],
-                      ['native', 'Native'],
-                      ['half', 'Half rate'],
+                      ['auto', tr('Auto')],
+                      ['native', tr('Native')],
+                      ['half', tr('Half rate')],
                     ]}
                     value={p.pacing}
                     change={(pacing) => update({ pacing })}
                   />
                 </Row>
                 <Row
-                  title="Anti-aliasing"
+                  title={tr('Anti-aliasing')}
                   description={
                     gpu.samples || gpu.colorSamples
-                      ? 'MSAA smooths geometry. FXAA uses a faster edge filter.'
-                      : 'FXAA is available on this graphics device.'
+                      ? tr('MSAA smooths geometry. FXAA uses a faster edge filter.')
+                      : tr('FXAA is available on this graphics device.')
                   }
                 >
                   <Picker
-                    label="Anti-aliasing"
+                    label={tr('Anti-aliasing')}
                     options={[
-                      ['auto', 'Auto'],
+                      ['auto', tr('Auto')],
                       ...(gpu.samples || gpu.colorSamples ? [['msaa', 'MSAA'] as ['msaa', string]] : []),
                       ['fxaa', 'FXAA'],
-                      ['off', 'Off'],
+                      ['off', tr('Off')],
                     ]}
                     value={p.antialias}
                     change={(antialias) => update({ antialias })}
                   />
                 </Row>
                 <Row
-                  title="Raymarched explosions"
+                  title={tr('Raymarched explosions')}
                   description={
                     plan.low
-                      ? 'Choose Medium or higher for 3D fire and smoke.'
-                      : 'Render fire and smoke in 3D. Turn off to use sprites.'
+                      ? tr('Choose Medium or higher for 3D fire and smoke.')
+                      : tr('Render fire and smoke in 3D. Turn off to use sprites.')
                   }
                 >
                   {plan.low ? (
-                    <span>Sprites</span>
+                    <span>{tr('Sprites')}</span>
                   ) : (
                     <Switch
-                      label="Raymarched explosions"
+                      label={tr('Raymarched explosions')}
                       on={p.raymarchedFire}
                       toggle={(raymarchedFire) => update({ raymarchedFire })}
                     />
@@ -508,15 +549,15 @@ export function Settings({
                 </Row>
                 {gpu.tracing && !plan.low && (
                   <Row
-                    title="Ray tracing"
-                    description="Trace reflections and indirect light against 3D geometry in a match."
+                    title={tr('Ray tracing')}
+                    description={tr('Trace reflections and indirect light against 3D geometry in a match.')}
                   >
                     <Picker
-                      label="Ray tracing"
+                      label={tr('Ray tracing')}
                       options={[
-                        ['auto', 'Auto'],
-                        ['off', 'Off'],
-                        ['on', 'On'],
+                        ['auto', tr('Auto')],
+                        ['off', tr('Off')],
+                        ['on', tr('On')],
                       ]}
                       value={p.tracing}
                       change={(tracing) => update({ tracing })}
@@ -526,60 +567,70 @@ export function Settings({
                 {!gpu.tracing && (
                   <p class="render-note">
                     {gpu.software
-                      ? 'Ray tracing needs hardware acceleration. Auto uses Low on this device.'
+                      ? tr('Ray tracing needs hardware acceleration. Auto uses Low on this device.')
                       : sound.local
-                        ? 'Ray tracing is unavailable on this graphics device.'
-                        : 'This browser lacks the graphics features needed for ray tracing.'}
+                        ? tr('Ray tracing is unavailable on this graphics device.')
+                        : tr('This browser lacks the graphics features needed for ray tracing.')}
                   </p>
                 )}
                 {gpu.tracing && plan.low && (
                   <p class="render-note">
-                    Ray tracing is unavailable on Low. Select Medium or higher to use it.
+                    {tr('Ray tracing is unavailable on Low. Select Medium or higher to use it.')}
                   </p>
                 )}
                 <SoundMode prefs={p} update={update} />
                 {plan.hdr && (
                   <>
-                    <Row title="Sun shafts" description="Light streams through gaps in the scenery.">
-                      <Switch label="Sun shafts" on={p.shafts} toggle={(shafts) => update({ shafts })} />
-                    </Row>
-                    <Row title="Ambient occlusion">
+                    <Row
+                      title={tr('Sun shafts')}
+                      description={tr('Light streams through gaps in the scenery.')}
+                    >
                       <Switch
-                        label="Ambient occlusion"
+                        label={tr('Sun shafts')}
+                        on={p.shafts}
+                        toggle={(shafts) => update({ shafts })}
+                      />
+                    </Row>
+                    <Row title={tr('Ambient occlusion')}>
+                      <Switch
+                        label={tr('Ambient occlusion')}
                         on={p.ambient}
                         toggle={(ambient) => update({ ambient })}
                       />
                     </Row>
-                    <Row title="Bloom">
-                      <Switch label="Bloom" on={p.bloom} toggle={(bloom) => update({ bloom })} />
+                    <Row title={tr('Bloom')}>
+                      <Switch label={tr('Bloom')} on={p.bloom} toggle={(bloom) => update({ bloom })} />
                     </Row>
-                    <Row title="Sharpness" description="Restore fine surface detail after lighting.">
+                    <Row
+                      title={tr('Sharpness')}
+                      description={tr('Restore fine surface detail after lighting.')}
+                    >
                       <Slider
-                        label="Sharpness"
+                        label={tr('Sharpness')}
                         range={preferenceRanges.clarity}
                         value={p.clarity}
                         change={(clarity) => update({ clarity })}
                       />
                     </Row>
                     <Row
-                      title="Motion blur"
+                      title={tr('Motion blur')}
                       description={
                         p.reduced
-                          ? 'Disabled by Reduce motion.'
-                          : 'Soften camera motion while driving. Set to zero to turn off.'
+                          ? tr('Disabled by Reduce motion.')
+                          : tr('Soften camera motion while driving. Set to zero to turn off.')
                       }
                     >
                       <Slider
-                        label="Motion blur"
+                        label={tr('Motion blur')}
                         range={preferenceRanges.motionBlur}
                         value={p.motionBlur}
                         change={(motionBlur) => update({ motionBlur })}
                       />
                     </Row>
-                    <Row title="Exposure">
+                    <Row title={tr('Exposure')}>
                       <Slider
                         range={preferenceRanges.exposure}
-                        label="Exposure"
+                        label={tr('Exposure')}
                         value={p.exposure}
                         change={(exposure) => update({ exposure })}
                       />
@@ -588,10 +639,14 @@ export function Settings({
                 )}
                 {!plan.low && (
                   <Row
-                    title="Dynamic lights"
-                    description="Sconces, shots and blasts illuminate nearby surfaces."
+                    title={tr('Dynamic lights')}
+                    description={tr('Sconces, shots and blasts illuminate nearby surfaces.')}
                   >
-                    <Switch label="Dynamic lights" on={p.lights} toggle={(lights) => update({ lights })} />
+                    <Switch
+                      label={tr('Dynamic lights')}
+                      on={p.lights}
+                      toggle={(lights) => update({ lights })}
+                    />
                   </Row>
                 )}
               </>
@@ -601,95 +656,105 @@ export function Settings({
         {tab === 'hud' && (
           <div class="form-list">
             <Row
-              title="Radar size"
+              title={tr('Radar size')}
               description={`0–${maxRadarSize} · Default ${defaultRadarSize}. Zoom changes the range separately.`}
             >
               <Slider
-                label="Radar size"
+                label={tr('Radar size')}
                 whole
                 range={preferenceRanges.radarSize}
                 value={p.radarSize}
                 change={(radarSize) => update({ radarSize })}
               />
             </Row>
-            <Row title="Console size">
+            <Row title={tr('Console size')}>
               <Slider
                 range={preferenceRanges.panelScale}
-                label="Console size"
+                label={tr('Console size')}
                 value={p.panelScale}
                 change={(panelScale) => update({ panelScale })}
               />
             </Row>
-            <Row title="Panel opacity">
+            <Row title={tr('Panel opacity')}>
               <Slider
                 range={preferenceRanges.opacity}
-                label="Panel opacity"
+                label={tr('Panel opacity')}
                 value={p.opacity}
                 change={(opacity) => update({ opacity })}
               />
             </Row>
-            <Row title="HUD text size">
+            <Row title={tr('HUD text size')}>
               <Slider
                 range={preferenceRanges.hudScale}
-                label="HUD text size"
+                label={tr('HUD text size')}
                 value={p.hudScale}
                 change={(hudScale) => update({ hudScale })}
               />
             </Row>
-            <Row title="Show scores">
-              <Switch label="Show scores" on={p.scores} toggle={(scores) => update({ scores })} />
+            <Row title={tr('Show scores')}>
+              <Switch label={tr('Show scores')} on={p.scores} toggle={(scores) => update({ scores })} />
             </Row>
-            <Row title="Show FPS">
-              <Switch label="Show FPS" on={p.showFps} toggle={(showFps) => update({ showFps })} />
+            <Row title={tr('Show FPS')}>
+              <Switch label={tr('Show FPS')} on={p.showFps} toggle={(showFps) => update({ showFps })} />
             </Row>
             {p.showFps && (
               <Row
-                title="Frame times"
-                description="Show the 95th percentile and slowest frame in each half second. Lower times mean smoother motion."
+                title={tr('Frame times')}
+                description={tr(
+                  'Show the 95th percentile and slowest frame in each half second. Lower times mean smoother motion.',
+                )}
               >
                 <Switch
-                  label="Frame times"
+                  label={tr('Frame times')}
                   on={p.showFrameTime}
                   toggle={(showFrameTime) => update({ showFrameTime })}
                 />
               </Row>
             )}
-            <Row title="Show radar">
-              <Switch label="Show radar" on={p.showRadar} toggle={(showRadar) => update({ showRadar })} />
-            </Row>
-            <Row title="Show console">
+            <Row title={tr('Show radar')}>
               <Switch
-                label="Show console"
+                label={tr('Show radar')}
+                on={p.showRadar}
+                toggle={(showRadar) => update({ showRadar })}
+              />
+            </Row>
+            <Row title={tr('Show console')}>
+              <Switch
+                label={tr('Show console')}
                 on={p.showConsole}
                 toggle={(showConsole) => update({ showConsole })}
               />
             </Row>
-            <Row title="Radar flags">
+            <Row title={tr('Radar flags')}>
               <Switch
-                label="Loose flags on radar"
+                label={tr('Loose flags on radar')}
                 on={p.radarFlags}
                 toggle={(radarFlags) => update({ radarFlags })}
               />
             </Row>
-            <Row title="World flags">
-              <Switch label="World flags" on={p.worldFlags} toggle={(worldFlags) => update({ worldFlags })} />
+            <Row title={tr('World flags')}>
+              <Switch
+                label={tr('World flags')}
+                on={p.worldFlags}
+                toggle={(worldFlags) => update({ worldFlags })}
+              />
             </Row>
-            <Row title="Flag help">
-              <Switch label="Flag help" on={p.help} toggle={(help) => update({ help })} />
+            <Row title={tr('Flag help')}>
+              <Switch label={tr('Flag help')} on={p.help} toggle={(help) => update({ help })} />
             </Row>
-            <Row title="Player names">
-              <Switch label="Player names" on={p.labels} toggle={(labels) => update({ labels })} />
+            <Row title={tr('Player names')}>
+              <Switch label={tr('Player names')} on={p.labels} toggle={(labels) => update({ labels })} />
             </Row>
           </div>
         )}
         {tab === 'audio' && (
           <div class="form-list">
-            <Row title="Sound">
-              <Switch label="Sound" on={!silenced(p)} toggle={() => update(toggleAudio(p))} />
+            <Row title={tr('Sound')}>
+              <Switch label={tr('Sound')} on={!silenced(p)} toggle={() => update(toggleAudio(p))} />
             </Row>
-            <Row title="Master volume">
+            <Row title={tr('Master volume')}>
               <Slider
-                label="Master volume"
+                label={tr('Master volume')}
                 value={p.volume}
                 range={preferenceRanges.volume}
                 change={(volume) => update({ volume, muted: false })}
@@ -700,7 +765,7 @@ export function Settings({
           </div>
         )}
         <button data-ui-sound="drop" class="primary" onClick={close}>
-          Done
+          {tr('Done')}
         </button>
       </div>
     </Popup>
@@ -713,6 +778,7 @@ const gamepad = [
   ['Jump', 'A'],
   ['Spawn / identify / restart', 'B'],
   ['Drop flag', 'X'],
+  ['Use flag / lock', 'RB'],
   ['Pass objective', 'Y'],
   ['Scoreboard', 'View'],
   ['Menu', 'Start'],
@@ -720,14 +786,14 @@ const gamepad = [
 export function ControlsHelp({ close, prefs, update }: OptionsProps) {
   const [tab, select] = useState<'keyboard' | 'gamepad' | 'touch'>('keyboard')
   return (
-    <Popup title="Controls" close={close} extra="help">
+    <Popup title={tr('Controls')} close={close} extra="help">
       <div class="stack">
         <div class="selector">
           {(
             [
-              ['keyboard', Keyboard, 'Keyboard'],
-              ['gamepad', Gamepad2, 'Gamepad'],
-              ['touch', Smartphone, 'Touch'],
+              ['keyboard', Keyboard, tr('Keyboard')],
+              ['gamepad', Gamepad2, tr('Gamepad')],
+              ['touch', Smartphone, tr('Touch')],
             ] as const
           ).map(([id, Icon, label]) => (
             <button
@@ -743,38 +809,47 @@ export function ControlsHelp({ close, prefs, update }: OptionsProps) {
         </div>
         <p>
           {tab === 'keyboard'
-            ? 'Move the pointer to start steering. Center it to stop, or use a movement key to switch back to the keyboard. Left click fires, middle click drops a flag and right click identifies a driver.'
+            ? tr(
+                'Move the pointer to start steering. Center it to stop, or use a movement key to switch back to the keyboard. Left click fires, middle click drops a flag and right click identifies a driver.',
+              )
             : tab === 'gamepad'
-              ? 'Connect a standard controller, then press a button in the arena. Use the mouse or touch to navigate menus.'
-              : 'Steer with the left stick. Tap the large circle to fire. The arrow jumps, the scan button identifies a driver and the X drops your flag.'}
+              ? tr(
+                  'Connect a standard controller, then press a button in the arena. Use the mouse or touch to navigate menus.',
+                )
+              : tr(
+                  'Steer with the left stick. Tap the large circle to fire. The arrow jumps, the scan button identifies a driver and the X drops your flag.',
+                )}
         </p>
         {tab === 'keyboard' && <KeyboardEditor prefs={prefs} update={update} />}
         {tab === 'gamepad' && (
           <div class="binding-grid">
             {gamepad.map(([label, ...binding]) => (
               <div key={label}>
-                <span>{label}</span>
+                <span>{tr(label)}</span>
                 {binding.map((k) => (
-                  <kbd key={k}>{k}</kbd>
+                  <kbd key={k}>{tr(k)}</kbd>
                 ))}
               </div>
             ))}
           </div>
         )}
-        <h3>On the field</h3>
+        <h3>{tr('On the field')}</h3>
         <p>
-          White flags reveal their effect on pickup. Team flags keep their colors. Carry one flag at a time.
-          Drop a power before taking a rival team’s flag.
+          {tr(
+            'White flags reveal their effect on pickup. Team flags keep their colors. Carry one flag at a time. Drop a power before taking a rival team’s flag.',
+          )}
         </p>
         <p>
-          White bars beside the sight are ready shots. Green fills each red bar as it reloads. Tap once per
-          shot or hold for repeat fire when available. A shield counts hits left and a lightning bolt counts
-          remaining uses. Press {keyName(prefs.bindings, 'restart')} or right click to spawn when you join and
-          to restart after a knockout.
+          {tr(
+            'White bars beside the sight are ready shots. Green fills each red bar as it reloads. Tap once per shot or hold for repeat fire when available. A shield counts hits left and a lightning bolt counts remaining uses. Press {key} or right click to spawn when you join and to restart after a knockout.',
+            { key: keyName(prefs.bindings, 'restart') },
+          )}
         </p>
         <div class="tip">
           <Camera />
-          Hold jump to jump again when you land. With Wings, press jump again in midair to extend your flight.
+          {tr(
+            'Hold jump to jump again when you land. With Wings, press jump again in midair to extend your flight.',
+          )}
         </div>
       </div>
     </Popup>
@@ -792,7 +867,7 @@ export function PilotForm({
   const [name, rename] = useState(p.name)
   const [team, choose] = useState(p.team)
   return (
-    <Popup title="Pilot profile" close={close}>
+    <Popup title={tr('Pilot profile')} close={close}>
       <form
         class="stack"
         onSubmit={(e) => {
@@ -803,11 +878,11 @@ export function PilotForm({
         }}
       >
         <label class="form-label">
-          Call sign
+          {tr('Call sign')}
           <input
             value={name}
             readOnly={!!account?.player}
-            placeholder="Pilot name"
+            placeholder={tr('Pilot name')}
             onInput={(e) => rename(e.currentTarget.value.replace(/[\p{Cc}\p{Cf}]/gu, ''))}
             maxLength={16}
             required
@@ -818,7 +893,7 @@ export function PilotForm({
         {account?.enabled && (
           <div class="account-links">
             <button class="link" type="button" onClick={() => show('account')}>
-              {account.player ? 'My account' : 'Sign in'}
+              {account.player ? tr('My account') : tr('Sign in')}
             </button>
             {!account.player && account.secure && account.delivery !== 'off' && (
               <button
@@ -829,26 +904,26 @@ export function PilotForm({
                   show('register')
                 }}
               >
-                Reserve name
+                {tr('Reserve name')}
               </button>
             )}
             {!nativeMenu() && (
               <a class="link" href="/community/">
-                Groups and forums
+                {tr('Groups and forums')}
               </a>
             )}
           </div>
         )}
         <div class="stack tight">
-          <h3>Preferred team</h3>
+          <h3>{tr('Preferred team')}</h3>
           <TeamPick catalog={c} team={team} ids={ordered(c.teams).map((t) => t.id)} change={choose} />
           <p>
-            <b>{c.teams[team].name}</b> · The server balances teams when you join.
+            <b>{c.teams[team].name}</b> {tr('· The server balances teams when you join.')}
           </p>
         </div>
         <button disabled={!name.trim()} class="primary" type="submit">
           <Save />
-          Save profile
+          {tr('Save profile')}
         </button>
       </form>
     </Popup>

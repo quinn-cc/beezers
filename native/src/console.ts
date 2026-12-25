@@ -1,3 +1,4 @@
+import { tr } from '../../src/client/i18n.js'
 import { ClientCommands, type CommandSurface } from '../../src/client/commands.js'
 import { FrameHistory, FrameRate } from '../../src/client/frame-rate.js'
 import { MatchConsole, type Panel } from '../../src/client/match-console.js'
@@ -82,7 +83,7 @@ export class ConsolePort extends MatchConsole implements CommandSurface {
   }
   update = (patch: Partial<Prefs>, fromView = false) => {
     this.profile.patch(patch, () =>
-      this.log('Could not save settings. Changes apply for this session.', '#ffd086', 'server'),
+      this.log(tr('Could not save settings. Changes apply for this session.'), '#ffd086', 'server'),
     )
     if (this.timings && (!this.engine.prefs.showFps || !this.engine.prefs.showFrameTime)) this.diagnostics(0)
     // The settings view already applied its own edits. Echoing an older

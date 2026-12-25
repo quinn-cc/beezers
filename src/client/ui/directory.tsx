@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 import { ArrowLeft, RotateCw, Search, X, type LucideIcon } from 'lucide-preact'
@@ -29,8 +30,8 @@ export function DirectoryScreen({
   return (
     <main ref={view} class={'directory ' + extra} aria-label={title} tabIndex={-1}>
       <header class="directory-heading">
-        <button data-ui-sound="drop" class="secondary compact" onClick={close} aria-label="Back">
-          <ArrowLeft /> <span>Back</span>
+        <button data-ui-sound="drop" class="secondary compact" onClick={close} aria-label={tr('Back')}>
+          <ArrowLeft /> <span>{tr('Back')}</span>
         </button>
         <h1>{title}</h1>
         <div class="directory-actions">{actions}</div>
@@ -106,10 +107,16 @@ export function DirectoryBrowser({
       <section class="directory-index" aria-label={source}>
         <div class="directory-source">
           <h2>{source}</h2>
-          <span role="status" aria-label={count + ' ' + label}>
+          <span role="status" aria-label={count + ' ' + tr(label)}>
             {count}
           </span>
-          <button class="link" disabled={checking} aria-label="Refresh" title="Refresh" onClick={refresh}>
+          <button
+            class="link"
+            disabled={checking}
+            aria-label={tr('Refresh')}
+            title={tr('Refresh')}
+            onClick={refresh}
+          >
             <RotateCw />
           </button>
         </div>
@@ -118,7 +125,7 @@ export function DirectoryBrowser({
           <input
             type="search"
             ref={field}
-            aria-label={'Search ' + label}
+            aria-label={label === 'servers' ? tr('Search servers') : tr('Search mods')}
             placeholder={placeholder}
             value={query}
             maxLength={160}
@@ -137,7 +144,7 @@ export function DirectoryBrowser({
           {query && (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={tr('Clear search')}
               onClick={() => {
                 change('')
                 field.current?.focus()
@@ -167,12 +174,12 @@ export function DirectoryBrowser({
       <section
         class="directory-detail"
         id="directory-detail"
-        aria-label={kind === 'world' ? 'World details' : 'Mod details'}
+        aria-label={kind === 'world' ? tr('World details') : tr('Mod details')}
       >
         {detail || (
           <div class="directory-prompt">
             <Icon aria-hidden="true" />
-            <h2>Select a {kind}</h2>
+            <h2>{kind === 'world' ? tr('Select a world') : tr('Select a mod')}</h2>
             <p>{hint}</p>
           </div>
         )}

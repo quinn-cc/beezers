@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js'
 import { useState } from 'preact/hooks'
 import { RotateCcw } from 'lucide-preact'
 import { worldFields, type Catalog, type Flag, type Rules } from '../../shared/content.js'
@@ -35,23 +36,24 @@ const respawn = 'Press to respawn'
 const vertical = 'Shots inherit vertical speed'
 const flagName = (flag: Flag, mods: ModRecord[]) => {
   const mod = mods.find((m) => m.pack.flags?.some((f) => f.id === flag.id))
-  return mod ? mod.info.name + ' · ' + flag.name : flag.name
+  return mod ? mod.info.name + ' · ' + flag.name : tr(flag.name)
 }
 const format = (v: number | boolean, unit = '') =>
-  typeof v === 'boolean' ? (v ? 'On' : 'Off') : Number(v.toPrecision(6)) + (unit ? ' ' + unit : '')
+  typeof v === 'boolean' ? (v ? tr('On') : tr('Off')) : Number(v.toPrecision(6)) + (unit ? ' ' + unit : '')
 
 export function extraSettings(r: Rules, catalog: Catalog, packs: ModRef[]) {
   const result: string[][] = []
   for (const key of fields) {
     const value = r.world?.[key]
-    if (key !== 'gravity' && value !== undefined) result.push([labels[key][0], format(value, labels[key][1])])
+    if (key !== 'gravity' && value !== undefined)
+      result.push([tr(labels[key][0]), format(value, labels[key][1])])
   }
-  if (r.world?.manualRestart !== undefined) result.push([respawn, format(r.world.manualRestart)])
-  if (r.world?.inheritVertical !== undefined) result.push([vertical, format(r.world.inheritVertical)])
+  if (r.world?.manualRestart !== undefined) result.push([tr(respawn), format(r.world.manualRestart)])
+  if (r.world?.inheritVertical !== undefined) result.push([tr(vertical), format(r.world.inheritVertical)])
   for (const [id, patch] of Object.entries(r.flagSettings ?? {})) {
-    const name = catalog.flags[id]?.name ?? id
+    const name = tr(catalog.flags[id]?.name ?? id)
     for (const control of flagOverrides(patch))
-      result.push([name + ' · ' + control.label, format(control.value, control.unit)])
+      result.push([name + ' · ' + tr(control.label), format(control.value, control.unit)])
   }
   for (const pack of packs)
     for (const s of pack.settings ?? [])
@@ -115,8 +117,8 @@ function Numeric({
 
 function Reset({ label, reset }: { label: string; reset: () => void }) {
   return (
-    <button class="secondary compact" type="button" aria-label={'Reset ' + label} onClick={reset}>
-      <RotateCcw size={15} /> Reset
+    <button class="secondary compact" type="button" aria-label={tr('Reset ') + label} onClick={reset}>
+      <RotateCcw size={15} /> {tr('Reset')}
     </button>
   )
 }
@@ -145,16 +147,26 @@ function FlagEditor({ catalog, rules, mods, change }: EditorProps) {
   return (
     <details class="world-editor flag-editor">
       <summary>
-        Flag settings{' '}
-        <span>{Object.keys(edits).length ? Object.keys(edits).length + ' changed' : 'Defaults'}</span>
+        {tr('Flag settings')}{' '}
+        <span>
+          {Object.keys(edits).length
+            ? tr('{count} changed', { count: Object.keys(edits).length })
+            : tr('Defaults')}
+        </span>
       </summary>
       <div class="world-heading">
         <label class="form-label">
-          <span>Power flag {image && <FlagArt image={image} />}</span>
-          <select aria-label="Power flag" value={flag.id} onChange={(e) => choose(e.currentTarget.value)}>
+          <span>
+            {tr('Power flag')} {image && <FlagArt image={image} />}
+          </span>
+          <select
+            aria-label={tr('Power flag')}
+            value={flag.id}
+            onChange={(e) => choose(e.currentTarget.value)}
+          >
             {flags.map((f) => (
               <option key={f.id} value={f.id}>
-                {flagName(f, mods)} ({f.code}){edits[f.id] ? ' · edited' : ''}
+                {flagName(f, mods)} ({f.code}){edits[f.id] ? ' · ' + tr('edited') : ''}
               </option>
             ))}
           </select>
@@ -162,8 +174,8 @@ function FlagEditor({ catalog, rules, mods, change }: EditorProps) {
         <Reset label={name} reset={() => update()} />
       </div>
       <p class="small">
-        {rules.flags === 'none' ? 'Power flags are off in this world. ' : ''}
-        Time and shot limits of zero are unlimited.
+        {rules.flags === 'none' ? tr('Power flags are off in this world. ') : ''}
+        {tr('Time and shot limits of zero are unlimited.')}
       </p>
       <div class="world-fields" key={flag.id}>
         {flagControls(flag).map((field) => {
@@ -171,11 +183,18 @@ function FlagEditor({ catalog, rules, mods, change }: EditorProps) {
           const value = settingValue(patch, field)
           const apply = (v: number | boolean) => update(editFlag(patch, field, v))
           return 'min' in field ? (
-            <Numeric prefix={name} {...field} key={key} value={Number(value)} change={apply} />
+            <Numeric
+              prefix={name}
+              {...field}
+              label={tr(field.label)}
+              key={key}
+              value={Number(value)}
+              change={apply}
+            />
           ) : (
             <div class="form-label" key={key}>
-              {field.label}
-              <Switch label={name + ' · ' + field.label} on={!!value} toggle={apply} />
+              {tr(field.label)}
+              <Switch label={name + ' · ' + tr(field.label)} on={!!value} toggle={apply} />
             </div>
           )
         })}
@@ -202,11 +221,13 @@ export function WorldSettings({ catalog, rules, mods, change }: EditorProps) {
     <>
       <details class="world-editor">
         <summary>
-          World settings <span>{format(world?.gravity ?? defaults.gravity, 'm/s²')}</span>
+          {tr('World settings')} <span>{format(world?.gravity ?? defaults.gravity, 'm/s²')}</span>
         </summary>
         <div class="world-heading">
-          <p class="small">Zero acceleration gives instant control. Zero dash cooldown disables dashing.</p>
-          <Reset label="world settings" reset={() => change({ world: undefined })} />
+          <p class="small">
+            {tr('Zero acceleration gives instant control. Zero dash cooldown disables dashing.')}
+          </p>
+          <Reset label={tr('world settings')} reset={() => change({ world: undefined })} />
         </div>
         <div class="world-fields">
           {fields.map((key) => {
@@ -215,7 +236,7 @@ export function WorldSettings({ catalog, rules, mods, change }: EditorProps) {
             return (
               <Numeric
                 key={key}
-                label={label}
+                label={tr(label)}
                 unit={unit}
                 min={schema.minValue!}
                 max={schema.maxValue!}
@@ -227,17 +248,17 @@ export function WorldSettings({ catalog, rules, mods, change }: EditorProps) {
           })}
         </div>
         <div class="world-heading">
-          <b>{respawn}</b>
+          <b>{tr(respawn)}</b>
           <Switch
-            label={respawn}
+            label={tr(respawn)}
             on={world?.manualRestart ?? defaults.manualRestart}
             toggle={(value) => setWorld('manualRestart', value)}
           />
         </div>
         <div class="world-heading">
-          <b>{vertical}</b>
+          <b>{tr(vertical)}</b>
           <Switch
-            label={vertical}
+            label={tr(vertical)}
             on={world?.inheritVertical ?? defaults.inheritVertical}
             toggle={(value) => setWorld('inheritVertical', value)}
           />

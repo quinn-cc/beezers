@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CoverAudio, arrangement, type Direction, type Layer } from '../src/client/cover-audio.js'
-import { catalog } from './fixture.js'
+import { listeningSpace, obstructed, spaceAt } from '../src/client/acoustics.js'
+import { insideCover } from '../src/shared/motion.js'
+import { pos } from '../src/shared/types.js'
+import { backstop, catalog, equip, game, place, step } from './fixture.js'
 
 const mix = catalog.flags.overthruster.audio!.cover!
 const voice = arrangement(mix)
@@ -31,6 +34,65 @@ test('crossing the outer wall plays one cut and one sustained loop even over adj
     ['cut', voice.exit],
     ['warp', voice.warp],
   ])
+})
+
+test('OO plays one entry, loop and release through an Apocalypse building, including hull contact', () => {
+  const { g, a } = game({ map: 'apocalypse' })
+  const { bus, take } = trace()
+  place(a, -134, 190)
+  equip(g, a, 'overthruster')
+  const room = spaceAt(pos(-134, 174, 1), g)
+  assert.ok(room > 0)
+  assert.equal(obstructed(room, spaceAt(pos(-134, 170, 1), g)), false)
+  const other = spaceAt(pos(-134, 225, 1), g)
+  assert.ok(other > 0 && obstructed(room, other))
+  let noseInside = false
+  for (let tick = 0; tick < 80; tick++) {
+    const space = listeningSpace(a, g)
+    assert.equal(space, insideCover(a, g) ? room : 0)
+    if (space && !spaceAt(a, g)) noseInside = true
+    bus.update(mix, space)
+    step(g, 1, a, { drive: 1 })
+  }
+  assert.ok(noseInside)
+  assert.ok(a.z < 160)
+  assert.deepEqual(take(), [
+    ['cut', voice.enter],
+    ['warp', undefined],
+    ['hum', voice.hum],
+    ['hum', undefined],
+    ['cut', voice.exit],
+    ['warp', voice.warp],
+  ])
+})
+
+test('OO descent through an Apocalypse deck sounds only while passing through the solid', () => {
+  const { g, a } = game({ map: 'apocalypse' })
+  place(a, 103.5, 0, 0, 30)
+  equip(g, a, 'overthruster')
+  assert.equal(listeningSpace(a, g), 0)
+  step(g, 1, a, { use: true })
+  const deck = listeningSpace(a, g)
+  assert.ok(deck > 0)
+  assert.equal(spaceAt(pos(a.x, a.z, 29), g), deck)
+  step(g, 60)
+  assert.ok(a.y < 25)
+  assert.equal(listeningSpace(a, g), 0)
+})
+
+test('OO keeps blocks and meshes separate and ignores the map boundary', () => {
+  const { g, a } = game({}, { ...backstop, surface: 'apocalypse', size: [800, 800] })
+  place(a, -134, 174)
+  assert.equal(listeningSpace(a, g), 0)
+  equip(g, a, 'overthruster')
+  const mesh = listeningSpace(a, g)
+  assert.ok(mesh > g.map.blocks.length)
+  assert.equal(spaceAt(a, g), mesh)
+  place(a, 0, -45)
+  assert.equal(listeningSpace(a, g), 1)
+  assert.ok(obstructed(mesh, spaceAt(a, g)))
+  place(a, 399, 0)
+  assert.equal(listeningSpace(a, g), 0)
 })
 
 test('cutting off the listener inside cover releases every voice without an exit warp', () => {

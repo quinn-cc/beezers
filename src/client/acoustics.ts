@@ -1,8 +1,8 @@
 import type { Arena, Pilot, Position } from '../shared/types.js'
 import { alive } from '../shared/types.js'
 import { blockTop, footprint, local } from '../shared/geometry.js'
-import { hullContact, outline } from '../shared/hull.js'
-import { extents, insideCover } from '../shared/motion.js'
+import { meshObstacle } from '../shared/mesh-collision.js'
+import { coverObstacle, extents } from '../shared/motion.js'
 import type { Cue, Playback } from './cues.js'
 import type { Arrival } from './propagation.js'
 
@@ -65,9 +65,10 @@ export class RecentSounds {
 }
 
 // 0 is open air. -1 identifies a non-spatial cue in the cockpit.
-// Solids use the map's stable indices. Rotated blocks, bridges and ramps
-// share the same footprint and height functions as movement.
+// Match the stable solid IDs returned by hullObstacle for the listener.
 export function spaceAt(point: Position, arena: Arena, r = 0, h = 0.08) {
+  const mesh = meshObstacle(arena.map, point, r, h)
+  if (mesh) return mesh
   let best = 0,
     nearest = r
   for (const [index, b] of arena.map.blocks.entries()) {
@@ -80,21 +81,11 @@ export function spaceAt(point: Position, arena: Arena, r = 0, h = 0.08) {
   return best
 }
 export function listeningSpace(viewer: Pilot, arena: Arena) {
-  if (!alive(viewer) || !insideCover(viewer, arena)) return 0
-  const hull = outline(viewer.yaw, extents(arena.catalog.flags[viewer.flag].motion))
-  const direct = spaceAt(viewer, arena, 0, hull.h)
-  if (direct) return direct
-  for (const [i, b] of arena.map.blocks.entries()) {
-    const hit = hullContact(viewer, b, hull)
-    if (
-      hit &&
-      hit.depth > 0.000001 &&
-      viewer.y + hull.h > b.floor + 0.001 &&
-      viewer.y < blockTop(b, hit.v) - 0.01
-    )
-      return i + 1
-  }
-  return 0
+  if (!alive(viewer)) return 0
+  const obstacle = coverObstacle(viewer, arena)
+  if (obstacle <= 0) return 0
+  // Prefer the solid at the tank's center when its treads span two rooms.
+  return spaceAt(viewer, arena, 0, extents(arena.catalog.flags[viewer.flag].motion).h) || obstacle
 }
 export function obstructed(listener: number, source: number) {
   return listener > 0 && source >= 0 && source !== listener

@@ -8,6 +8,7 @@ import {
   hullSupport,
   currentFloor,
   hullClear,
+  hullObstacle,
   noseHeight,
 } from './hull.js'
 import { resistance } from './wetlands.js'
@@ -312,12 +313,14 @@ export interface MotionEvents {
   sink?: boolean
   pad?: Layout['pads'][number]['kind']
 }
-// The host integrates this once per tick. The client runs the same function
-// on a copy of its acknowledged pose to hide round-trip steering delay.
-export function insideCover(p: Position & Pick<Pilot, 'flag' | 'yaw'>, arena: Arena) {
+export function coverObstacle(p: Position & Pick<Pilot, 'flag' | 'yaw'>, arena: Arena) {
   const m = arena.catalog.flags[p.flag]?.motion
-  if (m?.traverse !== 'forward') return false
-  return !hullClear(arena.map, p, outline(p.yaw, extents(m)))
+  if (m?.traverse !== 'forward') return 0
+  return hullObstacle(arena.map, p, outline(p.yaw, extents(m)))
+}
+
+export function insideCover(p: Position & Pick<Pilot, 'flag' | 'yaw'>, arena: Arena) {
+  return coverObstacle(p, arena) !== 0
 }
 
 export interface DriveSettings {
@@ -326,6 +329,8 @@ export interface DriveSettings {
   slow: boolean
 }
 
+// The host integrates this once per tick. The client runs the same function
+// on a copy of its acknowledged pose to hide round-trip steering delay.
 export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSettings): MotionEvents {
   const { map, catalog, rules } = arena
   const tune = catalog.physics,

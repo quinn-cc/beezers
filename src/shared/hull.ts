@@ -1,7 +1,7 @@
 import type { Block, Layout } from './content.js'
 import type { Position, XZ } from './types.js'
 import { DEG, blockTop, clamp, local, joinsCrest } from './geometry.js'
-import { meshClear, meshFloors, meshSupport } from './mesh-collision.js'
+import { meshFloors, meshObstacle, meshSupport } from './mesh-collision.js'
 
 export interface HullSize {
   r: number
@@ -209,18 +209,25 @@ export function noseHeight(map: Layout, p: Position, h: Outline, deck: Block) {
     ? Math.max(p.y, plane.leading)
     : p.y
 }
-export function hullClear(map: Layout, p: Position, h: Outline) {
+// 0 is clear, -1 is the map boundary. Solid IDs start at 1, blocks first
+// and then meshes, so a listener and a sound source can identify the same wall.
+export function hullObstacle(map: Layout, p: Position, h: Outline) {
   if (Math.abs(p.x) + h.hx > map.size[0] / 2 + 1e-9 || Math.abs(p.z) + h.hz > map.size[1] / 2 + 1e-9)
-    return false
-  if (map.surface && !meshClear(map.surface, p, h, h.h)) return false
-  for (const b of map.blocks) {
+    return -1
+  const mesh = meshObstacle(map, p, h, h.h)
+  if (mesh) return mesh
+  for (let i = 0; i < map.blocks.length; i++) {
+    const b = map.blocks[i]
     if (p.y + h.h <= b.floor + 0.001 || p.y >= b.floor + b.height - 0.001) continue
     const hit = drivingContact(p, b, h)
     if (!hit || hit.depth <= 0.000001) continue
     const top = blockTop(b, hit.v)
     // Use the same vertical tolerance as slide(). A turn beside a deck
     // must stop before the wall resolver has to push the new corner back.
-    if (p.y < top - 0.001 && noseHeight(map, p, h, b) < top - 0.001) return false
+    if (p.y < top - 0.001 && noseHeight(map, p, h, b) < top - 0.001) return i + 1
   }
-  return true
+  return 0
+}
+export function hullClear(map: Layout, p: Position, h: Outline) {
+  return hullObstacle(map, p, h) === 0
 }

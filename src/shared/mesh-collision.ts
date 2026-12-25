@@ -1,4 +1,5 @@
 import { worldMesh } from './world-mesh.js'
+import type { Layout } from './content.js'
 import type { ApocalypseFace, ApocalypsePoint as Point } from './apocalypse.js'
 import { triangulate } from './triangulate.js'
 import { meshFloorNormal as slope, stopAscent, treadDepth } from './slopes.js'
@@ -379,7 +380,7 @@ function slice(t: Triangle, lo: number, hi: number) {
 // A spawn, growing hull or authoritative correction can start completely
 // inside a closed shell. An outward crossing above the hull foot, with no
 // closer underside in that shell, means the point lies in solid material.
-function enclosed(surface: string, p: Position) {
+function enclosingMesh(surface: string, p: Position) {
   const y = p.y + level
   const crossings = new Map<number, { y: number; up: boolean }>()
   query(surfaces(surface), around(p, 0, y, Infinity), (t) => {
@@ -389,23 +390,38 @@ function enclosed(surface: string, p: Position) {
     const prev = crossings.get(t.floor)
     if (!prev || at < prev.y) crossings.set(t.floor, { y: at, up: t.ny > 0 })
   })
-  for (const cross of crossings.values()) if (cross.up) return true
-  return false
+  for (const [floor, cross] of crossings) if (cross.up) return -floor
+  return 0
 }
 
-export function meshClear(surface: string, p: Position, h: Shape, bodyHeight: number) {
+// The negative floor ID identifies a whole mesh across all its triangles.
+// Return its one-based index for both edge contact and deep enclosure.
+function blockingMesh(surface: string, p: Position, h: Shape, bodyHeight: number) {
   const low = p.y + level,
     high = p.y + bodyHeight - level
-  const blocked = query(surfaces(surface), around(p, h, low, high), (t) => {
+  let obstacle = 0
+  query(surfaces(surface), around(p, h, low, high), (t) => {
     if (t.face.driveThrough || t.oneWay || (t.ny >= slope && p.y >= height(t, p) - level)) return
     if (t.ny >= slope && t.ny < 1 - epsilon && !intersects(t, p, h)) return
     const points = slice(t, low, high)
     if (!points.length) return
-    return typeof h === 'number'
-      ? inCircle(points, p, Math.max(0, h - level))
-      : !!contact(points, p, h, epsilon)
+    const touches =
+      typeof h === 'number' ? inCircle(points, p, Math.max(0, h - level)) : !!contact(points, p, h, epsilon)
+    if (touches) obstacle = -t.floor
+    return touches
   })
-  return !blocked && !enclosed(surface, p)
+  return obstacle || enclosingMesh(surface, p)
+}
+
+export function meshClear(surface: string, p: Position, h: Shape, bodyHeight: number) {
+  return blockingMesh(surface, p, h, bodyHeight) === 0
+}
+
+// Reserve IDs 1 through blocks.length for ordinary blocks in mixed maps.
+export function meshObstacle(map: Layout, p: Position, h: Shape, bodyHeight: number) {
+  if (!map.surface) return 0
+  const mesh = blockingMesh(map.surface, p, h, bodyHeight)
+  return mesh ? map.blocks.length + mesh : 0
 }
 
 export function meshCeiling(surface: string, p: Position, h: Outline, rise: number) {

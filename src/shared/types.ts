@@ -432,7 +432,12 @@ export type ClientPacket =
   | { op: 'ping'; time: number }
   | { op: 'chat'; to?: string; text: string; team: boolean }
 export type RoomSettings = { physics: Catalog['physics']; gravity: number; rules: Rules }
-export type CommandIndex = { commands: CommandInfo[]; level: Rank }
+export type CommandIndex = {
+  commands: CommandInfo[]
+  level: Rank
+  /** Room-specific choices are separate from the public command catalog. */
+  completions?: Record<string, { values: string[]; switches?: string[] }>
+}
 // The first roster can open a public view of the arena. Only a later
 // welcome admits the driver and supplies their command permissions.
 export interface RoomView {
@@ -450,7 +455,13 @@ export type ServerPacket =
   | { op: 'lobby'; state: LobbyState }
   | ({ op: 'commands' } & CommandIndex)
   | ({ op: 'settings' } & RoomSettings)
-  | { op: 'notice'; lines: string[]; kind?: 'info' | 'error' | 'chat' | 'highlight'; sender?: string }
+  | {
+      op: 'notice'
+      lines: string[]
+      kind?: 'info' | 'error' | 'chat' | 'highlight'
+      sender?: string
+      registered?: boolean
+    }
   | {
       op: 'review'
       name: string
@@ -473,6 +484,7 @@ export type ServerPacket =
   | {
       op: 'chat'
       to?: string
+      registered?: boolean
       id: string
       name: string
       team: boolean

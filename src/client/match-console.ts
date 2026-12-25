@@ -123,7 +123,16 @@ export abstract class MatchConsole {
   }
   message(p: Extract<ServerPacket, { op: 'chat' | 'notice' }>, now = performance.now()) {
     const sender = p.op === 'notice' ? p.sender : p.name
-    if (sender && (!this.engine.prefs.chat || this.commands.blocked.has(sender.toLowerCase()))) return
+    if (sender) {
+      const { blocked } = this.commands
+      if (
+        !this.engine.prefs.chat ||
+        blocked.has('*') ||
+        (blocked.has('-') && !p.registered) ||
+        blocked.has(sender.toLowerCase())
+      )
+        return
+    }
     if (p.op === 'notice') {
       // Like chat, the last incoming line owns the top slot for three
       // seconds. Keep multi-line command output in the scrollback.

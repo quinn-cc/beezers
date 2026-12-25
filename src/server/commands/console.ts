@@ -1,4 +1,11 @@
-import { CommandAPI, CommandError, requireValue, allowed, type Rank } from '../../shared/commands.js'
+import {
+  CommandAPI,
+  CommandError,
+  requireValue,
+  allowed,
+  type Rank,
+  type CommandInfo,
+} from '../../shared/commands.js'
 import { teamFlagCode, hasTeam, type CommandIndex, type RoomSettings } from '../../shared/types.js'
 import type { Client, Room } from '../rooms.js'
 import type { CommandPack, ServerAPI, ServerContext, HostPolicy } from './pack.js'
@@ -81,8 +88,47 @@ export class RoomConsole {
   rank(c: Client) {
     return rankFor(this, c)
   }
+  // Only advertise public arguments. Never send account names, bans, reports,
+  // credentials or the contents of unidentified pickups as completions.
+  private hints({ handler, option }: CommandInfo) {
+    switch (handler) {
+      case 'variables':
+      case 'ballot':
+        if (handler === 'variables' || option === 'start') return this.variables.items.map((v) => v.name)
+        break
+      case 'manual':
+      case 'sendPage':
+        return Object.keys(this.policy.pages)
+      case 'groups':
+        if (option === 'perms') return Object.keys(this.policy.groups)
+        break
+      case 'membership':
+        return Object.keys(this.policy.groups).filter((g) => g !== 'everyone')
+      case 'plugins':
+        if (option === 'load') return [...this.pack.extensions.keys()].filter((n) => !this.active.has(n))
+        if (option === 'unload') return this.installed()
+        break
+      case 'tape':
+        if (option === 'replay') return this.tapes.names()
+        break
+    }
+  }
   index(c: Client): CommandIndex {
-    return { level: this.rank(c), commands: this.describe() }
+    const level = this.rank(c)
+    const commands = this.describe()
+    const completions: NonNullable<CommandIndex['completions']> = {}
+    for (const d of commands) {
+      if (d.sensitive || !allowed(level, d.level)) continue
+      const values = this.hints(d)
+      if (!values?.length) continue
+      completions[d.name] = { values }
+      if ((d.handler === 'variables' && d.option === 'set' && level === 'owner') || d.handler === 'ballot') {
+        completions[d.name].switches = this.variables.items
+          .filter((v) => typeof v.initial === 'boolean')
+          .map((v) => v.name)
+      }
+    }
+    return { level, commands, completions }
   }
   badge(c: Client) {
     if (allowed(this.rank(c), 'admin')) return '@' as const
@@ -172,6 +218,7 @@ export class RoomConsole {
       other.send({
         op: 'chat',
         name: c.name,
+        registered: c.player ? true : undefined,
         id: c.id,
         text,
         team: !to && team,

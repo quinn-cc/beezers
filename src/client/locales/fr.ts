@@ -176,6 +176,7 @@ export default {
   Command: 'Commande',
   'Command menu': 'Menu des commandes',
   Commands: 'Commandes',
+  Suggestions: 'Suggestions',
   Community: 'Communauté',
   'Community servers': 'Serveurs communautaires',
   Configurable: 'Configurables',

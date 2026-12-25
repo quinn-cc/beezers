@@ -1,4 +1,4 @@
-import { CommandError, requireValue, wildcard } from '../../shared/commands.js'
+import { CommandError, allowed, requireValue, wildcard } from '../../shared/commands.js'
 import { HZ, BROADCAST_EVERY, type ServerPacket } from '../../shared/types.js'
 import type { Room, Client } from '../rooms.js'
 import type { ServerAPI } from './pack.js'
@@ -27,6 +27,9 @@ export class Tapes {
   private clips = new Map<string, Clip>()
   private reads = new Map<Client, Review>()
   constructor(private readonly room: Room) {}
+  names() {
+    return [...this.clips.keys()]
+  }
   private trim() {
     while (this.bytes > this.size * MB || this.buffer.length > hz * 60 * 30)
       this.bytes -= this.buffer.shift()!.length
@@ -58,6 +61,12 @@ export class Tapes {
     requireValue(total <= 24 * MB && clips.size < 12, 'All available recording space is in use.')
     clips.set(name, { name, at: Date.now(), frames, bytes, checkpoint: Math.round(this.interval * hz) })
     this.clips = clips
+    const { control } = this.room
+    const replay = control.describe().find((d) => d.handler === 'tape' && d.option === 'replay')
+    if (replay)
+      for (const peer of this.room.clients) {
+        if (allowed(control.rank(peer), replay.level)) control.refreshMenu(peer)
+      }
     return 'Saved ' + name + ' · ' + seconds(frames.length) + ' s in this room.'
   }
   private list(args: string[]) {

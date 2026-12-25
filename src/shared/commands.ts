@@ -9,6 +9,10 @@ export type CommandInfo = {
   usage?: string
   category: string
   target?: number
+  /** Public values supplied by the room for argument completion. */
+  hints?: string[]
+  /** Variables that accept on/off in this room. */
+  switches?: string[]
   sensitive?: boolean
   level: Rank
   scope: 'local' | 'room'
@@ -39,27 +43,36 @@ export function parseCommand(line: string): CommandLine {
   )
   const command = commandName(trimmed)
   const raw = trimmed.slice(command.length + 1).trimStart()
+  const args = commandWords(raw).map((word) => word.value)
+  requireValue(args.length <= 48, 'Too many command arguments.')
+  return { command, args, raw }
+}
+
+// Tab completion needs the same quoting rules while an argument is still
+// being typed. Only the editing path can end inside an open quote.
+export function commandWords(raw: string, editing = false) {
   let word = '',
     quoted = false,
-    inWord = false
-  const args: string[] = []
+    start = -1
+  const words: { start: number; end: number; value: string }[] = []
   for (let i = 0; i < raw.length; i++) {
     const c = raw[i]
+    if (!quoted && /\s/.test(c)) {
+      if (start >= 0) words.push({ start, end: i, value: word })
+      word = ''
+      start = -1
+      continue
+    }
+    if (start < 0) start = i
     if (c === '\\' && (raw[i + 1] === '"' || raw[i + 1] === '\\')) {
       word += raw[++i]
     } else if (c === '"') {
       quoted = !quoted
-    } else if (!quoted && /\s/.test(c)) {
-      if (inWord) args.push(word)
-      word = ''
-      inWord = false
-      continue
     } else word += c
-    inWord = true
   }
-  requireValue(!quoted, 'Close the double quote around the name or argument.')
-  if (inWord) args.push(word)
-  return { command, args, raw }
+  requireValue(editing || !quoted, 'Close the double quote around the name or argument.')
+  if (start >= 0) words.push({ start, end: raw.length, value: word })
+  return words
 }
 
 export const validName = /^(?:\?|[a-z][a-z0-9_-]{0,30})$/

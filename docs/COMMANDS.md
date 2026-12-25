@@ -1,6 +1,10 @@
 # Console and command API
 
-In the cockpit press **/** to enter a command or **O** to browse the current room’s list. Tab completes a name. Use the arrows to select a suggestion or recall an earlier command, Enter to run it and Escape to return to driving. The Match menu also opens Commands. Both shortcuts can be rebound.
+In the cockpit press **/** to enter a command or **O** to browse the current room’s list. The Match menu also opens Commands. Both shortcuts can be rebound.
+
+**Tab** completes the word at the cursor. When several choices match it extends their shared prefix and lists the options. Press **Tab** again or **Shift+Tab** to cycle. Choose a suggestion with **↑** or **↓** and **Enter**, or click it. Press **Enter** with the list dismissed to run the command. **Esc** dismisses the suggestions, then returns to driving. With no suggestions, the arrows recall previous commands.
+
+For example, type `/flag give` and press **Tab** to list drivers, even before typing a space. Pick a name and press **Tab** to see flag codes. The game quotes names containing spaces. A leading `#` offers slot numbers at the player position and flag IDs at the flag position. Tab leaves password input, messages and moderation reasons alone.
 
 | I want to … | Try |
 | --- | --- |
@@ -12,6 +16,7 @@ In the cockpit press **/** to enter a command or **O** to browse the current roo
 | Inspect motion | `/debug 4`, then `/debug 1` to return to FPS only |
 | Check room settings | `/set` and `/handicap` |
 | Request a reset | `/poll flagreset`, `/poll status` and `/vote yes` |
+| Manage flags as an admin | `/help flag`, `/flag show` and `/flag reset unused noteam` |
 | Review a clip with admin access | `/record start`, `/record save trial`, `/replay load trial`, `/replay play` and `/replay stop` |
 
 Quote callsigns containing spaces. The parser accepts up to 500 characters per command. Commands are case-insensitive. Arguments in angle brackets are required, square brackets indicate optional input. Available options also depend on the game mode and your role. For example, reading variables is open to players while editing them requires ownership. The browser shows the renderer and graphics timing only to you. See [frame pacing](PACING.md) for the graph and [hosting](HOSTING.md) for owner configuration.
@@ -22,23 +27,40 @@ Use `/set` to inspect available [world settings](MODS.md#world-fields). To slow 
 
 Use `/set _maxSlope 30` to limit climbing to slopes of 30 degrees or less. Setting it to 45 also allows driving up the pyramids on Apocalypse.
 
+## Flag administration
+
+The [BZFlag flag reference](https://www.bzflag.org/documentation/slash-commands/flag/) describes the command family. In Beezers, players can vote on unused flags with `/poll flagreset`. Admins and owners can act directly.
+
+| Command | Effect |
+| --- | --- |
+| `/flag show` | List IDs, codes, positions and status. An ordinary power being carried and its replacement have separate IDs. |
+| `/flag reset` or `/flag reset all` | Return team flags home and redistribute all powers, including carried ones. |
+| `/flag reset unused` | Reset loose and cooling flags, leaving carriers alone. |
+| `/flag reset team` | Return only team objectives. Add `noteam` after `all` or `unused` to exclude objectives. |
+| `/flag reset GM`, `/flag reset R*`, `/flag reset #5` | Reset a power type, team flag or one specific ID. |
+| `/flag up` | Remove flags from the field until a matching reset or the next round. |
+| `/flag give "Blue Sky" GM` | Assign an available flag by code or ID. Use `force` to transfer a held team flag. |
+| `/flag take #2` or `/flag drop "Blue Sky"` | Make a driver release their flag. A forced take inside a building clears the flag. |
+
 ## Who can do what
 
 - **Player** is the usual public room role. Local actions change this browser. Silencing someone locally hides their chat on your screen. A server mute affects the room.
 - **Admin** can moderate, resolve votes, control the countdown, manage flags and record the match.
+- Ban durations accept seconds, minutes, hours, days, weeks and years, including `1w2d30m`. Bare numbers mean minutes. `short` and `default` mean five hours. `0`, `max`, `forever` and `permanent` last for the room’s lifetime.
 - **Owner** has the other roles’ capabilities and can tune settings, manage the room and activate approved extensions. The private room creator and a practice driver have owner access in their own rooms. A configured host operator can authenticate with `/password` over a secure or local connection. Operators can inspect socket addresses. Keep the key out of content files, links and chat.
 - A poll takes a snapshot of participating driver identities. Each gets one vote. An absolute majority must vote yes within 30 seconds. Administrators then have three seconds to veto. A vote ban lasts 30 minutes.
 - The default identity is a host-scoped browser session. Host integrations can supply a stable account. Room grants, reports, bans and clips are in memory. Reopening a room does not recover them. See [room policy](../content/room-policy.json) for initial groups, help pages, word filters and the master ban list.
 
 ## Browser and host behavior
 
-Beezers has its own implementation of the public command vocabulary. See the [research notes](BZFLAG-RESEARCH.md) for the references. A room is an independent match inside the host. Several operations have browser-specific behavior.
+Beezers implements the 67 names in the [BZFlag command guide](https://www.bzflag.org/documentation/slash-commands/) and 17 additional commands. See the [research notes](BZFLAG-RESEARCH.md) for the sources. A room is an independent match inside the host. Several operations have Beezers-specific behavior.
 
 | Area | Behavior |
 | --- | --- |
 | Server lifecycle | `/shutdownserver` closes the current room. Other rooms keep running. `/quit` returns to the garage. |
 | Timings | The host samples round trips and missed heartbeat replies. The loss estimate counts missed application replies. |
-| Accounts | There is no central login service. `/idlist` reports session or integration identities. Hostname rules require the integration to supply a trusted hostname. |
+| Accounts | `/idlist` reports room or integration identities. Hostname rules require the integration to supply a trusted hostname. |
+| Chat | `/silence *` hides all chat and `/silence -` hides guest chat. Server notices stay visible. `/highlight` supports words, `*` and `?` wildcards and alternatives like `(laser\|guided missile)`. It uses a bounded pattern matcher. |
 | Files | Downloads go to the browser. `/saveworld` exports the JSON map, `-m` includes a collision mesh and `-o` selects OBJ. Maps are already expanded. `/savemsgs` saves the local log. |
 | Replay | Clips contain public snapshots. Private chat, authentication and operator traffic stay out. A room has an 8 MiB rolling buffer by default, adjustable from 1 to 16 MiB, and up to 12 saved clips within 24 MiB. The viewer sees their own playback while the live game continues. A driver’s tank stays vulnerable. |
 | Rules | Only exposed room variables can change. `/handicap` reports the current fair-play policy. The spectator camera works while watching. Active driving stays in the cockpit. |
@@ -144,14 +166,14 @@ These 84 definitions come from the bundled pack. Regenerate the index with `npm 
 | `/diff [pattern]` | local | Show changed settings. |
 | `/dumpvars` | local | Export a snapshot of the current settings. |
 | `/forceradar` | local | Toggle radar as an observer. |
-| `/highlight [pattern]` | local | Highlight matching console lines. Omit the pattern to clear it. |
+| `/highlight [pattern]` | local | Highlight a word, wildcard or list such as (laser\|missile). Omit the pattern to clear it. |
 | `/localset [variable or pattern] [value]` | local | Read or change preferences in this browser. |
 | `/retexture` | local | Refresh surface textures on the GPU. |
 | `/roampos [reset, send, degrees or x y z [yaw pitch zoom]]` | local | Inspect or set a spectator viewpoint. |
 | `/savemsgs [-s] [-t] [filename]` | local | Save a local text copy of the console. |
 | `/saveworld [-g] [-m] [-o] <filename>` | local | Save this map as a blueprint in the browser. |
-| `/silence <player>` | local | Hide chat from this player for this session. |
-| `/unsilence <player>` | local | Restore chat from a locally silenced player. |
+| `/silence <player, * or ->` | local | Hide chat from one player, everyone (*) or guests (-) for this session. |
+| `/unsilence <player, * or ->` | local | Remove a player, everyone (*) or guests (-) from your silence list. |
 
 ### Moderation
 
@@ -186,7 +208,7 @@ These 84 definitions come from the bundled pack. Regenerate the index with `npm 
 | --- | --- | --- |
 | `/countdown [seconds, pause, resume or cancel]` | admin | Manage the round clock and pre-match countdown. |
 | `/modcount <+seconds or -seconds>` | admin | Adjust the round clock. |
-| `/flag <show, up, reset, give, take or drop> [arguments]` | admin | Inspect, return, assign or remove flags. |
+| `/flag <show, up, reset, give, take or drop> [arguments]` | admin | Manage flags. Use /flag reset for all flags or /help flag for specific targets. |
 | `/record <start, stop, save, file, list, size, rate or stats> [arguments]` | admin | Record match snapshots and manage this room’s clips. |
 | `/replay <list, load, play, loop, pause, skip, stats or stop> [arguments]` | admin | Review a clip without rewinding the live room. |
 

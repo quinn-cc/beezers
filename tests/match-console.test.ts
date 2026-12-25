@@ -35,6 +35,20 @@ function setup() {
   return { g, a, b, view, chat, messages, effects }
 }
 
+test('local guest and all-chat filters still allow server notices', () => {
+  const { view, chat, messages } = setup()
+  view.commands.blocked.add('-')
+  assert.equal(view.message(chat), undefined)
+  assert.equal(view.message({ ...chat, registered: true }), 'chat')
+  view.message({ op: 'notice', sender: chat.name, lines: ['guest to admins'] })
+  view.commands.blocked.add('*')
+  assert.equal(view.message({ ...chat, registered: true }), undefined)
+  view.message({ op: 'notice', lines: ['server'] })
+  assert.deepEqual(messages, [['server']])
+  assert.equal(view.chat.length, 1)
+  view.commands.blocked.clear()
+  assert.equal(view.message(chat), 'chat')
+})
 test('chat, actions and direct message receipts have one format and cue on both ports', () => {
   const { view, chat, a, b } = setup()
   assert.equal(view.message(chat), 'chat')

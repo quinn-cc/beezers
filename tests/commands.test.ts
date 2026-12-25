@@ -122,6 +122,15 @@ test('two real rooms isolate permission, extension lifetime, clocks and physics'
   const publicRoom = await second.next('welcome')
   assert.equal(first.console?.level, 'owner')
   assert.equal(bob.console?.level, 'player')
+  const hints = (cmd: string) => first.console?.completions?.[cmd]?.values
+  assert.deepEqual(hints('loadplugin'), ['demo'])
+  assert.ok(hints('help')?.includes('flag'))
+  assert.ok(hints('set')?.includes('_tankSpeed'))
+  assert.deepEqual(hints('poll'), hints('set'))
+  assert.ok(!hints('password'))
+  assert.equal(bob.console?.completions?.loadplugin, undefined)
+  assert.equal(bob.console?.completions?.set?.switches, undefined)
+  assert.ok(first.console?.completions?.set?.switches?.includes('_jumping'))
   assert.equal(publicRoom.console?.level, 'player')
   await request(b, '/echo test', /host test/)
   await request(b, '/set _gravity -12', /owner access/)
@@ -240,6 +249,7 @@ test('flag administration, voting, veto and independent replay streams', async (
   const start = room.match.frame.tick
   await a.next('frame', (m) => m.frame.tick > start + HZ * 0.25)
   await request(a, '/record save first', /Saved first/)
+  await a.next('commands', ({ completions }) => !!completions?.replay?.values.includes('first'))
   await request(a, '/record stop', /stopped/)
   await request(a, '/replay list -n', /#1 first/)
   await request(a, '/replay load #1', /Loaded first/)

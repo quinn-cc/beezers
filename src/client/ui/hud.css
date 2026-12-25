@@ -1264,6 +1264,15 @@
   color: #a1e7f2;
   font-family: ui-monospace, monospace;
 }
+.hud .argument-items button {
+  grid-template-columns: max-content 1fr;
+  gap: 1.2em;
+}
+.argument-items b {
+  max-width: 55vw;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .hud .command-items button:hover {
   background: #213941;
 }

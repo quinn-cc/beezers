@@ -73,7 +73,12 @@ const switches = [
   'chat',
   'reduced',
 ] as const
-const tunable = [...switches, ...Object.keys(sliders), ...Object.keys(choices)] as (keyof Prefs)[]
+export const tunable = [...switches, ...Object.keys(sliders), ...Object.keys(choices)] as (keyof Prefs)[]
+export function settingChoices(key: string): readonly string[] {
+  const name = tunable.find((n) => n.toLowerCase() === key.toLowerCase())
+  if (!name || Object.hasOwn(sliders, name)) return []
+  return Object.hasOwn(choices, name) ? choices[name as keyof typeof choices] : ['on', 'off']
+}
 function setting(name: keyof Prefs, value: string) {
   if (Object.hasOwn(sliders, name)) {
     const [lo, hi] = sliders[name as keyof typeof sliders]
@@ -373,7 +378,7 @@ export class ClientCommands {
   rank: Rank = 'player'
   readonly history: string[] = []
   readonly blocked = new Set<string>()
-  highlight = ''
+  private highlights: string[] = []
   forcedRadar = false
   debug = 0
   constructor(
@@ -389,8 +394,19 @@ export class ClientCommands {
     for (const setup of [preferences, files, observe]) setup(api)
     api.provide('localHelp', () => this.permitted.map((d) => syntax(d) + ' · ' + d.summary))
     api.provide('highlight', ({ args }) => {
-      this.highlight = args.join(' ')
-      return this.highlight ? 'Highlighting · ' + this.highlight : 'Highlight cleared.'
+      const pattern = args.join(' ')
+      // Support the guide's (word|two words) syntax with the bounded
+      // wildcard matcher. Never execute an arbitrary regular expression
+      // on the render thread for every incoming message.
+      const terms =
+        pattern.includes('|') && pattern.startsWith('(') && pattern.endsWith(')')
+          ? pattern.slice(1, -1)
+          : pattern
+      this.highlights = terms
+        .split('|')
+        .filter(Boolean)
+        .map((term) => '*' + term + '*')
+      return this.highlights.length ? 'Highlighting · ' + pattern : 'Highlight cleared.'
     })
     api.provide('localMute', ({ args, definition }) => {
       const name = args.join(' ').toLowerCase()
@@ -402,7 +418,10 @@ export class ClientCommands {
       this.blocked.delete(name)
       return 'Restored · ' + name
     })
-    for (const d of index.commands) {
+    for (const spec of index.commands) {
+      const options = index.completions?.[spec.name]
+      const d =
+        options && !spec.sensitive ? { ...spec, hints: options.values, switches: options.switches } : spec
       if (d.scope === 'local') {
         if (api.supports(d.handler)) api.register(d)
         else
@@ -429,7 +448,7 @@ export class ClientCommands {
     return this.permitted
   }
   matches(text: string) {
-    return !!this.highlight && wildcard(text, '*' + this.highlight + '*')
+    return this.highlights.some((pattern) => wildcard(text, pattern))
   }
   print(lines: Result, error = false) {
     if (!lines) return

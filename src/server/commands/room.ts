@@ -93,6 +93,7 @@ export function roomCommands(api: ServerAPI) {
             op: 'notice',
             kind: 'chat',
             sender: peer.name,
+            registered: peer.player ? true : undefined,
             lines: ['To admins · ' + peer.name + ' · ' + text],
           })
       return

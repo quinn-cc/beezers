@@ -829,6 +829,25 @@ try {
     await until(() => current().radarFlags === true, 'H restores radar flags')
     await issue('set respawntime 3')
     await until(() => g.catalog.physics.respawn === 3, 'Quick Play admin command')
+    // Keep the driver's tank alive throughout the keyboard and menu checks.
+    driver.protected = 30
+    // Leave the guided missile available for the command being tested.
+    for (const p of g.frame.pilots) if (p.bot) p.handoff = 30
+    await issue('flag up')
+    await until(() => !g.frame.pickups.length, 'flags lifted')
+    input('slash')
+    await delay(640)
+    input(...'flag', 'space', 'r', 'e', 'Tab', 'u', 'n', 'Tab', 'Return')
+    await until(() => g.frame.pickups.length > 0, 'Tab completed flag reset unused')
+    input('slash')
+    await delay(640)
+    input(...'flag', 'space', ...'give', 'Tab')
+    await delay(380)
+    await capture('command-players')
+    input(...driver.name.toLowerCase(), 'Tab', 'g', 'm', 'Tab', 'Return')
+    await until(() => driver.flag === 'guided-missile', 'Tab completed player name and flag code')
+    await issue('flag reset')
+    await until(() => !driver.flag, 'flag reset cleared driver')
     await issue('debug 4')
     await until(() => JSON.parse(readFileSync(profile, 'utf8')).showFrameTime, 'debug command')
     await issue('saveworld layout')

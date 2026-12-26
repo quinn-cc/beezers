@@ -91,6 +91,7 @@ export class Objectives {
     b.owner = p.id
     b.reset = b.vx = b.vy = b.vz = 0
     p.teamFlag = b.team
+    this.s.capture?.grabbed(b, p)
     if (ownTeamGeno(p, this.s)) {
       fitShotSlots(p, this.s)
       this.s.announce?.('Watch out! ' + p.name + ' is packing genocide!', p.team)
@@ -253,6 +254,7 @@ export class Objectives {
         continue
       }
       if (frame.captures) {
+        this.s.capture?.captured(b, p)
         const row = (frame.captures[p.team] ??= {})
         row[b.team] = (row[b.team] ?? 0) + 1
         // Don't silently pick up the home flag a tick after a delivery.

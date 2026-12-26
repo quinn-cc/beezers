@@ -601,7 +601,10 @@ export const mapSchema = z
       .optional(),
     // Map plugins select built-in rules shared with prediction. Maps never
     // provide executable code.
-    plugins: z.array(z.literal('own-team-geno')).max(1).optional(),
+    plugins: z
+      .array(z.enum(['own-team-geno', 'duel-flags', 'capture-bonus', 'score-restore']))
+      .max(4)
+      .optional(),
     bases: z.array(point).min(2).max(6), // first two are the primary pair
     basePlatforms: z.array(basePlatform).min(2).max(6).optional(),
     lineup: z.array(id).min(2).max(6).optional(),

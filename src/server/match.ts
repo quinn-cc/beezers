@@ -25,6 +25,7 @@ import { Bots } from './bots.js'
 import { Combat } from './combat.js'
 import { Flags } from './flags.js'
 import { Objectives } from './objectives.js'
+import type { SavedScores } from './saved-scores.js'
 import type { TestDrive } from './practice.js'
 import { State } from './state.js'
 import { gameplayMods } from './mods.js'
@@ -121,6 +122,7 @@ interface Held {
 
 export class Match extends State {
   lesson?: TestDrive
+  savedScores?: SavedScores
   readonly flags = new Flags(this)
   readonly goals = new Objectives(this, (victim) => this.combat.eliminate(victim, 'capture'))
   readonly combat = new Combat(this, this.flags, this.goals)
@@ -158,6 +160,7 @@ export class Match extends State {
   private restart(opening = false) {
     this.paused = false
     const f = this.frame
+    this.savedScores?.reset()
     f.round++
     f.stage = opening ? 'play' : 'ready'
     f.remaining = opening ? this.rules.minutes * 60 : ROUND_READY
@@ -271,6 +274,7 @@ export class Match extends State {
     if (start === 'spawn') this.spawn(p)
     else p.placement = 0
     this.frame.pilots.push(p)
+    this.capture?.rosterChanged()
     this.emit('join', p, p.id, { info: p.name, team: p.team })
     return p
   }
@@ -288,6 +292,7 @@ export class Match extends State {
       delete t.versus[id]
     }
     this.frame.pilots.splice(this.frame.pilots.indexOf(p), 1)
+    this.capture?.rosterChanged()
     this.emit('leave', p, id, { info: p.name, team: p.team })
   }
   fill() {

@@ -681,7 +681,7 @@
       "type": "string"
     },
     "__schema13": {
-      "maxItems": 1,
+      "maxItems": 4,
       "type": "array",
       "items": {
         "$ref": "#/definitions/__schema14"
@@ -689,7 +689,12 @@
     },
     "__schema14": {
       "type": "string",
-      "const": "own-team-geno"
+      "enum": [
+        "own-team-geno",
+        "duel-flags",
+        "capture-bonus",
+        "score-restore"
+      ]
     },
     "__schema15": {
       "minItems": 2,

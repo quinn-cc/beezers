@@ -27,6 +27,53 @@ or drop the flag before impact. A hostile knockout announces the player
 hit once and uses the ordinary Genocide cascade, including spawn protection.
 Stealing an enemy flag still gives you an ordinary shot.
 
+## Small teams
+
+The `duel-flags` plugin announces changes between 1v1, 2v1 and normal
+play. A shot that kills an opponent in 1v1 resets the shooter's power
+flag. In 2v1 this only applies to the two players on the larger team.
+The shooter gets a private explanation. The replacement flag follows
+the usual respawn rules, so the shooter cannot pick it back up at their
+feet. Team flags, including Own Team Geno, stay with the carrier.
+
+This follows the [Scarwall small-team rules](https://github.com/quinn-cc/MyBZFlag/blob/master/bzflag-grue/plugins/scarwallServerMessages/scarwallServerMessages.cpp#L70-L94).
+Team counts include bots and drivers waiting to respawn. Observers and
+players still choosing a team do not count. Only two-team capture games
+use the duel rules.
+
+## Capture points
+
+The `capture-bonus` plugin uses the [MyBZFlag CTF Overseer scoring formula](https://github.com/quinn-cc/MyBZFlag/blob/90fddbea59ae1bb3abc1a7c9223a35159ca1ef90/bzflag-grue/plugins/ctfOverseer/ctfOverseer.cpp#L295-L332).
+For A attackers and D defenders, a fair capture adds `3D + 8(D − A)`
+to the carrier's score. A ratio A/D above 1.34 costs the carrier
+`5(A − D)` points. Capturing an undefended flag earns no personal points.
+The team always receives one capture. Kills, losses and assists stay separate.
+
+| Attackers | Defenders | Personal score change |
+| ---: | ---: | ---: |
+| 1 | 1 | +3 |
+| 1 | 2 | +14 |
+| 2 | 1 | −5 |
+| 4 | 3 | +1 |
+| 3 | 2 | −5 |
+
+As described in the [Apocalypse forum](https://forums.bzflag.org/viewtopic.php?p=176852#p176852),
+the room sees the score change. The carrier gets a [warning](https://forums.bzflag.org/viewtopic.php?p=176856#p176856)
+when picking up a flag that would cost points. A last-second roster
+change cannot erase a fair bonus. The server honors the better fair score
+from ten seconds earlier, or from the grab on a shorter run.
+
+## Rejoining
+
+The `score-restore` plugin holds a departing driver's scoreboard totals
+for ten minutes under their case-insensitive pilot name. Registered pilots
+must return with the same account. Rejoining the same room restores totals
+once, without restoring a tank, inventory or opponent IDs. A listed world
+keeps scores when it empties. Private rooms end when everyone leaves.
+Starting a new round or restarting the host clears the history.
+
+Run `node --import tsx --test tests/apocalypse-rules.test.ts` to check all three plugins.
+
 ## Rebuild or verify
 
 Use the original, locally supplied `apoc.bzw`. Keep it outside the project.

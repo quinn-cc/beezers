@@ -1,3 +1,4 @@
+import { CaptureRules } from './capture-rules.js'
 import { randomSeed } from '../shared/geometry.js'
 import {
   position,
@@ -13,6 +14,7 @@ import type { Catalog, Rules } from '../shared/content.js'
 export class State implements Arena {
   announce?: (message: string, opponentsOf?: string) => void
   tell?: (pilot: string, message: string) => void
+  readonly capture?: CaptureRules
   readonly map
   readonly random
   readonly pickupRandom
@@ -37,6 +39,11 @@ export class State implements Arena {
     seed: number,
   ) {
     this.map = catalog.maps[rules.map]
+    if (
+      rules.mode === 'capture' &&
+      this.map.plugins?.some((id) => id === 'duel-flags' || id === 'capture-bonus')
+    )
+      this.capture = new CaptureRules(this)
     this.random = randomSeed(seed)
     // A difficult landing search must not change shot rolls or bot decisions.
     this.pickupRandom = randomSeed(seed ^ 0x70616473)

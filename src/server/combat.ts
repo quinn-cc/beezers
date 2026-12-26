@@ -72,6 +72,7 @@ interface ImpactOptions {
   origin?: Position
   reached?: Set<string>
   shot?: Shot
+  portal?: boolean
   source?: Combatant
 }
 const sweepLimit = 4
@@ -331,7 +332,7 @@ export class Combat {
     owner: Pilot,
     victim: Pilot,
     m: ShotMod,
-    { trigger = true, contact = false, origin = owner, reached, shot, source }: ImpactOptions = {},
+    { trigger = true, contact = false, origin = owner, reached, shot, portal, source }: ImpactOptions = {},
   ) {
     const { catalog, frame, map } = this.s
     const shotHit = !!shot
@@ -474,6 +475,14 @@ export class Combat {
         radius,
         transfer: m.transferPoints,
       })
+      // Only the original hostile shot counts. A ram, reversal or
+      // secondary Genocide casualty cannot take another power flag.
+      if (
+        (shot || portal) &&
+        !allied(owner, victim, this.s.rules.mode) &&
+        this.s.capture?.resetOnKill(owner, victim)
+      )
+        this.flags.clear(owner)
       // Apply once per confirmed hostile KO. Secondary impacts cannot
       // recursively cascade, bypass spawn protection or create another hit
       // on the original target.
@@ -831,7 +840,7 @@ export class Combat {
         continue
       if (!touched) this.doorContacts.set(door, (touched = new Set()))
       touched.add(target)
-      this.impact(owner, target, {}, { origin: start })
+      this.impact(owner, target, {}, { origin: start, portal: true })
     }
   }
   update() {

@@ -33,6 +33,8 @@ import { identifiesFlags } from '../shared/vision.js'
 import { quickRules, validateRules } from './catalog.js'
 import { Waiting } from './waiting.js'
 import { Match } from './match.js'
+import { SavedScores } from './saved-scores.js'
+import { pilotScore } from '../shared/pilots.js'
 import { TestDrive } from './practice.js'
 import { packetSchema } from './protocol.js'
 
@@ -304,6 +306,8 @@ export class Room {
 export class Rooms {
   readonly rooms = new Map<string, Room>()
   readonly clients = new Set<Client>()
+  // Public listings outlive the simulation when the last driver disconnects.
+  private readonly publicScores = new Map<string, SavedScores>()
   private timer: ReturnType<typeof setInterval>
   private pulse: ReturnType<typeof setInterval>
   constructor(
@@ -331,13 +335,15 @@ export class Rooms {
       1000 / HZ / 2,
     )
     this.pulse = setInterval(() => {
+      const now = performance.now()
+      for (const scores of this.publicScores.values()) scores.expire(now)
       for (const room of this.rooms.values()) {
-        if (room.waiting?.expired(performance.now()))
+        if (room.unlisted) room.match.savedScores?.expire(now)
+        if (room.waiting?.expired(now))
           for (const client of room.connected) client.depart('This lobby expired after 15 idle minutes.')
       }
       if (this.community) this.refreshAccounts()
       for (const c of this.clients) {
-        const now = performance.now()
         // No pings or stale snapshots while a cold WebView compiles shaders.
         // Still reclaim an abandoned solo session if it never paints.
         if (c.room?.loadingView && now - c.heartbeat < OFFLINE_VIEW_TIMEOUT_MS) continue
@@ -440,6 +446,10 @@ export class Rooms {
       this.commands,
       quick,
     )
+    if (!quick && room.match.map.plugins?.includes('score-restore')) {
+      room.match.savedScores = this.publicScores.get(code) ?? new SavedScores()
+      if (slot) this.publicScores.set(code, room.match.savedScores)
+    }
     this.rooms.set(code, room)
     return room
   }
@@ -579,9 +589,10 @@ export class Rooms {
       !c.watch && tankOffer(model) && (!c.player || !this.community?.garage.owns(c.player, model))
     if (locked) model = starterModel(this.catalog.models)
     const name = c.name
-    if (this.community) {
-      // Check the final guest suffix too. A duplicate guest name cannot be
-      // used to impersonate a registered pilot or an observer.
+    if (this.community || room.match.savedScores) {
+      // Use the same name comparison as score restoration, even on a
+      // standalone host. Check the final guest suffix too, so it cannot
+      // impersonate a registered pilot or an observer.
       const taken = new Set([...room.clients].map((p) => normalizeCallsign(p.name)))
       for (const p of room.match.frame.pilots) {
         const handle = normalizeCallsign(p.name)
@@ -591,12 +602,13 @@ export class Rooms {
       if (c.player && taken.has(normalizeCallsign(c.name))) throw Error('That pilot is already in the match.')
       for (
         let n = 2;
-        !c.player && (taken.has(normalizeCallsign(c.name)) || this.community.accounts.unavailable(c.name));
+        !c.player && (taken.has(normalizeCallsign(c.name)) || this.community?.accounts.unavailable(c.name));
         n++
       ) {
         c.name = name.slice(0, 12) + ' ' + n
       }
     }
+    let restored: number | undefined
     if (c.watch) {
       // Public observers share only the host-wide connection limit.
       if (room.unlisted && room.info().viewers >= this.limits.observers)
@@ -614,6 +626,7 @@ export class Rooms {
       })
       p.badge = room.control.badge(c)
       c.name = p.name
+      if (room.match.savedScores?.restore(p, c.player?.id)) restored = pilotScore(p)
       if (!room.waiting) room.match.fill()
       room.match.lesson?.prepare(p, true)
     }
@@ -627,8 +640,11 @@ export class Rooms {
       room.waiting.update()
     } else {
       this.welcome(room, c)
+      room.match.capture?.announceMode((line) => c.notice([line], 'highlight'))
       if (c.watch) room.publishObservers(c)
     }
+    if (restored !== undefined)
+      c.notice(['Welcome back! Your score was restored to ' + restored + '.'], 'highlight')
     if (locked) c.notice(['That tank is locked for this pilot. Using the free tank.'], 'info')
   }
   private welcome(room: Room, c: Client) {
@@ -682,6 +698,8 @@ export class Rooms {
       c.room = undefined
       const selecting = r.selecting.delete(c)
       if (!selecting) {
+        const pilot = r.match.savedScores && !c.watch && r.match.player(c.id)
+        if (pilot) r.match.savedScores?.save(pilot, c.player?.id)
         r.clients.delete(c)
         r.control.leave(c)
         if (c.watch) r.publishObservers()
@@ -695,7 +713,10 @@ export class Rooms {
       if (r.waiting) {
         r.match.drainEvents()
         r.waiting.leave(c)
-      } else if (r.clients.size) r.match.fill()
+      } else if (r.clients.size) {
+        r.match.fill()
+        r.match.capture?.announceMode()
+      }
       r.roster()
     }
     socket.on('close', () => {
@@ -802,6 +823,7 @@ export class Rooms {
             room.match.fill()
             room.roster()
             for (const member of room.clients) this.welcome(room, member)
+            room.match.capture?.announceMode()
           }
         }
         return

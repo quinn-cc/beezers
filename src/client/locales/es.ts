@@ -544,8 +544,8 @@ export default {
   'Knocked out': 'Eliminado',
   Knockouts: 'Bajas',
   'Knockouts hit the victim’s whole team.': 'Cuando eliminas a un rival, cae todo su equipo.',
-  'Knockouts minus losses and team kills, plus point transfers':
-    'Bajas menos muertes y bajas aliadas, más transferencias de puntos',
+  'Knockouts minus losses and team kills, plus transfers, bonuses and penalties':
+    'Bajas menos muertes y bajas aliadas, con transferencias, bonificaciones y penalizaciones',
   'Knockouts trigger chain explosions.': 'Las bajas provocan explosiones en cadena.',
   'LAN & hosts': 'Red local y servidores',
   'LAN address': 'Dirección local',

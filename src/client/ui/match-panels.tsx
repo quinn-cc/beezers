@@ -186,7 +186,7 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
               <th class="held-col">{tr('Flag')}</th>
               <th
                 aria-sort="descending"
-                title={tr('Knockouts minus losses and team kills, plus point transfers')}
+                title={tr('Knockouts minus losses and team kills, plus transfers, bonuses and penalties')}
               >
                 {tr('Score')}
               </th>

@@ -4,7 +4,7 @@
   "order": 10,
   "description": "Raid the enemy citadel under an eclipse. Own Team Geno gives your shots the power of Genocide while you carry your own flag.",
   "surface": "apocalypse",
-  "plugins": ["own-team-geno"],
+  "plugins": ["own-team-geno", "duel-flags", "capture-bonus", "score-restore"],
   "size": [800, 800],
   "style": {
     "biome": "alpine",

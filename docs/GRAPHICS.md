@@ -34,7 +34,7 @@ The default **Frame cap** is 60 FPS. **Advanced** opens the [frame pacing](PACIN
 | Setting | What changes |
 | --- | --- |
 | Auto | Starts from the GPU capabilities. Sustained load can lower multisampling, lighting and effects. Vulkan measures render work separately from the time spent waiting for the frame cap and display. |
-| Low | Compact vehicles, simpler surfaces, contact patches, fixed power and team flags. Skips sun shadow maps, ray tracing, cloth simulation and volumetric fire. Ordinary explosions use up to four fire sprites, six fragments and 14 sparks. |
+| Low | Compact vehicles, simpler surfaces, contact patches, fixed power and team flags. Skips sun shadow maps, ray tracing, cloth simulation and volumetric fire. Ordinary explosions use up to four fire sprites, six fragments and 14 sparks without a pressure ripple. Shock Wave shots and chain reactions keep their expanding fronts. |
 | Medium | Dynamic lights and HDR where supported, smaller shadow maps and fewer sun shaft samples. Automatic anti-aliasing uses FXAA on accelerated devices. Automatic ray tracing stays off. You can still select MSAA or enable tracing on capable hardware. |
 | High | Detailed nearby vehicles, two sun shadow maps, texture sets and, on compatible devices, HDR lighting, bloom and volumetric fire. Each additional light and post effect has a cost. |
 | Ultra | More detailed lighting, more samples through fire and air, a larger distant shadow map and a wider distance band for detailed vehicles. Requesting Ultra cannot enable missing device capabilities. |

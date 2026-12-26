@@ -36,8 +36,12 @@ export class Waves {
   private active: Front[] = []
   private now = 0
   constructor(private arena: Arena) {}
-  event(e: GameEvent, reduced = false) {
-    if (e.kind === 'blast' && !reduced && (!e.defeat || e.defeat === 'blast' || e.defeat === 'mushroom')) {
+  event(e: GameEvent, skipPressure = false) {
+    if (
+      e.kind === 'blast' &&
+      !skipPressure &&
+      (!e.defeat || e.defeat === 'blast' || e.defeat === 'mushroom')
+    ) {
       const cloud = e.defeat === 'mushroom'
       // This is a short optical pressure front. It never enters the
       // projectile list and has no effect on damage or the driver.

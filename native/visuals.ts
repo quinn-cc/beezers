@@ -76,6 +76,14 @@ try {
   assert.ok(counts.fragments > 0 && counts.fragments <= 6)
   assert.equal(low.volumeCount, 0)
   assert.equal(low.marchSteps, 0)
+  const { waves } = low.field.lighting
+  const eye = low.field.camera.position
+  assert.equal(waves.visible(eye).length, 0)
+  low.field.event({ ...blast, defeat: 'mushroom', value: 18 }, pilot, basic)
+  low.field.event({ ...blast, kind: 'wave', info: 'shock-wave', shot: 3 }, pilot, basic)
+  low.advance(g.frame, pilot, 0.1, height)
+  assert.ok(waves.visible(eye).some((front) => front.cascade))
+  assert.ok(waves.visible(eye).some((front) => front.id === 3 && !front.pressure))
   assert.equal(
     low.field.tanks.get(target.id)?.pennants[0].mesh.material.map,
     low.field.flagPrints.get(printedFlag),

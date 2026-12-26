@@ -143,7 +143,10 @@ export class Field {
       )
     this.lamps.event(visual)
     this.fx.event(visual, viewer, effects)
-    this.waves.event(e, prefs.reduced)
+    // A decorative ripple alone would force a full-screen refraction pass on Low.
+    // Keep the expanding hazard cue for chain reactions and all Shock Wave shots.
+    const skipPressure = prefs.reduced || (effects.low && e.defeat !== 'mushroom')
+    this.waves.event(e, skipPressure)
   }
 
   readonly knockout = new KnockoutView()

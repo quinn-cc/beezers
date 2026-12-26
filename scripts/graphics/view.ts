@@ -368,6 +368,8 @@ async function sample({
     throw Error('Unexpected volume work on Low')
   if (low && scene === 'fire' && !frames) {
     if (!effects.fireSheets) throw Error('Missing sprite explosion on Low')
+    if (field?.lighting.waves.visible(field.camera.position).some((w) => w.pressure))
+      throw Error('Unexpected blast refraction on Low')
     if (effects.wrecks || !effects.fragments || effects.fragments > 6) throw Error('Unexpected debris on Low')
   }
   const info = {

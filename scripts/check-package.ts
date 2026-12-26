@@ -99,7 +99,7 @@ try {
       password: 'Juniper mountain trail',
     }).then((r) => r.json())
     const mail = join(dir, 'data', 'local-mail')
-    const code = readFileSync(join(mail, readdirSync(mail)[0]), 'utf8').match(/\b[0-9]{8}\b/)?.[0]
+    const code = readFileSync(join(mail, readdirSync(mail)[0]), 'utf8').match(/\b[0-9]{6}\b/)?.[0]
     assert.ok(code)
     const verified = await post('verify', { challenge: registration.challenge, code })
     const cookie = verified.headers.get('set-cookie')?.split(';')[0]

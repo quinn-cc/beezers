@@ -7,8 +7,7 @@ import {
   accountNameHelp,
   accountNamePattern,
   minPasswordLength,
-  registrationCodeLength,
-  resetCodeLength,
+  accountCodeLength,
   type AccountResult,
   type AccountState,
   type CodeRequest,
@@ -51,7 +50,7 @@ type Verification = {
   email: string
   expiresAt: number
 } & (
-  | { mode: 'verify' | 'verify-reset'; challenge: string; resendAt: number }
+  | { mode: 'verify' | 'verify-reset'; challenge: string; digits: number; resendAt: number }
   | { mode: 'reset'; resetToken: string }
 )
 interface Access {
@@ -162,7 +161,7 @@ export function AccountForm({
   const until = verification?.resendAt ?? 0
   const [time, tick] = useState(Date.now())
   const confirm = !!verification
-  const digits = mode === 'verify-reset' ? resetCodeLength : registrationCodeLength
+  const digits = verification?.digits ?? accountCodeLength
   const reset = mode === 'reset'
   const form = useRef<HTMLFormElement>(null)
   const expires = useRef(0)
@@ -218,10 +217,13 @@ export function AccountForm({
           resend ? { challenge } : mode === 'register' ? { email, name, password } : { email },
         )
         const now = Date.now()
+        const resetting = mode === 'forgot' || mode === 'verify-reset'
         remember({
           challenge: details.challenge,
+          // Hosts through 2.6.0 omit digits and email eight digits for registration.
+          digits: !resetting && details.digits == null ? 8 : accountCodeLength,
           email: pending?.email ?? email,
-          mode: mode === 'forgot' || mode === 'verify-reset' ? 'verify-reset' : 'verify',
+          mode: resetting ? 'verify-reset' : 'verify',
           resendAt: now + details.resendIn * 1000,
           expiresAt: now + details.validFor * 1000,
         })

@@ -19,6 +19,7 @@ test('email verification reserves names only after confirmation and rejects reus
   assert.equal((await call('register', { ...user, password: 'short' })).status, 400)
   const a = await call('register', user)
   assert.equal(a.status, 200, JSON.stringify(a.data))
+  assert.equal(a.data.digits, 6)
   const challenge = a.data.challenge
   assert(!JSON.stringify(a.data).includes(user.email))
   assert.equal((await call('login', { login: user.name, password })).status, 401)
@@ -26,6 +27,8 @@ test('email verification reserves names only after confirmation and rejects reus
   const guest = await join({ ...pilot, name: user.name })
   await guest.next('welcome')
   const code = inbox.get(user.email)
+  assert.match(code ?? '', /^\d{6}$/)
+  assert.equal((await call('verify', { challenge, code: '12345678' })).status, 400)
   const accepted = await call('verify', { challenge, code })
   assert.match(accepted.key, /HttpOnly; SameSite=Strict/)
   assert.equal(accepted.status, 200)
@@ -242,7 +245,7 @@ test('verification is sent over real SMTP to a loopback test mailbox', async (t)
     '127.0.0.1',
     'register',
   )
-  const pin = message.match(/^Use (\d{8}) to /m)?.[1]
+  const pin = message.match(/^Use (\d{6}) to /m)?.[1]
   assert(pin)
   assert(!message.includes(password))
   const result = portal.accounts.finishRegistration(
@@ -300,7 +303,7 @@ test('a failed replacement message keeps the original code usable only until a n
       async send(_address, _subject, text) {
         now += 2500
         if (fail) throw Error('Service unavailable')
-        code = text.match(/\b(?:\d{6}|\d{8})\b/)?.[0] ?? ''
+        code = text.match(/\b\d{6}\b/)?.[0] ?? ''
       },
     },
   })

@@ -228,7 +228,7 @@ try {
         stream.on('end',()=>{
           const names=['rivet','raven','cedar','river','merlin']
           if(!session.secure||!names.some(n=>session.envelope.rcptTo[0]?.address===n+'@example.test'))return done(new Error('Unexpected delivery'))
-          const pin=text.match(/^Use (\\d{6}|\\d{8}) to /m)?.[1]
+          const pin=text.match(/^Use (\\d{6}) to /m)?.[1]
           if(!pin)return done(new Error('Code missing'))
           fs.writeFileSync('/tmp/pin',pin)
           done()
@@ -284,7 +284,7 @@ try {
   const requested = await send('/api/account/register', pilot)
   assert.equal(requested.status, 200, requested.body.error)
   const verification = docker(['exec', '-T', 'mailbox', 'cat', '/tmp/pin']).trim()
-  assert.match(verification, /^\d{8}$/)
+  assert.match(verification, /^\d{6}$/)
   const signup = await send('/api/account/verify', {
     challenge: requested.body.challenge,
     code: verification,

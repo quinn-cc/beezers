@@ -14,7 +14,9 @@ The game signs the SHA-256 digest of the message with its timestamp and a random
 
 ## Check deployment
 
-The verification relay has its own deployment. Updating the game ZIP leaves the running relay unchanged. The API Gateway `POST /deliver` method validates the JSON body against the [Notice model](notice.json) before the handler runs. Its code pattern accepts six or eight digits. The handler enforces **six digits for resets** and **eight for registration**. The other two templates omit the code.
+The verification relay has its own deployment. Updating the game ZIP leaves the running relay unchanged. The API Gateway `POST /deliver` method validates the JSON body against the [Notice model](notice.json) before the handler runs. The model and handler require **six digits** for both registration and password resets. The other two templates omit the code.
+
+Coordinate the 2.6.1 host and relay cutover. The 2.6.0 host sends eight digits for registration and its relay rejects six-digit registration codes. New clients can still register on the old host.
 
 When a code format changes, check the model, authorizer and handler before promoting the game host. Deploy model changes to the `v1` stage. Export that stage as OpenAPI and check the schema referenced by the method's JSON request body against `notice.json`. A saved model can differ from the deployed version. Confirm the stage uses the intended function, compare the deployed package digest with the tested ZIP and verify both templates against the deployed files.
 

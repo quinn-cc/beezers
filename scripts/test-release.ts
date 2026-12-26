@@ -144,7 +144,7 @@ try {
   assert.equal(files.length, 1)
   const path = join(mail, files[0])
   assert.equal((await stat(path)).mode & 0o777, 0o600)
-  const pin = (await readFile(path, 'utf8')).match(/\b(\d{8})\b/)?.[1]
+  const pin = (await readFile(path, 'utf8')).match(/\b(\d{6})\b/)?.[1]
   assert(pin)
   await field.fill(pin)
   await button('Verify email').click()

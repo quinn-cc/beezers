@@ -14,7 +14,7 @@ const host = await createHost({
     delivery: {
       kind: 'smtp',
       send: async (to, _subject, text) => {
-        inbox.set(to, text.match(/\b(?:\d{6}|\d{8})\b/)?.[0] ?? '')
+        inbox.set(to, text.match(/\b\d{6}\b/)?.[0] ?? '')
       },
     },
   },
@@ -66,8 +66,9 @@ async function register(p: Page, handle: string, address: string) {
   assert.ok(!stored.includes('challenge') && !stored.includes('Forty flags'))
   assert.equal(await area.locator('input[type=password]').count(), 0)
   const pin = inbox.get(address)!
-  assert.match(pin, /^[0-9]{8}$/)
-  assert.equal(await area.locator('.code-tiles > span').count(), 8)
+  assert.match(pin, /^[0-9]{6}$/)
+  assert.equal(await area.locator('.code-tiles > span').count(), 6)
+  assert.equal(await area.getByLabel('Verification code').getAttribute('maxlength'), '6')
   await area.getByLabel('Verification code').fill(pin)
   await button(p, 'Verify email').click()
   await button(p, 'My account').waitFor()

@@ -4,8 +4,7 @@ import {
   accountNamePattern,
   accountNameHelp,
   minPasswordLength,
-  registrationCodeLength,
-  resetCodeLength,
+  accountCodeLength,
   sessionLife,
   normalizeCallsign,
   type CodeRequest,
@@ -49,15 +48,14 @@ const password = z
   .min(minPasswordLength, 'Use at least ' + minPasswordLength + ' characters.')
   .max(128, 'Use up to 128 characters.')
 const challenge = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
-const code = (digits: number) =>
-  z
-    .string()
-    .trim()
-    .regex(new RegExp('^[0-9]{' + digits + '}$'), 'Enter the ' + digits + ' digits in your email.')
+const digits = accountCodeLength
+const code = z
+  .string()
+  .trim()
+  .regex(new RegExp('^[0-9]{' + digits + '}$'), 'Enter the ' + digits + ' digits in your email.')
 const join = z.strictObject({ email, name, password })
 const beginReset = z.strictObject({ email })
-const verify = z.strictObject({ challenge, code: code(registrationCodeLength) })
-const verifyReset = z.strictObject({ challenge, code: code(resetCodeLength) })
+const verify = z.strictObject({ challenge, code })
 const reset = z
   .strictObject({ resetToken: challenge, password, confirmPassword: z.string().max(128) })
   .refine((data) => data.password === data.confirmPassword, 'The passwords do not match.')
@@ -221,7 +219,6 @@ export class Accounts {
     if (previous && now - previous.created < minute)
       throw new Problem('Wait a minute before requesting another code.', 429)
     const exists = !!this.db.one('SELECT id FROM accounts WHERE email=?', address)
-    const digits = kind === 'reset' ? resetCodeLength : registrationCodeLength
     const pin = String(randomInt(10 ** digits)).padStart(digits, '0')
     const deliver = kind === 'register' ? !exists : exists
     const codeDigest = deliver ? checkCode(key, pin) : secret()
@@ -273,6 +270,7 @@ export class Accounts {
         this.db.run("DELETE FROM challenges WHERE email=? AND kind='reset-ready'", address)
       return {
         challenge: key,
+        digits,
         validFor: Math.floor((challengeLife - elapsed) / 1000),
         resendIn: Math.max(0, Math.ceil((minute - elapsed) / 1000)),
       }
@@ -358,7 +356,7 @@ export class Accounts {
   }
   verifyReset(input: unknown, ip: string): VerifiedReset {
     this.limits.take('verify:' + ip, 30, 10 * minute)
-    const data = verifyReset.parse(input)
+    const data = verify.parse(input)
     const entry = this.validated(data.challenge, data.code, 'reset')
     // Exchange the code for a one-use password change. Neither the original
     // challenge nor the reset token can be reused to verify or resend mail.

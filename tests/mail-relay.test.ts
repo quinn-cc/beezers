@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import notice from '../deploy/mail-relay/notice.json' with { type: 'json' }
 import { sesRelay, type Message } from '../src/server/community/mail.js'
-import { registrationCodeLength, resetCodeLength } from '../src/shared/community.js'
+import { accountCodeLength } from '../src/shared/community.js'
 
 const { authorize, envelope, signature } = await import(
   new URL('../deploy/mail-relay/verify.js', import.meta.url).href
@@ -33,13 +33,14 @@ async function packet(message: Message, to = 'tester@example.org') {
   event.requestContext.authorizer = authorize(event, pub, ip).context
   return event
 }
-test('the gateway accepts both server code lengths before the relay enforces the template', async () => {
+test('the gateway and relay require six digits for both registration and password resets', async () => {
+  assert.equal(accountCodeLength, 6)
   const pattern = new RegExp(notice.properties.code.pattern)
   for (let digits = 0; digits <= 10; digits++) {
     const code = '0'.repeat(digits)
-    assert.equal(pattern.test(code), digits === resetCodeLength || digits === registrationCodeLength)
+    assert.equal(pattern.test(code), digits === accountCodeLength)
     for (const mode of ['reset', 'register'] as const) {
-      const valid = digits === (mode === 'reset' ? resetCodeLength : registrationCodeLength)
+      const valid = digits === accountCodeLength
       assert.equal(!!envelope(await packet({ mode, code }), pub, ip), valid)
     }
   }
@@ -48,7 +49,7 @@ test('the gateway accepts both server code lengths before the relay enforces the
 })
 test('only the configured sender can deliver the four fixed account messages', async () => {
   for (const message of [
-    { mode: 'register', code: '12345678' },
+    { mode: 'register', code: '012345' },
     { mode: 'reset', code: '012345' },
     { mode: 'exists' },
     { mode: 'missing' },
@@ -61,7 +62,7 @@ test('only the configured sender can deliver the four fixed account messages', a
   }
 })
 test('the mail relay rejects an altered recipient, stale signature, wrong network, profile or arbitrary body', async () => {
-  const event = await packet({ mode: 'register', code: '12345678' })
+  const event = await packet({ mode: 'register', code: '012345' })
   assert.equal(signature(event.headers, pub, Date.now() + 51000), undefined)
   assert.throws(() => authorize(event, pub, '192.0.2.10'))
   assert.throws(() => authorize({ ...event, methodArn: 'example/v1/POST/alternate' }, pub, ip))
@@ -74,7 +75,7 @@ test('the mail relay rejects an altered recipient, stale signature, wrong networ
     { ...event, httpMethod: 'GET' },
     await packet({ mode: 'reset', code: '123' }),
     await packet({ mode: 'reset', code: '12345678' }),
-    await packet({ mode: 'register', code: '123456' }),
+    await packet({ mode: 'register', code: '12345678' }),
     await packet({ mode: 'exists', body: 'html' } as Message),
     await packet({ mode: 'exists' }, 'guest@example.org\r\nCc: extra@example.org'),
   ]) {

@@ -106,7 +106,7 @@ const host = deployed
               delivery: {
                 kind: 'smtp',
                 send: async (_to: string, _subject: string, text: string) => {
-                  pin = text.match(/\b(?:[0-9]{6}|[0-9]{8})\b/)?.[0] ?? ''
+                  pin = text.match(/\b[0-9]{6}\b/)?.[0] ?? ''
                 },
               },
             },
@@ -291,7 +291,7 @@ try {
     await click(741, 410) // Sign in
     await capture('account-resume')
     const verification = codeFromMail()
-    assert.match(verification, /^\d{8}$/)
+    assert.match(verification, /^\d{6}$/)
     await click(511, 380)
     input(...verification, 'Return')
     await delay(980)
@@ -315,6 +315,7 @@ try {
     if (host && !env.LOBBY) {
       await click(830, 494)
       await capture('account-forgot')
+      pin = '' // Registration codes are now the same length. Wait for fresh mail.
       await click(477, 373)
       input(...emailKeys, 'Return')
       await until(() => /^\d{6}$/.test(pin), 'six-digit reset code')

@@ -14,7 +14,7 @@ export async function accountFixture(
   const delivery: Delivery = {
     kind: 'local',
     send: async (to, _subject, text) => {
-      inbox.set(to, text.match(/\b(?:\d{6}|\d{8})\b/)?.[0] ?? '')
+      inbox.set(to, text.match(/\b\d{6}\b/)?.[0] ?? '')
     },
   }
   const { host, join, base } = await setup({
@@ -42,7 +42,7 @@ export async function accountFixture(
     const request = await call('register', { name, email, password })
     assert.equal(request.status, 200, JSON.stringify(request.data))
     const code = inbox.get(email)
-    assert.match(code ?? '', /^\d{8}$/)
+    assert.match(code ?? '', /^\d{6}$/)
     const result = await call('verify', { challenge: request.data.challenge, code })
     assert.equal(result.status, 200)
     assert.equal(result.data.player.name, name)

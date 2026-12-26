@@ -24,7 +24,7 @@ if (-not (Test-Path $env:NODE_LICENSE)) {
   $env:NODE_LICENSE = Join-Path $work 'LICENSE'
 }
 $env:BEEZERS_DEPS = Join-Path $env:VCPKG_INSTALLATION_ROOT 'installed/x64-windows'
-vcpkg install sdl2:x64-windows vulkan-loader:x64-windows --disable-metrics
+vcpkg install 'sdl2[vulkan]:x64-windows' vulkan-loader:x64-windows --disable-metrics
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
 Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=amd64 -host_arch=amd64'

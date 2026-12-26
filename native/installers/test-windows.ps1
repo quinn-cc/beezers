@@ -13,6 +13,8 @@ function Invoke-BeezersProcess([string]$program,[string]$arguments) {
 }
 Invoke-BeezersProcess $installer '/S'
 Invoke-BeezersProcess $game '--help'
+python native/installers/test-sdl-vulkan.py (Join-Path $homeDir 'resources')
+if ($LASTEXITCODE -ne 0) { throw 'Installed SDL2 failed the Vulkan window test' }
 if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) "$appName.lnk"))) { throw 'Shortcut missing' }
 if (-not (Test-Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appName")) { throw 'Uninstaller missing' }
 $assets = Join-Path $homeDir 'resources\web\assets'
@@ -31,4 +33,4 @@ foreach ($file in $original) {
 }
 Invoke-BeezersProcess (Join-Path $homeDir 'Uninstall.exe') "/S _?=$homeDir"
 if (Test-Path $game) { throw 'Installed game survived uninstall.' }
-Write-Output 'Verified installed Windows launcher, shortcuts, upgrade and removal.'
+Write-Output 'Verified installed Windows launcher, Vulkan window, shortcuts, upgrade and removal.'

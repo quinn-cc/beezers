@@ -1,4 +1,4 @@
-import { appName, version, nightly, attempt, gameTitle } from '../../src/shared/version.mjs'
+import { appName, version, nightly, attempt, gameTitle, gameVersion } from '../../src/shared/version.mjs'
 import { pack } from '../pack-assets.mjs'
 import { bundleGame } from '../bundle.mjs'
 import { execFileSync } from 'node:child_process'

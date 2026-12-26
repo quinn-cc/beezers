@@ -147,33 +147,21 @@ async function writePack(p: Page, key: string, raw: string) {
     { key, raw },
   )
 }
-try {
+async function exerciseMods() {
   const web = await page()
   const attempts: string[] = []
   web.on('request', (r) => {
     if (r.url().includes('/api/mods/')) attempts.push(r.url())
   })
-  web.on('websocket', (s) => attempts.push(s.url()))
-  // Seed an older browser's pack cache. It must not make a room playable.
   const cached = [...host.rooms.lobby.mods.values()].find((m) => m.info.id === 'moonrise')!
-  await writePack(web, cached.info.sha256, cached.payload)
-  await web.reload({ waitUntil: 'networkidle' })
-  await click(web, 'Multiplayer')
   await checkDirectory(web)
   const webNight = web.locator('.server-card').filter({ hasText: 'Moonrise Pass' })
-  await webNight.getByText(/App required/).waitFor()
+  await webNight.getByText(/Download required/).waitFor()
   assert.deepEqual(await packReads(web), [])
   await snap(web, 'browser-lobby')
-  const prompt = web.getByRole('dialog', { name: 'Beezers app required' })
-  const checkPrompt = async () => {
-    await prompt.getByText(/full experience/).waitFor()
-    const link = prompt.getByRole('link', { name: 'Download Beezers' })
-    assert.equal(await link.getAttribute('href'), 'https://beezers.io/downloads/')
-    assert.equal(await link.getAttribute('target'), '_blank')
-    assert.equal(await web.getByRole('dialog', { name: 'Download required mods' }).count(), 0)
-    assert.deepEqual(attempts, [])
-    await prompt.getByRole('button', { name: 'Cancel' }).click()
-  }
+  await click(web, 'Join by code')
+  await web.getByLabel('Room code').fill('LUNAR2')
+  const prompt = web.getByRole('dialog', { name: 'Download required mods' })
   for (const [width, height] of [
     [1280, 720],
     [390, 844],
@@ -185,17 +173,28 @@ try {
     await prompt.scrollIntoViewIfNeeded()
     await snap(web, 'browser-required-' + width)
     await verifySize(web, 'browser-required-' + width)
-    await checkPrompt()
+    await prompt.getByRole('button', { name: /Download & join/ }).waitFor()
+    assert.deepEqual(attempts, [])
+    await prompt.getByRole('button', { name: 'Cancel' }).click()
   }
   await web.setViewportSize({ width: 1280, height: 720 })
   assert.equal(await button(web, 'Join as observer').count(), 0)
-  await click(web, 'Join by code')
-  await web.getByLabel('Room code').fill('LUNAR2')
   await click(web, 'Join')
-  await checkPrompt()
+  await prompt.getByRole('button', { name: /Download & join/ }).click()
+  await chooseTeam(web, 'kites')
+  await button(web, 'Match menu').waitFor()
+  await spawnDriver(web)
+  assert.equal(host.rooms.rooms.get('LUNAR2')!.match.map.gravity, 6.5)
+  assert.deepEqual(attempts, [base + '/api/mods/' + cached.info.sha256])
+  await snap(web, 'browser-moonrise')
+  await click(web, 'Match menu')
+  await click(web, 'Leave match')
+  await button(web, 'Multiplayer').waitFor()
+  await web.reload({ waitUntil: 'networkidle' })
+  await click(web, 'Multiplayer')
   await click(web, 'Private server')
   await click(web, 'This computer only')
-  assert.equal(await web.locator('.select-mods').count(), 0)
+  await web.locator('.select-mods summary').waitFor()
   assert.equal(await web.getByLabel('Time limit', { exact: true }).inputValue(), '0')
   assert.equal(await web.getByLabel(/Goal ·/).inputValue(), '0')
   await web.getByLabel('Player limit', { exact: true }).selectOption('40')
@@ -206,8 +205,19 @@ try {
   await checkDirectory(web, true)
   assert.deepEqual(await web.locator('.server-tabs button').allTextContents(), ['Mods', 'Downloaded'])
   await click(web, 'Downloaded')
-  await web.locator('.device-mods').getByRole('link', { name: 'Download Beezers' }).waitFor()
+  await click(web, 'Moonrise')
+  await button(web, 'Uninstall').waitFor()
+  assert.equal(await web.locator('.mod-bank .mod-entry').count(), 1)
+  assert.deepEqual(await packReads(web), [])
+  await click(web, 'Create world')
+  await web.locator('.select-mods summary').filter({ hasText: 'Moonrise' }).waitFor()
+  assert.equal(await web.getByLabel('Map', { exact: true }).inputValue(), 'moonrise-pass')
+  assert.deepEqual(await packReads(web), [cached.info.sha256])
+  assert.equal(attempts.length, 1)
+  await click(web, 'Back')
+  await click(web, 'Mod Bank')
   await click(web, 'Mods')
+  await click(web, 'Mirage')
   const stats = web.locator('.mod-detail .settings-details')
   await stats.locator('summary').click()
   assert.equal(await stats.locator('dd svg').count(), 0)
@@ -220,6 +230,36 @@ try {
   assert.equal(await stats.locator('dt').count(), 4)
   assert.equal(await web.locator('.mod-entry button').count(), 0)
   await snap(web, 'browser-bank')
+  await web.goto(base + '/?room=LUNAR2', { waitUntil: 'networkidle' })
+  await click(web, 'Join')
+  await click(web, 'Join as observer')
+  await button(web, 'Match menu').waitFor()
+  assert.equal(attempts.length, 1, 'Observers reuse the verified browser download')
+  await click(web, 'Match menu')
+  await click(web, 'Leave match')
+  await click(web, 'Mod Bank')
+  await click(web, 'Moonrise')
+  await click(web, 'Uninstall')
+  await button(web, 'Download').waitFor()
+  await web.goto(base + '/?mods=editor', { waitUntil: 'networkidle' })
+  const src = web.getByLabel('Mod blueprint')
+  const value = JSON.parse(await src.inputValue())
+  await src.fill(JSON.stringify({ ...value, script: 'not supported' }))
+  assert.equal(await button(web, 'Export JSON').isDisabled(), true)
+  await src.fill(JSON.stringify(value, null, 2))
+  await click(web, 'Save draft')
+  await web.getByText(/Draft saved/).waitFor()
+  const downloaded = web.waitForEvent('download')
+  await click(web, 'Export JSON')
+  assert.match((await downloaded).suggestedFilename(), /skyline.*\.json$/i)
+  await snap(web, 'studio')
+  if (process.argv.includes('--web')) {
+    console.log(
+      'Browser consent, code invite, observer, persistent cache, private room setup, uninstall and editor passed.',
+    )
+    return
+  }
+
   const requests: string[] = []
   let bad = true
   const p = await page(true, (bytes, url) => {
@@ -330,18 +370,6 @@ try {
   await p.locator('.mod-bank .mod-entry').filter({ hasText: 'Moonrise' }).click()
   await click(p, 'Uninstall')
   await button(p, 'Download').waitFor()
-  await web.goto(base + '/?mods=editor', { waitUntil: 'networkidle' })
-  const src = web.getByLabel('Mod blueprint')
-  const value = JSON.parse(await src.inputValue())
-  await src.fill(JSON.stringify({ ...value, script: 'not supported' }))
-  assert.equal(await button(web, 'Export JSON').isDisabled(), true)
-  await src.fill(JSON.stringify(value, null, 2))
-  await click(web, 'Save draft')
-  await web.getByText(/Draft saved/).waitFor()
-  const downloaded = web.waitForEvent('download')
-  await click(web, 'Export JSON')
-  assert.match((await downloaded).suggestedFilename(), /skyline.*\.json$/i)
-  await snap(web, 'studio')
   await click(p, 'Back')
   await click(p, 'Multiplayer')
   await click(p, 'Private server')
@@ -400,8 +428,9 @@ try {
   await web.goto(base + '/?room=' + code, { waitUntil: 'networkidle' })
   assert.equal(await button(web, 'Join as observer').count(), 0)
   await click(web, 'Join')
-  await checkPrompt()
-  assert.deepEqual(attempts, [])
+  await prompt.getByRole('button', { name: /Download & join/ }).waitFor()
+  assert.equal(attempts.length, 1)
+  await click(web, 'Cancel')
   const sessionDownloads: string[] = []
   const friend = await page(true, (_, url) => sessionDownloads.push(url), true)
   await friend.locator('.server-row').first().waitFor()
@@ -482,10 +511,13 @@ try {
   await click(visitor, 'Open server')
   await visitor.waitForURL(remote + '/?room=DEMX22')
   assert.deepEqual(visits, [remote + '/?room=DEMX22'])
-  assert.deepEqual(errors, [])
   console.log(
-    'Browser app gate, code invites, observers, installed phone consent, hash rejection, reuse, uninstall, creator and private mod agreement passed.',
+    'Browser mod consent, persistent downloads, code invites, observers, installed phone consent, hash rejection, reuse, uninstall, creator and private mod agreement passed.',
   )
+}
+try {
+  await exerciseMods()
+  assert.deepEqual(errors, [])
 } catch (e) {
   for (const [i, context] of browser.contexts().entries())
     for (const p of context.pages()) {

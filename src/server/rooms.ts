@@ -1,6 +1,6 @@
 import { structureCount } from './catalog.js'
 import type { Lobby, PublicServer } from './lobby.js'
-import { applyMods, modsRequireApp, type ModRef } from '../shared/mods.js'
+import { applyMods, type ModRef } from '../shared/mods.js'
 import { playableSides, roomCatalog, teamFull } from '../shared/teams.js'
 import { starterModel, tankOffer } from '../shared/garage.js'
 import type { Portal } from './community/portal.js'
@@ -61,7 +61,6 @@ export interface Client {
   id: string
   name: string
   watch: boolean
-  allowMods: boolean
   room?: Room
   heartbeat: number
   nextChat: number
@@ -479,8 +478,6 @@ export class Rooms {
     if (request.listed) throw Error('Only the server operator can publish public rooms.')
     if (request.lobby && action !== 'create') throw Error('Waiting rooms are private.')
     const hashes = request.mods ?? []
-    if (!c.allowMods && (hashes.length || (request.code && this.lookup(request.code)?.mods.length)))
-      throw Error(modsRequireApp)
     if (hashes.length && (action === 'quick' || action === 'practice'))
       throw Error('Quick Play and practice use the base game.')
     let room: Room
@@ -658,13 +655,12 @@ export class Rooms {
       rules: room.match.rules,
     })
   }
-  connect(socket: WebSocket, identity: ReturnType<CommandPack['peer']>, player?: Actor, allowMods = false) {
+  connect(socket: WebSocket, identity: ReturnType<CommandPack['peer']>, player?: Actor) {
     const c: Client = {
       id: 'p' + randomBytes(6).toString('hex'),
       socket,
       name: '',
       watch: false,
-      allowMods,
       ...identity,
       ...(player ? { player, account: 'u' + player.id, secure: true } : {}),
       metrics: new Measurements(),

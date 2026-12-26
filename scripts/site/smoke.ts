@@ -119,6 +119,14 @@ try {
     if (after !== before) throw Error('A seat was allocated before a join was sent')
     live.close()
     const rooms = await (await api.arenaData('/api/rooms')).json()
+    const bank = await (await api.arenaData('/api/mods')).json()
+    for (const info of bank) {
+      const bytes = await (await api.arenaData('/api/mods/' + info.sha256)).arrayBuffer()
+      const digest = await crypto.subtle.digest('SHA-256', bytes)
+      const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+      if (hash !== info.sha256 || bytes.byteLength !== info.bytes)
+        throw Error('Offline pack mismatch ' + info.id)
+    }
     const catalog = await (await api.arenaData('/api/catalog')).json()
     return {
       rooms,
@@ -200,11 +208,15 @@ try {
   const single = (name: string) => alone.getByRole('button', { name, exact: true })
   await single('Multiplayer').click()
   assert.equal(await single('Join by code').count(), 0)
-  await single('Preview Windward Isle XL').click()
+  await single('Preview Moonrise Pass').click()
   await alone
     .locator('.server-card')
-    .filter({ hasText: 'Windward Isle' })
+    .filter({ hasText: 'Moonrise Pass' })
     .getByRole('button', { name: 'Join', exact: true })
+    .click()
+  await alone
+    .getByRole('dialog', { name: 'Download required mods' })
+    .getByRole('button', { name: /Download & join/ })
     .click()
   await chooseTeam(alone)
   await alone.locator('.hud').waitFor()
@@ -214,7 +226,7 @@ try {
   assert.equal(await single('Copy tab link').count(), 0)
   await single('Leave match').click()
   await single('Quick Play').waitFor()
-  console.log('Single-tab fallback joined a match without advertising unavailable multiplayer services.')
+  console.log('Single-tab fallback downloaded Moonrise, joined the modded room and spawned offline.')
   assert.deepEqual(accidental, [])
   assert.equal(errors.length, 0)
   console.log('Browser smoke test passed.')

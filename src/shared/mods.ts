@@ -22,7 +22,6 @@ export * from './mod-limits.js'
 
 // An install is one canonical, hash-checked document with self-contained
 // assets. No external references, dynamic imports or executable modules.
-export const modsRequireApp = 'Download Beezers to join worlds that require mods.'
 export { MAX_SCRIPT_BYTES }
 export const modHash = z.string().regex(/^[a-f0-9]{64}$/)
 export const modSelection = z

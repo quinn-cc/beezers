@@ -10,7 +10,6 @@ import {
   arenaData,
   singleTab,
   phoneApp,
-  supportsMods,
 } from '../transport.js'
 import { communityOrigin, gameAddress } from '../../shared/lan.js'
 import { HostLocation, localRoomOnly, openRoomServer, RoomHost } from './lan.js'
@@ -22,7 +21,7 @@ import { applyMods, type ModRecord } from '../../shared/mods.js'
 import { installedWorld } from '../../shared/installed-worlds.js'
 import { validateRules } from '../../shared/validate.js'
 import { modSize } from '../mod-bank.js'
-import { useMods, PrivateMods, ModLabel, DownloadGame } from './mods.js'
+import { useMods, PrivateMods, ModLabel } from './mods.js'
 import {
   allowsRogues,
   designRules,
@@ -255,7 +254,6 @@ function RoomCard({
   const [intent, confirm] = useState<'join' | 'watch'>()
   const [issue, warn] = useState('')
   const prompt = useRef<HTMLDivElement>(null)
-  const needsApp = room.mods.length > 0 && !supportsMods()
   const library = useMods(room.mods, directory)
   const { account } = useAccount()
   const acted = useRef(false)
@@ -285,7 +283,6 @@ function RoomCard({
   }, [intent, visit])
   async function enter(action: 'join' | 'watch', downloadMissing = false) {
     warn('')
-    if (needsApp) return confirm(action)
     if (room.remote) return
     if (directory && !publicHost()) {
       if (!/^[A-Z2-9]{6}$/.test(room.code)) return warn(tr('Invalid public room code.'))
@@ -327,7 +324,6 @@ function RoomCard({
       warn(e instanceof Error ? e.message : tr('Incompatible mod set.'))
     }
   }
-  const version = room.mods.map((m) => m.name + ' v' + m.version).join(', ')
   const preview = useMemo(() => <Preview room={room} catalog={c} />, [room, c])
   return (
     <article class="server-card" aria-label={room.world.name + ' details'}>
@@ -365,37 +361,6 @@ function RoomCard({
               </button>
             </div>
           </div>
-        ) : intent && needsApp ? (
-          <div
-            class="room-detail stack app-required"
-            ref={prompt}
-            role="dialog"
-            tabIndex={-1}
-            aria-label={tr('Beezers app required')}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !e.repeat && !e.isComposing) {
-                e.stopPropagation()
-                menuDismissed()
-                confirm(undefined)
-              }
-            }}
-          >
-            <h3>
-              {room.world.name} {tr('requires')} {version}
-            </h3>
-            <p>
-              {tr(
-                'Mods are only available in the installed game. Download Beezers for the full experience and',
-              )}{' '}
-              {intent === 'watch' ? tr('to join this world as an observer') : tr('to join this world')}.
-            </p>
-            <div class="mod-actions">
-              <button data-ui-sound="drop" class="secondary compact" onClick={() => confirm(undefined)}>
-                {tr('Cancel')}
-              </button>
-              <DownloadGame />
-            </div>
-          </div>
         ) : intent ? (
           <div
             class="room-detail stack"
@@ -403,6 +368,14 @@ function RoomCard({
             tabIndex={-1}
             role="dialog"
             aria-label={tr('Download required mods')}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !e.repeat && !e.isComposing) {
+                e.stopPropagation()
+                menuDismissed()
+                library.cancel()
+                confirm(undefined)
+              }
+            }}
           >
             <h3>
               {tr('Download ') +
@@ -466,7 +439,7 @@ function RoomCard({
       </div>
       {!visit && !intent && (
         <div class="directory-controls">
-          {room.remote && !needsApp ? (
+          {room.remote ? (
             <button class="secondary compact" onClick={() => ask(true)}>
               {tr('Visit host')}
             </button>
@@ -918,41 +891,39 @@ function Host({ catalog: base, prefs: p, launch, switchServer, serverView }: Men
                 ? tr('Private server · Friends can join on Beezers.io with your six-character code.')
                 : tr('Share the invite link so friends connect to this server.')}
       </div>
-      {supportsMods() && (
-        <PrivateMods
-          picked={mods}
-          initial={initial}
-          started={() => started(undefined)}
-          change={(next) => {
-            const catalog = applyMods(
-              base,
-              next.map((m) => m.pack),
-            )
-            const teams = (r.teamDesigns ?? []).filter((d) => Object.hasOwn(catalog.palettes, d.palette))
-            const preset = initial ? next[0]?.pack : undefined
-            const mapId =
-              preset?.maps?.[0]?.id ??
-              preset?.variants?.[0]?.id ??
-              (Object.hasOwn(catalog.maps, r.map) ? r.map : base.defaults.map)
-            const modSettings = Object.fromEntries(
-              Object.entries(r.modSettings ?? {}).filter(([id]) => next.some((m) => m.info.id === id)),
-            )
-            const flagSettings = Object.fromEntries(
-              Object.entries(r.flagSettings ?? {}).filter(([id]) => Object.hasOwn(catalog.flags, id)),
-            )
-            set(
-              adjust(catalog, r, {
-                map: mapId,
-                ...designRules(catalog, teams),
-                modSettings: Object.keys(modSettings).length ? modSettings : undefined,
-                flagSettings: Object.keys(flagSettings).length ? flagSettings : undefined,
-              }),
-            )
-            load(next)
-            select(catalog)
-          }}
-        />
-      )}
+      <PrivateMods
+        picked={mods}
+        initial={initial}
+        started={() => started(undefined)}
+        change={(next) => {
+          const catalog = applyMods(
+            base,
+            next.map((m) => m.pack),
+          )
+          const teams = (r.teamDesigns ?? []).filter((d) => Object.hasOwn(catalog.palettes, d.palette))
+          const preset = initial ? next[0]?.pack : undefined
+          const mapId =
+            preset?.maps?.[0]?.id ??
+            preset?.variants?.[0]?.id ??
+            (Object.hasOwn(catalog.maps, r.map) ? r.map : base.defaults.map)
+          const modSettings = Object.fromEntries(
+            Object.entries(r.modSettings ?? {}).filter(([id]) => next.some((m) => m.info.id === id)),
+          )
+          const flagSettings = Object.fromEntries(
+            Object.entries(r.flagSettings ?? {}).filter(([id]) => Object.hasOwn(catalog.flags, id)),
+          )
+          set(
+            adjust(catalog, r, {
+              map: mapId,
+              ...designRules(catalog, teams),
+              modSettings: Object.keys(modSettings).length ? modSettings : undefined,
+              flagSettings: Object.keys(flagSettings).length ? flagSettings : undefined,
+            }),
+          )
+          load(next)
+          select(catalog)
+        }}
+      />
       <div class="host-grid">
         <div class="map-config">
           <MapArt map={map} catalog={roomTeams} teams={rules.teams} />

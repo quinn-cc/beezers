@@ -173,8 +173,8 @@ export function Updates() {
         <h3>Private matches and mods</h3>
         <p>
           Pick the map and rules for a private match, then invite friends by code. The lobby shows a map
-          preview and required mods before you join. Rooms with mods, including Night Shift, require the
-          installed game. It asks before downloading any missing packs.
+          preview and required mods before you join. The browser and installed game both ask before
+          downloading missing packs. Manage local downloads in the Mod Bank.
         </p>
       </section>
       <section>

@@ -34,13 +34,18 @@ function page(t: TestContext, desktop = false) {
   }
 }
 
-test('guest directory uses the public index, enforces the byte limit while streaming and never mounts mods', async (t) => {
+test('the public index is bounded and browser downloads require explicit selection and validation', async (t) => {
   page(t)
   let oversized = false
   let cancelled = false
   let requests = 0
   t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
     requests++
+    if (url === '/api/mods/' + hash) {
+      assert.deepEqual(options.headers, { 'X-Beezers-Client': 'browser' })
+      assert.equal(options.credentials, 'omit')
+      return new Response(moon.payload)
+    }
     assert.equal(url, publicArena + '/api/mods')
     assert.equal(options.credentials, 'omit')
     assert.equal(options.redirect, 'error')
@@ -64,8 +69,14 @@ test('guest directory uses the public index, enforces the byte limit while strea
   assert.equal(cancelled, true)
   assert.deepEqual(await installedHashes([moon.info], signal), new Set())
   assert.equal(await installed(moon.info, signal), undefined)
-  await assert.rejects(download(moon.info, signal, true), /Download Beezers/)
   assert.equal(requests, 2)
+  // No IndexedDB in this fixture. Session-only storage should still work.
+  assert.deepEqual(await download(moon.info, signal), moon)
+  assert.deepEqual(await installed(moon.info, signal), moon)
+  assert.deepEqual(await installedHashes([moon.info], signal), new Set([hash]))
+  await uninstall(moon.info)
+  assert.equal(await installed(moon.info, signal), undefined)
+  assert.equal(requests, 3)
 })
 
 test('native metadata is local and bounded, and only selected files are verified and mounted', async (t) => {

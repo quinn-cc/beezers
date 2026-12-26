@@ -90,12 +90,26 @@ test('only configured public rooms show up, and the required digests apply equal
     { ...headers, Origin: base },
     { ...headers, 'Sec-Fetch-Site': 'same-origin' },
     { 'Sec-Fetch-Dest': 'document' },
+    { 'X-Beezers-Client': 'browser', 'Sec-Fetch-Dest': 'document' },
+    { 'X-Beezers-Client': 'browser', 'Sec-Fetch-Site': 'cross-site' },
+    { 'X-Beezers-Client': 'browser', Origin: 'https://foreign.example' },
   ]
   for (const attempted of webHeaders) {
     const blocked = await fetch(path, { headers: attempted })
     assert.equal(blocked.status, 403)
-    assert.match(await blocked.text(), /Download Beezers/)
+    assert.match(await blocked.text(), /Mod Bank/)
   }
+  const web = await fetch(path, {
+    headers: {
+      'X-Beezers-Client': 'browser',
+      Origin: base,
+      'Sec-Fetch-Site': 'same-origin',
+      'Sec-Fetch-Dest': 'empty',
+    },
+  })
+  assert.equal(web.status, 200)
+  assert.equal(await web.text(), moon.payload)
+  assert.equal(web.headers.get('access-control-allow-origin'), null)
   const reply = await fetch(path, { headers })
   assert.match(reply.headers.get('Cache-Control') ?? '', /no-store/)
   assert.equal(await reply.text(), moon.payload)
@@ -106,21 +120,6 @@ test('only configured public rooms show up, and the required digests apply equal
       const guest = await join({ ...pilot, action, code: slot.code, mods })
       assert.match((await guest.next('error')).message, /mods changed/)
     }
-  assert.equal(host.rooms.rooms.size, 0)
-  for (const action of ['join', 'watch', 'public', 'create'] as const) {
-    const blocked = await join(
-      {
-        ...pilot,
-        action,
-        code: action === 'create' ? undefined : slot.code,
-        rules: slot.rules,
-        mods: [hash],
-      },
-      '',
-      base,
-    )
-    assert.match((await blocked.next('error')).message, /Download Beezers/)
-  }
   assert.equal(host.rooms.rooms.size, 0)
   const conn = await join({ ...pilot, action: 'join', code: slot.code, mods: [hash] })
   const welcome = await conn.next('welcome')
@@ -137,6 +136,27 @@ test('only configured public rooms show up, and the required digests apply equal
   const unknown = await join({ ...pilot, action: 'create', rules: catalog.defaults, mods: ['a'.repeat(64)] })
   assert.match((await unknown.next('error')).message, /mod is unavailable/)
 })
+test('same-origin browsers can join, watch and host modded matches only with the required hashes', async (t) => {
+  const { base, host, join } = await setup()
+  t.after(() => host.close())
+  const slot = host.rooms.lookup('LUNAR2')!
+  for (const action of ['join', 'watch', 'public', 'create'] as const) {
+    const enter = (mods: string[]) =>
+      join(
+        { ...pilot, action, code: action === 'create' ? undefined : slot.code, rules: slot.rules, mods },
+        '',
+        base,
+      )
+    const blocked = await enter(['1'.repeat(64)])
+    await blocked.next('error')
+    const allowed = await enter([hash])
+    const match = await allowed.next('welcome')
+    assert.equal(match.rules.map, 'moonrise-pass')
+    assert.equal(match.watch, action === 'watch')
+    assert.equal(match.private, action === 'create')
+  }
+})
+
 test('the public indexes are readable across origins while packs and room codes stay gated', async (t) => {
   const { base, host } = await setup()
   t.after(() => host.close())

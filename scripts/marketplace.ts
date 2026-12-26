@@ -90,22 +90,32 @@ async function sizes(p: Page, name: string) {
   }
 }
 
-// Optional installed bundle check for builds that include phone:build. Use
-// the same site and account store throughout, including the review decision.
-async function playAfterglow(preview: (p: Page) => Promise<void>) {
+// Exercise the same approved package and scripted power in a browser and,
+// when the phone bundle is available, in the installed WebView as well.
+async function playAfterglow(preview: (p: Page) => Promise<void>, phone = false) {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-  p.setDefaultTimeout(10000)
+  p.setDefaultTimeout(25000)
   p.on('pageerror', (e) => errors.push(e.message))
   await p.addInitScript(() => {
     localStorage.setItem('beezers.profile.v3', JSON.stringify({ quality: 'low', muted: true }))
   })
   const requests: string[] = []
-  await installedPhone(p, base, (_, path) => requests.push(path))
-  await button(p, 'Previous tank').click()
-  await button(p, 'View Monarch in Garage, locked, $100').click()
-  await p.getByText('Preview only · Guest play').waitFor()
-  assert.equal(await p.locator('.tank-action button, .tank-action a').count(), 0)
-  await button(p, 'Done').click()
+  const client = phone ? 'installed' : 'browser'
+  if (phone) {
+    await installedPhone(p, base, (_, path) => requests.push(path))
+    await button(p, 'Previous tank').click()
+    await button(p, 'View Monarch in Garage, locked, $100').click()
+    await p.getByText('Preview only · Guest play').waitFor()
+    assert.equal(await p.locator('.tank-action button, .tank-action a').count(), 0)
+    await button(p, 'Done').click()
+  } else {
+    p.on('request', (req) => {
+      const url = new URL(req.url())
+      if (url.origin === base && url.pathname.startsWith('/api/mods/')) requests.push(url.pathname)
+    })
+    await p.route(/^https:\/\//, (route) => route.abort())
+    await p.goto(base + '/')
+  }
   await button(p, 'Mod Bank').click()
   await p.locator('.mod-entry').filter({ hasText: 'Afterglow' }).click()
   await preview(p)
@@ -120,7 +130,7 @@ async function playAfterglow(preview: (p: Page) => Promise<void>) {
   await p.getByLabel('Afterglow · Aurora Prism · Turn multiplier').fill('1.5')
   await p.locator('[data-pack=afterglow] summary').click()
   await p.getByLabel('Afterglow · Decoy lifetime').fill('5')
-  await shot(p, 'installed-settings')
+  await shot(p, client + '-settings')
   await button(p, 'Create private room').click()
   await chooseTeam(p)
   await spawnDriver(p)
@@ -146,12 +156,15 @@ async function playAfterglow(preview: (p: Page) => Promise<void>) {
   const echo = game.frame.echoes.find((e) => e.owner === pilot.id)
   assert.ok(echo && echo.life > 4 && echo.life <= 5, 'The reviewed jump script uses the configured duration')
   await p.waitForTimeout(240)
-  await shot(p, 'installed-afterglow')
+  await shot(p, client + '-afterglow')
   await button(p, 'Match menu').click()
   await button(p, 'Leave match').click()
   await button(p, 'Mod Bank').waitFor()
   await p.close()
-  console.log('Installed the reviewed release and triggered Afterglow with the custom room settings.')
+  console.log(
+    client,
+    'downloaded the reviewed release and triggered Afterglow with the custom room settings.',
+  )
 }
 
 try {
@@ -285,7 +298,8 @@ try {
   await guest.waitForFunction(() => document.querySelector<HTMLImageElement>('.mod-hero img')?.naturalWidth)
   await preview(guest)
   await sizes(guest, 'in-game')
-  if (process.argv.includes('--play')) await playAfterglow(preview)
+  await playAfterglow(preview)
+  if (process.argv.includes('--play')) await playAfterglow(preview, true)
   await market(reader, 'Published').click()
   await reader.locator('.review-item').filter({ hasText: 'Afterglow' }).click()
   await button(reader, 'Revoke').click()

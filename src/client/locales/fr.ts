@@ -2,9 +2,7 @@ export default {
   'Open beezers.io/downloads/ in your browser.': 'Ouvrez beezers.io/downloads/ dans votre navigateur.',
   Mods: 'Mods',
   Downloaded: 'Téléchargés',
-  'Download mods in the Beezers client': 'Téléchargez des mods dans le client Beezers',
-  'Mods are saved on the computer where you install them. Open Beezers on that computer to see your downloads.':
-    'Les mods restent sur l’ordinateur où vous les installez. Ouvrez Beezers sur cet ordinateur pour voir vos téléchargements.',
+  'Published mods': 'Mods publiés',
   'Mod settings': 'Paramètres du mod',
   'No downloaded mods': 'Aucun mod téléchargé',
   'Guest name': 'Nom d’invité',
@@ -79,7 +77,6 @@ export default {
   'Ambient occlusion': 'Occlusion ambiante',
   'Anti-aliasing': 'Anticrénelage',
   Anywhere: 'Partout',
-  'App required': 'Application requise',
   'Applies to this tab.': 'S’applique à cet onglet.',
   'Arming delay': 'Délai d’armement',
   'Ask the host to check your access before rejoining.':
@@ -110,7 +107,6 @@ export default {
   Bases: 'Bases',
   Baton: 'Témoin',
   'Baton secured': 'Témoin récupéré',
-  'Beezers app required': 'Application Beezers requise',
   'Beezers for Windows, macOS and Linux': 'Beezers pour Windows, macOS et Linux',
   'Beezers needs a connection to the game server and WebGL 2 graphics. Check the server and browser graphics settings, then retry.':
     'Beezers nécessite une connexion au serveur de jeu et WebGL 2. Vérifiez les réglages du serveur et du navigateur, puis réessayez.',
@@ -315,9 +311,6 @@ export default {
   'Download & enable': 'Télécharger et activer',
   'Download & join': 'Télécharger et rejoindre',
   'Download & observe': 'Télécharger et observer',
-  'Download Beezers': 'Télécharger Beezers',
-  'Download Beezers to install mods and play in modded worlds.':
-    'Téléchargez Beezers pour installer des mods et jouer dans des mondes modifiés.',
   'Download progress': 'Progression du téléchargement',
   'Download required': 'Téléchargement requis',
   'Download required mods': 'Télécharger les mods requis',
@@ -620,8 +613,6 @@ export default {
   'Mod details': 'Détails du mod',
   'Mod filters': 'Filtres des mods',
   Mode: 'Mode',
-  'Mods are only available in the installed game. Download Beezers for the full experience and':
-    'Les mods nécessitent le jeu installé. Téléchargez Beezers pour profiter de toutes les fonctions et',
   'Motion blur': 'Flou de mouvement',
   'Mouse steering': 'Direction à la souris',
   'Move the pointer to start steering. Center it to stop, or use a movement key to switch back to the keyboard. Left click fires, middle click drops a flag and right click identifies a driver.':
@@ -1293,8 +1284,6 @@ export default {
   'the crown': 'la couronne',
   'the {team} flag': 'le drapeau de {team}',
   'this computer only': 'cet ordinateur uniquement',
-  'to join this world': 'rejoindre ce monde',
-  'to join this world as an observer': 'rejoindre ce monde en tant que spectateur',
   unlocked: 'débloqués',
   'world settings': 'paramètres du monde',
   '{action} alternate': '{action} secondaire',

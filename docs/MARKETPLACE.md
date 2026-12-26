@@ -1,6 +1,6 @@
 # Beezers Mod Bank
 
-Everyone can browse the catalog at [Mod Bank](https://beezers.io/mods) or on [a local host](http://127.0.0.1:4173/mods). The installed game opens the Beezers.io catalog from the main menu. You can read the description, see the creator, page through screenshots, open the creator’s readme and license, inspect adjustable settings and check the version, size and file digest before downloading. Browsing does not install a mod.
+Everyone can browse the catalog at [Mod Bank](https://beezers.io/mods) or on [a local host](http://127.0.0.1:4173/mods). Open **Mod Bank** in the browser game to download packs from that host. The installed game opens the Beezers.io catalog from the main menu. You can read the description, see the creator, page through screenshots, open the creator’s readme and license, inspect adjustable settings and check the version, size and file digest before downloading. Browsing does not install a mod.
 
 ## Submit a package
 
@@ -29,10 +29,10 @@ The design combines the review stage of [Steam Workshop’s curated model](https
 | Ingress | The [portal](../src/server/community/portal.ts) checks the web session, host, origin, custom header, media type and rate limits before reading the upload. Use HTTPS for a public host. The body is raw ZIP or JSON. |
 | Quarantine | A [validator worker](../src/server/community/validate-mod.ts) on the standalone host receives bytes and a catalog copy. It has a time and heap budget. No account database or secrets are sent to it. The worker is for resource isolation. The script language itself limits behavior. |
 | Archive and art | The [ZIP reader](../src/server/community/archive.ts) checks local and central records, paths, CRCs, compression and expanded sizes in memory. Files are never extracted to disk. The [PNG importer](../src/server/community/mod-image.ts) validates dimensions, format, chunks and bounded scanlines, then strips optional chunks and rebuilds the image. These checks follow [OWASP upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) and the [PNG specification](https://www.w3.org/TR/png-3/). |
-| Audio | The [WAV importer](../src/server/community/mod-audio.ts) verifies each [RIFF chunk](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-) and [PCM format field](https://learn.microsoft.com/en-us/windows/win32/api/mmeapi/ns-mmeapi-waveformatex). It removes metadata and writes a bounded mono clip. Installed clients validate the canonical format again before decoding. |
+| Audio | The [WAV importer](../src/server/community/mod-audio.ts) verifies each [RIFF chunk](https://learn.microsoft.com/en-us/windows/win32/xaudio2/resource-interchange-file-format--riff-) and [PCM format field](https://learn.microsoft.com/en-us/windows/win32/api/mmeapi/ns-mmeapi-waveformatex). It removes metadata and writes a bounded mono clip. Game clients validate the canonical format again before decoding. |
 | Behavior | [Acorn parses source](../src/shared/mod-script.ts) into a syntax tree. Beezers accepts a small set of event handlers, conditions, constants, settings and game actions. No source is evaluated, imported or executed by a JavaScript runtime. The server applies the approved actions during a match. |
 | Review | [SQLite records](../src/server/community/db.ts) store the normalized document and SHA-256, status, author, reviewer and notes. The original upload is discarded. [Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) is enforced on each request. The [review service](../src/server/community/marketplace.ts) checks ownership and the pending hash in a transaction, recompiles against the active base and records the decision. |
-| Distribution | Approval immediately adds a hash-pinned entry to the host’s bank. The host checks approved packages again on restart. Shipped content comes from the operator’s trusted content folder. The [installed client](../src/client/mod-bank.ts) verifies size, digest and schema before mounting. The host checks the exact ordered hash list required by the room. A digest detects a content change. The trusted server connection and reviewer decision establish the source. |
+| Distribution | Approval immediately adds a hash-pinned entry to the host’s bank. The host checks approved packages again on restart. Shipped content comes from the operator’s trusted content folder. The [game client](../src/client/mod-bank.ts) verifies size, digest and schema before mounting. The host checks the exact ordered hash list required by the room. A digest detects a content change. The trusted server connection and reviewer decision establish the source. |
 
 The official game host uses the same [account database](ACCOUNTS.md) for reviewer permissions, release history and the audit log. Back it up as a unit. A host without accounts can serve operator-provided packs and public listings. A host with accounts can run its own review queue. A private host’s approval does not publish to Beezers.io. Only upload to the site on which you want to publish.
 
@@ -50,12 +50,14 @@ The service limits retained package bodies in SQLite to 128 MiB. Withdrawn, reje
 | `GET /api/mod-art/<sha256>` | Public normalized PNG cover of a current release |
 | `GET /api/mod-art/<sha256>/<1–3>` | Additional published screenshots |
 | `GET /api/mod-notes/<sha256>` | Public readme and license text for a current release |
-| `GET /api/mods/<sha256>` | Installed game download of an active package |
+| `GET /api/mods/<sha256>` | Browser or installed game download of an active package |
 | `POST /api/community/mods/submit` | Signed-in web author, raw `application/zip` or `application/json` |
 | `GET /api/community/mods?view=mine` | Own submission history. Reviewers can select `queue` or `published`, and the owner can select `reviewers`. Lists use zero-based `page`. |
 | `GET /api/community/mods?submission=<id>` | Author or designated reviewer only |
 | `POST /api/community/mods` | Author withdrawal, reviewer decision or owner change to reviewer access |
 
-Run `npm test` for archive, script, lifecycle, room and permission checks. After `npm run build`, use `npm run test:marketplace` for the browser flow with temporary accounts, local email delivery and simulated checkout.
+Run `npm test` for archive, script, lifecycle, room and permission checks. After `npm run build`, use `npm run test:marketplace` to review and install a package, create a private game and trigger the scripted jump in Chromium. This test uses temporary accounts, local email delivery and simulated checkout.
+
+Run `npm run test:mods -- --web` to verify the browser download prompt, joining by code, observing, cache reuse, removal and the blueprint editor.
 
 After `npm run phone:build`, run `npm run test:marketplace -- --play` to install the just-approved release in a simulated phone WebView. The test creates a private match, changes the flag and mod settings, gives the player the new flag and checks the artwork and scripted jump. Run `npm run test:mods` for cache, room setup and download checks. The [HTTPS deployment test](../scripts/deployment.mjs) downloads the actual example ZIP from a disposable local site, submits it, verifies review permissions and checks persistence across a server restart.

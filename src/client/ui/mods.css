@@ -307,9 +307,6 @@
     margin-top: 4px;
     overflow-wrap: anywhere;
   }
-  .app-required .mod-actions {
-    flex-wrap: wrap-reverse;
-  }
 }
 @media (max-width: 660px), (max-height: 530px) {
   .room-preview .map-art {

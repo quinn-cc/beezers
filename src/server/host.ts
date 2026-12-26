@@ -12,7 +12,6 @@ import { WebSocketServer } from 'ws'
 import { loadLobby } from './lobby.js'
 import { loadCatalog } from './catalog.js'
 import { Rooms } from './rooms.js'
-import { modsRequireApp } from '../shared/mods.js'
 import { CommandPack, type CommandOptions } from './commands/pack.js'
 import { createRegistry } from './commands/console.js'
 import { codePattern } from './protocol.js'
@@ -251,15 +250,22 @@ export async function createHost(
         .end(body)
     }
     if (path.startsWith('/api/mods/')) {
-      // The desktop menu uses a local proxy. Browsers may inspect the
-      // listing, but never receive a pack, even via direct navigation.
+      // Only approved, hash-addressed JSON is available to the game. Keep
+      // direct navigation, embeds and cross-origin page requests out.
       res.setHeader('Vary', 'Origin, X-Beezers-Client, Sec-Fetch-Site, Sec-Fetch-Dest')
       const desktop =
         req.headers['x-beezers-client'] === 'desktop' &&
         !req.headers.origin &&
         !req.headers['sec-fetch-site'] &&
         !req.headers['sec-fetch-dest']
-      if (!desktop && !phoneOrigin(req)) return json(res, { message: modsRequireApp }, 403)
+      const origin = req.headers.origin
+      const browser =
+        req.headers['x-beezers-client'] === 'browser' &&
+        (!origin || origin === 'https://' + req.headers.host || origin === 'http://' + req.headers.host) &&
+        (!req.headers['sec-fetch-site'] || req.headers['sec-fetch-site'] === 'same-origin') &&
+        (!req.headers['sec-fetch-dest'] || req.headers['sec-fetch-dest'] === 'empty')
+      if (!desktop && !browser && !phoneOrigin(req))
+        return json(res, { message: 'Download mods through the in-game Mod Bank.' }, 403)
       const mod = lobby.mods.get(path.slice(10))
       if (!mod) return json(res, { message: 'Mod not found.' }, 404)
       res
@@ -316,12 +322,7 @@ export async function createHost(
       return
     }
     wss.handleUpgrade(req, socket, head, (ws) =>
-      rooms.connect(
-        ws,
-        commands.peer(req, phone),
-        phone ? undefined : community?.identify(req),
-        phone || (!origin && !req.headers['sec-fetch-site']),
-      ),
+      rooms.connect(ws, commands.peer(req, phone), phone ? undefined : community?.identify(req)),
     )
   })
   return {

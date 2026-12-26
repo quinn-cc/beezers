@@ -2,7 +2,9 @@
 
 Quick Play runs a private bot match with local match commands. Multiplayer opens the Beezers.io public lobby. Use the separate LAN and private room controls for a local host. Private server lets a player pick a map, teams, rules and packs. Send friends the six-character code or the invite URL. A code works on the host that issued it. A private match stays out of the public list and ends when its last player leaves.
 
-Rooms with mods require an installed client to play or observe. Browser players can inspect the required packs, build a draft and export their own work. A room card or invitation that requires a mod links to [desktop downloads](https://beezers.io/downloads/). The browser cannot install a server pack, even if old pack data is cached locally.
+You can play and observe modded rooms in a browser or an installed client. Choose **Download & join** to approve the required packs, or install them ahead of time from **Mod Bank**. Each client checks the bytes against the exact versions required by the host.
+
+In the browser, the bank lists the current game's host. **Downloaded** shows locally installed packs from that bank. IndexedDB keeps them with the browser profile for that site, independent of the signed-in pilot. Clearing site data removes them. If persistent storage is unavailable, the game can keep a room's packs in memory for the current page. The offline practice site includes its own local bank.
 
 ## Configure a world
 
@@ -70,7 +72,7 @@ The host rejects unknown IDs, unrelated abilities, out-of-range values and incom
 
 1. In the browser, choose **Community → Mod Bank → Submit a mod → Blueprint editor**. Edit the sample, inspect the map preview and save a local draft. Export the validated JSON. Saving a draft and exporting a pack both stay on the device.
 2. Choose a unique ID and a three-part version. You can also build a [ZIP package with scripts, artwork, screenshots and sound](MOD-PACKAGES.md). A self-hosting operator can review a JSON pack, place it in `content/mods/` and run `npm run validate`. For the public catalog, follow the [submission and review guide](MARKETPLACE.md).
-3. Restart the host. In the installed game, go to **Private server** and open **Server mods**, enable the pack and choose a world. Players can inspect the same pack in the mod bank and uninstall it later.
+3. Restart the host. In the game, go to **Private server** and open **Server mods**, enable the pack and choose a world. Players can inspect the same pack in the mod bank and uninstall it later.
 4. For a public room, list pack IDs in `content/lobby.json`. [Moonrise](../content/mods/moonrise.json) changes a world’s palette. [Tremors](../content/mods/tremors.json) emits shockwaves on hard landings. [Mirage](../content/mods/mirage.json) leaves a decoy and grants a speed burst on power flag pickup.
 
 ```json
@@ -99,7 +101,7 @@ Each server can offer up to 64 packs. A room uses up to six, in order. Submissio
 
 Extract the server ZIP, use Node.js 22.13 or newer, and run `node Beezers.mjs`. The default listener is loopback on port 4173. Use `--lan` for LAN play. For internet hosting, configure a public HTTPS origin, a reverse proxy with WebSocket support and persistent account storage. See [hosting](HOSTING.md) and [accounts](ACCOUNTS.md) for details. Keep account databases and private keys outside the content tree.
 
-A public [Mod Bank](MARKETPLACE.md) uses verified author accounts and a separate reviewer role. The main menu’s **Mod Bank** opens the public catalog. In the installed game, download a mod and choose **Create world** to start with it enabled.
+A public [Mod Bank](MARKETPLACE.md) uses verified author accounts and a separate reviewer role. Open **Mod Bank** on the main menu, download a mod and choose **Create world** to start with it enabled.
 
 Only the operator defines public slots. The [lobby schema](schemas/lobby.json) controls them. An empty `servers` array allows only private rooms. A slot appears while idle and starts on demand. Published rooms are human-only. The host ignores legacy bot fill settings in public slots and the directory rejects listings that report bots. This example adds the Orchard and Tremors packs, uses low gravity and sets a 16 m shockwave radius for an eight-minute match.
 
@@ -160,7 +162,7 @@ The server sends signed presence to `POST /api/directory/presence` every 30 seco
 | `GET /api/rooms` | Public rooms, including idle slots and active partner invitations |
 | `GET /api/rooms/{code}` | One room on this host, including private rooms with a valid code |
 | `GET /api/mods` | Approved pack names, versions, authors, byte counts and hashes |
-| `GET /api/mods/{sha256}` | Immutable normalized pack bytes for installed clients |
+| `GET /api/mods/{sha256}` | Immutable normalized pack bytes for the same-origin browser game and installed clients |
 | `POST /api/directory/presence` | Short-lived signed status updates, disabled until an operator approves a partner |
 
 The WebSocket join request includes the current protocol, catalog revision and ordered `mods` hashes. This applies to observers too. Each simulation owns its rules and physics. Modded rooms never write to the base catalog or the private Quick Play instance.

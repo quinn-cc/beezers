@@ -110,6 +110,6 @@ Export short mono 16-bit PCM WAVs at 22050, 44100 or 48000 Hz. Each can last up 
 - If packing by hand, choose standard stored or deflated ZIP entries. Leave out encryption, ZIP64, comments, metadata and the enclosing source folder.
 - Save text as UTF-8 with ordinary whitespace. Remove invisible formatting characters. Keep JSON within 18 nesting levels, 256 entries per object or array and 32,000 total values per document.
 - Export still, non-interlaced, 8-bit RGB or RGBA PNGs. Use RGBA for transparent pixels. The importer checks image dimensions, checksums and scanlines, then recompresses the pixels and drops metadata.
-- Verify that a new pack works on its own with the base catalog. The installed game checks the size and SHA-256 digest of the normalized document. The ZIP file has its own, different digest.
+- Verify that a new pack works on its own with the base catalog. The game checks the size and SHA-256 digest of the normalized document. The ZIP file has its own, different digest.
 
 Follow the [submission and review guide](MARKETPLACE.md) to request publication. See [hosting and creating mods](MODS.md) for enabling packs in a room and adjusting world settings.

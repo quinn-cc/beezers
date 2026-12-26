@@ -1,11 +1,10 @@
-import { arenaData, directoryData, desktopApp as native, supportsMods } from './transport.js'
+import { arenaData, directoryData, desktopApp as native, phoneApp } from './transport.js'
 import {
   MAX_BANK_MODS,
   MAX_MOD_BYTES,
   MAX_MOD_INDEX_BYTES,
   MAX_ROOM_MODS,
   digestMod,
-  modsRequireApp,
   bankSchema,
   modRefSchema,
   verifyMod,
@@ -77,7 +76,7 @@ function database() {
 // Presence is only a hint for browsing. Verify the selected files on every use.
 export async function installedHashes(refs: readonly ModRef[], signal: AbortSignal) {
   const found = new Set<string>()
-  if (!refs.length || !supportsMods()) return found
+  if (!refs.length) return found
   const keys = [...new Set(refs.map((ref) => ref.sha256))]
   if (native()) {
     const response = await fetch('/api/mods', {
@@ -122,7 +121,6 @@ async function store(key: string, data?: Uint8Array | null) {
   })
 }
 export async function uninstall(info: ModRef) {
-  if (!supportsMods()) return
   temporary.delete(info.sha256)
   if (native()) {
     const r = await fetch(path(info), { method: 'DELETE', headers: view(), redirect: 'error' })
@@ -130,8 +128,6 @@ export async function uninstall(info: ModRef) {
   } else await store(info.sha256, null).catch(() => {})
 }
 export async function installed(info: ModRef, signal: AbortSignal): Promise<ModRecord | undefined> {
-  // Ignore packs cached by older browsers. Only installed apps can mount them.
-  if (!supportsMods()) return
   const key = info.sha256
   const data = native()
     ? await fetch(path(info), {
@@ -140,7 +136,7 @@ export async function installed(info: ModRef, signal: AbortSignal): Promise<ModR
         cache: 'no-store',
         redirect: 'error',
       }).then((r) => (r.ok ? readBytes(r, Math.min(info.bytes, MAX_MOD_BYTES)) : undefined))
-    : (temporary.get(key) ?? (await store(key)))
+    : (temporary.get(key) ?? (await store(key).catch(() => undefined)))
   signal.throwIfAborted()
   if (data === undefined) return
   try {
@@ -154,11 +150,10 @@ export async function installed(info: ModRef, signal: AbortSignal): Promise<ModR
   }
 }
 export async function download(info: ModRef, signal: AbortSignal, directory = false): Promise<ModRecord> {
-  if (!supportsMods()) throw Error(modsRequireApp)
   const get = directory ? directoryData : arenaData
   const response = await get(path(info), {
     signal,
-    headers: view(),
+    headers: native() || phoneApp() ? view() : { 'X-Beezers-Client': 'browser' },
     redirect: 'error',
     credentials: 'omit',
     cache: 'no-store',

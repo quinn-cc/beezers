@@ -113,7 +113,7 @@ The release uses protocol 15. Local checks used disposable identities and a simu
 
 ### From submission to a running mod
 
-The [marketplace test](../scripts/marketplace.ts) exercises the free directory, verified author, site owner and a separate reviewer. It downloads Afterglow, checks that the pending file stays private, displays the submitted script, inspects all three images, plays the sound and approves the release. It browses the published version at four viewport sizes and checks revocation and reviewer removal. The installed client downloads the approved file once. The host applies a turn multiplier of 1.5 and a five-second decoy lifetime. The pilot receives Aurora Prism, sees its artwork in the HUD and jumps to trigger the decoy.
+The [marketplace test](../scripts/marketplace.ts) exercises the free directory, verified author, site owner and a separate reviewer. It downloads Afterglow, checks that the pending file stays private, displays the submitted script, inspects all three images, plays the sound and approves the release. It browses the published version at four viewport sizes and checks revocation and reviewer removal. The browser downloads the approved file once. The optional WebView test repeats this check. The host applies a turn multiplier of 1.5 and a five-second decoy lifetime. The pilot receives Aurora Prism, sees its artwork in the HUD and jumps to trigger the decoy.
 
 The [deployment test](../scripts/deployment.mjs) runs a disposable HTTPS site, email fixture, SQLite store and game server. It checks the package digest, protects the pending download, requires an independent reviewer and restores the same release after restart. [Room tests](../tests/marketplace.test.ts) also cover revocation during team selection.
 
@@ -175,7 +175,7 @@ WIDTH=1120 SHADOW=4096 MAP=ashfall SCENES=court npm run test:vulkan:terrain
 
 ### Feedback, observers and mods
 
-The [browser accounts test](../scripts/accounts.ts) posts a feature request and a bug in a disposable community, checks replies, changes status as an administrator and filters the results at phone width. The [observer test](../scripts/browser.ts) follows the leader, pins a cockpit from each scoreboard and checks the separate white observer list. The [mod test](../scripts/mods.ts) verifies that browser players see an app download link even with a cached pack. It also checks consent and file verification for installed clients.
+The [browser accounts test](../scripts/accounts.ts) posts a feature request and a bug in a disposable community, checks replies, changes status as an administrator and filters the results at phone width. The [observer test](../scripts/browser.ts) follows the leader, pins a cockpit from each scoreboard and checks the separate white observer list. The [mod test](../scripts/mods.ts) checks explicit browser consent, joining a modded room by code and reusing the download after reloading. It also checks file verification, uninstallation and private games. The [offline test](../scripts/site/smoke.ts) checks bundled pack hashes and spawns in a modded world.
 
 ## Beezers 2.4.1
 

@@ -13,14 +13,7 @@ import {
 } from '../../shared/mods.js'
 import { download, installed, installedHashes, modSize, readBank, uninstall } from '../mod-bank.js'
 import { ModArt, ModGallery, ModNotes, ModSettings } from './mod-art.js'
-import {
-  desktopApp,
-  practiceSite,
-  publicArena,
-  publicHost,
-  supportsMods,
-  downloadPage,
-} from '../transport.js'
+import { desktopApp, practiceSite, publicArena, publicHost, phoneApp } from '../transport.js'
 import { matches, modFields, searchIndex } from '../directory-search.js'
 import { DirectoryBrowser, DirectoryScreen, SettingsDetails } from './directory.js'
 import { MapArt } from './quick.js'
@@ -66,7 +59,7 @@ export function useMods(required?: ModRef[], directory = false) {
     }
   }, [key, directory, revision])
   async function acquire(refs: ModRef[], downloadMissing = true) {
-    if (busy || !supportsMods()) return
+    if (busy) return
     const ctrl = new AbortController()
     job.current = ctrl
     pending(true)
@@ -109,7 +102,7 @@ export function useMods(required?: ModRef[], directory = false) {
     warn('')
   }
   async function remove(ref: ModRef) {
-    if (busy || !supportsMods()) return
+    if (busy) return
     pending(true)
     try {
       await uninstall(ref)
@@ -134,13 +127,7 @@ export function ModLabel({ info, ready }: { info: ModRef; ready?: boolean }) {
       <span>{info.description}</span>
       <small title={'SHA-256 ' + info.sha256}>
         {info.author} · {modSize(info.bytes)} ·{' '}
-        {ready === undefined
-          ? tr('Local draft')
-          : ready
-            ? tr('Installed')
-            : supportsMods()
-              ? tr('Download required')
-              : tr('App required')}
+        {ready === undefined ? tr('Local draft') : ready ? tr('Installed') : tr('Download required')}
       </small>
     </div>
   )
@@ -365,15 +352,6 @@ function Studio({ catalog, close }: { catalog: Catalog; close: () => void }) {
     </section>
   )
 }
-export function DownloadGame() {
-  return (
-    <a class="primary compact get-beezers" href={downloadPage} rel="noopener noreferrer" target="_blank">
-      <Download />
-      {tr('Download Beezers')}
-    </a>
-  )
-}
-
 export function ModBank({
   catalog,
   close,
@@ -385,14 +363,14 @@ export function ModBank({
   createWorld: (hash: string) => void
   openCreator?: () => void
 }) {
-  const { items, saved, busy, error, acquire, remove, reload } = useMods(undefined, true)
-  const [writing, show] = useState(
-    () => !supportsMods() && new URLSearchParams(location.search).get('mods') === 'editor',
-  )
+  // Browser storage is scoped to the game origin. Use that host's bank
+  // so a downloaded pack can also be enabled in a private world here.
+  const web = !desktopApp() && !phoneApp()
+  const { items, saved, busy, error, acquire, remove, reload } = useMods(undefined, !web)
+  const [writing, show] = useState(() => web && new URLSearchParams(location.search).get('mods') === 'editor')
   const [selected, choose] = useState(() => new URLSearchParams(location.search).get('mods') ?? '')
-  const origin = desktopApp() || practiceSite() ? '' : publicArena
+  const origin = phoneApp() ? publicArena : ''
   const [search, filter] = useState('')
-  const web = !supportsMods()
   const [category, select] = useState('all')
   const categories = [
     ['all', PackageOpen, tr('Mods')],
@@ -437,25 +415,13 @@ export function ModBank({
     >
       {writing ? (
         <Studio catalog={catalog} close={() => show(false)} />
-      ) : web && category === 'installed' ? (
-        <section class="device-mods">
-          <div class="device-screen" aria-hidden="true">
-            <img src="/crest.svg" alt="" />
-            <span>
-              <Download />
-            </span>
-          </div>
-          <h2>{tr('Download mods in the Beezers client')}</h2>
-          <p>
-            {tr(
-              'Mods are saved on the computer where you install them. Open Beezers on that computer to see your downloads.',
-            )}
-          </p>
-          <DownloadGame />
-        </section>
       ) : (
         <DirectoryBrowser
-          source={category === 'installed' ? tr('Downloaded') : 'Published mods · beezers.io'}
+          source={
+            category === 'installed'
+              ? tr('Downloaded')
+              : tr('Published mods') + ' · ' + (web ? location.host : 'beezers.io')
+          }
           label="mods"
           placeholder={tr('Name, author, version or feature')}
           query={search}
@@ -501,15 +467,13 @@ export function ModBank({
                     </SettingsDetails>
                   )}
                   {info.notes && <ModNotes origin={origin} info={info} />}
-                  {!web && (
-                    <p class="small">
-                      {ready
-                        ? tr('Installed. Create a private world to customize this mod and invite friends.')
-                        : tr(
-                            'Downloading adds the mod to this device. Only worlds that enable it will use it.',
-                          )}
-                    </p>
-                  )}
+                  <p class="small">
+                    {ready
+                      ? tr('Installed. Create a private world to customize this mod and invite friends.')
+                      : tr(
+                          'Downloading adds the mod to this device. Only worlds that enable it will use it.',
+                        )}
+                  </p>
                   <details class="mod-file">
                     <summary>{tr('File details')}</summary>
                     <code>
@@ -517,40 +481,30 @@ export function ModBank({
                     </code>
                   </details>
                 </div>
-                {web ? (
-                  <div class="directory-controls">
-                    <DownloadGame />
-                  </div>
-                ) : (
-                  <div class="directory-controls">
-                    {ready && (
-                      <button
-                        class="primary compact"
-                        disabled={busy}
-                        onClick={() => createWorld(info.sha256)}
-                      >
-                        {publicHost() ? tr('Create world') : tr('Create world on Beezers.io')}
-                      </button>
-                    )}
-                    <button
-                      class={(ready ? 'secondary' : 'primary') + ' compact'}
-                      disabled={busy}
-                      onClick={() => void (ready ? remove(info) : acquire([info]))}
-                    >
-                      {ready ? (
-                        <>
-                          <Trash2 />
-                          {tr('Uninstall')}
-                        </>
-                      ) : (
-                        <>
-                          <Download />
-                          {tr('Download')}
-                        </>
-                      )}
+                <div class="directory-controls">
+                  {ready && (
+                    <button class="primary compact" disabled={busy} onClick={() => createWorld(info.sha256)}>
+                      {web || publicHost() ? tr('Create world') : tr('Create world on Beezers.io')}
                     </button>
-                  </div>
-                )}
+                  )}
+                  <button
+                    class={(ready ? 'secondary' : 'primary') + ' compact'}
+                    disabled={busy}
+                    onClick={() => void (ready ? remove(info) : acquire([info]))}
+                  >
+                    {ready ? (
+                      <>
+                        <Trash2 />
+                        {tr('Uninstall')}
+                      </>
+                    ) : (
+                      <>
+                        <Download />
+                        {tr('Download')}
+                      </>
+                    )}
+                  </button>
+                </div>
               </article>
             )
           }

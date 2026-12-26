@@ -91,17 +91,17 @@ function Browse({ slug }: { slug?: string }) {
               <ModSettings info={info} explain />
               {info.notes && <ModNotes info={info} key={info.sha256} />}
               <div class="row">
-                <a class="primary" href="/downloads/">
+                <a class="primary" href={'/?mods=' + info.id}>
+                  View in game <ArrowRight />
+                </a>
+                <a class="line-link" href="/downloads/">
                   <Download />
                   Get Beezers
                 </a>
-                <a class="line-link" href={'/?mods=' + info.id}>
-                  View in game <ArrowRight />
-                </a>
               </div>
               <p>
-                Open the Mod Bank in the installed game to download {info.name}. Enable it under Multiplayer →
-                Private server when creating a world.
+                Download {info.name} from the Mod Bank in your browser or desktop game. Choose Create world to
+                start a private match with it enabled.
               </p>
               <details>
                 <summary>File details</summary>

@@ -25,7 +25,9 @@ const { loadLobby } = await load('server/lobby.js')
 const lobby = loadLobby(catalog, limits.rooms, content)
 const { previewRoom } = await load('server/rooms.js')
 const slots = [...lobby.servers.values()].map((slot) => previewRoom(catalog, slot))
-const mods = [...lobby.mods.values()].map((item) => item.info)
+// Ship the same normalized documents as the host, without a second
+// copy of their maps, sounds and artwork in the worker catalog.
+const mods = [...lobby.mods.values()].map(({ info, payload }) => ({ info, payload }))
 const pack = new CommandPack(content, { ownerName: 'Beezers', ownerPassword: '' })
 const { pages } = pack.policy()
 const policy = {

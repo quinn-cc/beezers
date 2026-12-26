@@ -1,5 +1,5 @@
 import { Rooms } from 'sky:rooms'
-import { modsRequireApp } from 'sky:mods'
+import { applyMods } from 'sky:mods'
 import { catalog, limits, commands, policy, version, slots, mods } from 'sky:content'
 import { randomBytes } from './port.js'
 
@@ -11,14 +11,24 @@ const library = {
   definitions: commands,
   policy: () => structuredClone(policy),
 }
-// Modded worlds can be previewed here. The worker contains no pack
-// payloads and can only start base-game rooms.
+// Share one copy of each bundled pack between the worker's bank and rooms.
+const bank = new Map(mods.map(({ info, payload }) => [info.sha256, { info, pack: JSON.parse(payload) }]))
 const servers = new Map(
-  slots
-    .filter((s) => !s.mods.length)
-    .map(({ code, title, rules, mods }) => [code, { code, title, rules, mods, catalog }]),
+  slots.map(({ code, title, rules, mods }) => [
+    code,
+    {
+      code,
+      title,
+      rules,
+      mods,
+      catalog: applyMods(
+        catalog,
+        mods.map((ref) => bank.get(ref.sha256).pack),
+      ),
+    },
+  ]),
 )
-const rooms = new Rooms(catalog, limits, library, undefined, { servers, mods: new Map() })
+const rooms = new Rooms(catalog, limits, library, undefined, { servers, mods: bank })
 const publicData = {
   ...catalog,
   maps: Object.fromEntries(
@@ -120,16 +130,10 @@ function attach(parent) {
         rooms: rooms.rooms.size,
         clients: rooms.clients.size,
       }
-    else if (data === '/api/mods') value = mods
-    else if (data.startsWith('/api/mods/')) {
-      status = 403
-      value = { message: modsRequireApp }
-    } else if (data === '/api/rooms')
-      value = slots.map((slot) => (slot.mods.length ? slot : rooms.lookup(slot.code)))
-    else if (data.startsWith('/api/rooms/')) {
-      const code = data.slice(11).toUpperCase()
-      value = slots.find((slot) => slot.mods.length && slot.code === code) ?? rooms.lookup(code)
-    }
+    else if (data === '/api/mods') value = mods.map(({ info }) => info)
+    else if (data.startsWith('/api/mods/')) value = bank.get(data.slice(10))?.pack
+    else if (data === '/api/rooms') value = rooms.list()
+    else if (data.startsWith('/api/rooms/')) value = rooms.lookup(data.slice(11).toUpperCase())
     if (!value) {
       value = { message: 'Room not found' }
       status = 404

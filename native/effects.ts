@@ -1,3 +1,4 @@
+import { smokeSheet } from '../src/client/render/gpu/soot.js'
 import * as spray from '../src/client/render/gpu/spray.js'
 import * as doors from '../src/client/render/gpu/doors.js'
 import * as flares from '../src/client/render/gpu/flares.js'
@@ -19,15 +20,9 @@ const smoke = {
  varying vec4 haze;
  varying vec2 local;
  void main(){
-   vec4 p=viewMatrix*vec4(instanceMatrix[3].xyz,1.);
-   float angle=instanceMatrix[2].z;
-   float c=cos(angle),s=sin(angle);
-   float width=instanceMatrix[0].x;
-   p.xy+=mat2(c,s,-s,c)*position.xy*width;
-   float a=(1.-smoothstep(.12,1.,instanceMatrix[1].y))*smoothstep(.18,max(.58,width*.51),-p.z)*instanceMatrix[3].w;
-   haze=instanceColor*vec4(1.,1.,1.,a*m.color.a);
+   ${smokeSheet}
+   haze=instanceColor*vec4(1.,1.,1.,density*m.color.a);
    local=uv;
-   gl_Position=a<.002?vec4(2.,2.,2.,1.):projectionMatrix*p;
  }`,
   fragment: `
  varying vec4 haze;

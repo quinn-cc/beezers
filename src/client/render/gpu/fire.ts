@@ -128,8 +128,11 @@ export const volume = `
     int passes=layer>=0.?steps:min(steps,int(16.+rate*32.));
     if(layer< -1.5)passes=min(steps,int(31.+rate*40.));
     float delta=max(distance,1.87*size)/float(passes);
-    float jitter=hash(gl_FragCoord.xy);
-    if(layer< -1.5)jitter=.5+.12*(jitter-.5);
+    // A reduced gas viewport magnifies the interleaved pattern up close.
+    // Keep the sample near the middle of its interval inside the fire.
+    float eyeDistance=length(relative)/size;
+    float spread=layer< -1.5?.12:mix(.22,1.,smoothstep(1.25,2.5,eyeDistance));
+    float jitter=.5+spread*(hash(gl_FragCoord.xy)-.5);
     vec3 p=(relative+ray*(nearT+delta*jitter))/size;
     vec3 stepRay=ray*delta/size;
     bool rising=layer< -1.5;
@@ -139,7 +142,7 @@ export const volume = `
     float lift=smoothstep(.23,1.78,t);
     // The cockpit can sit inside the luminous core. After the first flash
     // compress the hottest part of its color ramp so folds stay visible.
-    float inside=(1.-smoothstep(.38,.97,length(relative)/size))
+    float inside=(1.-smoothstep(.38,.97,eyeDistance))
                 *smoothstep(.017,.096,t)*(1.-smoothstep(.31,.78,t));
     vec3 phase=vec3(seed,11.-6.*cycle,2.*seed-6.);
     // Keep all density and light samples on the same execution path.
@@ -261,9 +264,11 @@ export const volume = `
 // cloud has far less fine screen-space detail than a small distant one.
 // Only shrink the active viewport, never reallocate a target mid-blast.
 export function volumeViewport(w: number, h: number, coverage: number, thermal = false) {
-  const limit = thermal
-    ? Math.max(700000, 1030000 / Math.max(0.25, coverage))
-    : Math.max(930000, 1430000 / Math.max(0.25, coverage))
+  // The work scales with covered pixels *and* overlapping plumes. Keep
+  // small effects sharp, then trade screen resolution for a bounded number
+  // of samples. Ultra retains a larger budget for its temperature detail.
+  const load = Math.max(0.01, coverage - 0.2)
+  const limit = thermal ? Math.max(192000, 300000 / load) : Math.max(108000, 168000 / load)
   const ratio = Math.min(1, Math.sqrt(limit / (w * h)))
   return { width: Math.max(1, Math.round(w * ratio)), height: Math.max(1, Math.round(h * ratio)) }
 }
@@ -316,12 +321,11 @@ export class PlumeFrame {
         center.addScaledVector(this.sun, -Math.min(85, center.y / Math.max(0.1, this.sun.y)))
         if (!this.frustum.intersectsSphere(this.bounds)) continue
       } else {
-        // Estimate projected disk area. Offscreen shadows do not march
-        // through the volume, so only count visible bounds here.
-        coverage += Math.min(
-          1,
-          (area * this.bounds.radius ** 2) / Math.max(0.01, center.distanceToSquared(eye)),
-        )
+        // Use the tangent to the bounding sphere. The usual r² / d²
+        // estimate understates the load at the edge and inside a blast.
+        const r2 = this.bounds.radius ** 2
+        const tangent2 = center.distanceToSquared(eye) - r2
+        coverage += tangent2 <= 0 ? 1 : Math.min(1, (area * r2) / tangent2)
       }
       this.events[used].set(x, y, z, size)
       const cache = !p.mushroom && prelight && p.volume > 0 && lit < plumeSlots
@@ -342,12 +346,8 @@ export class PlumeFrame {
     const w = Math.max(1, Math.round(frame.width * scale)),
       h = Math.max(1, Math.round(frame.height * scale))
 
-    const steps = compact
-      ? 24
-      : ultra
-        ? Math.round(84 - 20 * THREE.MathUtils.smoothstep(coverage, 0.31, 1.6))
-        : 48
-
+    const pressure = THREE.MathUtils.smoothstep(coverage, 0.2, 1.2)
+    const steps = compact ? 24 : Math.round(ultra ? 84 - 32 * pressure : 48 - 16 * pressure)
     return { used, lit, steps, w, h, ...volumeViewport(w, h, coverage, ultra) }
   }
 }

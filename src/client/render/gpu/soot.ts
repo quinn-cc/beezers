@@ -1,6 +1,22 @@
 import * as THREE from 'three'
 import { clamp, randomSeed } from '../../../shared/geometry.js'
 
+// Fading a translucent puff does not make its pixels cheaper. Bound each
+// camera-facing quad to half the viewport height, even at the near plane.
+// Both Vulkan and WebGL use the original width for the proximity fade.
+export const smokeSheet = `
+  vec4 mvPosition=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
+  float angle=instanceMatrix[2].z;
+  float c=cos(angle),s=sin(angle);
+  float size=instanceMatrix[0].x;
+  float depth=-mvPosition.z;
+  float width=min(size,max(0.,depth)/abs(projectionMatrix[1][1]));
+  mvPosition.xy+=mat2(c,s,-s,c)*position.xy*width;
+  float proximity=smoothstep(.18,max(.58,size*.51),depth);
+  float density=(1.-smoothstep(.12,1.,instanceMatrix[1].y))*proximity*instanceMatrix[3].w;
+  gl_Position=density<.01 ? vec4(2.,2.,2.,1.) : projectionMatrix*mvPosition;
+`
+
 // Generate one tileable 3D texture in the game's own palette. RBA store
 // independent noise, G the distance to a jittered lattice. Repeated samples
 // can carve out the rolled edge of smoke without searching 27 cells per step.

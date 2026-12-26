@@ -42,8 +42,12 @@ export function flameSurface() {
         float size=instanceMatrix[0].x;
         float phase=instanceMatrix[1].y;
         float angle=instanceMatrix[2].z;
-        vec2 offset=position.xy*size;
-        offset.y*=1.+.4*phase;
+        // On Low the animated sheets are the fire itself. Limit how much
+        // of the viewport each expensive noise shader can cover up close.
+        float stretch=1.+.4*phase;
+        float cap=2.4*max(0.,-center.z)/abs(projectionMatrix[1][1]);
+        vec2 offset=position.xy*min(size,cap/stretch);
+        offset.y*=stretch;
         center.xy+=offset;
         vField=uv*2.-1.;
         vState=vec3(phase,angle,instanceMatrix[0].y*smoothstep(.25,4.,-center.z));

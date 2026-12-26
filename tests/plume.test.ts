@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib'
 import * as THREE from 'three'
 import { PlumeSelection, plumeWeight } from '../src/client/render/gpu/plume-selection.js'
 import { plumeSlots } from '../src/client/render/gpu/prelight.js'
-import { volumeViewport } from '../src/client/render/gpu/fire.js'
+import { PlumeFrame, volumeViewport } from '../src/client/render/gpu/fire.js'
 import { makePlume, plumeDimensions, plumeTiles } from '../src/client/render/gpu/plume.js'
 
 test('the volume fits WebGL 2 and its 48 frames never bleed into adjacent tiles', () => {
@@ -73,9 +73,32 @@ test('overdraw only scales the gas viewport, keeping its crop in bounds and its 
       assert.ok(Math.abs(width / w - height / h) <= 0.5 / w + 0.5 / h)
       last = width * height
     }
-    if (w * h < 930000) assert.equal(last, w * h)
-    else assert.ok(last > 925000 && last < 935000)
+    if (w * h < 108000) assert.equal(last, w * h)
+    else assert.ok(last > 107000 && last < 109000)
     assert.deepEqual(volumeViewport(w, h, 0.2), { width: w, height: h })
+  }
+})
+test('the camera can enter several blasts without paying for full-screen marches or reallocating targets', () => {
+  const camera = new THREE.PerspectiveCamera(78, 16 / 9, 0.1, 500)
+  camera.updateMatrixWorld()
+  const frame = { width: 1920, height: 1080 }
+  const layout = new PlumeFrame(new THREE.Vector3(0, 1, 0))
+  for (const ultra of [true, false]) {
+    const plume = { x: 0, y: -3, z: -90, age: 0.35, seed: 17, volume: 1 }
+    const far = layout.layout(camera, [plume], ultra, frame)
+    assert.equal(far.width, far.w)
+    assert.equal(far.height, far.h)
+    assert.equal(far.steps, ultra ? 84 : 48)
+    plume.z = -1
+    const near = layout.layout(camera, [plume], ultra, frame)
+    assert.equal(near.w, far.w)
+    assert.equal(near.h, far.h)
+    assert.ok(near.steps < far.steps && near.steps >= 32)
+    assert.ok(near.width * near.height < (ultra ? 380000 : 215000))
+    const stack = layout.layout(camera, Array(4).fill(plume), ultra, frame)
+    assert.equal(stack.used, 4)
+    assert.ok(stack.width * stack.height < near.width * near.height)
+    assert.equal(layout.layout(camera, [plume], ultra, frame, true).steps, 24)
   }
 })
 test('close flames use cached voxel lighting, distant flames march the atlas and lighting priority is stable', () => {

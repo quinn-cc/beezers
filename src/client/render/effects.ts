@@ -4,7 +4,7 @@ import { Rings } from './gpu/rings.js'
 import { ShieldFlashes } from './gpu/shield.js'
 import { Beams } from './gpu/beams.js'
 import { shotStyle, shotTint, cascadeProgress } from '../../shared/shots.js'
-import { smokeMap } from './gpu/soot.js'
+import { smokeMap, smokeSheet } from './gpu/soot.js'
 import { Wreckage } from './wreckage.js'
 import { Bolts } from './gpu/bolts.js'
 import type { EffectPlan } from './gpu/profile.js'
@@ -51,20 +51,7 @@ function smokeMaterial() {
     // normalized age, Z holds a stable angle, X holds size in metres.
     shader.vertexShader =
       'varying float vMist;\n' +
-      shader.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-      vec4 mvPosition=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
-      float angle=instanceMatrix[2].z;
-      float c=cos(angle),s=sin(angle);
-      mvPosition.xy+=mat2(c,s,-s,c)*position.xy*instanceMatrix[0].x;
-      // Fade the sheet as the camera crosses it. Otherwise a single
-      // translucent puff can cover every sample of the MSAA target.
-      float proximity=smoothstep(.18,max(.58,instanceMatrix[0].x*.51),-mvPosition.z);
-      vMist=(1.-smoothstep(.12,1.,instanceMatrix[1].y))*proximity*instanceMatrix[3].w;
-      gl_Position=vMist<.002 ? vec4(2.,2.,2.,1.) : projectionMatrix*mvPosition;
-   `,
-      )
+      shader.vertexShader.replace('#include <project_vertex>', smokeSheet + 'vMist=density;')
     shader.fragmentShader =
       'varying float vMist;\n' +
       shader.fragmentShader.replace(

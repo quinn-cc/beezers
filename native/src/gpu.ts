@@ -54,6 +54,7 @@ export interface Stats extends SubmissionTimes {
 interface Graphics {
   open(o: GraphicsOptions & { shaders: string; title: string }, ...pointers: Uint8Array[]): GraphicsInfo
   openGarage(url: string): boolean
+  openHosting(guide: boolean): boolean
   openCreator(): boolean
   preferredLocales(): string[]
   info(): GraphicsInfo

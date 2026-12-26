@@ -72,7 +72,7 @@ try {
           )
         }),
       )
-      await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Pilot profile', exact: true }).waitFor()
       await page.getByRole('link', { name: 'Community' }).waitFor()
       assert.equal(
         await page.getByRole('link', { name: 'Donate', exact: true }).getAttribute('href'),

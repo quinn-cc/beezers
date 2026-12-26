@@ -46,6 +46,7 @@ export const packetSchema: z.ZodType<ClientPacket> = z.discriminatedUnion('op', 
   z.strictObject({
     op: z.literal('lobby'),
     action: z.discriminatedUnion('kind', [
+      z.strictObject({ kind: z.literal('watch') }),
       z.strictObject({ kind: z.literal('team'), team: id }),
       z.strictObject({ kind: z.literal('ready'), value: bool }),
       z.strictObject({ kind: z.literal('start') }),

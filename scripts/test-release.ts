@@ -129,7 +129,7 @@ try {
   console.log('Downloaded and verified the Linux package through the release website.')
 
   await page.goto(url)
-  await button('Sign in').click()
+  await button('Pilot profile').click()
   await button('Create account').click()
   const form = page.getByRole('dialog')
   const fields = form.locator('input')

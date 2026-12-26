@@ -47,6 +47,7 @@ try {
   await button('Partida rápida').waitFor()
   assert.deepEqual(fetched, ['es'])
   await capture('home-es')
+  await button('Perfil de piloto').click()
   await button('Iniciar sesión').click()
   await button('¿Olvidaste la contraseña?').click()
   await button('Enviar código').waitFor()

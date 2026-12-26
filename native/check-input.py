@@ -117,6 +117,25 @@ for key in sys.argv[1:]:
     if action in ("cursor", "grab", "hover"):
         check_cursor(action, *map(int, name.split(",")))
         continue
+    if action == "paste":
+        # Serve the invite on the private Xvfb clipboard while WebKit requests it.
+        os.environ["GDK_BACKEND"] = "x11"
+        gtk = c.CDLL("libgtk-3.so.0")
+        gtk.gtk_init(None, None)
+        gtk.gdk_atom_intern_static_string.restype = c.c_void_p
+        gtk.gtk_clipboard_get.restype = c.c_void_p
+        atom = c.c_void_p(gtk.gdk_atom_intern_static_string(b"CLIPBOARD"))
+        clipboard = c.c_void_p(gtk.gtk_clipboard_get(atom))
+        gtk.gtk_clipboard_set_text(clipboard, name.encode(), -1)
+        for symbol, pressed in [(b"Control_L", True), (b"v", True), (b"v", False), (b"Control_L", False)]:
+            code = x11.XKeysymToKeycode(d, x11.XStringToKeysym(symbol))
+            xtest.XTestFakeKeyEvent(d, code, pressed, 10)
+        x11.XSync(d, False)
+        deadline = time.monotonic() + 1
+        while time.monotonic() < deadline:
+            gtk.gtk_main_iteration_do(False)
+            time.sleep(0.005)
+        continue
     if action == "resize":
         # Xvfb has no window manager. Find the game under the pointer.
         window = c.c_ulong()

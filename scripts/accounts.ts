@@ -40,7 +40,7 @@ async function page(path = '', width = 1280, height = 720) {
   return p
 }
 async function register(p: Page, handle: string, address: string) {
-  await button(p, 'Sign in').click()
+  await button(p, 'Pilot profile').click()
   const area = p.getByRole('dialog')
   await button(p, 'Create account').click()
   const input = area.locator('input')
@@ -58,6 +58,7 @@ async function register(p: Page, handle: string, address: string) {
   await shot(p, 'code')
   await p.keyboard.press('Escape')
   await area.waitFor({ state: 'hidden' })
+  await button(p, 'Pilot profile').click()
   await button(p, 'Sign in').click()
   await area.getByLabel('Verification code').waitFor()
   assert.ok((await area.innerText()).includes(address))
@@ -72,6 +73,7 @@ async function register(p: Page, handle: string, address: string) {
   await button(p, 'My account').waitFor()
 }
 async function resetPassword(p: Page) {
+  await button(p, 'Pilot profile').click()
   await button(p, 'Sign in').click()
   const area = p.getByRole('dialog')
   await button(p, 'Forgot password?').click()
@@ -113,6 +115,7 @@ async function resetPassword(p: Page) {
   await next.fill('discard this draft password')
   await p.keyboard.press('Escape')
   await area.waitFor({ state: 'hidden' })
+  await button(p, 'Pilot profile').click()
   await button(p, 'Sign in').click()
   await next.waitFor()
   assert.equal(await next.inputValue(), '')
@@ -161,6 +164,7 @@ async function resetPassword(p: Page) {
   console.log('Verified six-digit reset, password confirmation and sign-in with the new password.')
 }
 async function login(p: Page, handle: string) {
+  await button(p, 'Pilot profile').click()
   await button(p, 'Sign in').click()
   const area = p.getByRole('dialog')
   await area.getByLabel('Pilot name or email').fill(handle)
@@ -173,20 +177,20 @@ try {
   const p = await page()
   await shot(p, 'intro')
   await register(p, name, email)
-  assert.match(await button(p, 'Edit pilot').innerText(), /Cinder/)
+  assert.match(await button(p, 'My account').innerText(), /Cinder/)
   await p.reload({ waitUntil: 'networkidle' })
   await button(p, 'My account').click()
   await shot(p, 'verified')
   await button(p, 'Sign out').click()
-  await button(p, 'Edit pilot').click()
+  await button(p, 'Pilot profile').click()
   await p.getByPlaceholder('Pilot name').fill('cINder')
-  await button(p, 'Save profile').click()
+  await p.keyboard.press('Escape')
   await button(p, 'Quick Play').click()
   await button(p, 'Sign in to play').waitFor()
   assert.equal(await button(p, 'Reload game').count(), 0)
   await button(p, 'Change pilot name').click()
   await p.getByPlaceholder('Pilot name').fill('Guest')
-  await button(p, 'Save profile').click()
+  await p.keyboard.press('Escape')
   await login(p, email)
   assert(
     !(await p.evaluate(

@@ -86,6 +86,7 @@ export type FromView =
   | { type: 'ready'; pixelRatio: number }
   | { type: 'quit' | 'fullscreen' | 'cancel' | 'leave' | 'painted' | 'openCreator' }
   | { type: 'screen'; screen: Screen }
+  | { type: 'openHosting'; guide: boolean }
   | { type: 'displayTank'; model: string }
   | { type: 'join'; request: JoinRequest }
   | { type: 'server'; url: string; code: string }

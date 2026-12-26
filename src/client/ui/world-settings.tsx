@@ -2,8 +2,8 @@ import { tr } from '../i18n.js'
 import { useState } from 'preact/hooks'
 import { RotateCcw } from 'lucide-preact'
 import { worldFields, type Catalog, type Flag, type Rules } from '../../shared/content.js'
-import { editFlag, flagControls, flagOverrides, settingValue } from '../../shared/flag-settings.js'
-import type { ModRecord, ModRef } from '../../shared/mods.js'
+import { editFlag, flagControls, settingValue } from '../../shared/flag-settings.js'
+import type { ModRecord } from '../../shared/mods.js'
 import { Switch } from './common.js'
 import { FlagArt } from './flag-art.js'
 import './world-settings.css'
@@ -40,29 +40,6 @@ const flagName = (flag: Flag, mods: ModRecord[]) => {
 }
 const format = (v: number | boolean, unit = '') =>
   typeof v === 'boolean' ? (v ? tr('On') : tr('Off')) : Number(v.toPrecision(6)) + (unit ? ' ' + unit : '')
-
-export function extraSettings(r: Rules, catalog: Catalog, packs: ModRef[]) {
-  const result: string[][] = []
-  for (const key of fields) {
-    const value = r.world?.[key]
-    if (key !== 'gravity' && value !== undefined)
-      result.push([tr(labels[key][0]), format(value, labels[key][1])])
-  }
-  if (r.world?.manualRestart !== undefined) result.push([tr(respawn), format(r.world.manualRestart)])
-  if (r.world?.inheritVertical !== undefined) result.push([tr(vertical), format(r.world.inheritVertical)])
-  for (const [id, patch] of Object.entries(r.flagSettings ?? {})) {
-    const name = tr(catalog.flags[id]?.name ?? id)
-    for (const control of flagOverrides(patch))
-      result.push([name + ' · ' + tr(control.label), format(control.value, control.unit)])
-  }
-  for (const pack of packs)
-    for (const s of pack.settings ?? [])
-      result.push([
-        pack.name + ' · ' + s.label,
-        format(r.modSettings?.[pack.id]?.[s.id] ?? s.default, 'unit' in s ? s.unit : undefined),
-      ])
-  return result
-}
 
 function Numeric({
   label,

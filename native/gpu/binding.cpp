@@ -268,6 +268,12 @@ napi_value openGarage(Call& c) {
           "Invalid garage destination");
   return c.boolean(SDL_OpenURL(url.c_str()) == 0);
 }
+napi_value openHosting(Call& c) {
+  const char* url = c.flag(c.argv[0])
+    ? "https://github.com/quinn-cc/beezers/blob/main/docs/MODS.md#publish-to-a-community-directory"
+    : "https://beezers.io/downloads/#builds";
+  return c.boolean(SDL_OpenURL(url) == 0);
+}
 napi_value openCreator(Call& c) {
   // The panel and remote server cannot supply a navigation target.
   return c.boolean(SDL_OpenURL("https://beezers.io/community/#mods/submit") == 0);
@@ -556,6 +562,7 @@ napi_value init(napi_env env, napi_value exports) {
   EXPOSE(open);
   EXPOSE(openGarage);
   EXPOSE(openCreator);
+  EXPOSE(openHosting);
   EXPOSE(preferredLocales);
   EXPOSE(info);
   EXPOSE(geometry);

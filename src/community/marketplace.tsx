@@ -164,18 +164,41 @@ function Starter() {
     <div class="stack">
       <h2>Build a mod</h2>
       <p>
-        Start with Afterglow. Its custom flag leaves a decoy when the carrier jumps. The example includes a
-        script, settings, artwork, a screenshot, a sound effect and a manifest.
+        Start with Afterglow. Its Aurora Prism flag improves turning and leaves a decoy when you jump. The
+        example includes artwork, sound, a script and adjustable settings.
       </p>
       <div class="row">
-        <a class="secondary" href="/examples/afterglow.beezers.zip" download="afterglow-1.0.0.beezers.zip">
-          <Download />
-          Download example ZIP
+        <a class="secondary" href="/examples/afterglow-starter.zip" download="afterglow-starter.zip">
+          <Download /> Download example ZIP
         </a>
         <a href="/?mods=editor" class="line-link">
           Blueprint editor <ArrowRight />
         </a>
       </div>
+      <h3>Build with a coding agent</h3>
+      <p>
+        The example includes AGENTS.md. Open the extracted folder in your coding agent and ask it to read that
+        file. It explains the mod API, package limits and how to check your work.
+      </p>
+      <div class="row">
+        <a class="line-link" href="/examples/AGENTS.md" download="AGENTS.md">
+          <Download /> Download AGENTS.md
+        </a>
+        <a class="line-link" href="/examples/beezers-mod-reference.zip" download="beezers-mod-reference.zip">
+          <Download /> Download creator reference
+        </a>
+      </div>
+      <ol>
+        <li>
+          Unzip Afterglow and open <code>examples/afterglow/manifest.json</code>. Give your mod a unique ID
+          and name. Increase the three-part version for updates.
+        </li>
+        <li>
+          Edit the flag, script and settings. ZIP only the contents of <code>examples/afterglow/</code> so{' '}
+          <code>manifest.json</code> sits at the archive root. Leave AGENTS.md and reference files outside.
+        </li>
+        <li>Sign in with a verified pilot account and submit your ZIP or standalone JSON for review.</li>
+      </ol>
       <details class="market-guide">
         <summary>Package requirements</summary>
         <ul>
@@ -185,8 +208,8 @@ function Starter() {
             paths and keep both the archive and its contents within 2 MiB and 48 files.
           </li>
           <li>
-            Include JSON blueprints, a PNG cover and up to three more screenshots (1280 × 720 each), PNG flag
-            prints (512 × 512) and optional plain-text readme and license files.
+            Optional assets include a PNG cover and up to three screenshots (1280 × 720 each), PNG flag prints
+            (512 × 512) and optional plain-text readme and license files.
           </li>
           <li>
             Add up to five mono 16-bit PCM WAV effects, each up to three seconds at 22050, 44100 or 48000 Hz.
@@ -195,19 +218,13 @@ function Starter() {
             Scripts use the Beezers event API. Use up to five JavaScript files, 12 KiB total. External
             libraries and executable files are blocked.
           </li>
-          <li>For a single blueprint, export JSON from the in-game editor and submit it directly.</li>
+          <li>For a single blueprint, export JSON from the Blueprint editor and submit it directly.</li>
         </ul>
       </details>
       <p>
         The creator reference includes the script API, file formats, JSON editor schemas and examples from
         Mirage and Tremors. Keep it outside your mod folder.
       </p>
-      <div>
-        <a class="line-link" href="/examples/beezers-mod-reference.zip" download="beezers-mod-reference.zip">
-          <Download />
-          Download creator reference
-        </a>
-      </div>
     </div>
   )
 }

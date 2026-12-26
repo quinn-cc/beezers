@@ -1,8 +1,10 @@
 import { defineConfig } from 'vite'
 import { existsSync, readFileSync } from 'node:fs'
-import { exampleZip, referenceZip } from './scripts/mod-files.js'
+import { exampleZip, referenceZip, starterZip, agentGuide } from './scripts/mod-files.js'
 
 const modDownloads = {
+  'examples/AGENTS.md': agentGuide,
+  'examples/afterglow-starter.zip': starterZip,
   'examples/afterglow.beezers.zip': exampleZip,
   'examples/beezers-mod-reference.zip': referenceZip,
 }
@@ -51,7 +53,10 @@ export default defineConfig({
       configureServer(server) {
         for (const [fileName, make] of Object.entries(modDownloads))
           server.middlewares.use('/' + fileName, (_req, res) => {
-            res.setHeader('Content-Type', 'application/zip')
+            res.setHeader(
+              'Content-Type',
+              fileName.endsWith('.md') ? 'text/plain; charset=utf-8' : 'application/zip',
+            )
             res.end(make())
           })
       },

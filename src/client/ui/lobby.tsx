@@ -18,7 +18,7 @@ import { Home, type MenuProps, type Screen } from './home.js'
 import { GarageMenu } from './garage.js'
 import { useLayoutEffect, useState } from 'preact/hooks'
 import { canDrive, starterModel } from '../../shared/garage.js'
-import { ControlsHelp, PilotForm, Settings } from './options.js'
+import { PilotForm, Settings } from './options.js'
 import { Guide } from './guide.js'
 import { Quick } from './quick.js'
 import { Rooms } from './rooms.js'
@@ -63,7 +63,7 @@ function Content(input: LobbyProps) {
     ? input.prefs.model
     : starterModel(models)
   const props = { ...input, prefs: { ...input.prefs, model, name: player?.name ?? input.prefs.name } }
-  const { screen, prefs, update, show, sound, gpu, pending, error, cancel, reload } = props
+  const { screen, prefs, show, sound, gpu, pending, error, cancel, reload } = props
   const [preview, inspect] = useState(() =>
     input.serverView?.screen === 'garage'
       ? input.serverView.model
@@ -126,7 +126,7 @@ function Content(input: LobbyProps) {
           }}
         />
       )}
-      {screen === 'controls' && <ControlsHelp close={close} update={update} prefs={prefs} />}
+
       {screen === 'pilot' && <PilotForm {...props} close={close} />}
       {(screen === 'account' || screen === 'register') && (
         <Popup title={player ? tr('My account') : tr('Player account')} close={close} extra="account">

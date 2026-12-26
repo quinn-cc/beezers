@@ -333,6 +333,9 @@ export interface WorldPreview {
   }
 }
 export interface RoomInfo {
+  /** Counts in playableSides order, including independent drivers last. */
+  sideCounts?: { humans: number; bots: number }[]
+
   /** Directory cards are invitations. Join and watch stay on the host's origin. */
   remote?: string
   title?: string
@@ -372,6 +375,7 @@ export interface JoinRequest {
   mods?: string[]
 }
 export type LobbyInput =
+  | { kind: 'watch' }
   | { kind: 'team'; team: string }
   | { kind: 'ready'; value: boolean }
   | { kind: 'start' }
@@ -396,6 +400,7 @@ export interface LobbyState {
   error?: string
 }
 export interface TeamRoster {
+  canWatch?: boolean
   title?: string
   rules: Rules
   players: Pick<Pilot, 'id' | 'team' | 'name' | 'bot'>[]

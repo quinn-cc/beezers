@@ -23,10 +23,17 @@ async function page(url = base) {
   return p
 }
 const click = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).click()
-const servers = async (p: Page) => {
-  await localMultiplayer(p)
-  await click(p, 'LAN & hosts')
-}
+// Operator-side sharing remains available independently of the player menu.
+const sharing = (p: Page, kind: 'share' | 'stop') =>
+  p.evaluate(async (kind) => {
+    const response = await fetch('/api/lan', {
+      method: 'POST',
+      headers: { 'X-Beezers': 'lan', 'Content-Type': 'application/json' },
+      body: JSON.stringify(kind === 'share' ? { kind, address: '127.0.0.2' } : { kind }),
+    })
+    if (!response.ok) throw Error(await response.text())
+    return response.json()
+  }, kind)
 async function snap(p: Page, file: string) {
   await p.waitForTimeout(280)
   await p.screenshot({ path: dir + file + '.png' })
@@ -87,9 +94,10 @@ try {
   await localMultiplayer(host)
   await click(host, 'Private server')
   await host.getByRole('button', { name: 'Host on Beezers.io' }).waitFor()
-  await click(host, 'Set up LAN sharing')
-  await click(host, 'Share on LAN')
-  const location = await host.getByLabel('LAN address').inputValue()
+  assert.equal(await host.getByText('LAN & hosts').count(), 0)
+  const location = (await sharing(host, 'share')).addresses[0]
+  await host.reload({ waitUntil: 'networkidle' })
+  await localMultiplayer(host)
   assert.equal(new URL(location).hostname, '127.0.0.2')
   await snap(host, 'share')
   await click(host, 'Private server')
@@ -131,10 +139,7 @@ try {
   await snap(guest, 'connected')
   await click(host, 'Match menu')
   await click(host, 'Leave match')
-  await servers(host)
-  await click(host, 'Stop sharing')
-  await click(host, 'Disconnect LAN players')
-  await host.getByRole('button', { name: 'Share on LAN' }).waitFor()
+  await sharing(host, 'stop')
   await guest
     .getByText(/connection closed|lost connection|connection lost|disconnected|closed/i)
     .first()

@@ -208,11 +208,13 @@ test('hosts cannot accidentally create a real Rogue team or lose regular team re
   assert.throws(() => g.add('x', 'X', rogue, 'comet', { selection: 'exact' }), /Choose a team/)
 })
 
-test('public solo joins skip the team chooser and mixed rooms validate Rogue seats, chat and capture deaths on the wire', async (t) => {
+test('public solo joins offer Rogue or observer and mixed rooms validate Rogue seats, chat and capture deaths on the wire', async (t) => {
   const { host, join } = await setup()
   t.after(() => host.close())
   const ask = { ...pilot, action: 'join', chooseTeam: true } as const
   const ffa = await join({ ...ask, code: 'ROGUE2' })
+  assert.equal((await ffa.next('teams')).state.canWatch, true)
+  ffa.send({ op: 'lobby', action: { kind: 'team', team: rogue } })
   const welcome = await ffa.next('welcome')
   assert.equal(welcome.rules.mode, 'solo')
   assert.deepEqual(welcome.rules.teams, [])

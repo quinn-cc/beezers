@@ -12,7 +12,7 @@ import {
 import { phoneApp, publicHost } from '../transport.js'
 import { ordered } from '../profile.js'
 import { AccountForm, nativeMenu, useAccount } from './account.js'
-import { Carousel, Popup, TeamPick } from './common.js'
+import { Carousel, Popup } from './common.js'
 import { HostedGarage } from './lan.js'
 import type { MenuProps } from './home.js'
 
@@ -185,15 +185,6 @@ export function GarageMenu({
             )
           )}
         </div>
-        <h3>
-          {tr('Preferred team ·')} {c.teams[p.team].name}
-        </h3>
-        <TeamPick
-          team={p.team}
-          catalog={c}
-          ids={ordered(c.teams).map((t) => t.id)}
-          change={(team) => update({ team })}
-        />
         {styles.length > 0 && (
           <label class="flag-fit">
             <span>{tr('Flag preview')}</span>

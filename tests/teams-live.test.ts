@@ -143,3 +143,28 @@ test('choosing is cancellable, cannot bypass full rooms and rechecks room closur
   assert.match((await late.next('depart')).reason, /closed/)
   assert.equal(room.match.humans.length, 1)
 })
+
+test('one Join path offers observation even when all driver seats are taken', async (t) => {
+  const { host, join } = await setup()
+  t.after(() => host.close())
+  const owner = await join({ ...pilot, action: 'create', rules, chooseTeam: true })
+  assert.equal((await owner.next('teams')).state.canWatch, false)
+  owner.send({ op: 'lobby', action: { kind: 'watch' } })
+  owner.send(pick('kites'))
+  const { code } = await owner.next('welcome')
+  const driver = await join({ ...choose, code, name: 'Driver' })
+  await driver.next('teams')
+  driver.send(pick('rays'))
+  await driver.next('welcome')
+  const viewer = await join({ ...choose, code, name: 'Viewer' })
+  assert.equal((await viewer.next('teams')).state.canWatch, true)
+  viewer.send({ op: 'lobby', action: { kind: 'watch' } })
+  assert.equal((await viewer.next('welcome')).watch, true)
+  const info = host.rooms.lookup(code)!
+  assert.deepEqual(info.sideCounts, [
+    { humans: 1, bots: 0 },
+    { humans: 1, bots: 0 },
+  ])
+  assert.equal(info.viewers, 1)
+  assert.equal(info.humans, 2)
+})

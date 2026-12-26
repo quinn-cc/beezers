@@ -132,7 +132,7 @@ export class Engine {
       prev.team !== prefs.team ||
       prev.previewFlag !== prefs.previewFlag
     ) {
-      this.garage.select(prefs.model, prefs.team, prefs.previewFlag, renderPlan(this.gpu, prefs).low)
+      this.garage.select(prefs.model, 'rogue', prefs.previewFlag, renderPlan(this.gpu, prefs).low)
       this.backgroundDrawn = false
     }
     if (change) {

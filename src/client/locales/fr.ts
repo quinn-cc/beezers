@@ -1,4 +1,34 @@
 export default {
+  'Open beezers.io/downloads/ in your browser.': 'Ouvrez beezers.io/downloads/ dans votre navigateur.',
+  Mods: 'Mods',
+  Downloaded: 'Téléchargés',
+  'Download mods in the Beezers client': 'Téléchargez des mods dans le client Beezers',
+  'Mods are saved on the computer where you install them. Open Beezers on that computer to see your downloads.':
+    'Les mods restent sur l’ordinateur où vous les installez. Ouvrez Beezers sur cet ordinateur pour voir vos téléchargements.',
+  'Mod settings': 'Paramètres du mod',
+  'No downloaded mods': 'Aucun mod téléchargé',
+  'Guest name': 'Nom d’invité',
+  Rogues: 'Solitaires',
+  'Hosted by': 'Hébergé par',
+  'Max {count}': 'Max. {count}',
+  'Host response time': 'Temps de réponse du serveur',
+  'Enter a six-character code for Beezers.io or this computer.':
+    'Saisissez un code de six caractères pour Beezers.io ou cet ordinateur.',
+  'Host public server': 'Serveur public',
+  'Get a public IP address': 'Obtenez une adresse IP publique',
+  'Use a computer or rented server that players can reach over the internet. Set up a domain with HTTPS and WebSocket support.':
+    'Utilisez un ordinateur ou un serveur loué accessible sur Internet. Configurez un domaine prenant en charge HTTPS et WebSocket.',
+  'Download the multiplayer server': 'Téléchargez le serveur multijoueur',
+  'Choose Multiplayer server on the Beezers downloads page. Extract the ZIP and install Node.js 22.13 or later.':
+    'Choisissez le serveur multijoueur sur la page de téléchargement de Beezers. Décompressez le ZIP et installez Node.js 22.13 ou une version ultérieure.',
+  'Launch your world': 'Lancez votre monde',
+  'Choose your maps and rules in content/lobby.json, then run node Beezers.mjs. Share your server link directly or request approval to appear in the Beezers.io public lobby.':
+    'Choisissez les cartes et les règles dans content/lobby.json puis exécutez node Beezers.mjs. Partagez le lien ou demandez à figurer dans le salon public de Beezers.io.',
+  'Host a public server': 'Héberger un serveur public',
+  'Beezers.io uses distributed hosting. When you host a world, your server runs the matches and handles player traffic. Sharing that workload helps keep hosting costs down for Beezers.io.':
+    'Beezers.io utilise un hébergement distribué. Lorsque vous hébergez un monde, votre serveur gère les parties et le trafic des joueurs. Ce partage des ressources réduit les frais d’hébergement de Beezers.io.',
+  'Server downloads': 'Téléchargements du serveur',
+  'Public lobby listing guide': 'Guide de publication dans le salon public',
   ' (Rogue)': ' (Solitaire)',
   ' ({team}) with {flag}': ' ({team}) avec {flag}',
   ' bots at start': ' bots au départ',

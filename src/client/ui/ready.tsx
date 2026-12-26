@@ -163,6 +163,20 @@ function TeamSelection({
               </button>
             )
           })}
+          {state.canWatch && (
+            <button
+              type="button"
+              class="secondary choose-observer"
+              disabled={!!pending}
+              onClick={() => {
+                if (pending) return
+                select('observer')
+                send({ kind: 'watch' })
+              }}
+            >
+              <Eye size={18} /> {tr('Join as observer')}
+            </button>
+          )}
         </div>
       </div>
     </Popup>

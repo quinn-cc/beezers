@@ -21,7 +21,6 @@
   display: grid;
   gap: 0.3em;
 }
-.server-name,
 .room-settings dt {
   font: 700 0.95em/1.18 var(--display);
   letter-spacing: 0.065em;
@@ -33,30 +32,6 @@
   user-select: text;
   -webkit-user-select: text;
 }
-.room-title h3,
-.mod-byline h2 {
-  font: 700 1.65em/1.16 var(--heavy);
-  color: var(--lemon);
-}
-.room-title b {
-  font-weight: 600;
-}
-.room-counts,
-.room-counts span {
-  display: flex;
-  align-items: center;
-  gap: 0.3em;
-}
-.room-counts {
-  gap: 0.8em;
-  flex-wrap: wrap;
-  color: #c7e7dc;
-  margin-top: 0.3em;
-}
-.room-counts span:last-child {
-  color: var(--yellow);
-}
-.room-counts svg,
 .mod-ready svg {
   width: 1.1em;
   height: 1.1em;
@@ -266,13 +241,6 @@
   width: min(20%, 84px);
   height: auto;
 }
-.mod-byline p {
-  margin-top: 0.3em;
-  color: var(--muted);
-}
-.mod-byline b {
-  color: #a1e4dc;
-}
 .mod-settings,
 .mod-file {
   padding-block: 14px;
@@ -344,14 +312,7 @@
   }
 }
 @media (max-width: 660px), (max-height: 530px) {
-  .room-title h3,
-  .mod-byline h2 {
-    font-size: 1.28em;
-  }
   .room-preview .map-art {
     max-height: min(20vh, 150px);
-  }
-  .room-counts {
-    gap: 0.6em;
   }
 }

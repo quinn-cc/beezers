@@ -88,7 +88,7 @@ export class MatchView {
     const menu = s.panel !== 'race'
     // WebKit handles Escape inside the pause menu. Reserve its next paint
     // now, while leaving the actual panel and input change to its reply.
-    if (s.panel === 'settings' || s.panel === 'menu' || s.panel === 'controls') {
+    if (s.panel === 'settings' || s.panel === 'menu') {
       const key = e.type === 'down' && !e.repeat ? codeOf(e.code) : ''
       if (s.panel === 'menu' && key === 'Escape') this.expectPanel('race')
       else if (key === 'Escape' || key === 'Enter' || (e.type === 'release' && e.button === 1)) {

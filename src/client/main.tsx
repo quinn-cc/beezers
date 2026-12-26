@@ -19,6 +19,7 @@ import './ui/style.css'
 import './ui/panels.css'
 import './ui/hud.css'
 import './ui/lobby.css'
+import './ui/menu.css'
 
 function App({ engine }: { engine: Engine }) {
   const catalog = engine.catalog
@@ -164,7 +165,7 @@ function App({ engine }: { engine: Engine }) {
       revealRoom={() => {
         if (!abort.current) setLoading(undefined)
       }}
-      displayTank={(model) => engine.garage.select(model, prefs.team, prefs.previewFlag)}
+      displayTank={(model) => engine.garage.select(model, 'rogue', prefs.previewFlag)}
       screen={screen}
       sound={engine.sound}
       gpu={engine.gpu}

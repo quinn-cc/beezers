@@ -1,16 +1,6 @@
 import { tr } from '../i18n.js'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import {
-  Check,
-  Code2,
-  Download,
-  FileJson,
-  PackageOpen,
-  Pencil,
-  SlidersHorizontal,
-  Trash2,
-  X,
-} from 'lucide-preact'
+import { Check, Download, FileJson, PackageOpen, Pencil, Trash2, X } from 'lucide-preact'
 import type { Catalog } from '../../shared/content.js'
 import {
   applyMods,
@@ -32,7 +22,7 @@ import {
   downloadPage,
 } from '../transport.js'
 import { matches, modFields, searchIndex } from '../directory-search.js'
-import { DirectoryBrowser, DirectoryScreen } from './directory.js'
+import { DirectoryBrowser, DirectoryScreen, SettingsDetails } from './directory.js'
 import { MapArt } from './quick.js'
 import './mods.css'
 
@@ -405,18 +395,11 @@ export function ModBank({
   const web = !supportsMods()
   const [category, select] = useState('all')
   const categories = [
-    ['all', PackageOpen, tr('All mods')],
-    ['installed', Check, tr('Installed')],
-    ['settings', SlidersHorizontal, tr('Configurable')],
-    ['scripted', Code2, tr('Scripted')],
+    ['all', PackageOpen, tr('Mods')],
+    ['installed', Check, tr('Downloaded')],
   ] as const
   const index = useMemo(() => searchIndex(items, modFields), [items])
-  const visible = matches(index, search).filter((item) => {
-    if (category === 'installed') return saved.has(item.sha256)
-    if (category === 'settings') return item.settings?.length
-    if (category === 'scripted') return item.scripted
-    return true
-  })
+  const visible = matches(index, search).filter((item) => category === 'all' || saved.has(item.sha256))
   const info = visible.find((m) => m.sha256 === selected || m.id === selected)
   const ready = info && saved.has(info.sha256)
   return (
@@ -426,48 +409,53 @@ export function ModBank({
       split={!writing}
       close={close}
       actions={
-        !writing && (
-          <>
-            {web && (
-              <button class="secondary compact" onClick={() => show(true)}>
-                <Pencil />
-                {tr('Create mod')}
-              </button>
-            )}
-            {openCreator && (
-              <button class="secondary compact" onClick={openCreator}>
-                <Pencil />
-                {tr('Submit a mod')}
-              </button>
-            )}
-          </>
+        !writing &&
+        openCreator && (
+          <button class="secondary compact" onClick={openCreator}>
+            <Pencil />
+            {tr('Submit a mod')}
+          </button>
         )
       }
       sidebar={
         !writing && (
           <nav class="directory-sidebar server-tabs" aria-label={tr('Mod filters')}>
-            {categories
-              .filter(([id]) => id !== 'installed' || !web)
-              .map(([id, Icon, name]) => (
-                <button
-                  key={id}
-                  class={category === id ? 'chosen' : ''}
-                  aria-pressed={category === id}
-                  onClick={() => select(id)}
-                >
-                  <Icon />
-                  {name}
-                </button>
-              ))}
+            {categories.map(([id, Icon, name]) => (
+              <button
+                key={id}
+                class={category === id ? 'chosen' : ''}
+                aria-pressed={category === id}
+                onClick={() => select(id)}
+              >
+                <Icon />
+                {name}
+              </button>
+            ))}
           </nav>
         )
       }
     >
       {writing ? (
         <Studio catalog={catalog} close={() => show(false)} />
+      ) : web && category === 'installed' ? (
+        <section class="device-mods">
+          <div class="device-screen" aria-hidden="true">
+            <img src="/crest.svg" alt="" />
+            <span>
+              <Download />
+            </span>
+          </div>
+          <h2>{tr('Download mods in the Beezers client')}</h2>
+          <p>
+            {tr(
+              'Mods are saved on the computer where you install them. Open Beezers on that computer to see your downloads.',
+            )}
+          </p>
+          <DownloadGame />
+        </section>
       ) : (
         <DirectoryBrowser
-          source="Published mods · beezers.io"
+          source={category === 'installed' ? tr('Downloaded') : 'Published mods · beezers.io'}
           label="mods"
           placeholder={tr('Name, author, version or feature')}
           query={search}
@@ -482,19 +470,38 @@ export function ModBank({
             info && (
               <article class="mod-detail" aria-label={info.name + ' details'} key={info.sha256}>
                 <div class="directory-body">
+                  <header class="room-title">
+                    <h3>{info.name}</h3>
+                    <p class="mod-description">{info.description}</p>
+                  </header>
                   <ModGallery hero origin={origin} info={info} />
-                  <div class="mod-byline">
-                    <h2>{info.name}</h2>
-                    <p>
-                      {tr('By')} <b>{info.author}</b> · v{info.version} · {modSize(info.bytes)}
-                    </p>
+                  <div class="directory-credit">
+                    <span>
+                      {tr('By')} <strong>{info.author}</strong>
+                    </span>
+                    <span>
+                      v{info.version} · {modSize(info.bytes)}
+                    </span>
                   </div>
-                  <p class="mod-description">{info.description}</p>
-                  <ModSettings info={info} />
+                  {!!info.settings?.length && (
+                    <SettingsDetails title={tr('Mod settings')}>
+                      {info.settings.map((setting) => (
+                        <div key={setting.id}>
+                          <dt>{setting.label}</dt>
+                          <dd>
+                            {JSON.stringify(setting.default)}
+                            {'min' in setting && (
+                              <small>
+                                {setting.min}–{setting.max}
+                              </small>
+                            )}
+                          </dd>
+                        </div>
+                      ))}
+                    </SettingsDetails>
+                  )}
                   {info.notes && <ModNotes origin={origin} info={info} />}
-                  {web ? (
-                    <p class="small">{tr('Download Beezers to install mods and play in modded worlds.')}</p>
-                  ) : (
+                  {!web && (
                     <p class="small">
                       {ready
                         ? tr('Installed. Create a private world to customize this mod and invite friends.')
@@ -551,7 +558,7 @@ export function ModBank({
             web ? (
               <a
                 class="link creator-link"
-                href={publicArena + '/community/#mods/submit'}
+                href={(practiceSite() ? publicArena : '') + '/community/#mods/submit'}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -577,10 +584,8 @@ export function ModBank({
                 : error
                   ? tr('Mod Bank unavailable')
                   : category === 'installed'
-                    ? tr('No mods installed')
-                    : category === 'all'
-                      ? tr('No mods published yet')
-                      : tr('No matching mods')}
+                    ? tr('No downloaded mods')
+                    : tr('No mods published yet')}
             </p>
           ) : (
             visible.map((entry) => (

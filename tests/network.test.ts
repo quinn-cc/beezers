@@ -359,9 +359,12 @@ test('initial, spectator and compressed snapshots keep loose flags anonymous unt
   anonymous((await observer.next('welcome')).frame)
   for (const client of [a, observer]) anonymous((await client.next('frame')).frame)
   await a.spawn(welcome.id)
-  const site = g.frame.pickups.find(
-    (s) => !catalog.flags[s.flag].sticky && !catalog.flags[s.flag].sight.identify,
-  )!
+  // A point-transfer flag reserves its site and reuses the ID on drop.
+  // This test needs a distinct waiting replacement and an airborne drop.
+  const site = g.frame.pickups.find((s) => {
+    const flag = catalog.flags[s.flag]
+    return !flag.sticky && !flag.sight.identify && !flag.shot.transferPoints
+  })!
   const driver = g.player(welcome.id)!
   Object.assign(driver, { x: site.x, z: site.z, y: site.y })
   assert.equal(g.frame.stage, 'play')

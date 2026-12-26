@@ -21,6 +21,7 @@ import '../../src/client/ui/style.css'
 import '../../src/client/ui/panels.css'
 import '../../src/client/ui/hud.css'
 import '../../src/client/ui/lobby.css'
+import '../../src/client/ui/menu.css'
 import './view.css'
 import { mountSelectMenus } from './choices.js'
 
@@ -231,6 +232,7 @@ function refresh() {
           serverView={serverView}
           switchServer={switchServer}
           displayTank={(model) => tell({ type: 'displayTank', model })}
+          openHosting={(guide) => tell({ type: 'openHosting', guide })}
           openCreator={() => tell({ type: 'openCreator' })}
           quit={() => tell({ type: 'quit' })}
           sound={sound}

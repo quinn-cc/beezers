@@ -15,7 +15,6 @@ import {
   ChevronRight,
   ChevronsRight,
   Flag,
-  Keyboard,
   LockKeyhole,
   PackageOpen,
   Maximize,
@@ -33,7 +32,7 @@ import {
 import type { Catalog } from '../../shared/content.js'
 import { modeInfo, type JoinRequest } from '../../shared/types.js'
 import { ordered, silenced, toggleAudio, type Prefs, type Update } from '../profile.js'
-import { Carousel, Emblem, TankIcon } from './common.js'
+import { Carousel, TankIcon } from './common.js'
 import { canDrive, tankOffer, tankPrice } from '../../shared/garage.js'
 
 export type Screen =
@@ -43,7 +42,6 @@ export type Screen =
   | 'register'
   | 'home'
   | 'garage'
-  | 'controls'
   | 'settings'
   | 'pilot'
   | 'rooms'
@@ -62,6 +60,7 @@ export interface MenuProps {
   show: (s: Screen) => void
   launch: Launch
   revealRoom?: () => void
+  openHosting?: (guide: boolean) => void
   quit?: () => void
   switchServer?: (url: string, code: string, view?: ServerView) => void
   inviteCode?: string
@@ -171,7 +170,7 @@ function Connection() {
     </div>
   )
 }
-export function TopTools({ prefs, update, show, catalog }: MenuProps) {
+export function TopTools({ prefs, update, show }: MenuProps) {
   const { account } = useAccount()
   const [fullscreen, setFull] = useState(!!document.fullscreenElement)
   useEffect(() => {
@@ -189,18 +188,12 @@ export function TopTools({ prefs, update, show, catalog }: MenuProps) {
       >
         <Bug />
       </button>
-      {account?.enabled && account.secure && (
-        <button
-          class={'profile auth-trigger' + (account.player ? ' signed-in' : '')}
-          aria-label={account.player ? tr('My account') : tr('Sign in')}
-          onClick={() => show('account')}
-        >
-          {account.player ? <BadgeCheck /> : <UserRound />}
-          <span>{account.player ? tr('My account') : tr('Sign in')}</span>
-        </button>
-      )}
-      <button class="profile" onClick={() => show('pilot')} aria-label={tr('Edit pilot')}>
-        <Emblem team={catalog.teams[prefs.team]} catalog={catalog} />
+      <button
+        class="profile"
+        onClick={() => show(account?.player ? 'account' : 'pilot')}
+        aria-label={tr(account?.player ? 'My account' : 'Pilot profile')}
+      >
+        {account?.player ? <BadgeCheck size={18} /> : <UserRound size={18} />}
         <span>{prefs.name}</span>
         <Pencil size={15} strokeWidth={2.8} />
       </button>
@@ -257,6 +250,7 @@ export function Home(
       <nav class="menu" aria-label={tr('Main menu')}>
         <h1>
           <img src="/beezers.svg" alt="Beezers" draggable={false} />
+          <span class="game-version">v{gameVersion}</span>
         </h1>
         <div class="buttons">
           <button class="bar go" onClick={() => launch(quickRequest(p, c))}>
@@ -344,15 +338,6 @@ export function Home(
         <Connection />
       </div>
       <div class="corner-right">
-        <span class="game-version">v{gameVersion}</span>
-        <button
-          class="quiet"
-          aria-label={tr('Controls')}
-          title={tr('Controls')}
-          onClick={() => show('controls')}
-        >
-          <Keyboard size={21} /> <span>{tr('Controls')}</span>
-        </button>
         {props.quit && (
           <button class="quiet" aria-label={tr('Quit')} title={tr('Quit')} onClick={props.quit}>
             <Power size={19} /> <span>{tr('Quit')}</span>

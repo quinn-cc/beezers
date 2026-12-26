@@ -20,7 +20,7 @@ The title bar shows **Beezers - MAJOR.MINOR.PATCH**. The installed game starts i
 
 ## Public multiplayer and bots
 
-Open **Multiplayer** to browse the [public lobby](https://beezers.io/?multiplayer). Pick a room and team, then press **U** or right-click to spawn. Press **F12** to quit immediately, including from a menu or match. **Multiplayer → LAN & hosts** also accepts an invite URL or a server address. Sign-in and password resets always use Beezers.io. The game automatically remembers your session for up to 30 days using your operating system's credential store. Use **My account → Sign out** to forget it. Local and custom hosts allow guest play and never receive your Beezers.io session.
+Open **Multiplayer** to browse the [public lobby](https://beezers.io/?multiplayer). Pick a room and team, then press **U** or right-click to spawn. Press **F12** to quit immediately, including from a menu or match. **Multiplayer → Join by code** also accepts an invite URL. Sign-in and password resets always use Beezers.io. The game automatically remembers your session for up to 30 days using your operating system's credential store. Use **My account → Sign out** to forget it. Local and custom hosts allow guest play and never receive your Beezers.io session.
 
 For a local Neural match, open the strip below **Flag Guide**, select **Neural** and choose **Play now**. From the command line, use `./Beezers --quick --difficulty neural`. The [server-side bot](../docs/BOTS.md) works without Python or a GPU for inference.
 
@@ -30,7 +30,7 @@ The desktop menu checks for a [signed update](../docs/UPDATES.md) once at launch
 
 ## Driving
 
-I and K drive forward and back. J and L steer. F or E fires, Space jumps, D activates the flag, R identifies, Q drops the current flag and U restarts. S toggles scores and C toggles the console. H toggles flags on radar. Shift + R toggles radar. With D, Guided Missile locks on, Dimension Door sends a portal through buildings or enters it while the countdown runs, and Overthruster drops through the current floor. Shift + E shows flag help. Ready shots are white bars to the right of the aiming box. Green fills each red bar during reload. Escape opens the menu. F1 switches fullscreen and F5 takes a screenshot. Rebind keys under **Settings → Gameplay → Customize controls**.
+I and K drive forward and back. J and L steer. F or E fires, Space jumps, D activates the flag, R identifies, Q drops the current flag and U restarts. S toggles scores and C toggles the console. H toggles flags on radar. Shift + R toggles radar. With D, Guided Missile locks on, Dimension Door sends a portal through buildings or enters it while the countdown runs, and Overthruster drops through the current floor. Shift + E shows flag help. Ready shots are white bars to the right of the aiming box. Green fills each red bar during reload. Escape opens the menu. F1 switches fullscreen and F5 takes a screenshot. Rebind keys under **Settings → Controls**.
 
 **Garage** lets you change your model and preview flag attachments. **Settings → Gameplay → Flag attachments** toggles the model changes. The flag guide offers test drives. A standard controller uses the left stick, the right trigger, face buttons and Start.
 
@@ -42,11 +42,11 @@ On startup Beezers looks for a compatible local host at `http://127.0.0.1:4173`.
 
 Quick Play gives you an isolated game with bots and full room permissions. Use `/set _randomSpawn 0` to use team bases. `/set _respawnTime 2` sets both the camera flight and restart delay in seconds.
 
-Open **Multiplayer → LAN & hosts** to search the local network or enter an invite. **Share on LAN** opens a listener for the selected private interface until you stop sharing or close the embedded server. Friends can use a browser or Vulkan.
+To host on a local network, follow the [LAN server instructions](../docs/HOSTING.md#local-and-lan-play).
 
 For internet games, choose **Multiplayer → Private server → Host on Beezers.io**. Friends can enter your six-character code in **Join by code** and select **Find room on Beezers.io** if they started locally. For LAN games, paste the full invite there and confirm the address with **Connect**. Codes are specific to a server. **This computer only** keeps a room on the host computer. Drivers choose **Ready up**, then the host presses **Start match**. Public listings are set up by [server operators](../docs/MODS.md).
 
-Choose **Sign in → Create account** to reserve your pilot name. Enter the code from your email to verify it. Open [Community](https://beezers.io/community/) in a browser to manage play groups, admin groups or forums.
+Choose **Pilot profile → Create account** to reserve your pilot name. Enter the code from your email to verify it. Open [Community](https://beezers.io/community/) in a browser to manage play groups, admin groups or forums.
 
 You can specify the server and room on the command line.
 

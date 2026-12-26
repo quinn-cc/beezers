@@ -6,7 +6,7 @@ Use a ZIP to keep your artwork, sound effects, blueprints, scripts and documenta
 
 [Afterglow](../examples/afterglow/) adds a flag called Aurora Prism. Carrying it improves turning, and jumping leaves a temporary decoy. A host can change the decoy lifetime and recharge time.
 
-On the website, open **Mod Bank → Submit a mod**. You can download the example and creator reference without signing in. Unpack the example, edit your files, then ZIP the contents of the folder with `manifest.json` at the root. The separate reference download includes the [manifest schema](schemas/mod-manifest.json), blueprint schemas, two sample mods and the script API. Use the schemas in your editor for suggestions and basic checks. The server also verifies the referenced files and their compatibility with the game.
+On the website, open **Mod Bank → Submit a mod**. You can download the example and creator reference without signing in. Unpack the starter and keep [AGENTS.md](https://beezers.io/examples/AGENTS.md) at the workspace root. Edit the files in `examples/afterglow/`, then ZIP only the contents of that directory with `manifest.json` at the root. The separate reference download includes the [manifest schema](schemas/mod-manifest.json), blueprint schemas, two sample mods and the script API. Use the schemas in your editor for suggestions and basic checks. The server also verifies the referenced files and their compatibility with the game.
 
 From the repository root, with the project dependencies installed, run the packer.
 

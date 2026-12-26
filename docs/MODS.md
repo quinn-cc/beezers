@@ -68,7 +68,7 @@ The host rejects unknown IDs, unrelated abilities, out-of-range values and incom
 
 ## Build a pack
 
-1. In the browser, choose **Mod Bank → Create mod**. Edit the sample, inspect the map preview and save a local draft. Export the validated JSON. Saving a draft and exporting a pack both stay on the device.
+1. In the browser, choose **Community → Mod Bank → Submit a mod → Blueprint editor**. Edit the sample, inspect the map preview and save a local draft. Export the validated JSON. Saving a draft and exporting a pack both stay on the device.
 2. Choose a unique ID and a three-part version. You can also build a [ZIP package with scripts, artwork, screenshots and sound](MOD-PACKAGES.md). A self-hosting operator can review a JSON pack, place it in `content/mods/` and run `npm run validate`. For the public catalog, follow the [submission and review guide](MARKETPLACE.md).
 3. Restart the host. In the installed game, go to **Private server** and open **Server mods**, enable the pack and choose a world. Players can inspect the same pack in the mod bank and uninstall it later.
 4. For a public room, list pack IDs in `content/lobby.json`. [Moonrise](../content/mods/moonrise.json) changes a world’s palette. [Tremors](../content/mods/tremors.json) emits shockwaves on hard landings. [Mirage](../content/mods/mirage.json) leaves a decoy and grants a speed burst on power flag pickup.

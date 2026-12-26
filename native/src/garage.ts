@@ -31,7 +31,7 @@ export class Terrace {
   ) {
     this.place = new Garage(c, true)
     this.meshes = new Meshes(new Materials())
-    this.place.select(p.model, p.team, p.previewFlag, renderPlan(this.adapter, p).low)
+    this.place.select(p.model, 'rogue', p.previewFlag, renderPlan(this.adapter, p).low)
     this.backdrop.colorSpace = T.SRGBColorSpace
   }
   async ready() {
@@ -42,7 +42,7 @@ export class Terrace {
     const { place, p, uniforms: w, matrix: m } = this
     const { camera, mainLight: light, scene } = place
     const plan = renderPlan(this.adapter, p)
-    place.select(this.displayTank || p.model, p.team, p.previewFlag, plan.low)
+    place.select(this.displayTank || p.model, 'rogue', p.previewFlag, plan.low)
     place.setFocus(focus, width, height)
     place.resize(width, height)
     place.advance((this.t += dt), dt, p.reduced)

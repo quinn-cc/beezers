@@ -71,7 +71,7 @@ export class Waiting {
   }
   act(peer: Client, cmd: LobbyInput, now: number) {
     const members = this.room.clients
-    if (!members.has(peer) || cmd.kind === 'team') return false
+    if (!members.has(peer) || cmd.kind === 'team' || cmd.kind === 'watch') return false
     if (cmd.kind === 'chat') {
       if (now < peer.nextChat) return false
       peer.nextChat = now + 450

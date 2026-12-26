@@ -1,3 +1,4 @@
+import { roomCatalog } from '../../shared/teams.js'
 import { garageCamera } from './camera.js'
 import { hardware, material } from './gpu/finishes.js'
 import * as THREE from 'three'
@@ -200,6 +201,7 @@ export class Garage {
     private readonly catalog: Catalog,
     native = false,
   ) {
+    this.catalog = roomCatalog(catalog, { teams: [], mode: 'solo' })
     if (!native) {
       this.sky = new Sky(catalog.maps[catalog.defaults.map])
       this.probe = new LightProbe(this.scene, this.sky.root, new THREE.Color('#b19b78'))

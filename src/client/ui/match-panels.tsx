@@ -1,19 +1,7 @@
 import { tr } from '../i18n.js'
 import { roomVisibility, practiceSite, singleTab } from '../transport.js'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import {
-  Check,
-  Bug,
-  Copy,
-  Flag,
-  Crown,
-  Route,
-  Keyboard,
-  LogOut,
-  Play,
-  Terminal,
-  Settings as Cog,
-} from 'lucide-preact'
+import { Check, Bug, Copy, Flag, Crown, Route, LogOut, Play, Terminal, Settings as Cog } from 'lucide-preact'
 import { membershipEnded } from '../../shared/community.js'
 import { nativeMenu } from './account.js'
 import { individual, modeInfo, paletteFor, teamFlagCode } from '../../shared/types.js'
@@ -24,7 +12,7 @@ import { invite } from '../profile.js'
 import { localRoomOnly } from './lan.js'
 import type { MatchView as Session } from './contract.js'
 import { Emblem, PilotMark, Popup, goalText } from './common.js'
-import { ControlsHelp, Settings } from './options.js'
+import { Settings } from './options.js'
 import { ManualReport, ReportAction } from './issues.js'
 
 export { Chat } from './chat.js'
@@ -118,16 +106,10 @@ function Menu({ session: s, leave }: MatchProps) {
             <Play fill="currentColor" />
             {tr('Resume')}
           </button>
-          <div class="menu-pair">
-            <button class="secondary" onClick={() => s.show('settings')}>
-              <Cog />
-              {tr('Settings')}
-            </button>
-            <button class="secondary" onClick={() => s.show('controls')}>
-              <Keyboard />
-              {tr('Controls')}
-            </button>
-          </div>
+          <button class="secondary" onClick={() => s.show('settings')}>
+            <Cog />
+            {tr('Settings')}
+          </button>
           <div class="menu-pair">
             <button class="secondary" onClick={() => s.shortcut('commands')}>
               <Terminal /> {tr('Commands')}
@@ -336,7 +318,7 @@ export function MatchPanels(props: MatchProps) {
       </Popup>
     )
   const back = () => s.show('menu')
-  if (s.panel === 'controls') return <ControlsHelp close={back} prefs={s.engine.prefs} update={s.update} />
+
   if (s.panel === 'settings')
     return (
       <Settings

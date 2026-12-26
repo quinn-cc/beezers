@@ -50,7 +50,7 @@ export function referenceZip() {
     '# Beezers mod reference',
     '',
     'Open [Building a mod package](docs/MOD-PACKAGES.md) first.',
-    'For a working project, download the example ZIP from Submit a mod and unpack it into examples/afterglow/.',
+    'For a working project, download the example ZIP from Submit a mod and unpack it here. It includes AGENTS.md and examples/afterglow/.',
     'The [script guide](docs/MOD-SCRIPTS.md) lists the supported events and actions.',
     'See content/mods for two examples of changing the rules of a match.',
     '',
@@ -70,7 +70,7 @@ export function referenceZip() {
 
 // One auditable, repeatable download on the site, in desktop hosting and
 // in the standalone server. Never include an author's local extras.
-export function exampleZip() {
+function exampleFiles() {
   const files = modFiles('examples/afterglow')
   const names = [
     'art/cover.png',
@@ -89,5 +89,20 @@ export function exampleZip() {
     'b1dc218d90fc0ea6c610212ba0ae9cdb78ab3653b2aedee903a526a086593bfb'
   )
     throw Error('The example pickup chime has changed.')
-  return zipMod(files)
+  return files
+}
+
+export function exampleZip() {
+  return zipMod(exampleFiles())
+}
+
+// Keep agent instructions outside the uploadable pack. The importer rejects
+// any file that isn't referenced by the manifest.
+export const agentGuide = () => readFileSync('docs/MOD-AGENTS.md')
+export function starterZip() {
+  const files = exampleFiles()
+  return zipMod({
+    'AGENTS.md': agentGuide(),
+    ...Object.fromEntries(Object.entries(files).map(([name, data]) => ['examples/afterglow/' + name, data])),
+  })
 }

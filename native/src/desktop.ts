@@ -98,6 +98,10 @@ export class Desktop {
         case 'fullscreen':
           this.fullscreen()
           break
+        case 'openHosting':
+          if (!match && !gpu.openHosting(msg.guide))
+            panel.send({ type: 'lobby', error: tr('Open beezers.io/downloads/ in your browser.') })
+          break
         case 'openCreator':
           if (!match && !gpu.openCreator())
             panel.send({ type: 'lobby', error: tr('Open beezers.io/mods in your browser to submit a mod.') })

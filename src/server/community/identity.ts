@@ -161,6 +161,9 @@ export class Accounts {
       agent,
     )
   }
+  displayName(id: string) {
+    return this.db.one<{ name: string }>('SELECT name FROM accounts WHERE id=?', id)?.name
+  }
   find(name: string) {
     return this.db.one<{ id: string; name: string }>(
       'SELECT id,name FROM accounts WHERE handle=?',

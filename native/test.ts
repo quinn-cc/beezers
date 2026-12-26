@@ -122,7 +122,7 @@ const browser = env.MENU === '1' || observerRoom ? undefined : await launchBrows
 const nativeEnv = {
   ...env,
   // The public directory opens first. Keep its requests offline while the
-  // test switches to a private invite or scans for a local host.
+  // test switches to a private invite.
   NODE_USE_ENV_PROXY: '1',
   NODE_OPTIONS: [env.NODE_OPTIONS, '--disable-warning=UNDICI-EHPA'].filter(Boolean).join(' '),
   HTTPS_PROXY: 'http://127.0.0.1:9',
@@ -267,9 +267,9 @@ try {
     await until(() => !!log('LOBBY'), 'account menu')
     await delay(800)
     await capture('account-start')
-    await click(885, 43)
-    await capture('account-login')
-    await click(438, 521)
+    await click(1080, 40)
+    await capture('account-profile')
+    await click(530, 410) // Create account
     await capture('account-register')
     await click(445, 282)
     input(
@@ -287,7 +287,8 @@ try {
     await capture('account-code')
     input('Escape')
     await delay(500)
-    await click(885, 43)
+    await click(1080, 40)
+    await click(741, 410) // Sign in
     await capture('account-resume')
     const verification = codeFromMail()
     assert.match(verification, /^\d{8}$/)
@@ -295,7 +296,7 @@ try {
     input(...verification, 'Return')
     await delay(980)
     await capture('account-verified')
-    await click(886, 40)
+    await click(1080, 40)
     await capture('account-current')
     if (host) assert.equal(host.community?.accounts.find('raven')?.name, 'raven')
     const session = () =>
@@ -305,15 +306,16 @@ try {
     if (host) assert.ok(original)
     const saved = join(temp, 'Beezers/session.json')
     await until(() => existsSync(saved), 'saved native registration')
-    await click(625, 431)
+    await click(625, 413)
     if (host) await until(() => !session(), 'native sign out')
     else await delay(800)
     await until(() => !existsSync(saved), 'removed native registration')
-    await click(885, 43)
+    await click(1080, 40)
+    await click(741, 410) // Sign in
     if (host && !env.LOBBY) {
-      await click(830, 521)
+      await click(830, 494)
       await capture('account-forgot')
-      await click(477, 397)
+      await click(477, 373)
       input(...emailKeys, 'Return')
       await until(() => /^\d{6}$/.test(pin), 'six-digit reset code')
       await delay(550)
@@ -341,15 +343,15 @@ try {
   } else if (!browser && env.DRIVE) {
     await until(() => !!log('LOBBY'), 'terrain menu')
     await delay(650)
-    await click(221, 585)
+    await click(210, 549)
     // The stock map cards share one row at this test's 1280x720 viewport.
     // Choose by the same catalogue order as Quick Play when maps are added.
     const maps = ordered(host!.rooms.catalog.maps)
     const index = maps.findIndex((m) => m.id === env.DRIVE)
     assert.ok(index >= 0, 'Unknown DRIVE map ' + env.DRIVE)
-    const x = Math.round(125 + (1030 * (index + 0.5)) / maps.length)
+    const x = Math.round(183 + (914 * (index + 0.5)) / maps.length)
     await click(x, 418)
-    await click(1120, 536)
+    await click(1052, 501)
     await capture('picker-' + env.DRIVE)
     if (env.DRIVE === 'apocalypse') {
       // A missing image in the local panel draws a blue question mark over
@@ -368,7 +370,7 @@ try {
       }
       assert.ok(visible > 160, 'Expected the Apocalypse thumbnail in the local menu')
     }
-    await click(980, 609)
+    await click(980, 558)
   } else if (browser && env.LOBBY) {
     const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
     if (env.ACCOUNT === '1') {
@@ -398,44 +400,27 @@ try {
     await p.getByRole('button', { name: 'Start match' }).waitFor()
     await until(() => !!log('LOBBY'), 'menu')
     await delay(540)
-    await click(198, 350)
-    await click(120, 291) // LAN & hosts
-    if (originalHost) {
-      await capture('servers')
-      await click(521, 241)
-      input(
-        ...'127',
-        'period',
-        '0',
-        'period',
-        '0',
-        'period',
-        '1',
-        'down:Shift_L',
-        'semicolon',
-        'up:Shift_L',
-        ...new URL(url).port,
-        'Return',
-      )
-      await delay(1750)
-    }
-    await capture('listed')
+    await click(198, 365)
+    await click(110, 125) // Join by code
     const invite = await p.locator('.share .copy-row b').innerText()
     assert.match(invite, /^[A-Z0-9]{6}$/)
-    await click(120, 180) // Join by code
-    // Focus follows the room input, including on hosts that display a
-    // different server address or an online lookup button.
-    input(...invite.toLowerCase())
+    if (originalHost) {
+      input('paste:' + url + '/?room=' + invite)
+      await capture('servers')
+      input('Tab', 'Return') // Confirm the invite destination.
+      await delay(1750)
+    } else input(...invite.toLowerCase())
     await delay(600)
     await capture('private-code')
-    input('Return')
+    if (originalHost) await click(760, 685)
+    else input('Return')
     await delay(800)
     if (env.MODDED) {
       await capture('mod-prompt')
       const moonrise = [...host!.rooms.lobby.mods.values()].find((mod) => mod.info.id === 'moonrise')!
       const pack = join(temp, 'Beezers/mods', moonrise.info.sha256 + '.json')
       assert.equal(existsSync(pack), false)
-      await click(1100, 618)
+      await click(1000, 685)
       await until(() => existsSync(pack), 'native mod download')
       assert.equal(readFileSync(pack, 'utf8'), moonrise.payload)
       await delay(900)
@@ -445,7 +430,7 @@ try {
     await until(() => !!log('READY'), 'live team selection')
     await delay(350)
     await capture('teams')
-    await click(810, 655)
+    await click(640, 655)
     await delay(550)
     await capture('waiting')
     await p
@@ -468,7 +453,7 @@ try {
     await spawnDriver(p)
   } else if (!browser && env.ACCOUNT === '1') {
     await reserveName()
-    await click(222, 280)
+    await click(222, 314)
   } else if (!browser) {
     await until(() => !!log('LOBBY'), 'intro screen')
     await delay(660)
@@ -477,8 +462,8 @@ try {
       input(prefix + 'grab:960,600', prefix + 'grab:995,615')
       const { width, height } = JSON.parse(log('LOBBY')!)
       // The fullscreen button is near the top right of the scaled panel.
-      const x = Math.round((1920 - width) / 2 + 0.92 * width)
-      const y = Math.round((1200 - height) / 2 + 0.06 * height)
+      const x = Math.round((1920 - width) / 2 + 0.939 * width)
+      const y = Math.round((1200 - height) / 2 + 0.05 * height)
       input(`${prefix}hover:${x},${y}`, `click:${x},${y}`)
       await until(
         () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).fullscreen === false,
@@ -499,7 +484,7 @@ try {
     // The local host adds a connect button, which shifts the centered panel.
     // Sample one vertical strip through the five row backgrounds.
     const rows: boolean[] = []
-    const strip = listing.getImageData(300, 140, 1, 235).data
+    const strip = listing.getImageData(300, 172, 1, 211).data
     let inRow = false
     for (let i = 0; i < strip.length; i += 4) {
       const [r, g, b] = strip.subarray(i, i + 3)
@@ -512,19 +497,18 @@ try {
     assert.deepEqual(rows, [false, false, false, false, true], 'Expected only Monarch to be highlighted')
     input('Escape')
     await delay(460)
-    await click(198, 350)
-    await click(120, 291)
+    await click(198, 365)
     await capture('rooms')
-    await click(120, 236) // Private server
+    await click(110, 163) // Private server
     await capture('host-location')
-    await click(748, 453) // This computer only
+    await click(716, 361) // This computer only
     await capture('host')
-    await click(980, 568)
+    await click(951, 517)
     await capture('team-editor')
     // Choose the fourth stock color and add it under its default name.
-    await click(880, 275)
+    await click(839, 239)
     await capture('team-green')
-    await click(932, 438)
+    await click(897, 403)
     await capture('first-team')
     const photos = ['rooms', 'host', 'team-editor', 'team-green', 'first-team'].map((name) =>
       readFileSync(join(out, name + '.png')),
@@ -535,13 +519,13 @@ try {
     // selected team's swatch in the saved row at this test's fixed size.
     const saved = createCanvas(1280, 720).getContext('2d')
     saved.drawImage(await loadImage(photos[4]), 0, 0)
-    const [red, green, blue] = saved.getImageData(738, 572, 1, 1).data
+    const [red, green, blue] = saved.getImageData(718, 520, 1, 1).data
     assert.ok(green > 130 && green > red + 60 && green > blue + 25, 'Expected a saved green team')
     input('Escape')
     await delay(460)
     await click(206, 411)
     await capture('garage')
-    await click(322, 536)
+    await click(322, 486)
     input('End', 'Return')
     await until(
       () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).previewFlag === 'wings',
@@ -549,12 +533,12 @@ try {
     )
     await delay(875)
     await capture('wingPreview')
-    await click(210, 385) // Monarch is preview-only for a guest.
+    await click(210, 412) // Monarch is preview-only for a guest.
     await capture('locked-preview')
     assert.equal(JSON.parse(readFileSync(profile, 'utf8')).model, 'comet')
     input('Escape')
     await delay(440)
-    await click(204, 535)
+    await click(204, 505)
     await capture('guide')
     await wheel(742, 462, -5, 'guide-down')
     await wheel(742, 462, 9, 'guide-up')
@@ -562,26 +546,24 @@ try {
     input('Escape')
     await delay(460)
     await click(1230, 42)
-    await click(566, 134)
+    await click(522, 120)
     await capture('graphics')
-    await click(874, 134)
+    await click(758, 120)
     await capture('audio')
     // Drag the master slider toward 25%, then test both sound modes.
     const settings = () => JSON.parse(readFileSync(profile, 'utf8'))
-    input('cursor:790,606', 'grab:1004,378', 'drag:1004,378,960,378')
+    input('cursor:790,606', 'grab:994,356', 'drag:994,356,948,356')
     await until(() => Math.abs(settings().volume - 0.25) < 0.08, 'master volume drag')
-    await click(815, 306)
-    assert.equal(settings().reflections, false, 'regular sound')
-    await click(900, 306)
-    assert.equal(settings().reflections, true, 'ray-traced sound')
-    input('Escape')
-    await delay(510)
-    await click(1106, 680)
+    await click(804, 273)
+    await until(() => settings().reflections === false, 'regular sound')
+    await click(884, 273)
+    await until(() => settings().reflections === true, 'ray-traced sound')
+    await click(876, 120) // Controls
     await capture('bindings')
     await wheel(572, 455, -5, 'keys-down')
     await wheel(572, 455, 9, 'keys-up')
     await verifyScroll('bindings', 'keys-down', 'keys-up')
-    await click(695, 389)
+    await click(680, 373)
     input('w')
     await until(
       () => existsSync(profile) && JSON.parse(readFileSync(profile, 'utf8')).bindings.forward[0] === 'KeyW',
@@ -590,7 +572,7 @@ try {
     await capture('remapped')
     input('Escape')
     await delay(510)
-    await click(222, 280)
+    await click(222, 314)
   }
   await until(() => !!log('READY'), 'native room')
   const { code, id } = JSON.parse(log('ROOM')!)
@@ -868,10 +850,10 @@ try {
     await click(642, 546)
     await until(() => lines.filter((s) => s.startsWith('LOBBY ')).length >= 2, 'back to lobby')
     await delay(450)
-    await click(221, 585)
+    await click(210, 549)
     await capture('picker')
     await click(553, 410)
-    await click(951, 579)
+    await click(951, 558)
     await until(() => lines.filter((s) => s.startsWith('READY ')).length === 2, 'change map')
     const next = JSON.parse(
       lines

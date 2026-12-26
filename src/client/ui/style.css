@@ -385,7 +385,7 @@ strong {
 }
 .menu h1 {
   width: 118%;
-  margin: 0 0 12% -9%;
+  margin: 0 0 4% -9%;
   line-height: 0;
   filter: drop-shadow(0 3px 3px #03151ca6);
 }
@@ -506,16 +506,13 @@ strong {
   right: var(--pad);
 }
 .game-version {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
-  padding: 2px 7px 3px;
-  border-radius: 3px;
-  font-size: clamp(12px, calc(1.54 * var(--font-vh, 1vh)), 16px);
+  display: block;
+  text-align: center;
+  font: 600 clamp(11px, 1.5vh, 16px)/1.2 var(--font);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  color: #fff3d6;
-  background: #0c2129c9;
+  letter-spacing: 0.08em;
+  color: #f5dfb5;
+  text-shadow: 0 1px 3px #07181b;
 }
 .quiet,
 .online {
@@ -701,7 +698,7 @@ strong {
     font-size: clamp(10px, min(calc(1.37 * var(--font-vw, 1vw)), calc(2.22 * var(--font-vh, 1vh))), 15px);
   }
   .menu h1 {
-    margin-bottom: 8%;
+    margin-bottom: 4%;
   }
   .bar {
     min-height: 2.86em;
@@ -776,7 +773,7 @@ strong {
   }
   .menu h1 {
     width: 94%;
-    margin: 0 auto 5%;
+    margin: 0 auto 2%;
   }
   .bar,
   .bar.go {
@@ -835,7 +832,7 @@ strong {
     padding-inline: 0.35em;
     font-size: 0.91em;
   }
-  .home .tools .profile:not(.auth-trigger) {
+  .home .tools .profile {
     padding-right: 7px;
     min-width: 100px;
     max-width: 118px;
@@ -849,9 +846,6 @@ strong {
   }
 }
 @media (orientation: landscape) and (max-width: 450px) {
-  .home .game-version {
-    bottom: calc(100% + 12px);
-  }
   .home .corner-right .quiet {
     width: 32px;
     height: 28px;
@@ -1239,11 +1233,6 @@ a.download-client {
   }
   .home .model-nav {
     bottom: calc(var(--safe-bottom) + 33vh);
-  }
-  .home .game-version {
-    position: static;
-    font-size: 11px;
-    padding-inline: 4px;
   }
 }
 @media (max-aspect-ratio: 1/1) and (max-width: 360px) {

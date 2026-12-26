@@ -708,7 +708,7 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
       e.preventDefault()
       e.stopPropagation()
       if (s.error || s.welcome.entry) leave()
-      else s.show(s.panel === 'controls' || s.panel === 'settings' ? 'menu' : 'race')
+      else s.show(s.panel === 'settings' ? 'menu' : 'race')
       menuDismissed()
     }
     document.addEventListener('keydown', escape)

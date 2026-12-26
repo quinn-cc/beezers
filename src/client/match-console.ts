@@ -15,7 +15,7 @@ import {
 import type { Prefs } from './profile.js'
 import type { Field } from './render/arena.js'
 
-export type Panel = 'race' | 'scores' | 'menu' | 'controls' | 'settings' | 'chat'
+export type Panel = 'race' | 'scores' | 'menu' | 'settings' | 'chat'
 export interface Message {
   text: string
   name: string

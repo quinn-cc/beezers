@@ -1,6 +1,7 @@
 import { Directory, directoryPath } from './directory.js'
 import { LanHost, type LanOptions } from './lan.js'
-import { lanPath } from '../shared/lan.js'
+import { lanPath, publicArena, publicListingIP } from '../shared/lan.js'
+import { resolve4 } from 'node:dns/promises'
 import { issuePath } from '../shared/issues.js'
 import { Portal, phoneOrigin, type PortalOptions } from './community/portal.js'
 import { releaseFiles } from './downloads.js'
@@ -19,6 +20,7 @@ import { HZ, PROTOCOL } from '../shared/types.js'
 
 const types: Record<string, string> = {
   '.jpg': 'image/jpeg',
+  '.md': 'text/plain; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.css': 'text/css',
   '.html': 'text/html',
@@ -85,6 +87,23 @@ export async function createHost(
   const community = options.community
     ? new Portal(options.community, { catalog, mods: lobby.mods })
     : undefined
+  // Display only public DNS addresses for the official deployment. Custom
+  // hosts publish their own aliases in lobby.json. Never expose a bind address.
+  let refreshAddress: ReturnType<typeof setInterval> | undefined
+  if (options.community?.origin === publicArena) {
+    const automatic = [...lobby.servers.values()].filter((slot) => !slot.publicIPs)
+    const refresh = async () => {
+      try {
+        const ips = (await resolve4(new URL(publicArena).hostname)).filter(publicListingIP).slice(0, 8)
+        for (const slot of automatic) slot.publicIPs = ips
+      } catch {
+        for (const slot of automatic) slot.publicIPs = undefined
+      }
+    }
+    void refresh()
+    refreshAddress = setInterval(refresh, 300000)
+    refreshAddress.unref()
+  }
   const directory = new Directory(catalog, lobby.community)
   const rooms = new Rooms(catalog, limits, commands, community, lobby)
   // A site's allowed effect pool (even a pool of one) is host-only.
@@ -321,6 +340,7 @@ export async function createHost(
       })
     },
     async close() {
+      clearInterval(refreshAddress)
       await lan.close()
       rooms.close()
       wss.close()

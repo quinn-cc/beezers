@@ -142,7 +142,7 @@ export class Room {
   // A player choosing a team can see the public field, but has no pilot,
   // observer slot, chat, vote or command privileges.
   readonly clients = new Set<Client>()
-  readonly selecting = new Map<Client, string>()
+  readonly selecting = new Map<Client, { model: string; canWatch: boolean }>()
   get occupied() {
     return this.clients.size + this.selecting.size > 0
   }
@@ -202,7 +202,11 @@ export class Room {
     // Idle and waiting rooms have no tick stream to refresh their view.
     const preview = !error && (peer || this.waiting || !this.clients.size)
     for (const c of peer ? [peer] : this.selecting.keys())
-      c.send({ op: 'teams', state, preview: preview ? this.view(c) : undefined })
+      c.send({
+        op: 'teams',
+        state: { ...state, canWatch: this.selecting.get(c)?.canWatch },
+        preview: preview ? this.view(c) : undefined,
+      })
   }
   readonly match: Match
   constructor(
@@ -244,6 +248,11 @@ export class Room {
       code: this.code,
       private: this.unlisted,
       rules,
+      sideCounts: playableSides(rules).map((team) => {
+        const members = frame.pilots.filter((p) => p.team === team)
+        const bots = members.filter((p) => p.bot).length
+        return { humans: members.length - bots, bots }
+      }),
       humans: humans.length,
       bots: frame.pilots.length - humans.length,
       viewers: this.clients.size - humans.length,
@@ -394,13 +403,16 @@ export class Rooms {
   lookup(code: string): RoomInfo | undefined {
     const room = this.rooms.get(code)
     const slot = this.lobby.servers.get(code)
+    const host = room?.hostAccount ?? (slot ? this.community?.owner : undefined)
+    const author = slot?.author ?? (host ? this.community?.accounts.displayName(host) : undefined)
     if (room) {
       if (!room.joinable) return
       const info = room.info()
-      return slot ? { ...info, author: slot.author, publicIPs: slot.publicIPs } : info
+      return { ...info, author, publicIPs: slot?.publicIPs }
     }
     if (!slot) return
     const info = previewRoom(this.catalog, slot)
+    info.author = author
     const owner = this.community?.owner
     if (owner && this.community!.groups.restricted(owner)) info.membersOnly = true
     return info
@@ -530,11 +542,10 @@ export class Rooms {
       room.membersOnly = !!room.hostAccount && !!this.community?.groups.restricted(room.hostAccount)
     }
     c.version = request.version
-    if (request.chooseTeam && room.match.rules.mode !== 'solo') {
+    if (request.chooseTeam && (action !== 'create' || room.match.rules.mode !== 'solo')) {
       this.checkAdmission(c, room)
-      if (room.match.humans.length >= room.match.rules.capacity) throw Error('This room is full.')
       c.room = room
-      room.selecting.set(c, model)
+      room.selecting.set(c, { model, canWatch: action !== 'create' })
       room.roster(c)
       return
     }
@@ -752,7 +763,19 @@ export class Rooms {
       if (!c.room) return
       const choice = c.room.selecting.get(c)
       if (choice) {
-        if (packet.op !== 'lobby' || packet.action.kind !== 'team') return
+        if (packet.op !== 'lobby') return
+        if (packet.action.kind === 'watch' && choice.canWatch) {
+          c.metrics.activity()
+          c.watch = true
+          try {
+            this.seat(c.room, c, '', choice.model)
+          } catch (error) {
+            c.watch = false
+            c.depart(error instanceof Error ? error.message : 'Unable to observe this room.')
+          }
+          return
+        }
+        if (packet.action.kind !== 'team') return
         const { team } = packet.action
         if (!playableSides(c.room.match.rules).includes(team)) {
           c.room.roster(c, 'Choose a team in this room.')
@@ -764,7 +787,7 @@ export class Rooms {
         }
         try {
           c.metrics.activity()
-          this.seat(c.room, c, team, choice)
+          this.seat(c.room, c, team, choice.model)
         } catch (error) {
           c.depart(error instanceof Error ? error.message : 'Unable to join this team.')
         }

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 import { PROTOCOL, type RoomInfo } from '../shared/types.js'
+import { playableSides } from '../shared/teams.js'
 import { communityOrigin } from '../shared/lan.js'
 import type { Catalog } from '../shared/content.js'
 import { previewRoom, type Rooms } from './rooms.js'
@@ -22,6 +23,10 @@ const presence = z.strictObject({
   membersOnly: z.boolean(),
   humans: z.int().min(0).max(128),
   bots: z.literal(0),
+  sideCounts: z
+    .array(z.strictObject({ humans: z.int().min(0).max(128), bots: z.literal(0) }))
+    .max(7)
+    .optional(),
   viewers: z.int().min(0).max(2048),
   stage: z.enum(['ready', 'play', 'over']),
   remaining: z.int().min(0).max(86400),
@@ -52,6 +57,7 @@ export function announcement(room: RoomInfo, origin: string, key: KeyObject, tim
     membersOnly: !!membersOnly,
     humans,
     bots,
+    sideCounts: room.sideCounts,
     viewers,
     stage,
     remaining: Math.max(0, Math.ceil(remaining)),
@@ -92,12 +98,25 @@ export class Directory {
       Math.abs(now - time) > 35_000 ||
       entry.digest !== record.spec ||
       humans > entry.room.rules.capacity ||
+      (record.sideCounts &&
+        (record.sideCounts.length !== playableSides(entry.room.rules).length ||
+          record.sideCounts.reduce((total, side) => total + side.humans, 0) !== humans)) ||
       (idle && (humans + viewers > 0 || stage !== 'ready')) ||
       !verify(null, encoded(record), entry.key, Buffer.from(signature, 'base64url'))
     )
       return false
     entry.time = time
-    entry.room = { ...entry.room, idle, membersOnly, humans, bots, viewers, stage, remaining }
+    entry.room = {
+      ...entry.room,
+      sideCounts: record.sideCounts,
+      idle,
+      membersOnly,
+      humans,
+      bots,
+      viewers,
+      stage,
+      remaining,
+    }
     return true
   }
   async handle(req: IncomingMessage, res: ServerResponse) {

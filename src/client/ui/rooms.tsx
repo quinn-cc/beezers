@@ -1,6 +1,7 @@
 import { language, tr } from '../i18n.js'
 import { menuDismissed } from './menu-sounds.js'
 import {
+  downloadPage,
   currentServer,
   publicArena,
   publicHost,
@@ -12,9 +13,9 @@ import {
   supportsMods,
 } from '../transport.js'
 import { communityOrigin, gameAddress } from '../../shared/lan.js'
-import { HostLocation, localRoomOnly, openRoomServer, RoomHost, Servers } from './lan.js'
+import { HostLocation, localRoomOnly, openRoomServer, RoomHost } from './lan.js'
 import { matches, publicLocation, roomFields, searchIndex } from '../directory-search.js'
-import { DirectoryBrowser, DirectoryScreen } from './directory.js'
+import { DirectoryBrowser, DirectoryScreen, SettingsDetails } from './directory.js'
 import { useAccount } from './account.js'
 import { Map as WorldMap, Globe2, Network, Download, Server } from 'lucide-preact'
 import { applyMods, type ModRecord } from '../../shared/mods.js'
@@ -33,7 +34,22 @@ import {
 } from '../../shared/teams.js'
 import { TeamEditor, TeamList } from './teams.js'
 import { useEffect, useMemo, useState, useRef } from 'preact/hooks'
-import { Bot, Eye, KeyRound, LockKeyhole, Plus, RotateCw, UsersRound } from 'lucide-preact'
+import {
+  Bot,
+  Clock,
+  Flag,
+  Signal,
+  UserRound,
+  Crosshair,
+  ArrowUp,
+  Target,
+  CornerUpRight,
+  KeyRound,
+  LockKeyhole,
+  Plus,
+  RotateCw,
+  UsersRound,
+} from 'lucide-preact'
 import {
   MAX_BOTS,
   MAX_PLAYERS,
@@ -44,14 +60,14 @@ import {
 } from '../../shared/content.js'
 import { botLevels, modeInfo, type RoomInfo } from '../../shared/types.js'
 import { ordered } from '../profile.js'
-import { clock, goalText, roundDuration, Picker, Switch, type PopupProps } from './common.js'
+import { roundDuration, Picker, Switch, type PopupProps } from './common.js'
 import { joinPrefs, newRules } from '../join.js'
 import type { MenuProps } from './home.js'
 import { Row } from './options.js'
 import { BotPicker, MapArt, modes, symbols } from './quick.js'
-import { extraSettings, WorldSettings } from './world-settings.js'
+import { WorldSettings } from './world-settings.js'
 
-type RoomTab = 'browse' | 'code' | 'host' | 'servers'
+type RoomTab = 'browse' | 'code' | 'host' | 'public'
 function roomCode(value: string) {
   return value
     .toUpperCase()
@@ -127,17 +143,17 @@ function Preview({ room, catalog: c }: { room: RoomInfo; catalog: Catalog }) {
   )
 }
 function Requirements({ room, local }: { room: RoomInfo; local: ReadonlySet<string> }) {
+  if (!room.mods.length) return null
   return (
     <div class="stack tight requirements mod-status">
-      {room.mods.length > 0 && <h3>{tr('Required mods')}</h3>}
-      {room.mods.length ? (
-        room.mods.map((m) => <ModLabel key={m.sha256} info={m} ready={local.has(m.sha256)} />)
-      ) : (
-        <p>{tr('No mods required.')}</p>
-      )}
+      <h3>{tr('Required mods')}</h3>
+      {room.mods.map((m) => (
+        <ModLabel key={m.sha256} info={m} ready={local.has(m.sha256)} />
+      ))}
     </div>
   )
 }
+
 function WorldDetails({
   room,
   local,
@@ -147,61 +163,81 @@ function WorldDetails({
   local: ReadonlySet<string>
   catalog: Catalog
 }) {
-  const r = room.rules,
-    w = room.world,
-    mode = modeInfo[r.mode]
+  const r = room.rules
+  const toggle = (enabled?: boolean) => tr(enabled ? 'On' : 'Off')
   const settings = [
-    [tr('Mode'), tr(mode.name)],
-    [tr('Goal'), goalText(r)],
-    [tr('Round'), roundDuration(r.minutes)],
-    [tr('Players'), tr('Up to ') + r.capacity],
-    ...(r.maxPerTeam ? [[tr('Per team'), tr('Up to ') + r.maxPerTeam]] : []),
-    [tr('Bots'), r.fill ? tr('Fill to ') + r.fill + ' · ' + tr(botLevels[r.difficulty]) : tr('Off')],
-    [tr('Flags'), r.flags === 'none' ? tr('Off') : r.flags === 'all' ? tr('All') : tr('Positive')],
-    [tr('Jumping'), r.jump ? tr('On') : tr('Off')],
-    [tr('Ricochets'), r.ricochet ? tr('On') : tr('Off')],
-    ...(r.mode === 'capture'
-      ? [[tr('Defenders explode on capture'), r.captureWipe === false ? tr('Off') : tr('On')]]
-      : []),
-    ...(r.mode !== 'solo' && r.mode !== 'crown'
-      ? [[tr('Friendly fire'), r.friendlyFire ? tr('On') : tr('Off')]]
-      : []),
-    [tr('Spawn'), r.randomSpawn || r.mode === 'solo' ? tr('Anywhere') : tr('Bases')],
-    [tr('Gravity'), w.gravity + ' m/s²'],
-    [tr('World'), w.size.join(' × ') + ' m'],
-    ...extraSettings(r, catalog, room.mods),
-  ]
+    [tr('Mode'), symbols[r.mode], tr(modeInfo[r.mode].name)],
+    [tr('Flags'), Flag, tr(r.flags === 'none' ? 'Off' : r.flags === 'all' ? 'All' : 'Positive')],
+    [tr('Round'), Clock, roundDuration(r.minutes)],
+    [tr('Friendly fire'), Crosshair, r.mode === 'solo' || r.mode === 'crown' ? '—' : toggle(r.friendlyFire)],
+    [tr('Shot slots'), Target, r.world?.slots ?? catalog.physics.slots],
+    [tr('Jumping'), ArrowUp, toggle(r.jump)],
+    [tr('Ricochet'), CornerUpRight, toggle(r.ricochet)],
+    [tr('Bots'), Bot, r.fill ? tr('Fill to ') + r.fill + ' · ' + tr(botLevels[r.difficulty]) : tr('Off')],
+  ] as const
   return (
     <div class="stack room-detail">
-      <p>{tr(w.description)}</p>
       <Requirements room={room} local={local} />
-      <dl class="room-settings">
-        {settings.map(([label, value]) => (
+      <SettingsDetails title={tr('World settings')}>
+        {settings.map(([label, Icon, value]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd>
+              <Icon aria-hidden="true" />
+              {value}
+            </dd>
           </div>
         ))}
-      </dl>
-      <div class="team-tags">
-        {w.teams.map((t) => (
-          <span key={t.name}>
-            <i style={{ background: t.color }} />
-            {t.name}
-          </span>
-        ))}
-        {allowsRogues(r) && (
-          <span>
-            <i style={{ background: roguePalette.body }} />
-            {tr('Rogue')}
+      </SettingsDetails>
+    </div>
+  )
+}
+
+function RoomRoster({ room, directory }: { room: RoomInfo; directory: boolean }) {
+  const { origin, ips } = publicLocation(room, directory)
+  const url = new URL(origin || currentServer())
+  const address = ips[0] ? (ips[0].includes(':') ? '[' + ips[0] + ']' : ips[0]) : url.hostname
+  const host = room.author || room.waiting?.leader || (url.origin === publicArena ? 'Beezers' : url.hostname)
+  const teams = [...room.world.teams]
+  if (allowsRogues(room.rules)) teams.push({ name: tr('Rogues'), color: roguePalette.body })
+  return (
+    <section class="room-roster">
+      <div class="directory-credit">
+        <span>
+          {tr('Hosted by')} <strong>{host}</strong>
+        </span>
+        {!practiceSite() && (
+          <span class="server-address" title={url.host}>
+            {address}:{url.port || (url.protocol === 'https:' ? '443' : '80')}
           </span>
         )}
       </div>
-      <p class="small">
-        {w.buildings} {tr('structures ·')} {w.gates} {tr('gate pairs ·')} {r.flags === 'none' ? 0 : w.pickups}{' '}
-        {tr('flag sites')}
-      </p>
-    </div>
+      {teams.map((team, index) => {
+        const max =
+          index === room.rules.teams.length
+            ? room.rules.capacity
+            : (room.rules.maxPerTeam ?? room.rules.capacity)
+        const count = (key: 'humans' | 'bots') =>
+          room.sideCounts?.[index]?.[key] ?? (teams.length === 1 || room[key] === 0 ? room[key] : '—')
+        return (
+          <div class="room-team" key={team.name}>
+            <strong>
+              <i style={{ background: team.color }} />
+              {team.name}
+            </strong>
+            <span class="team-limit">{tr('Max {count}', { count: max })}</span>
+            <span title={tr('Players')}>
+              <UserRound aria-label={tr('Players')} />
+              {count('humans')}
+            </span>
+            <span title={tr('Bots')}>
+              <Bot aria-label={tr('Bots')} />
+              {count('bots')}
+            </span>
+          </div>
+        )
+      })}
+    </section>
   )
 }
 function RoomCard({
@@ -214,8 +250,7 @@ function RoomCard({
   publicAction,
   revealRoom,
 }: MenuProps & { room: RoomInfo; directory?: boolean; publicAction?: 'join' | 'watch' }) {
-  const r = room.rules,
-    full = room.humans >= r.capacity
+  const r = room.rules
   const [visit, ask] = useState(false)
   const [intent, confirm] = useState<'join' | 'watch'>()
   const [issue, warn] = useState('')
@@ -281,7 +316,7 @@ function RoomCard({
           ...joinPrefs(p, c),
           team,
           action,
-          ...(action === 'join' && rules.mode !== 'solo' ? { chooseTeam: true } : {}),
+          ...(action === 'join' ? { chooseTeam: true } : {}),
           code: room.code,
           mods: room.mods.map((m) => m.sha256),
         },
@@ -293,8 +328,6 @@ function RoomCard({
     }
   }
   const version = room.mods.map((m) => m.name + ' v' + m.version).join(', ')
-  const { origin, ips } = publicLocation(room, directory)
-  const address = [origin && new URL(origin).host, ...ips].filter(Boolean).join(' · ')
   const preview = useMemo(() => <Preview room={room} catalog={c} />, [room, c])
   return (
     <article class="server-card" aria-label={room.world.name + ' details'}>
@@ -401,7 +434,7 @@ function RoomCard({
               </button>
               <button
                 class="primary compact"
-                disabled={library.busy || (full && intent === 'join')}
+                disabled={library.busy}
                 onClick={() => void enter(intent, true)}
               >
                 <Download />
@@ -415,60 +448,13 @@ function RoomCard({
           </div>
         ) : (
           <>
-            <div class="room-preview">{preview}</div>
-            <div class="room-title">
-              <div class="server-name">
-                {room.title ??
-                  (room.waiting
-                    ? tr('{host}’s room', { host: room.waiting.leader })
-                    : tr('Private room'))}{' '}
-                · {room.code}
-              </div>
+            <header class="room-title">
               <h3>{room.world.name}</h3>
-              {room.author && (
-                <span class="server-author">
-                  {tr('By')} {room.author}
-                </span>
-              )}
-              {address && <span class="server-address">{address}</span>}
-              <b>
-                {r.maxPerTeam ? r.teams.length + tr(' teams of ') + r.maxPerTeam + ' · ' : ''}
-                {allowsRogues(r) && (r.mode === 'solo' ? tr('Rogue · ') : tr('Rogue allowed · '))}
-                {tr(modeInfo[r.mode].name)} · {roundDuration(r.minutes)}
-              </b>
-              {room.membersOnly && <span class="small">{tr('Members only')}</span>}
-              <div class="room-counts">
-                <span title={tr('Players')}>
-                  <UsersRound />
-                  {room.humans}/{r.capacity}
-                </span>
-                {!r.fill && !room.bots ? (
-                  <span>{tr('No bots')}</span>
-                ) : (
-                  <span title={tr('Bots')}>
-                    <Bot />
-                    {room.bots}
-                  </span>
-                )}
-                <span title={tr('Observers')}>
-                  <Eye />
-                  {room.viewers}
-                </span>
-                <span>
-                  {room.idle
-                    ? tr('Open')
-                    : room.waiting
-                      ? tr('Lobby · {count} ready', { count: room.waiting.ready })
-                      : room.stage === 'play'
-                        ? r.minutes === 0
-                          ? tr('In play')
-                          : clock(room.remaining)
-                        : room.stage === 'ready'
-                          ? tr('Starting')
-                          : tr('Results')}
-                </span>
-              </div>
-            </div>
+              <p>{tr(room.world.description)}</p>
+            </header>
+            <div class="room-preview">{preview}</div>
+            <RoomRoster room={room} directory={directory} />
+            {room.membersOnly && <span class="small">{tr('Members only')}</span>}
             <WorldDetails room={room} local={library.saved} catalog={c} />
           </>
         )}
@@ -485,19 +471,9 @@ function RoomCard({
               {tr('Visit host')}
             </button>
           ) : (
-            <>
-              <button class="secondary compact" disabled={library.busy} onClick={() => enter('watch')}>
-                <Eye />
-                {tr('Join as observer')}
-              </button>
-              <button
-                class="primary compact join-server"
-                disabled={full || library.busy}
-                onClick={() => enter('join')}
-              >
-                {full ? tr('Full') : tr('Join')}
-              </button>
-            </>
+            <button class="primary compact join-server" disabled={library.busy} onClick={() => enter('join')}>
+              {tr('Join')}
+            </button>
           )}
         </div>
       )}
@@ -506,6 +482,7 @@ function RoomCard({
 }
 function Browse({ directory = false, ...props }: MenuProps & { directory?: boolean }) {
   const [rooms, list] = useState<RoomInfo[]>()
+  const [ping, setPing] = useState<number>()
   const [revision, reload] = useState(0)
   const [failed, error] = useState(false)
   const { catalog: c } = props
@@ -514,10 +491,15 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
     const load = async () => {
       try {
         const get = directory ? directoryData : arenaData
-        const r = await get('/api/rooms', { signal: ctrl.signal })
+        // Rooms served by the same origin share one latency sample. A listing
+        // must not cause a connection to a third-party host before consent.
+        const start = performance.now()
+        const r = await get('/api/rooms', { signal: ctrl.signal, cache: 'no-store' })
+        const elapsed = Math.max(1, Math.round(performance.now() - start))
         if (!r.ok) throw new Error()
         const result = await r.json()
         if (!ctrl.signal.aborted) {
+          setPing(elapsed)
           list(result)
           error(false)
         }
@@ -544,12 +526,12 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
       ),
     [rooms, directory, language],
   )
-  const visible = matches(index, query)
+  const visible = matches(index, query).sort((a, b) => b.humans - a.humans)
   const key = (room: RoomInfo) => (room.remote ?? '') + '/' + room.code
   const outdated = (!directory || publicHost()) && rooms?.some((room) => room.revision !== c.revision)
   const active = !failed && !outdated ? visible.find((room) => key(room) === selected) : undefined
   const row = (room: RoomInfo) => {
-    const Icon = symbols[room.rules.mode]
+    const latency = room.remote || practiceSite() || ping === undefined ? '—' : ping + ' ms'
     return (
       <button
         class="directory-row server-row"
@@ -557,6 +539,7 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
         aria-label={tr('Preview ') + room.world.name}
         aria-description={[
           room.title,
+          latency,
           tr(modeInfo[room.rules.mode].name),
           tr('{players} of {capacity} players', { players: room.humans, capacity: room.rules.capacity }),
         ].join(', ')}
@@ -564,21 +547,20 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
         aria-pressed={active === room}
         onClick={() => select(key(room))}
       >
-        <span class={'directory-symbol ' + room.rules.mode} title={tr(modeInfo[room.rules.mode].name)}>
-          <Icon aria-hidden="true" />
-        </span>
         <span class="directory-name">
           <b>{room.world.name}</b>
-          {room.title && room.title !== room.world.name && <small>{room.title}</small>}
         </span>
-        <span class="directory-count">
-          <UsersRound />
-          {room.humans}/{room.rules.capacity}
+        <span class="directory-count" title={tr('Players')}>
+          <UsersRound aria-hidden="true" />
+          {room.humans}
+        </span>
+        <span class="server-ping" title={tr('Host response time')}>
+          <Signal aria-hidden="true" />
+          {latency}
         </span>
       </button>
     )
   }
-  const partners = visible.filter((room) => room.remote)
   return (
     <DirectoryBrowser
       source={
@@ -621,11 +603,7 @@ function Browse({ directory = false, ...props }: MenuProps & { directory?: boole
       ) : !visible.length ? (
         <p class="directory-empty">{tr('No matching servers')}</p>
       ) : (
-        <>
-          {visible.filter((room) => !room.remote).map(row)}
-          {partners.length > 0 && <h3>{tr('Community servers')}</h3>}
-          {partners.map(row)}
-        </>
+        visible.map(row)
       )}
     </DirectoryBrowser>
   )
@@ -726,9 +704,7 @@ function Code(props: MenuProps & { initial: string }) {
           {practiceSite()
             ? tr('Use a room code from another tab of this browser.')
             : local
-              ? tr(
-                  'Enter a six-character code for Beezers.io or this computer. For LAN games, paste the full invite link.',
-                )
+              ? tr('Enter a six-character code for Beezers.io or this computer.')
               : tr('Enter the six-character room code or paste an invite link.')}
         </p>
         <input
@@ -1173,7 +1149,7 @@ export function Rooms(props: MenuProps & PopupProps) {
     ['browse', UsersRound, practiceSite() ? tr('Browse') : tr('Public lobby')],
     ['code', KeyRound, tr('Join by code')],
     ['host', Plus, tr('Private server')],
-    ['servers', Network, tr('LAN & hosts')],
+    ['public', Network, tr('Host public server')],
   ] as const
   return (
     <DirectoryScreen
@@ -1187,7 +1163,7 @@ export function Rooms(props: MenuProps & PopupProps) {
           {tabs
             .filter(
               ([id]) =>
-                (id !== 'servers' || (!practiceSite() && !phoneApp())) && (id !== 'code' || !singleTab()),
+                (id !== 'public' || (!practiceSite() && !phoneApp())) && (id !== 'code' || !singleTab()),
             )
             .map(([id, Icon, label]) => (
               <button
@@ -1210,20 +1186,83 @@ export function Rooms(props: MenuProps & PopupProps) {
         <Browse {...props} directory={!practiceSite()} />
       ) : tab === 'code' ? (
         <Code {...props} initial={initial} />
-      ) : tab === 'servers' ? (
-        <>
-          <Servers switchServer={props.switchServer} />
-          {!publicHost() && <Browse {...props} />}
-        </>
+      ) : tab === 'public' ? (
+        <PublicHostGuide openHosting={props.openHosting} />
       ) : !local && localRoomOnly() && !(props.serverView?.screen === 'host' && props.serverView.mod) ? (
-        <HostLocation
-          switchServer={props.switchServer}
-          local={() => chooseLocal(true)}
-          network={() => select('servers')}
-        />
+        <HostLocation switchServer={props.switchServer} local={() => chooseLocal(true)} />
       ) : (
         <Host {...props} />
       )}
     </DirectoryScreen>
+  )
+}
+
+function PublicHostGuide({ openHosting }: Pick<MenuProps, 'openHosting'>) {
+  const open = (guide: boolean) => (event: MouseEvent) => {
+    if (!openHosting) return
+    event.preventDefault()
+    openHosting(guide)
+  }
+
+  const steps = [
+    [
+      tr('Get a public IP address'),
+      tr(
+        'Use a computer or rented server that players can reach over the internet. Set up a domain with HTTPS and WebSocket support.',
+      ),
+    ],
+    [
+      tr('Download the multiplayer server'),
+      tr(
+        'Choose Multiplayer server on the Beezers downloads page. Extract the ZIP and install Node.js 22.13 or later.',
+      ),
+    ],
+    [
+      tr('Launch your world'),
+      tr(
+        'Choose your maps and rules in content/lobby.json, then run node Beezers.mjs. Share your server link directly or request approval to appear in the Beezers.io public lobby.',
+      ),
+    ],
+  ]
+  return (
+    <section class="public-host-guide">
+      <h2>{tr('Host a public server')}</h2>
+      <p>
+        {tr(
+          'Beezers.io uses distributed hosting. When you host a world, your server runs the matches and handles player traffic. Sharing that workload helps keep hosting costs down for Beezers.io.',
+        )}
+      </p>
+      <ol>
+        {steps.map(([title, body], index) => (
+          <li key={title}>
+            <span>0{index + 1}</span>
+            <div>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div class="host-links">
+        <a
+          onClick={open(false)}
+          class="primary get-beezers"
+          href={downloadPage + '#builds'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Download />
+          {tr('Server downloads')}
+        </a>
+        <a
+          onClick={open(true)}
+          href="https://github.com/quinn-cc/beezers/blob/main/docs/MODS.md#publish-to-a-community-directory"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {tr('Public lobby listing guide')}
+        </a>
+      </div>
+    </section>
   )
 }

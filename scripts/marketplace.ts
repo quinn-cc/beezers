@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
-import { unzipSync } from 'fflate'
+import { unzipSync, zipSync } from 'fflate'
 import type { Page } from 'playwright'
 import { gameVersion } from '../src/shared/version.mjs'
 import { accountFixture } from '../tests/account-fixture.js'
@@ -198,10 +198,22 @@ try {
     author.waitForEvent('download'),
     link(author, 'Download example ZIP').click(),
   ])
-  assert.equal(example.suggestedFilename(), 'afterglow-1.0.0.beezers.zip')
-  const zip = dir + '/' + example.suggestedFilename()
-  await example.saveAs(zip)
-  await author.locator('input[type=file]').setInputFiles(zip)
+  assert.equal(example.suggestedFilename(), 'afterglow-starter.zip')
+  const starter = unzipSync(await readFile((await example.path())!))
+  const bootstrap = await author.request.get(base + '/examples/AGENTS.md')
+  assert.deepEqual(Buffer.from(starter['AGENTS.md']), await bootstrap.body())
+  const prefix = 'examples/afterglow/'
+  const project = Object.fromEntries(
+    Object.entries(starter)
+      .filter(([name]) => name.startsWith(prefix))
+      .map(([name, bytes]) => [name.slice(prefix.length), bytes]),
+  )
+  assert.ok(project['manifest.json'])
+  await author.locator('input[type=file]').setInputFiles({
+    name: 'afterglow.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipSync(project)),
+  })
   await author.getByRole('checkbox').check()
   await button(author, 'Submit for review').click()
   await status(author, 'pending')

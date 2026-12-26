@@ -1,5 +1,5 @@
 import { renderPlan, type Adapter } from '../render/gpu/profile.js'
-import { useAccount, nativeMenu } from './account.js'
+import { useAccount } from './account.js'
 import { KeyboardEditor } from './keyboard.js'
 import { keyName } from '../bindings.js'
 import { automaticLanguage, tr } from '../i18n.js'
@@ -16,13 +16,11 @@ import {
   Monitor,
   MousePointer2,
   PanelsTopLeft,
-  Save,
   Smartphone,
   Volume2,
 } from 'lucide-preact'
 import type { Catalog } from '../../shared/content.js'
 import {
-  ordered,
   silenced,
   toggleAudio,
   defaultRadarSize,
@@ -33,7 +31,7 @@ import {
   type Prefs,
   type Update,
 } from '../profile.js'
-import { Picker, Popup, Switch, TeamPick, type PopupProps } from './common.js'
+import { Picker, Popup, Switch, type PopupProps } from './common.js'
 
 export function Row({
   title,
@@ -287,10 +285,8 @@ export function Settings({
               : p.quality === 'medium'
                 ? tr('Dynamic lighting with a smaller effects budget.')
                 : tr('Balanced for this device.')
-  const [keysOpen, openKeys] = useState(false)
   const [advanced, setAdvanced] = useState(false)
-  const [tab, setTab] = useState<'play' | 'video' | 'hud' | 'audio'>('play')
-  if (keysOpen) return <ControlsHelp prefs={p} update={update} close={() => openKeys(false)} />
+  const [tab, setTab] = useState<'play' | 'video' | 'hud' | 'audio' | 'controls'>('play')
   return (
     <Popup title={tr('Settings')} close={close} extra="options">
       <div class="stack">
@@ -301,6 +297,7 @@ export function Settings({
               ['video', Monitor, tr('Graphics')],
               ['hud', PanelsTopLeft, tr('HUD')],
               ['audio', Volume2, tr('Audio')],
+              ['controls', Keyboard, tr('Controls')],
             ] as const
           ).map(([id, Icon, label]) => (
             <button
@@ -314,6 +311,7 @@ export function Settings({
             </button>
           ))}
         </div>
+        {tab === 'controls' && <ControlsHelp prefs={p} update={update} />}
         {tab === 'play' && (
           <div class="form-list">
             <Row title={tr('Language')}>
@@ -333,10 +331,6 @@ export function Settings({
                 ))}
               </select>
             </Row>
-            <button class="secondary" onClick={() => openKeys(true)}>
-              <Keyboard />
-              {tr('Customize controls')}
-            </button>
             <Row
               title={tr('Mouse steering')}
               description={
@@ -783,81 +777,78 @@ const gamepad = [
   ['Scoreboard', 'View'],
   ['Menu', 'Start'],
 ]
-export function ControlsHelp({ close, prefs, update }: OptionsProps) {
+function ControlsHelp({ prefs, update }: Pick<OptionsProps, 'prefs' | 'update'>) {
   const [tab, select] = useState<'keyboard' | 'gamepad' | 'touch'>('keyboard')
   return (
-    <Popup title={tr('Controls')} close={close} extra="help">
-      <div class="stack">
-        <div class="selector">
-          {(
-            [
-              ['keyboard', Keyboard, tr('Keyboard')],
-              ['gamepad', Gamepad2, tr('Gamepad')],
-              ['touch', Smartphone, tr('Touch')],
-            ] as const
-          ).map(([id, Icon, label]) => (
-            <button
-              key={id}
-              class={tab === id ? 'chosen' : ''}
-              aria-pressed={tab === id}
-              onClick={() => select(id)}
-            >
-              <Icon />
-              {label}
-            </button>
+    <div class="form-list help">
+      <div class="selector">
+        {(
+          [
+            ['keyboard', Keyboard, tr('Keyboard')],
+            ['gamepad', Gamepad2, tr('Gamepad')],
+            ['touch', Smartphone, tr('Touch')],
+          ] as const
+        ).map(([id, Icon, label]) => (
+          <button
+            key={id}
+            class={tab === id ? 'chosen' : ''}
+            aria-pressed={tab === id}
+            onClick={() => select(id)}
+          >
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </div>
+      <p>
+        {tab === 'keyboard'
+          ? tr(
+              'Move the pointer to start steering. Center it to stop, or use a movement key to switch back to the keyboard. Left click fires, middle click drops a flag and right click identifies a driver.',
+            )
+          : tab === 'gamepad'
+            ? tr(
+                'Connect a standard controller, then press a button in the arena. Use the mouse or touch to navigate menus.',
+              )
+            : tr(
+                'Steer with the left stick. Tap the large circle to fire. The arrow jumps, the scan button identifies a driver and the X drops your flag.',
+              )}
+      </p>
+      {tab === 'keyboard' && <KeyboardEditor prefs={prefs} update={update} />}
+      {tab === 'gamepad' && (
+        <div class="binding-grid">
+          {gamepad.map(([label, ...binding]) => (
+            <div key={label}>
+              <span>{tr(label)}</span>
+              {binding.map((k) => (
+                <kbd key={k}>{tr(k)}</kbd>
+              ))}
+            </div>
           ))}
         </div>
-        <p>
-          {tab === 'keyboard'
-            ? tr(
-                'Move the pointer to start steering. Center it to stop, or use a movement key to switch back to the keyboard. Left click fires, middle click drops a flag and right click identifies a driver.',
-              )
-            : tab === 'gamepad'
-              ? tr(
-                  'Connect a standard controller, then press a button in the arena. Use the mouse or touch to navigate menus.',
-                )
-              : tr(
-                  'Steer with the left stick. Tap the large circle to fire. The arrow jumps, the scan button identifies a driver and the X drops your flag.',
-                )}
-        </p>
-        {tab === 'keyboard' && <KeyboardEditor prefs={prefs} update={update} />}
-        {tab === 'gamepad' && (
-          <div class="binding-grid">
-            {gamepad.map(([label, ...binding]) => (
-              <div key={label}>
-                <span>{tr(label)}</span>
-                {binding.map((k) => (
-                  <kbd key={k}>{tr(k)}</kbd>
-                ))}
-              </div>
-            ))}
-          </div>
+      )}
+      <h3>{tr('On the field')}</h3>
+      <p>
+        {tr(
+          'White flags reveal their effect on pickup. Team flags keep their colors. Carry one flag at a time. Drop a power before taking a rival team’s flag.',
         )}
-        <h3>{tr('On the field')}</h3>
-        <p>
-          {tr(
-            'White flags reveal their effect on pickup. Team flags keep their colors. Carry one flag at a time. Drop a power before taking a rival team’s flag.',
-          )}
-        </p>
-        <p>
-          {tr(
-            'White bars beside the sight are ready shots. Green fills each red bar as it reloads. Tap once per shot or hold for repeat fire when available. A shield counts hits left and a lightning bolt counts remaining uses. Press {key} or right click to spawn when you join and to restart after a knockout.',
-            { key: keyName(prefs.bindings, 'restart') },
-          )}
-        </p>
-        <div class="tip">
-          <Camera />
-          {tr(
-            'Hold jump to jump again when you land. With Wings, press jump again in midair to extend your flight.',
-          )}
-        </div>
+      </p>
+      <p>
+        {tr(
+          'White bars beside the sight are ready shots. Green fills each red bar as it reloads. Tap once per shot or hold for repeat fire when available. A shield counts hits left and a lightning bolt counts remaining uses. Press {key} or right click to spawn when you join and to restart after a knockout.',
+          { key: keyName(prefs.bindings, 'restart') },
+        )}
+      </p>
+      <div class="tip">
+        <Camera />
+        {tr(
+          'Hold jump to jump again when you land. With Wings, press jump again in midair to extend your flight.',
+        )}
       </div>
-    </Popup>
+    </div>
   )
 }
 
 export function PilotForm({
-  catalog: c,
   prefs: p,
   update,
   close,
@@ -865,7 +856,6 @@ export function PilotForm({
 }: OptionsProps & { catalog: Catalog; show: (screen: 'account' | 'register') => void }) {
   const { account } = useAccount()
   const [name, rename] = useState(p.name)
-  const [team, choose] = useState(p.team)
   return (
     <Popup title={tr('Pilot profile')} close={close}>
       <form
@@ -873,58 +863,38 @@ export function PilotForm({
         onSubmit={(e) => {
           e.preventDefault()
           if (!name.trim()) return
-          update(account?.player ? { team } : { name: name.trim(), team })
           close()
         }}
       >
         <label class="form-label">
-          {tr('Call sign')}
+          {tr('Guest name')}
           <input
             value={name}
             readOnly={!!account?.player}
             placeholder={tr('Pilot name')}
-            onInput={(e) => rename(e.currentTarget.value.replace(/[\p{Cc}\p{Cf}]/gu, ''))}
+            onInput={(e) => {
+              const next = e.currentTarget.value.replace(/[\p{Cc}\p{Cf}]/gu, '')
+              rename(next)
+              if (!account?.player && next.trim()) update({ name: next.trim() })
+            }}
             maxLength={16}
             required
             autoComplete="off"
             spellcheck={false}
           />
         </label>
-        {account?.enabled && (
-          <div class="account-links">
-            <button class="link" type="button" onClick={() => show('account')}>
-              {account.player ? tr('My account') : tr('Sign in')}
-            </button>
-            {!account.player && account.secure && account.delivery !== 'off' && (
-              <button
-                class="link"
-                type="button"
-                onClick={() => {
-                  if (name.trim()) update({ name: name.trim() })
-                  show('register')
-                }}
-              >
-                {tr('Reserve name')}
+        {account?.enabled && account.secure && (
+          <div class="profile-options">
+            {!account.player && account.delivery !== 'off' && (
+              <button class="secondary" type="button" onClick={() => show('register')}>
+                {tr('Create account')}
               </button>
             )}
-            {!nativeMenu() && (
-              <a class="link" href="/community/">
-                {tr('Groups and forums')}
-              </a>
-            )}
+            <button class="primary" type="button" onClick={() => show('account')}>
+              {account.player ? tr('My account') : tr('Sign in')}
+            </button>
           </div>
         )}
-        <div class="stack tight">
-          <h3>{tr('Preferred team')}</h3>
-          <TeamPick catalog={c} team={team} ids={ordered(c.teams).map((t) => t.id)} change={choose} />
-          <p>
-            <b>{c.teams[team].name}</b> {tr('· The server balances teams when you join.')}
-          </p>
-        </div>
-        <button disabled={!name.trim()} class="primary" type="submit">
-          <Save />
-          {tr('Save profile')}
-        </button>
       </form>
     </Popup>
   )

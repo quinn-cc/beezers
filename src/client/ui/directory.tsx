@@ -1,7 +1,15 @@
 import { tr } from '../i18n.js'
 import type { ComponentChildren } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import { ArrowLeft, RotateCw, Search, X, type LucideIcon } from 'lucide-preact'
+import {
+  ArrowLeft,
+  ChevronDown,
+  SlidersHorizontal,
+  RotateCw,
+  Search,
+  X,
+  type LucideIcon,
+} from 'lucide-preact'
 import type { PopupProps } from './common.js'
 import './directory.css'
 
@@ -185,5 +193,18 @@ export function DirectoryBrowser({
         )}
       </section>
     </div>
+  )
+}
+
+export function SettingsDetails({ title, children }: { title: string; children: ComponentChildren }) {
+  return (
+    <details class="settings-details">
+      <summary>
+        <SlidersHorizontal aria-hidden="true" />
+        {title}
+        <ChevronDown aria-hidden="true" />
+      </summary>
+      <dl class="room-settings">{children}</dl>
+    </details>
   )
 }

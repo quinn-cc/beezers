@@ -76,7 +76,7 @@ jobs:
       - name: Open an isolated release draft for this build
         id: transfer
         if: >-
-          github.repository == 'quinn-cc/beezers' && github.ref == 'refs/heads/main' &&
+          github.event.repository.private && github.repository == 'quinn-cc/beezers' && github.ref == 'refs/heads/main' &&
           (env.NIGHTLY == 'true' || (inputs.platforms == 'all' || inputs.platforms == 'desktop') && inputs.candidate)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -93,6 +93,7 @@ jobs:
         with:
           name: compiled-shaders
           path: artifacts/.native/shaders/*.spv
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -286,8 +287,16 @@ jobs:
           BEEZERS_DRAFT: ${{ needs.verify.outputs.draft }}
           BEEZERS_DIGESTS: '[${{ needs.verify.outputs.host }},${{ needs.linux.outputs.linux }},${{ needs.portable.outputs.windows }},${{ needs.portable.outputs.macos }}]'
         run: node scripts/ci-transfer.mjs get installers
+      - name: Collect this run's public nightly artifacts
+        if: needs.verify.outputs.draft == ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: "{windows,macos,linux,server}"
+          path: artifacts/releases
+          merge-multiple: true
       - name: Verify all five nightly downloads
         run: |
+          if [[ -f artifacts/releases/Beezers.zip ]]; then mv artifacts/releases/Beezers.zip artifacts/releases/Beezers-Server.zip; fi
           node scripts/downloads.mjs --all
           (cd artifacts/releases && sha256sum --check SHA256SUMS)
       - name: Publish to the nightly channel and check the live files

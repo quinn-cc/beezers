@@ -11,7 +11,7 @@ on:
     inputs:
       candidate:
         type: boolean
-        description: Upload a private draft release for installation tests
+        description: Also upload a draft release for installation tests (private repositories only)
         default: false
       platforms:
         type: choice
@@ -68,7 +68,8 @@ jobs:
         if: >-
           github.repository == 'quinn-cc/beezers' && env.NIGHTLY != 'true' &&
           (startsWith(github.ref, 'refs/tags/v') ||
-          (inputs.candidate && (inputs.platforms == 'desktop' || inputs.platforms == 'all')))
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+          (inputs.platforms == 'desktop' || inputs.platforms == 'all')))
         run: npm run check:upgrade
       - name: Exercise HTTPS, email verification, restart and WSS behind the reverse proxy
         if: env.NIGHTLY == 'true' || startsWith(github.ref, 'refs/tags/v') || inputs.platforms == 'all' || inputs.platforms == 'desktop'
@@ -380,7 +381,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Publish a version tag or prepare a private test release
-        if: needs.verify.outputs.draft == '' && (startsWith(github.ref, 'refs/tags/v') || inputs.candidate)
+        if: >-
+          needs.verify.outputs.draft == '' &&
+          (startsWith(github.ref, 'refs/tags/v') || (github.event.repository.private && inputs.candidate))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

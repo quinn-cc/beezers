@@ -30,10 +30,10 @@ A complete set contains four desktop installers and the matching server. CI chec
 
 ## Build and test a candidate
 
-The [workflow](../.github/workflows/build.yml) checks pushes to main and pull requests. In **Actions → Beezers → Run workflow**, **desktop** builds the matching server, Linux, macOS and Windows packages. Select **all** to add the phone builds. With **candidate** enabled on the private repository this also prepares a draft release. A draft leaves the public download site unchanged. You can also run the workflow with the GitHub CLI.
+The [workflow](../.github/workflows/build.yml) checks pushes to main and pull requests. In **Actions → Beezers → Run workflow**, **desktop** builds the matching server, Linux, macOS and Windows packages. Select **all** to add the phone builds. The public repository produces the signed **download-page** artifact for promotion to beezers.io. Only private repositories use **candidate** to prepare a draft release. Start a desktop release with the GitHub CLI.
 
 ```sh
-gh workflow run build.yml --ref main -f platforms=desktop -f candidate=true
+gh workflow run build.yml --ref main -f platforms=desktop
 gh run list --workflow build.yml --limit 3
 ```
 
@@ -48,7 +48,7 @@ Each [private draft transfer](../scripts/ci-transfer.mjs) checks the repository,
 To test the candidate download site independently, use a new directory.
 
 ```sh
-gh release download candidate-RUN_ID -p Beezers-Downloads.tar.gz -D artifacts/candidate
+gh run download RUN_ID -n download-page -D artifacts/candidate
 mkdir -p artifacts/candidate/site
 tar -xzf artifacts/candidate/Beezers-Downloads.tar.gz -C artifacts/candidate/site
 (cd artifacts/candidate/site/downloads && sha256sum -c SHA256SUMS)

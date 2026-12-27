@@ -81,6 +81,17 @@ The title-screen tab capture sometimes missed a single redraw until the one-seco
 
 To check whether the game or the capture stalled, a separate run observed 56 tab switches through two simultaneous crops. The first captured every change within 48.3 ms (median 38.7 ms, p95 47.4 ms). The other missed four changes for over 105 ms. In those four cases the first crop showed the correct tab in 29.6–45.6 ms. A fresh third capture confirmed the same pixels before the game submitted another frame.
 
+### Desktop lobby scale
+
+At 2560 × 1600 and 133⅓% desktop scaling, the browser has a 1920 × 1200 logical viewport. The 2.6.2 Linux panel used the same viewport. We measured the first row in each list in drawable pixels after the fonts loaded.
+
+| Screen | Linux 2.6.1 | Linux 2.6.2 | Chromium web |
+| --- | ---: | ---: | ---: |
+| Multiplayer | 94.69 | 64.39 | 64.38 |
+| Mod Bank | 103.67 | 70.50 | 70.79 |
+
+The [fullscreen test](../native/test.ts) checks that a 1:1 display keeps the same menu scale above 1600 × 900. The [Wayland installer test](../native/installers/test-linux.mjs) checks the embedded browser's pixel ratio against the window scale.
+
 ### Depth and vehicles
 
 The [window test](../scripts/abbey-glass.ts) found zero missing glass samples and zero gaps on the same GPU at 120, 250, 340, 480 and 620 world units on Ashfall Abbey and Windward Isle. The [vehicle checks](../scripts/graphics/parts.ts) exercised all six hulls at two detail levels, including their mounted equipment and breakup. [Garage tests](../tests/garage.test.ts) verify the Sentry is reserved for bots and cannot be unlocked by a player.

@@ -333,7 +333,8 @@ export class Desktop {
           lastSurface = ui.serial
           info.width = result.width
           info.height = result.height
-          panel.resize(info.width, info.height)
+          info.displayScale = result.displayScale
+          panel.resize(info)
           if (shot) {
             await saveScreen(shot, info.width, info.height)
             snapshot = ''
@@ -346,6 +347,7 @@ export class Desktop {
                     server: this.endpoint.url,
                     width: info.width,
                     height: info.height,
+                    displayScale: info.displayScale,
                     panelPixelRatio: panel.pixelRatio,
                   }),
               )

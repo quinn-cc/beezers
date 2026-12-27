@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { panelRaster, panelSize, readPanel } from '../native/src/panel-surface.js'
 
-test('desktop panels preserve aspect ratio and bound high-DPI painting independently of the world', () => {
+test('the match HUD keeps its original layout independently of the desktop menu', () => {
   assert.deepEqual(panelSize(1280, 720), { width: 1280, height: 720 })
   assert.deepEqual(panelSize(2400, 1350), { width: 1600, height: 900 })
   assert.deepEqual(panelSize(2880, 1800), { width: 1600, height: 1000 })
@@ -60,18 +60,26 @@ test('retained native panels copy only damaged rows and reset on resize', () => 
   }
 })
 
-test('resizing keeps UI pixels aligned with the drawable through 4K', () => {
+test('resizing a desktop lobby uses the browser viewport at the current display scale', () => {
   assert.deepEqual(panelRaster(1600, 900), { width: 1600, height: 900, zoom: 1 })
-  assert.deepEqual(panelRaster(2133, 1200), { width: 2133, height: 1200, zoom: 2133 / 1600 })
-  for (const [w, h] of [
-    [1280, 720],
-    [1933, 1061],
-    [2560, 1440],
-    [3840, 2160],
+  for (const [w, h, scale, cssWidth, cssHeight] of [
+    [1280, 720, 1, 1280, 720],
+    [1920, 1080, 1, 1920, 1080],
+    [1933, 1061, 1, 1933, 1061],
+    [2133, 1200, 2133 / 1600, 1600, 900],
+    [2560, 1600, 4 / 3, 1920, 1200],
+    [2560, 1440, 1.25, 2048, 1152],
+    [3840, 2160, 1, 3840, 2160],
+    [3840, 2160, 2, 1920, 1080],
   ]) {
-    const { width, height, zoom } = panelRaster(w, h)
+    const { width, height, zoom } = panelRaster(w, h, scale)
     assert.deepEqual([width, height], [w, h])
-    assert.ok(Math.abs(width / zoom - panelSize(w, h).width) <= 1)
+    assert.ok(Math.abs(width / zoom - cssWidth) <= 1)
+    assert.ok(Math.abs(height / zoom - cssHeight) <= 1)
+    const hud = panelRaster(w, h, 'hud')
+    assert.ok(Math.abs(width / hud.zoom - panelSize(w, h).width) <= 1)
+    assert.deepEqual(panelRaster(w, h, scale), { width, height, zoom })
   }
   assert.deepEqual(panelRaster(7680, 4320), panelRaster(3840, 2160))
+  assert.deepEqual(panelRaster(7680, 4320, 4), panelRaster(3840, 2160, 2))
 })

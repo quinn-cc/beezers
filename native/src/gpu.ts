@@ -25,6 +25,7 @@ export interface GraphicsOptions {
 export interface GraphicsInfo {
   device: string
   diagnostics: string
+  displayScale: number
   width: number
   height: number
   present: string
@@ -41,6 +42,7 @@ export interface GraphicsInfo {
 }
 export interface Stats extends SubmissionTimes {
   drawn: boolean
+  displayScale: number
   width: number
   height: number
   calls: number

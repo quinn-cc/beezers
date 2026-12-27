@@ -203,6 +203,7 @@ napi_value info(Call& c) {
   auto out = c.object();
   c.put(out, "width", r.size.width);
   c.put(out, "height", r.size.height);
+  c.put(out, "displayScale", r.displayScale);
   c.put(out, "device", c.string(r.name()));
   c.put(out, "diagnostics", c.string(r.diagnostics));
   c.put(out, "present", c.string(r.presentation()));
@@ -312,6 +313,7 @@ napi_value render(Call& c) {
   auto out = c.object();
   c.put(out, "width", r.size.width);
   c.put(out, "height", r.size.height);
+  c.put(out, "displayScale", r.displayScale);
   c.put(out, "drawn", c.boolean(stats.drawn));
   c.put(out, "calls", stats.calls);
   c.put(out, "overlayUpload", stats.overlayUpload);

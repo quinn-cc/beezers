@@ -163,6 +163,7 @@ function keyName(scan: number) {
   if (/^Numpad\d$/.test(k)) return 'KP_' + k.slice(6)
   return names[k] ?? k
 }
+type Viewport = Pick<GraphicsInfo, 'width' | 'height' | 'displayScale'>
 let version = 0
 export class PanelHost {
   private child?: ChildProcess
@@ -173,6 +174,8 @@ export class PanelHost {
   private closed = false
   private readonly gtk = process.platform === 'linux' && !process.env.BEEZERS_PANEL_RUNTIME
   private zoom = 1
+  private viewport?: Viewport
+  private inMatch = false
   private w = 0
   private h = 0
   private pending?: PanelImage & { field: boolean }
@@ -194,7 +197,8 @@ export class PanelHost {
   async open(endpoint: Endpoint, info: GraphicsInfo) {
     const { server, url } = await localPage(endpoint)
     this.http = server
-    const { width, height, zoom } = panelRaster(info.width, info.height)
+    this.viewport = { width: info.width, height: info.height, displayScale: info.displayScale }
+    const { width, height, zoom } = panelRaster(info.width, info.height, info.displayScale)
     this.zoom = zoom
     this.w = width
     this.h = height
@@ -281,13 +285,25 @@ export class PanelHost {
     if (!this.closed && this.output?.writable) this.output.write(line + '\n')
   }
   send(msg: ToView) {
-    if (this.ready) this.write('J' + JSON.stringify(msg))
+    if (!this.ready) return
+    if (msg.type === 'begin' || msg.type === 'lobby') {
+      this.inMatch = msg.type === 'begin'
+      if (this.viewport) this.updateSize(this.viewport)
+    }
+    this.write('J' + JSON.stringify(msg))
   }
   get busy() {
     return (this.output?.writableLength ?? 0) > 128 * 1024
   }
-  resize(width: number, height: number) {
-    const { width: w, height: h, zoom } = panelRaster(width, height)
+  resize({ width, height, displayScale }: Viewport) {
+    const last = this.viewport
+    if (!last || (width === last.width && height === last.height && displayScale === last.displayScale))
+      return
+    this.viewport = { width, height, displayScale }
+    this.updateSize(this.viewport)
+  }
+  private updateSize({ width, height, displayScale }: Viewport) {
+    const { width: w, height: h, zoom } = panelRaster(width, height, this.inMatch ? 'hud' : displayScale)
     if (w === this.w && h === this.h && zoom === this.zoom) return
     this.zoom = zoom
     this.w = w

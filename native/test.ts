@@ -461,7 +461,10 @@ try {
     if (checkPointer) {
       const prefix = env.BEEZERS_SOFTWARE_CURSOR === '0' ? '' : 'full-'
       input(prefix + 'grab:960,600', prefix + 'grab:995,615')
-      const { width, height } = JSON.parse(log('LOBBY')!)
+      const { width, height, displayScale, panelPixelRatio } = JSON.parse(log('LOBBY')!)
+      // This Xvfb display is 1:1 even when the window is larger than 1600 × 900.
+      assert.equal(displayScale, 1)
+      assert.equal(panelPixelRatio, 1, 'The fullscreen lobby must match the browser viewport')
       // The fullscreen button is near the top right of the scaled panel.
       const x = Math.round((1920 - width) / 2 + 0.939 * width)
       const y = Math.round((1200 - height) / 2 + 0.05 * height)

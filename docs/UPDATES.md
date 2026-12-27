@@ -17,6 +17,8 @@ A copy older than 2.4.2 needs a one-time manual [desktop download](https://beeze
 
 ## Publishing
 
+Before preparing a stable build, set a higher version with `npm version patch --no-git-tag-version` and commit both package files. Run `npm run check:upgrade` to compare the new version against the signed stable feed. Official desktop release candidates and version tags run this check before building installers. If the feed is unavailable, check the version again before publishing. A nightly build number has no effect on stable update prompts.
+
 Only the official HTTPS download service supplies desktop updates. The client sends no game credentials. It uses fixed platform filenames and refuses redirects. It checks the [Ed25519 signature](https://nodejs.org/docs/latest-v22.x/api/crypto.html#cryptoverifyalgorithm-data-key-signature-callback) on the manifest, compares three numeric version components, then verifies the selected file’s byte count and SHA-256 before opening it. The private key never goes in a build. A mod or multiplayer host cannot pick a download server or installer.
 
 The desktop client pins the [public key](../native/update-public.json). The GitHub Actions `desktop-updates` environment supplies `BEEZERS_UPDATE_SIGNING_KEY` only during distribution on `main` or a `v*` release tag. The job rejects a missing or mismatched key. Keep the offline backup private. For a local operator build, set `BEEZERS_UPDATE_SIGNING_KEY_FILE` to a protected Ed25519 PKCS#8 PEM file and run `node scripts/downloads.mjs --all --site --require-signature`. Normal local builds can create unsigned downloads for testing. They cannot trigger updates. A fork should package its own public key and change the fixed URL before distributing executables.

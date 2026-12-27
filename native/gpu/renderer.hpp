@@ -145,6 +145,7 @@ class Renderer {
   const char* presentation() const;
   SDL_Window* window{};
   VkExtent2D size{};
+  double displayScale = 1.;
   std::atomic_uint warnings = 0, errors = 0;
   bool timings = false;
   std::vector<uint8_t> capture;

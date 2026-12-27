@@ -360,7 +360,8 @@ async function run() {
           }
           width = info.width = result.width
           height = info.height = result.height
-          desktop.panel.resize(width, height)
+          info.displayScale = result.displayScale
+          desktop.panel.resize(info)
           if (shot) {
             await saveScreen(shot, width, height)
             ui.snapshot = ''

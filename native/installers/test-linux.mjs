@@ -118,8 +118,9 @@ try {
     // WebKit must apply the intended panel zoom exactly once, even on a
     // fractional-scale display. Allow only floating-point rounding.
     const { panelRaster } = await tsImport('../src/panel-surface.ts', import.meta.url)
-    const { width, height, panelPixelRatio } = JSON.parse(lobby[1])
-    const { zoom } = panelRaster(width, height)
+    const { width, height, displayScale, panelPixelRatio } = JSON.parse(lobby[1])
+    assert.ok(displayScale >= 1 && displayScale <= 10)
+    const { zoom } = panelRaster(width, height, displayScale)
     assert.ok(
       Math.abs(panelPixelRatio - zoom) < 0.00001,
       `Wayland lobby at ${width} × ${height} has panel ratio ${panelPixelRatio}, expected ${zoom}`,

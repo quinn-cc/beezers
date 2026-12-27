@@ -380,7 +380,7 @@ strong {
   height: max-content;
   margin-block: auto;
   left: 5.35%;
-  width: clamp(245px, min(25.1vw, 44.5vh), 582px);
+  width: clamp(245px, min(calc(25.1 * var(--font-vw, 1vw)), calc(44.5 * var(--font-vh, 1vh))), 582px);
   isolation: isolate;
 }
 .menu h1 {
@@ -508,7 +508,7 @@ strong {
 .game-version {
   display: block;
   text-align: center;
-  font: 600 clamp(11px, 1.5vh, 16px)/1.2 var(--font);
+  font: 600 clamp(11px, calc(1.5 * var(--font-vh, 1vh)), 16px)/1.2 var(--font);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
   color: #f5dfb5;

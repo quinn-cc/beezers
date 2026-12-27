@@ -42,6 +42,10 @@ void Renderer::open(const Options& options) {
     SDL_SetHint("SDL_APP_NAME", "Beezers");
     SDL_SetHint("SDL_VIDEO_X11_WMCLASS","Beezers");
     SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS","Beezers");
+#if defined(_WIN32) && defined(SDL_HINT_WINDOWS_DPI_SCALING)
+    // Use logical window points for the menu and pointer, as on Retina and Wayland.
+    SDL_SetHintWithPriority(SDL_HINT_WINDOWS_DPI_SCALING, "1", SDL_HINT_DEFAULT);
+#endif
     if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS) < 0) throw sdlFailure("SDL video initialization");
     if (const char* video = SDL_GetCurrentVideoDriver()) diagnostics = std::string("SDL ") + video + ". ";
     SDL_Rect area{};
@@ -268,6 +272,14 @@ bool Renderer::createScreen() {
       size = {std::clamp(uint32_t(w), caps.minImageExtent.width, caps.maxImageExtent.width),
               std::clamp(uint32_t(h), caps.minImageExtent.height, caps.maxImageExtent.height)};
     if (!size.width || !size.height) return false;
+    // Only measure when creating the swapchain. The same drawable size can
+    // belong to a normal desktop or a smaller, high-density window.
+    int pointsW = 0, pointsH = 0;
+    SDL_GetWindowSize(window, &pointsW, &pointsH);
+    displayScale = pointsW > 0 && pointsH > 0
+                       ? std::clamp(std::min(double(size.width) / pointsW, double(size.height) / pointsH),
+                                    1., 10.)
+                       : 1.;
     uint32_t n = 0;
     check(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu, surface, &n, nullptr), "Count surface formats");
     require(n, "No surface formats");

@@ -1,6 +1,6 @@
 /* Scope the compact menu theme to the lobby. In-match dialogs share the base styles. */
 #ui:has(> :is(.home, .garage-menu, .directory)) {
-  --pad: clamp(14px, 1.7vw, 34px);
+  --pad: clamp(14px, calc(1.7 * var(--font-vw, 1vw)), 34px);
   --heavy: var(--font);
   --edge: #b7d5d424;
   --yellow: #f3cd83;
@@ -48,7 +48,7 @@
     top: var(--pad);
   }
   #ui :is(.home, .garage-menu) :is(.tools button, .quiet, .online) {
-    height: clamp(34px, 4.6vh, 44px);
+    height: clamp(34px, calc(4.6 * var(--font-vh, 1vh)), 44px);
     font-size: 14px;
   }
   #ui .garage-menu .garage-list {
@@ -63,7 +63,7 @@
   }
 }
 #ui:has(> :is(.home, .garage-menu, .directory)) > .scrim {
-  --pad-card: clamp(12px, 2vw, 18px);
+  --pad-card: clamp(12px, calc(2 * var(--font-vw, 1vw)), 18px);
 }
 #ui:has(> :is(.home, .garage-menu, .directory)) :is(.scrim, .directory, .garage-menu) {
   & .popup {
@@ -77,7 +77,7 @@
     box-shadow: none;
   }
   & .pop-head h2 {
-    font-size: clamp(18px, 4vh, 24px);
+    font-size: clamp(18px, calc(4 * var(--font-vh, 1vh)), 24px);
     text-transform: none;
     text-shadow: none;
   }
@@ -119,10 +119,12 @@
     background: #305159;
   }
 }
+/* WebKit can use backing pixels for viewport units inside a zoomed panel.
+   Use the same logical dimensions for the grid, labels and title. */
 #ui .directory {
-  --gutter: clamp(12px, 1.14vw, 24px);
-  --rail: clamp(177px, 14vw, 290px);
-  --type: clamp(15px, 1.02vw, 24px);
+  --gutter: clamp(12px, calc(1.14 * var(--font-vw, 1vw)), 24px);
+  --rail: clamp(177px, calc(14 * var(--font-vw, 1vw)), 290px);
+  --type: clamp(15px, calc(1.02 * var(--font-vw, 1vw)), 24px);
   background: #0d2027;
   color: #edf3f2;
 }
@@ -131,7 +133,7 @@
   background: #10252c;
 }
 #ui .directory-heading h1 {
-  font: 700 clamp(22px, 1.73vw, 38px)/1.15 var(--font);
+  font: 700 clamp(22px, calc(1.73 * var(--font-vw, 1vw)), 38px)/1.15 var(--font);
   letter-spacing: -0.018em;
   color: #f1f6f4;
 }
@@ -262,7 +264,7 @@
   color: #b8cacc;
 }
 #ui .room-preview .map-art {
-  max-height: 26vh;
+  max-height: calc(26 * var(--font-vh, 1vh));
 }
 #ui .room-roster {
   margin-top: 0;
@@ -355,7 +357,7 @@
 }
 #ui .public-host-guide {
   max-width: 740px;
-  margin: clamp(10px, 4vh, 50px) auto;
+  margin: clamp(10px, calc(4 * var(--font-vh, 1vh)), 50px) auto;
   font-size: var(--type);
 }
 #ui .public-host-guide :is(h2, h3) {
@@ -456,7 +458,7 @@
     padding-block: 7px;
   }
   #ui .room-preview .map-art {
-    max-height: min(20vh, 150px);
+    max-height: min(calc(20 * var(--font-vh, 1vh)), 150px);
   }
 }
 @media (max-width: 660px) {

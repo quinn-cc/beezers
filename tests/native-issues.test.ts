@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { abruptReport, desktopReport, type DesktopState } from '../native/src/failure.js'
+import { abruptReport, desktopReport, exitReport, type DesktopState } from '../native/src/failure.js'
 import { offerReport } from '../native/src/reporter.js'
 import { forwardIssue } from '../native/src/issue-bridge.js'
 import { submission } from '../src/server/community/issues.js'
@@ -44,6 +44,27 @@ test('desktop diagnostics distinguish a missing dependency from a Vulkan error a
   assert.equal(abrupt.code, 'SIGSEGV')
   for (const item of [module, vk, abrupt, abruptReport(snapshot, 1, null)])
     assert.ok(submission.safeParse(item).success)
+})
+
+test('a clean exit during startup is reported unless the player closed the game', () => {
+  for (const stage of ['launch', 'assets', 'module', 'graphics', 'server', 'interface'] as const) {
+    const report = exitReport({ ...snapshot, stage }, 0, null)
+    assert.equal(report?.code, 'ERR_EARLY_EXIT')
+    assert.equal(report?.stage, stage)
+    assert.ok(submission.safeParse(report).success)
+  }
+  for (const stage of ['lobby', 'join', 'match', 'shutdown'] as const)
+    assert.equal(exitReport({ ...snapshot, stage }, 0, null), undefined)
+  assert.equal(exitReport(snapshot, null, 'SIGINT'), undefined)
+  assert.equal(exitReport(snapshot, null, 'SIGTERM'), undefined)
+  assert.equal(exitReport(snapshot, null, 'SIGSEGV')?.kind, 'crash')
+})
+
+test('a failed Windows dialog leaves the launcher responsible for showing the failure', async () => {
+  const report = abruptReport(snapshot, 1, null)
+  const send = async () => assert.fail('No report may be sent without consent')
+  assert.equal(await offerReport(report, () => undefined, send), false)
+  assert.equal(await offerReport(report, () => false, send), true)
 })
 
 test('the system prompt never sends on close and retries only on request using the same receipt input', async () => {

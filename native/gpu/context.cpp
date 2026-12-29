@@ -2,6 +2,9 @@
 #include <limits>
 
 #include "renderer.hpp"
+#ifdef _WIN32
+#include <SDL2/SDL_syswm.h>
+#endif
 
 namespace sky {
 namespace {
@@ -61,6 +64,19 @@ void Renderer::open(const Options& options) {
     window = SDL_CreateWindow(opts.title.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                               opts.width, opts.height, flags);
     if (!window) throw sdlFailure("SDL Vulkan window creation");
+#ifdef _WIN32
+    // The supervisor hides the console. Windows can apply that startup flag
+    // to SDL's first ShowWindow call too, leaving SDL and the OS out of sync.
+    if (!opts.hidden) {
+      SDL_SysWMinfo info{};
+      SDL_VERSION(&info.version);
+      if (SDL_GetWindowWMInfo(window, &info) && info.subsystem == SDL_SYSWM_WINDOWS) {
+        const HWND handle = info.info.win.window;
+        if (!IsWindowVisible(handle)) ShowWindow(handle, SW_SHOW);
+        require(IsWindowVisible(handle), "Windows could not show the game window");
+      }
+    }
+#endif
     SDL_SetWindowMinimumSize(window, 640, 400);
     if (auto* icon = SDL_CreateRGBSurfaceWithFormatFrom(appIcon, iconSize, iconSize, 32,
                                                        iconSize * 4, SDL_PIXELFORMAT_RGBA32)) {

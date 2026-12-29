@@ -18,7 +18,7 @@ export type DesktopMessage = { state: DesktopState } | { report: IssueSubmission
 export function desktopDevice(): IssueDevice {
   const checks: string[] = []
   if (process.platform === 'win32' && process.env.BEEZERS_BUNDLE) {
-    for (const name of ['beezers.node', 'SDL2.dll', 'vulkan-1.dll']) {
+    for (const name of ['beezers.node', 'SDL2.dll', 'vulkan-1.dll', 'vcruntime140.dll']) {
       checks.push(
         name + (existsSync(join(process.env.BEEZERS_BUNDLE, name)) ? ' bundled' : ' absent from bundle'),
       )
@@ -125,6 +125,21 @@ export function abruptReport(state: DesktopState, status: number | null, signal:
     'crash',
     'The game process stopped unexpectedly during ' + state.stage + ' (' + code + ').',
     code,
+  )
+}
+
+export function exitReport(state: DesktopState, status: number | null, signal: NodeJS.Signals | null) {
+  if (signal === 'SIGTERM' || signal === 'SIGINT' || signal === 'SIGHUP') return
+  if (status !== 0) return abruptReport(state, status, signal)
+  // An interactive game reports shutdown even when the player quits during
+  // startup. A clean process exit before the menu can still be a failed boot.
+  if (['lobby', 'join', 'match', 'shutdown'].includes(state.stage)) return
+  return issueReport(
+    state.device,
+    state.stage,
+    'startup',
+    'Beezers closed before the main menu could open.',
+    'ERR_EARLY_EXIT',
   )
 }
 

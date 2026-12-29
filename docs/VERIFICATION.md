@@ -1,5 +1,11 @@
 # Verification record
 
+## Beezers 2.6.3 Windows startup
+
+- The released 2.6.2 installer omitted `VCRUNTIME140.dll`, imported by SDL2 and the Windows keyring. With the system runtime unavailable, the installed renderer failed at the module stage before Vulkan initialization. In this test the error dialog appeared. The reported silent exit on another PC remains unconfirmed.
+- A local x64 MinGW build under Wine 10 with software Vulkan rendered the menu after a clean install and an upgrade from 2.6.2. These checks cover fullscreen and windowed startup. Native Windows and the MSVC package still need verification.
+- The [Windows installer test](../native/installers/test-windows.ps1) runs the [dependency check](../native/installers/test-windows-runtime.mjs) with the installed Node runtime before and after an upgrade. It checks the DLL paths in the running process so a globally installed runtime cannot hide a missing file. The [supervisor tests](../tests/native-issues.test.ts) cover early exits and a failed dialog helper.
+
 ## Beezers 2.5.2 local checks
 
 - [Spawn prediction](../tests/local-launch.test.ts) covers delayed controls and the first shot after a respawn. [Scoring tests](../tests/point-flags.test.ts) exercise Fifty Point, Avenger and private Fifty Fifty messages with multiple real connections.

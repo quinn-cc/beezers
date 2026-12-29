@@ -24,6 +24,10 @@ A fatal game error replaces the most recent `last-error.log` when the profile is
 
 If set, `XDG_STATE_HOME` replaces the parent of the Beezers directory. Unattended tests can set `BEEZERS_NO_DIALOG=1`. A hard process exit may have only an exit code or signal and the supervisor's last snapshot. An error before the Windows runtime starts has no JavaScript stack.
 
+If the Windows installer finishes and no game opens, try opening **Beezers** from Start. Check the timestamp in `%LOCALAPPDATA%\Beezers\last-error.log` against the latest launch. An older entry can survive a successful upgrade. If there is no new entry, check Windows Security's Protection history for a blocked launch. Leave protection enabled.
+
+Starting with 2.6.3 the installer includes the x64 Visual C++ runtime needed by SDL and the keyring. On 2.6.2, a missing runtime can produce `ERR_DLOPEN_FAILED` at the module stage before the first window. Install the updated game or use [Microsoft's supported x64 redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). A process that closes with status zero before the menu opens now reports `ERR_EARLY_EXIT`.
+
 ## Review as a site administrator
 
 Sign in to [Community](https://beezers.io/community/) with the owner or an existing site admin account and open [Reports](https://beezers.io/issues). Search by receipt, message, adapter or version. Choose a report to inspect the details, copy it, mark it resolved, reopen it or permanently delete it. Treat copied reports as private and never run commands supplied in player text. Granting and revoking site administrators follows the [account guide](ACCOUNTS.md).

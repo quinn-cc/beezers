@@ -90,6 +90,7 @@ if (win) {
       '/link',
       '/OUT:' + moduleFile,
       lib,
+      'user32.lib',
       join(deps, 'lib/SDL2.lib'),
       join(deps, 'lib/vulkan-1.lib'),
     ],
@@ -97,6 +98,15 @@ if (win) {
   )
   for (const dll of readdirSync(join(deps, 'bin')).filter((f) => f.toLowerCase().endsWith('.dll')))
     copy(join(deps, 'bin', dll), join(root, dll))
+  // SDL2 and the Windows keyring import the dynamic C runtime even though
+  // our launcher and renderer use /MT. Install it next to the bundled node.exe.
+  const redist = process.env.VCToolsRedistDir
+  if (!redist)
+    throw Error('Run the Windows build in the Visual Studio developer shell with the C++ redist installed.')
+  const x64 = join(redist, 'x64')
+  const crt = readdirSync(x64).find((name) => /^Microsoft\.VC\d+\.CRT$/i.test(name))
+  if (!crt) throw Error('Missing Visual C++ x64 runtime under ' + x64)
+  copy(join(x64, crt, 'vcruntime140.dll'), join(root, 'vcruntime140.dll'))
   const script = read(join(tools, 'beezers.rc'))
     .replaceAll('VER_TEXT', JSON.stringify(version))
     .replaceAll('VER_NUM', version.replaceAll('.', ',') + ',0')
@@ -119,6 +129,9 @@ if (win) {
       'winhttp.lib',
       'bcrypt.lib',
       '/SUBSYSTEM:WINDOWS',
+      // TaskDialogIndirect is imported before wWinMain can report an error.
+      // Keep its Common Controls v6 activation context inside the executable.
+      '/MANIFEST:EMBED',
       '/OUT:' + bin,
     ],
     { cwd: tmp },

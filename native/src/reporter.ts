@@ -20,8 +20,12 @@ function dialog(message: string, action = '') {
   const options = { stdio: 'ignore' as const, windowsHide: true }
   const env = { ...process.env, BEEZERS_DIALOG_TEXT: message, BEEZERS_DIALOG_ACTION: action }
   if (process.platform === 'win32') {
-    if (!process.env.BEEZERS_LAUNCHER) return false
-    return spawnSync(process.env.BEEZERS_LAUNCHER, ['--issue-dialog'], { stdio: 'ignore', env }).status === 42
+    if (!process.env.BEEZERS_LAUNCHER) return undefined
+    const { status } = spawnSync(process.env.BEEZERS_LAUNCHER, ['--issue-dialog'], { stdio: 'ignore', env })
+    // Only the helper's two explicit replies mean it displayed the dialog.
+    // Let the original GUI launcher handle a blocked or failed helper.
+    if (status !== 0 && status !== 42) return undefined
+    return status === 42
   }
   if (process.platform === 'darwin') {
     const script = [
@@ -70,7 +74,10 @@ export async function offerReport(report: IssueSubmission, show = dialog, send =
     details +
     '\n\nReport issue sends this error, build, system, graphics details and available stack locations privately to Beezers.io. No sign-in needed.'
   let action = 'Report issue'
-  while (show(prompt, action)) {
+  for (;;) {
+    const decision = show(prompt, action)
+    if (decision === undefined) return false
+    if (!decision) return true
     let receipt: string
     try {
       receipt = await send(report)
@@ -82,6 +89,6 @@ export async function offerReport(report: IssueSubmission, show = dialog, send =
       continue
     }
     show('Report sent to Beezers.io.\n\nReceipt ' + receipt, '')
-    break
+    return true
   }
 }

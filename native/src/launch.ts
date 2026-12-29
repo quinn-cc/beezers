@@ -1,9 +1,9 @@
 import { spawn } from 'node:child_process'
 import { isSea } from 'node:sea'
 import {
-  abruptReport,
   currentDevice,
   desktopReport,
+  exitReport,
   failure,
   saveFailure,
   type DesktopMessage,
@@ -50,20 +50,19 @@ async function supervise() {
       process.off('SIGTERM', forward)
       process.off('SIGINT', forward)
     })
-    if (!report && (status === 0 || signal === 'SIGTERM' || signal === 'SIGINT' || signal === 'SIGHUP'))
-      return
     if (!report) {
-      report = abruptReport(snapshot, status, signal)
+      report = exitReport(snapshot, status, signal)
+      if (!report) return
       saveFailure(report)
     }
   } catch (error) {
     report = desktopReport(error, snapshot)
     saveFailure(report)
   }
-  await offerReport(report)
+  const shown = await offerReport(report)
   // Tell the Windows shell that the interactive failure has already been
   // handled. The shell maps this private status back to a normal failure.
-  process.exitCode = process.platform === 'win32' ? 73 : 1
+  process.exitCode = process.platform === 'win32' && shown ? 73 : 1
 }
 
 if (interactive() && !(process.env.BEEZERS_GAME_CHILD === '1' && process.send)) {

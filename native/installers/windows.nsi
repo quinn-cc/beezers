@@ -20,7 +20,8 @@ VIAddVersionKey /LANG=1033 "LegalCopyright" "Beezers contributors"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP}"
 !define MUI_WELCOMEPAGE_TEXT "Install ${APP} ${VERSION} for your account. You'll need a graphics driver with Vulkan 1.1 or later.$\r$\n$\r$\nClose any running copy before upgrading. Your settings will be kept."
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Beezers.exe"
+!define MUI_FINISHPAGE_RUN
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchGame
 !define MUI_FINISHPAGE_RUN_TEXT "Play ${APP}"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
@@ -37,6 +38,14 @@ Function .onInit
   ${EndIf}
   StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APP}"
 FunctionEnd
+Function LaunchGame
+  SetOutPath "$INSTDIR"
+  ClearErrors
+  Exec '"$INSTDIR\Beezers.exe"'
+  IfErrors 0 done
+    MessageBox MB_OK|MB_ICONSTOP "Windows could not start ${APP}.$\r$\n$\r$\nTry opening ${APP} from the Start menu. If it still won't open, check Windows Security's Protection history and reinstall from beezers.io/downloads/.$\r$\n$\r$\n$INSTDIR\Beezers.exe" /SD IDOK
+  done:
+FunctionEnd
 Section "${APP}" Game
   SectionIn RO
   SetShellVarContext current
@@ -50,6 +59,7 @@ Section "${APP}" Game
   ; Only replace generated scripts and styles of an installed copy.
   Delete "$INSTDIR\resources\web\assets\*-????????.js"
   Delete "$INSTDIR\resources\web\assets\*-????????.css"
+  Delete "$INSTDIR\Beezers.exe.manifest"
   Goto ready
   occupied:
     MessageBox MB_OK|MB_ICONSTOP "Close Beezers or move any previous manual copy out of the installation folder before upgrading." /SD IDOK
@@ -83,6 +93,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP}.lnk"
   Delete "$DESKTOP\${APP}.lnk"
   DeleteRegKey HKCU "${UNINSTALL_KEY}"
+  Delete "$INSTDIR\Beezers.exe.manifest"
   RMDir /r "$INSTDIR\resources"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

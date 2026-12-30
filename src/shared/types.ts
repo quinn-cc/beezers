@@ -136,7 +136,14 @@ export function neutral(): Commands {
 export type Badge = '@' | '+'
 export type HeadlightMode = 'auto' | 'on' | 'off'
 export type Observer = { id: string; name: string; badge?: Badge }
-export interface Pilot extends Motion {
+export interface PowerState {
+  flag: string
+  duration: number
+  charges: number
+  shield: number
+  repair: number
+}
+export interface Pilot extends Motion, PowerState {
   badge?: Badge
   headlights?: HeadlightMode
   id: string
@@ -153,11 +160,9 @@ export interface Pilot extends Motion {
   lock: string
   door?: Door
   queued: boolean
-  flag: string
-  duration: number
-  charges: number
-  shield: number
-  repair: number
+  /** When carrying two powers, flag is their joint key and the meters above
+   * are totals or time to the next expiry. Each power keeps its own state. */
+  pair?: [PowerState, PowerState]
   teamFlag: string
   handoff: number
   ramCd: number

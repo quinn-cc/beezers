@@ -17,6 +17,12 @@ export class LocalDoor {
   private press?: Press
   private sounded = new Map<number, string>()
   constructor(private arena: Arena) {}
+  // The other slot can change while the portal is in flight or before its
+  // launch is acknowledged. Track the power that actually opened it.
+  private doorId(id: string) {
+    const flag = this.arena.catalog.flags[id]
+    return flag?.components?.find((part) => part.use?.kind === 'door' && part.use === flag.use)?.id ?? id
+  }
   reset() {
     this.press = undefined
     this.sounded.clear()
@@ -28,9 +34,10 @@ export class LocalDoor {
     const open = !p.door || tick >= p.door.expires
     if (open && (insideCover(p, this.arena) || this.sounded.size >= 96)) return false
     const path = open ? launchDoor(this.arena, p, use, tick, view) : undefined
-    this.press = { request, flag: p.flag, placement: p.placement, born: now, path }
+    const flag = this.doorId(p.flag)
+    this.press = { request, flag, placement: p.placement, born: now, path }
     if (path) {
-      this.sounded.set(request, p.flag)
+      this.sounded.set(request, flag)
       emit({ kind: 'door', ...path.from, who: p.id, team: p.team, info: p.flag, request })
     }
     return true
@@ -38,7 +45,7 @@ export class LocalDoor {
   finishTap(p: Pilot, view: ViewPose) {
     const press = this.press
     const use = this.arena.catalog.flags[p.flag]?.use
-    if (press?.path && press.flag === p.flag && use?.kind === 'door')
+    if (press?.path && press.flag === this.doorId(p.flag) && use?.kind === 'door')
       press.path = launchDoor(this.arena, p, use, press.path.start, view)
   }
   receive(p: Pilot, events: GameEvent[]) {
@@ -46,15 +53,17 @@ export class LocalDoor {
       events = events.filter((e) => {
         if (e.kind !== 'door' || e.who !== p.id || e.info === 'blocked') return true
         // Earlier hosts echo only the ability name and the pilot's sequence.
-        const request = e.request ?? [...this.sounded].find(([n, flag]) => n <= p.seq && e.info === flag)?.[0]
-        if (!request || this.sounded.get(request) !== e.info) return true
+        const id = this.doorId(e.info ?? '')
+        const request = e.request ?? [...this.sounded].find(([n, flag]) => n <= p.seq && id === flag)?.[0]
+        if (!request || this.sounded.get(request) !== id) return true
         this.sounded.delete(request)
         return false
       })
       for (const request of this.sounded.keys()) if (request <= p.seq) this.sounded.delete(request)
     }
     const press = this.press
-    if (press && (!p.hp || p.flag !== press.flag || p.placement !== press.placement)) this.reset()
+    if (press && (!p.hp || this.doorId(p.flag) !== press.flag || p.placement !== press.placement))
+      this.reset()
     else if (press && p.seq >= press.request) {
       if (press.path && p.door) press.path = p.door
       else this.press = undefined
@@ -63,7 +72,7 @@ export class LocalDoor {
   }
   draw(p: Pilot, tick: number, now: number) {
     const press = this.press
-    if (!press || p.flag !== press.flag) return
+    if (!press || this.doorId(p.flag) !== press.flag) return
     const { path } = press
     const age = Math.max(0, ((now - press.born) * HZ) / 1000)
     if (!path || age >= path.expires - path.start) {

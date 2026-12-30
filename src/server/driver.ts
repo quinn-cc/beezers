@@ -3,6 +3,7 @@ import { hullClear, hullSupport, outline } from '../shared/hull.js'
 import { driveTolerance, extents, type DriveSettings } from '../shared/motion.js'
 import { DT, HZ, type Arena, type DriverPose, type Pilot, type ViewPose } from '../shared/types.js'
 import { aimPoint } from '../shared/vision.js'
+import { drivesThrough } from '../shared/flag-pairs.js'
 
 // A late release or two inputs arriving together can change how many steps the
 // host spent driving. Accept the driver's actual endpoint. The allowance is
@@ -91,7 +92,7 @@ export class DriverTrack {
       if (Math.abs(hullSupport(map, pose, hull) - pose.y) > 0.002) return false
     } else if (dy > 0.012) return false
     if (p.zoned || (p.boost && motion?.phaseDash) || p.passingFloor) return distance < 0.08 && dy < 0.012
-    if (motion?.traverse === 'forward' && distance < 0.08 && dy < 0.012) return true
+    if (drivesThrough(motion) && distance < 0.08 && dy < 0.012) return true
     if (!hullClear(map, pose, hull)) return false
     const steps = Math.ceil(Math.max(distance, dy) / 0.2)
     for (let i = 1; i < steps; i++) if (!hullClear(map, lerpPos(p, pose, i / steps), hull)) return false

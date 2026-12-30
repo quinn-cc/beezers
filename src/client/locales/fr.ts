@@ -143,7 +143,8 @@ export default {
   'Cancel download': 'Annuler le téléchargement',
   'Capture the Flag': 'Capture du drapeau',
   Captures: 'Captures',
-  'Carry one flag at a time.': 'Vous pouvez porter un seul drapeau à la fois.',
+  'Most maps allow one flag. Apocalypse allows two.':
+    'La plupart des cartes autorisent un drapeau. Apocalypse en autorise deux.',
   'Carry the crown to score each second. Knock out the leader to make them drop it.':
     'Portez la couronne pour marquer à chaque seconde. Éliminez le leader pour lui faire lâcher la couronne.',
   'Carrying your team flag. Bring it home to return it.':
@@ -774,8 +775,8 @@ export default {
   'Radar · far': 'Radar · longue portée',
   'Radar · middle': 'Radar · portée moyenne',
   'Radar · near': 'Radar · courte portée',
-  'Raid the enemy citadel under an eclipse. Own Team Geno gives your shots the power of Genocide while you carry your own flag.':
-    'Attaquez la citadelle ennemie pendant une éclipse. Avec Own Team Geno, vos tirs ont le pouvoir de Génocide quand vous portez votre propre drapeau.',
+  'Combine two power flags or carry one alongside a team flag. Own Team Geno gives your shots Genocide while you carry your own flag.':
+    'Combinez deux drapeaux de pouvoir ou portez-en un avec un drapeau d’équipe. Avec Own Team Geno, vos tirs ont le pouvoir de Génocide quand vous portez votre propre drapeau.',
   'Random spawns': 'Apparitions aléatoires',
   'Range ': 'Plage ',
   'Range and zoom': 'Portée et zoom',
@@ -1202,8 +1203,8 @@ export default {
   'Where will you play?': 'Où souhaitez-vous jouer ?',
   'White bars beside the sight are ready shots. Green fills each red bar as it reloads. Tap once per shot or hold for repeat fire when available. A shield counts hits left and a lightning bolt counts remaining uses. Press {key} or right click to spawn when you join and to restart after a knockout.':
     'Les barres blanches près du viseur représentent les tirs prêts. Les barres rouges deviennent vertes pendant la recharge. Appuyez une fois par tir ou maintenez pour répéter si possible. Le bouclier indique les impacts restants et l’éclair les utilisations restantes. Appuyez sur {key} ou faites un clic droit pour apparaître ou repartir après une élimination.',
-  'White flags reveal their effect on pickup. Team flags keep their colors. Carry one flag at a time. Drop a power before taking a rival team’s flag.':
-    'Les drapeaux blancs révèlent leur effet au ramassage. Ceux des équipes gardent leurs couleurs. Vous ne pouvez porter qu’un drapeau. Lâchez votre pouvoir avant de prendre un drapeau adverse.',
+  'White flags reveal their effect on pickup. Team flags keep their colors. Most maps allow one flag. On Apocalypse, combine two powers or carry one with a team flag.':
+    'Les drapeaux blancs révèlent leur effet au ramassage. Ceux des équipes gardent leurs couleurs. La plupart des cartes autorisent un seul drapeau. Sur Apocalypse, combinez deux pouvoirs ou portez un pouvoir et un drapeau d’équipe.',
   'Wide coastal avenues lead to four hilltop bases. Corner gates link opposite shores across the open harbor.':
     'De larges avenues côtières mènent aux quatre bases sur les hauteurs. Les portails d’angle relient les rives opposées du port.',
   Width: 'Largeur',

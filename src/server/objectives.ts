@@ -1,4 +1,5 @@
 import { canGrab, grabReach } from '../shared/vision.js'
+import { freeFlagSlot } from '../shared/flag-pairs.js'
 import { onBase } from '../shared/layout.js'
 import { fitShotSlots, ownTeamGeno } from '../shared/launch.js'
 import { flightPose, warpHeight, airTime } from '../shared/flag-flight.js'
@@ -67,7 +68,7 @@ export class Objectives {
     return canCarryObjective(p.team, this.s.rules.mode)
   }
   assign(b: TeamFlag, p: Pilot) {
-    if (!this.canCarry(p)) return
+    if (!this.canCarry(p) || (b.owner !== p.id && (p.teamFlag || !freeFlagSlot(p, this.s)))) return
     this.home(b)
     this.carry(b, p)
   }
@@ -120,7 +121,7 @@ export class Objectives {
   }
   transfer(from: Pilot, to: Pilot) {
     const b = this.s.frame.teamFlags.find((b) => b.owner === from.id)
-    if (!b || to.teamFlag || to.flag || !this.canCarry(to)) return false
+    if (!b || to.teamFlag || !freeFlagSlot(to, this.s) || !this.canCarry(to)) return false
     this.detach(from)
     from.handoff = 0.85
     this.carry(b, to)
@@ -203,7 +204,7 @@ export class Objectives {
         for (const p of frame.pilots) {
           if (!this.canCarry(p)) continue
           if (p.team === b.team && this.onPedestal.has(p)) {
-            if (!b.reset && !p.flag && !p.teamFlag && canGrab(p, b, this.s)) continue
+            if (!b.reset && !p.teamFlag && freeFlagSlot(p, this.s) && canGrab(p, b, this.s)) continue
             this.onPedestal.delete(p)
           }
           if (
@@ -213,7 +214,7 @@ export class Objectives {
             (neutral ? dist(p, b) > 2.66 || p.y > b.y + 1.1 || p.y + 2.7 < b.y : !canGrab(p, b, this.s))
           )
             continue
-          if (p.teamFlag || p.flag || (p.bot && p.team === b.team && !b.reset)) continue
+          if (p.teamFlag || !freeFlagSlot(p, this.s) || (p.bot && p.team === b.team && !b.reset)) continue
           this.carry(b, p)
           break
         }

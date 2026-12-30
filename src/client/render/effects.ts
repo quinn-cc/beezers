@@ -464,7 +464,7 @@ export class Effects {
     this.doors.update(f, eye, me, reduced, dt)
     this.rings.update(dt)
     this.shields.update(f, dt)
-    this.beams.update(dt, reduced, me.id, eye)
+    this.beams.update(dt, reduced, me.id, eye, this.arena.catalog.flags[me.flag]?.sight.reveal)
     this.bolts.begin(dt, eye)
     for (const q of f.shots) {
       if (q.kind === 'wave') continue

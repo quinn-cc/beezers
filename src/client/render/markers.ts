@@ -6,9 +6,9 @@ import { FlagPortals } from './flag-portal.js'
 import { hardware, material, projected } from './gpu/finishes.js'
 import * as THREE from 'three'
 import type { Arena, Frame, Pilot, Position } from '../../shared/types.js'
-import { BASE_RADIUS, FLAG_RADIUS, individual, paletteFor } from '../../shared/types.js'
+import { BASE_RADIUS, FLAG_RADIUS, HEIGHT, individual, paletteFor } from '../../shared/types.js'
 import { DEG } from '../../shared/geometry.js'
-import { identifiesFlags } from '../../shared/vision.js'
+import { identifiesFlags, visible } from '../../shared/vision.js'
 import { Batch, box, hoop, release, texture, transform } from './shapes.js'
 import { type FlagPrints, Pennant } from './pennant.js'
 
@@ -344,8 +344,14 @@ export class Markers {
         this.root.add(mark.root)
         this.teamFlags.set(item.team, mark)
       }
-      if (item.owner) mark.root.visible = false
-      else {
+      if (item.owner) {
+        // Visible tanks fly the pennant on their own model. Cloaking only
+        // hides the hull, so keep the objective visible above its carrier.
+        const carrier = frame.pilots.find((p) => p.id === item.owner)
+        if (carrier?.hp && !visible(viewer, carrier, this.arena, 'scene'))
+          mark.update(camera, reduced ? 0 : t, { x: carrier.x, y: carrier.y + HEIGHT, z: carrier.z })
+        else mark.root.visible = false
+      } else {
         const air = item.flight ? flightPose(item.flight, gravity, tick) : undefined
         mark.update(
           camera,

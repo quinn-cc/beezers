@@ -16,6 +16,7 @@ import { meshCeiling, meshGround, slideMesh } from './mesh-collision.js'
 import { minDriveNormal, rampNormal, rampUp, stopAscent, treadDepth } from './slopes.js'
 import { basePosition } from './layout.js'
 import type { Flight, Layout } from './content.js'
+import { drivesThrough } from './flag-pairs.js'
 import {
   DEG,
   angleTo,
@@ -235,10 +236,10 @@ export function refit(p: Motion, map: Layout, before?: Flight, after?: Flight) {
   const previous = extents(before),
     next = extents(after),
     hull = outline(p.yaw, next)
-  p.passingFloor = undefined
+  if (!drivesThrough(after)) p.passingFloor = undefined
   if (after?.traverse !== 'gate') p.zoned = false
   if (!after?.bury) p.buried = 0
-  if (before?.traverse && !after?.traverse && !hullClear(map, p, hull)) {
+  if (before?.traverse && !drivesThrough(after) && !p.zoned && !hullClear(map, p, hull)) {
     const last = { x: p.phaseX, y: p.phaseY, z: p.phaseZ }
     if (hullClear(map, last, hull)) {
       Object.assign(p, last)
@@ -315,7 +316,7 @@ export interface MotionEvents {
 }
 export function coverObstacle(p: Position & Pick<Pilot, 'flag' | 'yaw'>, arena: Arena) {
   const m = arena.catalog.flags[p.flag]?.motion
-  if (m?.traverse !== 'forward') return 0
+  if (!drivesThrough(m)) return 0
   return hullObstacle(arena.map, p, outline(p.yaw, extents(m)))
 }
 
@@ -460,7 +461,11 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
 
   // Use is a press, never queued in midair. Keep the launch velocity
   // in the horizontal plane and let ordinary gravity take over from here.
-  if (input.use && flag?.use?.kind === 'descend' && p.grounded) {
+  if (
+    input.use &&
+    p.grounded &&
+    (flag?.use?.kind === 'descend' || flag?.components?.some((f) => f.use?.kind === 'descend'))
+  ) {
     const deck = currentFloor(map, p, outline(oldYaw, size))
     if (deck.length) {
       p.passingFloor = deck
@@ -485,7 +490,7 @@ export function move(p: Pilot, input: Commands, arena: Arena, observed?: DriveSe
   }
   // Keep the outer walls solid. Forward traversal stays on accessible
   // floors and ramps. A gate shift ignores solids until the next crossing.
-  const through = m.traverse === 'forward' && (enclosed || drive > 0 || !p.grounded)
+  const through = drivesThrough(m) && (enclosed || drive > 0 || !p.grounded)
   const phase = (!!m.phaseDash && p.boost > 0) || p.zoned || through
   // A blocked turn stops precisely at contact. Do not push a stationary
   // driver sideways just because one corner swept through a wall.

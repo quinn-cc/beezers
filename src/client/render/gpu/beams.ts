@@ -12,6 +12,7 @@ export interface Beam {
   near: number
   team: string
   flag: string
+  cloaked?: boolean
   color: string
   width: number
   core: NonNullable<ShotMod['visual']>['core']
@@ -137,6 +138,9 @@ export class Beams {
     capacity,
   )
   readonly segments: Beam[] = []
+  // Keep the full segment list for radar. Optical effects index only the
+  // rays that made it into the visible instance buffer.
+  readonly drawn: Beam[] = []
   constructor() {
     this.mesh.name = 'Beam rays'
     this.mesh.count = 0
@@ -158,7 +162,8 @@ export class Beams {
     }
     if (!e.end || !e.team || Math.hypot(e.x - e.end.x, e.y - e.end.y, e.z - e.end.z) < 0.001) return
     const flag = e.info ?? ''
-    const style = shotStyle(catalog.flags[flag]?.shot)
+    const shot = catalog.flags[flag]?.shot
+    const style = shotStyle(shot)
     if (this.segments.length >= capacity) this.segments.shift()
     // Contiguous segments share an ID. Only trim the original segment.
     const first = e.shot === undefined || this.segments.at(-1)?.shot !== e.shot
@@ -170,6 +175,7 @@ export class Beams {
       near: first ? launchDistance(catalog, flag) : 0,
       team: e.team,
       flag,
+      cloaked: shot?.cloaked,
       color: shotTint(catalog, e.team, flag),
       core: style.core ?? 'hot',
       refraction: style.refraction ?? 0,
@@ -179,11 +185,17 @@ export class Beams {
       life: style.seconds ?? 0.25,
     })
   }
-  update(dt: number, reduced: boolean, viewer?: string, eye?: Position) {
-    let count = 0
+  update(dt: number, reduced: boolean, viewer?: string, eye?: Position, reveal = false) {
+    let count = 0,
+      active = 0
     for (const s of this.segments) {
       if (s.age >= s.life - 1e-7) continue
-      this.segments[count] = s
+      this.segments[active++] = s
+      if (s.cloaked && s.owner !== viewer && !reveal) {
+        s.age += dt
+        continue
+      }
+      this.drawn[count] = s
       const a = s.from,
         b = s.to
       // Forward motion can carry the eye through the near end while a ray
@@ -220,7 +232,8 @@ export class Beams {
       this.mesh.setMatrixAt(count++, data)
       s.age += dt
     }
-    this.segments.length = this.mesh.count = count
+    this.segments.length = active
+    this.drawn.length = this.mesh.count = count
     if (count) this.mesh.instanceMatrix.needsUpdate = true
   }
 }

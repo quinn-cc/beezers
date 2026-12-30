@@ -181,7 +181,7 @@ export class WaveOptics {
     const data = beams.mesh.instanceMatrix.array
     const view = camera.matrixWorldInverse
     for (let i = 0; i < beams.mesh.count && u.tubeCount.value < refractingSegments; i++) {
-      const segment = beams.segments[i]
+      const segment = beams.drawn[i]
       if (!segment.refraction) continue
       const offset = i * 16
       const age = data[offset + 13]

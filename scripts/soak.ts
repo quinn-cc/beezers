@@ -6,6 +6,7 @@ import { Match } from '../src/server/match.js'
 import { clear } from '../src/shared/geometry.js'
 import { hullClear, outline } from '../src/shared/hull.js'
 import { extents } from '../src/shared/motion.js'
+import { drivesThrough, pairKey } from '../src/shared/flag-pairs.js'
 import { alive, HZ, BROADCAST_EVERY } from '../src/shared/types.js'
 import { encode, decode } from '../src/shared/wire.js'
 
@@ -41,6 +42,7 @@ for (const [i, map] of Object.keys(catalog.maps).entries()) {
   )
   match.fill()
   const f = match.frame
+  const slots = match.map.plugins?.includes('double-flags') ? 2 : 1
   for (let t = 0; t < 360 * HZ; t++) {
     if (t % 300 === 7) {
       match.add('probe' + t, 'Guest', match.rules.teams[joins % match.rules.teams.length], 'comet')
@@ -56,13 +58,23 @@ for (const [i, map] of Object.keys(catalog.maps).entries()) {
     for (const p of f.pilots) {
       assert.ok(Number.isFinite(p.x + p.y + p.z + p.yaw + p.pitch + p.bank + p.vx + p.vz + p.vy))
       assert.ok(p.hp >= 0 && p.hp <= catalog.physics.health)
-      assert.ok(!p.flag || !p.teamFlag, 'one possession slot')
-      if (p.flag) seen.add(p.flag)
+      const held = match.flags.held(p)
+      assert.ok(held.length + Number(!!p.teamFlag) <= slots, 'map flag capacity')
+      assert.equal(held.length, p.pair ? 2 : Number(!!p.flag))
+      if (p.pair) {
+        const [first, last] = p.pair
+        assert.notEqual(first.flag, last.flag)
+        assert.equal(p.flag, pairKey(first.flag, last.flag))
+        assert.equal(p.shield, first.shield + last.shield)
+        assert.equal(held[0].flag, first.flag)
+        assert.equal(held[1].flag, last.flag)
+      }
+      for (const item of held) seen.add(item.flag)
       if (p.teamFlag) assert.ok(f.teamFlags.some((b) => b.owner === p.id && b.team === p.teamFlag))
       if (alive(p)) {
-        const mod = catalog.flags[p.flag]?.motion,
+        const mod = match.catalog.flags[p.flag]?.motion,
           { r, h } = extents(mod)
-        if ((mod?.phaseDash && p.boost) || p.zoned || mod?.traverse === 'forward') {
+        if ((mod?.phaseDash && p.boost) || p.zoned || drivesThrough(mod)) {
           assert.ok(
             Math.abs(p.x) <= match.map.size[0] * 0.5 - r + 0.002 &&
               Math.abs(p.z) <= match.map.size[1] * 0.5 - r + 0.002,

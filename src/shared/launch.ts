@@ -1,4 +1,5 @@
 import type { ShotMod } from './content.js'
+import { pairKey } from './flag-pairs.js'
 import { angleTo, cast, clamp, DEG, dist, lerpPos, wrap } from './geometry.js'
 import { insideCover, tickDown } from './motion.js'
 import { flight } from './shots.js'
@@ -27,7 +28,9 @@ export function ownTeamGeno(p: Pick<Pilot, 'team' | 'teamFlag'>, arena: Arena) {
 }
 
 export function shotFlag(p: Pilot, arena: Arena) {
-  return ownTeamGeno(p, arena) ? 'genocide' : p.flag
+  if (!ownTeamGeno(p, arena)) return p.flag
+  if (!p.flag || p.flag === 'genocide') return 'genocide'
+  return pairKey(p.flag, 'genocide')
 }
 
 // A flag can have its own slot count. Preserve the cooldowns of shared
@@ -49,12 +52,14 @@ export function advanceReload(p: Pilot) {
 }
 
 // Ability and mod mines share the projectile budget with regular shots.
-export function hasShotCapacity(p: Pilot, shots: readonly Shot[]) {
-  if (shots.length >= 420) return false
+export function hasShotCapacity(p: Pilot, shots: readonly Shot[], count = 1) {
+  if (shots.length + count > 420) return false
   let own = 0
-  for (const shot of shots) if (shot.owner === p.id && ++own >= 30) return false
+  for (const shot of shots) if (shot.owner === p.id && ++own + count > 30) return false
   return true
 }
+
+const activeShots = (m: ShotMod) => (m.kind === 'beam' ? 0 : (m.count ?? 1))
 
 export function readySlot(p: Pilot, arena: Arena, shots: readonly Shot[]) {
   if (!alive(p) || p.cooldown > 0) return -1
@@ -62,7 +67,12 @@ export function readySlot(p: Pilot, arena: Arena, shots: readonly Shot[]) {
   // The wire carries shot age rounded to the nearest millisecond.
   if (p.fired + 0.00051 < (flag?.shot.interval ?? 0)) return -1
   if ((p.boost > 0 && flag?.motion.phaseDash) || insideCover(p, arena)) return -1
-  if (!hasShotCapacity(p, shots)) return -1
+  // Reserve the whole volley before charging the trigger. Beams resolve
+  // immediately and leave no active projectile in the next frame.
+  const needed = flag?.weapons
+    ? activeShots(flag.weapons[0].shot) + activeShots(flag.weapons[1].shot)
+    : flag && activeShots(flag.shot)
+  if (!hasShotCapacity(p, shots, needed || 1)) return -1
   return p.slots.findIndex((time) => time <= 0)
 }
 
@@ -74,8 +84,7 @@ export function spendSlot(p: Pilot, slot: number, reload: number) {
   p.protected = 0
 }
 
-export function launchPlan(p: Pilot, arena: Arena, view?: ViewPose) {
-  const flag = shotFlag(p, arena)
+export function launchPlan(p: Pilot, arena: Arena, view?: ViewPose, flag = shotFlag(p, arena)) {
   const mod = arena.catalog.flags[flag]?.shot ?? {}
   const fixed = mod.kind === 'wave' || mod.kind === 'pod'
   const { eye, tip, ahead, yaw, pitch } = shotOrigin(p, arena, view)
@@ -83,6 +92,17 @@ export function launchPlan(p: Pilot, arena: Arena, view?: ViewPose) {
   const from = fixed ? position(p) : wall ? lerpPos(eye, tip, wall.t) : tip
   const reload = arena.catalog.physics.reload * (mod.cooldown ?? 1)
   return { flag, mod, fixed, eye, from, ahead, yaw, pitch, reload, count: mod.count ?? 1 }
+}
+
+// Incompatible weapon shapes still share one input, aim, shot slot and
+// ammunition cost. The host and the predicting client use identical indices.
+export function volley(p: Pilot, arena: Arena, view?: ViewPose) {
+  const flag = shotFlag(p, arena)
+  const combo = arena.catalog.flags[flag]
+  const plans = combo?.weapons
+    ? combo.weapons.map((f) => launchPlan(p, arena, view, f.id))
+    : [launchPlan(p, arena, view, flag)]
+  return { flag, plans, reload: arena.catalog.physics.reload * (combo?.shot.cooldown ?? 1) }
 }
 
 export function pelletOffset(m: ShotMod, i: number) {

@@ -1,4 +1,5 @@
 import { insideCover } from '../../shared/motion.js'
+import { freeFlagSlot } from '../../shared/flag-pairs.js'
 import { pilotScore } from '../../shared/pilots.js'
 import { fitShotSlots } from '../../shared/launch.js'
 import { allowed, requireValue, syntax, wildcard } from '../../shared/commands.js'
@@ -151,14 +152,17 @@ export function resetFlags(room: Room, key = 'all', noTeam = false) {
   )
   const match = (id: string) => id === key || catalog.flags[id]?.code.toLowerCase() === key
   const index = /^#?\d+$/.test(key) ? Number(key.replace(/^#/, '')) : -1
-  const held = frame.pilots.filter((p) => p.flag && (all || match(p.flag) || flags.heldId(p) === index))
-  for (const p of held) {
-    flags.clear(p)
-    p.handoff = 0.5
-  }
+  let held = 0
+  for (const p of frame.pilots)
+    for (const item of [...flags.held(p)]) {
+      if (!all && !match(item.flag) && item.id !== index) continue
+      flags.release(p, item.flag)
+      p.handoff = 0.5
+      held++
+    }
   if (all) return flags.reset()
   const powers = flags.resetMatching((x) => free || match(x.flag) || x.id === index)
-  requireValue(free || powers + held.length + teams, 'No matching flags in play.')
+  requireValue(free || powers + held + teams, 'No matching flags in play.')
 }
 export function game(api: ServerAPI) {
   api.provide('variables', ({ context: { control, peer }, args, definition }) => {
@@ -243,9 +247,11 @@ export function game(api: ServerAPI) {
             [p.x, p.z, p.y].map(Math.round).join(' ') +
             (p.cooldown ? ' · cooling' : p.expires !== undefined ? ' · dropped' : ' · ready'),
         ),
-        ...frame.pilots
-          .filter((p) => p.flag)
-          .map((p) => '#' + flags.heldId(p) + ' ' + catalog.flags[p.flag].code + ' · carried by ' + p.name),
+        ...frame.pilots.flatMap((p) =>
+          flags
+            .held(p)
+            .map((item) => '#' + item.id + ' ' + catalog.flags[item.flag].code + ' · carried by ' + p.name),
+        ),
       ]
       return rows.length ? rows : 'No flags in this room.'
     }
@@ -267,12 +273,12 @@ export function game(api: ServerAPI) {
     const pilot = member(room, args[1]).pilot
     requireValue(pilot && alive(pilot), 'Choose a living tank.')
     const current = frame.teamFlags.find((b) => b.owner === pilot.id)
+    const newest = flags.held(pilot).at(-1)
     const clear = (drop = false) => {
       if (current) {
         if (drop) goals.release(pilot)
         else goals.home(current)
-      }
-      flags.clear(pilot, drop)
+      } else if (newest) flags.release(pilot, newest.flag, drop)
       pilot.handoff = 0.75
     }
     if (op !== 'give') {
@@ -282,7 +288,7 @@ export function game(api: ServerAPI) {
         op !== 'drop' || !insideCover(pilot, room.match),
         'Drive clear of the building before dropping the flag.',
       )
-      const label = current ? teamFlagCode(catalog, current.team) : catalog.flags[pilot.flag].code
+      const label = current ? teamFlagCode(catalog, current.team) : catalog.flags[newest!.flag].code
       clear(!insideCover(pilot, room.match))
       if (op === 'drop') return pilot.name + ' dropped the flag.'
       control.broadcast([peer.name + ' took ' + label + ' from ' + pilot.name + '.'], 'admin')
@@ -299,7 +305,16 @@ export function game(api: ServerAPI) {
     requireValue(item || teamFlag, 'Unknown or unavailable flag.')
     requireValue(!teamFlag || goals.canCarry(pilot), 'Rogues cannot carry team objectives.')
     requireValue(!teamFlag?.owner || last === 'force', 'The flag is held. Use force to transfer it.')
-    clear()
+    if (room.match.map.plugins?.includes('double-flags')) {
+      requireValue(
+        !item || !flags.held(pilot).some((held) => held.flag === item.flag),
+        'That tank already carries this power.',
+      )
+      if ((teamFlag && current) || !freeFlagSlot(pilot, room.match)) {
+        requireValue(last === 'force', 'No free flag slot. Drop a flag first or use force.')
+        clear()
+      }
+    } else clear()
     if (item) flags.collect(pilot, item)
     else if (teamFlag) goals.assign(teamFlag, pilot)
     return 'Gave ' + code.toUpperCase() + ' to ' + pilot.name + '.'

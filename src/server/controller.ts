@@ -1,4 +1,5 @@
 import { escapeDrive } from './evasion.js'
+import { drivesThrough, freeFlagSlot } from '../shared/flag-pairs.js'
 import { courierJump, deckExit } from './courier.js'
 import { basePosition, onBase } from '../shared/layout.js'
 import { hullClear, outline } from '../shared/hull.js'
@@ -213,7 +214,7 @@ export class Controller {
       mind.anchor = { x: p.x, z: p.z, tick }
       mind.via = undefined
     }
-    if (p.zoned || flight?.traverse === 'forward') return target
+    if (p.zoned || drivesThrough(flight)) return target
     if (this.grid.direct(p, target, maxSlope) && !exposed(p, target, risks)) {
       mind.path = []
       mind.via = undefined
@@ -296,7 +297,7 @@ export class Controller {
       m &&
       !m.sticky &&
       !inCover &&
-      (approaching ||
+      ((approaching && !freeFlagSlot(p, this.arena)) ||
         m.chassis.blank ||
         (m.shot.effect === 'steal' && !foe && rivals.some((q) => q.seen && !q.carrying && !q.marked)) ||
         (p.zoned &&
@@ -310,13 +311,14 @@ export class Controller {
         map.pads.filter((v) => v.kind === 'wash').map((v) => at(v.at)),
       )
       if (wash && dist(p, wash) < 30) target = wash
-    } else if (!p.flag && !p.teamFlag && !approaching && !order) {
+    } else if (freeFlagSlot(p, this.arena) && !p.teamFlag && !approaching && !order) {
       const opening =
         rules.mode === 'capture' && rules.minutes > 0 && rules.minutes * 60 - observed.seconds < 6
       const along = dist(p, target)
       const f = closest(
         p,
         observed.flags.filter((q) => {
+          if (q.identified === p.flag) return false
           if (!mind.radio.canCollect(p, q, observed.tick)) return false
           if (dist(p, q) > 25 || !this.grid.direct(p, q, catalog.physics.maxSlope)) return false
           if (opening && allies.some((a) => dist(a, q) < 55)) return false

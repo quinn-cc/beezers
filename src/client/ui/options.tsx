@@ -829,7 +829,7 @@ function ControlsHelp({ prefs, update }: Pick<OptionsProps, 'prefs' | 'update'>)
       <h3>{tr('On the field')}</h3>
       <p>
         {tr(
-          'White flags reveal their effect on pickup. Team flags keep their colors. Carry one flag at a time. Drop a power before taking a rival team’s flag.',
+          'White flags reveal their effect on pickup. Team flags keep their colors. Most maps allow one flag. On Apocalypse, combine two powers or carry one with a team flag.',
         )}
       </p>
       <p>

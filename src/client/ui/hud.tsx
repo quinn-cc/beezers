@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from 'lucide-preact'
 import { flagUse } from '../../shared/flag-guide.js'
+import { droppablePower, freeFlagSlot } from '../../shared/flag-pairs.js'
 import {
   HZ,
   teamFlagCode,
@@ -22,7 +23,7 @@ import {
   individual,
   modeInfo,
   paletteFor,
-  type Pilot,
+  type PowerState,
 } from '../../shared/types.js'
 import { dist } from '../../shared/geometry.js'
 import { captureRecord, standings } from '../../shared/vision.js'
@@ -43,11 +44,6 @@ const shading = `linear-gradient(180deg, rgba(${edgeColor}, ${hudEdges.top}),
   rgba(${edgeColor}, ${hudEdges.bottom}))`
 
 type Props = { s: Session }
-function held(s: Session, p: Pilot) {
-  const c = s.arena.catalog
-  return p.teamFlag ? teamFlagCode(c, p.teamFlag) : (c.flags[p.flag]?.code ?? '')
-}
-
 function Scores({ s }: { s: Session }) {
   const { prefs } = s.engine
   const { compact, slots, font, top } = scoreLayout(
@@ -96,7 +92,7 @@ function Roster({ s, slots }: Props & { slots: number }) {
       {visible.map((v) => {
         const same = !choosing && v.id === p?.id
         const style = { color: paletteFor(c, v.team).hud }
-        const code = held(s, v)
+        const code = c.flags[v.flag]?.code
         const flagColor = v.teamFlag && v.teamFlag !== '*' ? paletteFor(c, v.teamFlag).hud : undefined
         const line = 'roster-line' + (same ? ' mine' : '') + (!v.hp ? ' out' : '')
         const cells = (
@@ -114,7 +110,8 @@ function Roster({ s, slots }: Props & { slots: number }) {
             <PilotMark badge={v.badge} />
             <span class="callsign">
               <span>{v.name}</span>
-              {code && <em style={{ color: flagColor }}>/{code}</em>}
+              {v.teamFlag && <em style={{ color: flagColor }}>/{teamFlagCode(c, v.teamFlag)}</em>}
+              {code && <em>/{code}</em>}
             </span>
           </>
         )
@@ -302,23 +299,63 @@ function TimingGraph({ s }: Props) {
     </span>
   )
 }
+function PowerLabel({ s, power }: Props & { power: PowerState }) {
+  const c = s.arena.catalog
+  const flag = c.flags[power.flag]
+  const p = s.viewer
+  if (!p || !flag) return null
+  const image = c.art?.[flag.id]
+  const name = p.zoned && flag.motion.traverse === 'gate' ? tr('Out of phase') : tr(flag.name)
+  return (
+    <>
+      {image && <FlagArt image={image} />}
+      <span style={{ color: flag.color }} title={name}>
+        {name}
+      </span>{' '}
+      <b>{flag.code}</b>
+      {p.door && flag.use?.kind === 'door' ? (
+        <small>{(Math.max(0, p.door.expires - s.frame.tick) / HZ).toFixed(1)}s</small>
+      ) : (
+        power.duration > 0 && <small>{Math.ceil(power.duration)}s</small>
+      )}
+      {power.shield > 0 && (
+        <small
+          class="flag-hits"
+          aria-label={quantity(power.shield, '{count} shield hit left', '{count} shield hits left')}
+        >
+          <Shield aria-hidden="true" />
+          {power.shield}
+        </small>
+      )}
+      {power.charges > 0 && (
+        <small
+          class="flag-uses"
+          aria-label={quantity(power.charges, '{count} use left', '{count} uses left')}
+        >
+          <Zap aria-hidden="true" />
+          {power.charges}
+        </small>
+      )}
+    </>
+  )
+}
+
 function Tools({ s, action }: Props & { action?: string }) {
   const p = s.viewer
   const { catalog: c, rules } = s.arena
-  const current = p && c.flags[p.flag]
-  const image = !p?.teamFlag && current && c.art?.[current.id]
+  const paired = !!p?.pair || !!(p?.flag && p.teamFlag)
   const { prefs } = s.engine
   const docked =
     (prefs.showConsole || s.panel === 'chat') &&
     !panelLayout(innerWidth, innerHeight, prefs, s.watching).compact
-  const name = p?.teamFlag
+  const objective = p?.teamFlag
     ? p.teamFlag === '*'
       ? rules.mode === 'relay'
         ? tr('Baton')
         : tr('Crown')
       : tr('{team} flag', { team: c.teams[p.teamFlag].name })
-    : current && tr(current.name)
-  const hue = p?.teamFlag ? paletteFor(c, p.teamFlag).hud : current?.color
+    : undefined
+  const hasFlag = objective || p?.flag
   return (
     <>
       {prefs.showFps && (
@@ -347,37 +384,24 @@ function Tools({ s, action }: Props & { action?: string }) {
           {p && <b>{pilotScore(p)}</b>}
         </span>
         <span
-          class="flag-status"
-          aria-label={p?.teamFlag === '*' ? tr('Current objective') : name ? tr('Current flag') : undefined}
-          style={{ color: hue }}
+          class={'flag-status' + (paired ? ' paired' : '')}
+          aria-label={
+            p?.teamFlag === '*' ? tr('Current objective') : hasFlag ? tr('Current flag') : undefined
+          }
         >
-          {name ? (
+          {hasFlag && p ? (
             <>
-              {image && <FlagArt image={image} />}
-              <span>{p.zoned ? tr('Out of phase') : name}</span> <b>{held(s, p)}</b>
-              {p.door ? (
-                <small>{(Math.max(0, p.door.expires - s.frame.tick) / HZ).toFixed(1)}s</small>
-              ) : (
-                p.duration > 0 && <small>{Math.ceil(p.duration)}s</small>
+              {objective && (
+                <>
+                  <span style={{ color: paletteFor(c, p.teamFlag).hud }} title={objective}>
+                    {objective}
+                  </span>
+                  <b>{teamFlagCode(c, p.teamFlag)}</b>
+                </>
               )}
-              {p.shield > 0 && (
-                <small
-                  class="flag-hits"
-                  aria-label={quantity(p.shield, '{count} shield hit left', '{count} shield hits left')}
-                >
-                  <Shield aria-hidden="true" />
-                  {p.shield}
-                </small>
-              )}
-              {p.charges > 0 && (
-                <small
-                  class="flag-uses"
-                  aria-label={quantity(p.charges, '{count} use left', '{count} uses left')}
-                >
-                  <Zap aria-hidden="true" />
-                  {p.charges}
-                </small>
-              )}
+              {p.pair && <PowerLabel s={s} power={p.pair[0]} />}
+              {paired && <i aria-hidden="true">+</i>}
+              {p.flag && <PowerLabel s={s} power={p.pair?.[1] ?? p} />}
               {action && (
                 <strong class="flag-use">
                   <kbd>
@@ -496,18 +520,20 @@ function Console({ s, retained }: Props & { retained: boolean }) {
           : tr('Restart with {key} or right click', { key: key('restart') })
     if (
       p.flag &&
+      !p.teamFlag &&
+      !freeFlagSlot(p, s.arena) &&
       canCarryObjective(p.team, r.mode) &&
       s.frame.teamFlags.some((b) => !b.owner && dist(b, p) < 10)
     )
       return flag.sticky
         ? tr('Sticky flag blocks pickup.')
         : tr('Drop {flag} with {key} to take the objective.', {
-            flag: flag.code,
+            flag: c.flags[droppablePower(p, c) ?? p.flag].code,
             key: touch ? '×' : key('drop'),
           })
-    if (flag && s.engine.prefs.help)
+    if (flag && !p.teamFlag && s.engine.prefs.help)
       return (
-        tr(flag.description) +
+        (flag.components?.map((f) => tr(f.description)).join(' ') ?? tr(flag.description)) +
         '   ' +
         (flag.sticky ? tr('Sticky') : touch ? tr('Tap × to drop') : tr('{key} to drop', { key: key('drop') }))
       )
@@ -725,11 +751,17 @@ export function Hud(props: MatchProps & { keepConsole?: boolean }) {
   const showLog = prefs.showConsole || s.panel === 'chat'
   const retained = !!(props.keepConsole && racing && !watch && !compact && !showLog)
   const me = s.viewer
-  const use =
-    !watch && !s.error && s.panel === 'race' && s.frame.stage === 'play' && me?.hp && !me.teamFlag
-      ? flagUse(s.arena.catalog.flags[me.flag], !!me.door)
+  const active =
+    !watch && !s.error && s.panel === 'race' && s.frame.stage === 'play' && me?.hp
+      ? s.arena.catalog.flags[me.flag]
       : undefined
-  const action = use && tr(use)
+  const action =
+    active &&
+    (active.components ?? [active])
+      .map((f) => flagUse(f, !!me?.door))
+      .filter((hint): hint is string => !!hint)
+      .map((hint) => tr(hint))
+      .join(' + ')
   const style = {
     '--edge-shade': shading,
     '--gap': gap + 'px',

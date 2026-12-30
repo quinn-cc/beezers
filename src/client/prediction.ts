@@ -1,4 +1,6 @@
 import { LocalLaunches } from './launches.js'
+import { drivesThrough, droppablePower, powerState } from '../shared/flag-pairs.js'
+import { removePower } from '../shared/power-state.js'
 import { advanceReload, fitShotSlots, shotFlag } from '../shared/launch.js'
 import { apertureTick, Playback, Suspensions } from './presentation.js'
 import { displayShot } from './projectiles.js'
@@ -240,11 +242,11 @@ export class Prediction {
         )
           this.effectChanged = true
         if (this.droppedAt > predicted.seq) {
-          predicted.flag = local.flag
-          predicted.charges = local.charges
+          Object.assign(predicted, powerState(local))
+          predicted.pair = local.pair
           predicted.teamFlag = local.teamFlag
           fitShotSlots(predicted, this.arena)
-          if (!local.flag) delete predicted.door
+          if (this.arena.catalog.flags[local.flag]?.use?.kind !== 'door') delete predicted.door
         }
         if (predicted.flag !== local.flag) {
           const flags = this.arena.catalog.flags
@@ -363,17 +365,12 @@ export class Prediction {
     const event = move(body, input, this.arena)
     // The host applies Q after this tick's movement. Replay the known
     // release at that same boundary, including on unacknowledged steps.
-    if (input.drop && !body.handoff && !insideCover(body, this.arena)) {
-      const old = this.arena.catalog.flags[body.flag]
-      if (old && !old.sticky) {
-        body.flag = ''
-        fitShotSlots(body, this.arena)
-        delete body.door
-        refit(body, this.arena.map, old.motion)
-      } else if (body.teamFlag) {
-        body.teamFlag = ''
-        fitShotSlots(body, this.arena)
-      }
+    if ((input.drop || input.pass) && body.teamFlag) {
+      body.teamFlag = ''
+      fitShotSlots(body, this.arena)
+    } else if (input.drop && !body.handoff && !insideCover(body, this.arena)) {
+      const drop = droppablePower(body, this.arena.catalog)
+      if (drop) removePower(body, this.arena, drop)
     }
     return event
   }
@@ -404,6 +401,7 @@ export class Prediction {
     let launch: ViewPose | undefined
     if (this.launches) advanceReload(body)
     for (const key of axes) this.stepDelta[key] = body[key]
+    const { flag, teamFlag } = body
     const event = this.predict(body, input)
     if (event.warp || dist(body, this.stepDelta) > 3.6) this.zero()
     else {
@@ -411,7 +409,7 @@ export class Prediction {
       this.stepDelta.yaw = wrap(this.stepDelta.yaw)
     }
     if (this.launches) {
-      if (input.drop) this.droppedAt = this.seq + 1
+      if (body.flag !== flag || body.teamFlag !== teamFlag) this.droppedAt = this.seq + 1
       const repeat = input.held && this.arena.catalog.flags[shotFlag(body, this.arena)]?.shot.repeat
       if (this.early) {
         launch = this.early
@@ -439,13 +437,14 @@ export class Prediction {
         if (this.launches.door.start(body, view, this.latest.tick, this.seq + 1, time, this.onPreview))
           launch = view
       }
-      if (fired && body.charges === 1 && this.arena.catalog.flags[body.flag]?.shot.transferPoints) {
-        // Predict the spent flag with the same input sequence as the shot.
-        // The server alone awards points and can refund a rejected launch.
-        this.droppedAt = this.seq + 1
-        body.flag = ''
-        body.charges = 0
-        fitShotSlots(body, this.arena)
+      if (fired && body.charges === 1) {
+        // Only remove the spent power. Leave the partner and the received
+        // snapshot intact so a rejected trigger can be reconciled.
+        for (const part of body.pair ?? [body]) {
+          if (part.charges !== 1) continue
+          this.droppedAt = this.seq + 1
+          removePower(body, this.arena, part.flag)
+        }
       }
     }
     if (
@@ -586,7 +585,7 @@ export class Prediction {
       // Never smooth the eye through solid cover after a network correction.
       if (
         !v.zoned &&
-        this.arena.catalog.flags[v.flag]?.motion.traverse !== 'forward' &&
+        !drivesThrough(this.arena.catalog.flags[v.flag]?.motion) &&
         !clear(this.arena.map, aimPoint(pose, this.arena), 0.06, 0.11)
       ) {
         this.zero()

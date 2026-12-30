@@ -11,7 +11,7 @@ import { FlagArt } from './flag-art.js'
 
 type Kind = FlagGroup | 'all'
 const tips: Record<Kind, string> = {
-  all: 'Carry one flag at a time.',
+  all: 'Most maps allow one flag. Apocalypse allows two.',
   drive: 'Change how you jump, turn and travel. Try driving onto a ramp.',
   shot: 'Change the range, speed or behavior of a shot. Each slot reloads separately.',
   guard: 'These flags change how your tank handles hits and collisions.',

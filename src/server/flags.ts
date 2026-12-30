@@ -1,8 +1,9 @@
 import type { Flag } from '../shared/content.js'
-import { fitShotSlots } from '../shared/launch.js'
+import { canTakePower, droppablePower, freeFlagSlot, powerState, syncPair } from '../shared/flag-pairs.js'
+import { removePower, setPowers } from '../shared/power-state.js'
 import { airTime, warpHeight } from '../shared/flag-flight.js'
 import { clear, dist, support, TAU } from '../shared/geometry.js'
-import { tickDown, refit, insideCover } from '../shared/motion.js'
+import { tickDown, insideCover } from '../shared/motion.js'
 import { canGrab, grabReach } from '../shared/vision.js'
 import {
   alive,
@@ -13,11 +14,13 @@ import {
   HZ,
   type Pilot,
   type Pickup,
+  type PowerState,
 } from '../shared/types.js'
 import type { State } from './state.js'
 import { scatterPickup } from './flag-placement.js'
 
 type Power = Pickup & { flag: string }
+type Carry = { flag: string; id: number; grabs: number }
 
 export class Flags {
   // A released flag can be collected by anyone else once its delay ends.
@@ -26,11 +29,11 @@ export class Flags {
   // A regular pad starts a new arrival while its collected power is
   // being carried. Keep the two distinct in /flag show and /flag reset.
   private serial = 0
-  private carries = new WeakMap<Pilot, { id: number; grabs: number }>()
+  private carries = new WeakMap<Pilot, Carry[]>()
   private uses = new WeakMap<Pickup, number>()
   // A single-shot point flag reserves its pad while held or dropped. Only
   // spending the shot or losing the loose flag starts its next arrival.
-  private reserved = new WeakMap<Pilot | Pickup, Power>()
+  private reserved = new WeakMap<Carry | Pickup, Power>()
   readonly lifted: Power[] = []
   readonly enabled: Flag[]
   readonly sets: Flag[][]
@@ -98,8 +101,11 @@ export class Flags {
     this.lifted.push(...frame.pickups.filter((item) => item.expires === undefined))
     frame.pickups = []
   }
+  held(holder: Pilot) {
+    return this.carries.get(holder) ?? []
+  }
   heldId(holder: Pilot) {
-    return this.reserved.get(holder)?.id ?? this.carries.get(holder)?.id
+    return this.held(holder).at(-1)?.id
   }
   // Administrative resets and successful votes bypass a pad's wait. A
   // released copy goes away, while its original slot gets a new landing.
@@ -125,7 +131,7 @@ export class Flags {
     }
     return removed.length + selected.length
   }
-  private recycle(holder: Pilot | Pickup, next?: Pilot | Pickup) {
+  private recycle(holder: Carry | Pickup, next?: Carry | Pickup) {
     const pad = this.reserved.get(holder)
     if (!pad) return
     this.reserved.delete(holder)
@@ -218,28 +224,9 @@ export class Flags {
       }
     }
   }
-  transferUses(from: Pilot, to: Pilot) {
-    const power = this.carries.get(from)
-    if (power) this.carries.set(to, power)
-    this.carries.delete(from)
-  }
-  equip(p: Pilot, f: Flag) {
-    if (p.teamFlag) return
-    if (this.s.catalog.flags[p.flag]?.shot.transferPoints) this.recycle(p)
-    delete p.door
-    p.lock = ''
-    const previous = this.s.catalog.flags[p.flag]
-    this.carries.set(p, { id: this.s.map.pickups.length + ++this.serial, grabs: f.release?.grabs ?? 4 })
-    p.flag = f.id
-    fitShotSlots(p, this.s)
+  private acquired(p: Pilot, f: Flag) {
     if (f.sight.noBlip || f.sight.cloak === 'always')
       for (const other of this.s.frame.pilots) if (other.lock === p.id) other.lock = ''
-    p.duration = f.duration
-    p.charges = f.charges ?? 0
-    p.shield = f.chassis.shield ?? 0
-    p.repair = f.chassis.repair ?? 0
-    p.hidden = 0
-    refit(p, this.s.map, previous?.motion, f.motion)
     switch (f.chassis.onPickup) {
       case 'repair':
         this.s.heal(p)
@@ -259,27 +246,84 @@ export class Flags {
     this.s.report(p, 'grabbed ' + f.name + ' flag')
     this.s.emit(f.sticky ? 'squall' : 'grab', p, p.id, { info: f.id })
   }
-  clear(p: Pilot, drop = false, transferTo?: Pilot) {
-    const id = p.flag
-    if (!id) return
+  equip(p: Pilot, f: Flag) {
+    this.attach(p, f)
+  }
+  private attach(p: Pilot, f: Flag) {
+    if (f.components) return
+    if (this.s.map.plugins?.includes('double-flags')) {
+      if (!canTakePower(p, this.s, f.id)) return
+    } else {
+      if (p.teamFlag) return
+      for (const previous of this.held(p)) this.recycle(previous)
+      this.carries.delete(p)
+    }
+    const carry: Carry = {
+      id: this.s.map.pickups.length + ++this.serial,
+      flag: f.id,
+      grabs: f.release?.grabs ?? 4,
+    }
+    const next = {
+      flag: f.id,
+      duration: f.duration,
+      charges: f.charges ?? 0,
+      shield: f.chassis.shield ?? 0,
+      repair: f.chassis.repair ?? 0,
+    }
+    const keep = this.held(p)
+    if (keep.length) setPowers(p, this.s, p, next)
+    else setPowers(p, this.s, next)
+    this.carries.set(p, [...keep, carry])
+    this.acquired(p, f)
+    return carry
+  }
+  // A Thief exchanges itself for one real flag. Keep the donor's remaining
+  // charges, drop count, timing and reserved pad with that exact flag.
+  steal(from: Pilot, to: Pilot, thief: string) {
+    const kept = to.pair?.find((part) => part.flag !== thief)
+    const choices = from.pair ?? [from]
+    const taken = choices.findLast((part) => part.flag !== kept?.flag)
+    if (!taken?.flag) return false
+    const state = powerState(taken)
+    const carry = this.detach(from, state.flag)
+    if (!carry) return false
+    removePower(from, this.s, state.flag)
+    if (from.hp) this.s.emit('clean', from, from.id, { info: state.flag })
+    const spent = this.detach(to, thief)
+    if (spent) this.recycle(spent)
+    if (kept) setPowers(to, this.s, kept, state)
+    else setPowers(to, this.s, state)
+    this.carries.set(to, [...this.held(to), carry])
+    this.acquired(to, this.s.catalog.flags[state.flag])
+    return true
+  }
+  private detach(p: Pilot, id: string) {
+    const list = this.held(p)
+    const index = list.findIndex((item) => item.flag === id)
+    if (index === -1) return
+    const [carry] = list.splice(index, 1)
+    if (!list.length) this.carries.delete(p)
+    return carry
+  }
+  // Death, disconnect and a duel reset apply to every power. Normal drops,
+  // charges, theft and selective administrative resets only affect one.
+  clear(p: Pilot, drop = false) {
+    if (!p.flag) return
+    if (p.pair) this.release(p, p.pair[1].flag, drop)
+    this.release(p, p.flag, drop)
+  }
+  release(p: Pilot, id: string, drop = false) {
+    const state = p.pair ? p.pair.find((part) => part.flag === id) : p
+    if (!id || state?.flag !== id) return
     const { map, frame, catalog } = this.s
     const from = { x: p.x, z: p.z, y: p.y }
-    const spentShield = catalog.flags[id].chassis.shield && !p.shield
-    p.flag = ''
-    fitShotSlots(p, this.s)
-    delete p.door
-    p.lock = ''
-    p.duration = 0
-    p.shield = 0
-    p.charges = 0
-    p.repair = 0
-    p.hidden = 0
-    refit(p, map, catalog.flags[id].motion)
+    const spentShield = catalog.flags[id].chassis.shield && !state.shield
+    const carry = this.detach(p, id)
+    removePower(p, this.s, id)
     if (drop && !catalog.flags[id].sticky) {
       const height = catalog.flags[id].release?.height ?? warpHeight
-      const grabs = (this.carries.get(p)?.grabs ?? 4) - 1
-      const powerId = this.heldId(p) ?? map.pickups.length + ++this.serial
-      this.carries.delete(p)
+      const grabs = (carry?.grabs ?? 4) - 1
+      const powerId = carry?.id ?? map.pickups.length + ++this.serial
       const y = support(map, from)
       const leave = grabs <= 0 || !clear(map, { ...from, y }, 0.04, 1.6)
       const duration = airTime(map.gravity, height)
@@ -300,7 +344,7 @@ export class Flags {
         expires: leave ? 0 : Math.max(11, duration + 4),
       }
       this.uses.set(item, grabs)
-      this.recycle(p, item)
+      if (carry) this.recycle(carry, item)
       frame.pickups.push(item)
       this.released.set(item, p)
       // Also guard the cooling site if it respawns under this same driver.
@@ -311,50 +355,92 @@ export class Flags {
       this.s.report(p, 'dropped ' + catalog.flags[id].name + ' flag')
       if (p.hp && !spentShield) this.s.emit('drop', p, p.id)
     } else {
-      this.recycle(p, transferTo)
+      if (carry) this.recycle(carry)
       if (p.hp) this.s.emit('clean', p, p.id, { info: id })
     }
   }
+  clearSticky(p: Pilot) {
+    for (const part of p.pair ?? [p]) if (this.s.catalog.flags[part.flag]?.sticky) this.release(p, part.flag)
+  }
+  block(p: Pilot) {
+    const shield = p.pair?.find((part) => part.shield > 0) ?? p
+    if (!shield.shield) return false
+    if (--shield.shield === 0) this.release(p, shield.flag, true)
+    else syncPair(p)
+    return true
+  }
+  spendShot(p: Pilot, carried: readonly Carry[], when: 'before' | 'after') {
+    // A point stake leaves before any reversal. Other flags must still
+    // work on their last shot. Thief may already have exchanged its slot,
+    // even for another copy of the same power, so check the carry itself.
+    for (const item of carried) {
+      if (!this.held(p).includes(item)) continue
+      const stake = this.s.catalog.flags[item.flag].shot.transferPoints
+      if ((stake ? 'before' : 'after') !== when) continue
+      const state = p.pair ? p.pair.find((part) => part.flag === item.flag) : p
+      if (state?.charges && --state.charges === 0) this.release(p, item.flag)
+    }
+    syncPair(p)
+  }
+  private tickPower(p: Pilot, part: PowerState, wash: boolean) {
+    const f = this.s.catalog.flags[part.flag]
+    part.duration = tickDown(part.duration)
+    if ((f.duration > 0 && !part.duration) || (wash && f.sticky)) return true
+    if (f.chassis.repair) {
+      part.repair = tickDown(part.repair)
+      if (!part.repair) {
+        this.s.heal(p)
+        part.repair = f.chassis.repair
+      }
+    }
+    return false
+  }
   update(p: Pilot, wantsDrop: boolean, wash: boolean) {
-    const { catalog, frame } = this.s
-    if (!alive(p) || p.teamFlag || p.handoff > 0) return
-    const f = catalog.flags[p.flag]
-    if (f) {
-      p.duration = tickDown(p.duration)
-      if ((f.duration > 0 && p.duration === 0) || (wash && f.sticky)) {
-        this.clear(p)
-        return
-      }
-      if (wantsDrop && !f.sticky && !insideCover(p, this.s)) {
-        this.clear(p, true)
-        return
-      }
-      if (f.chassis.repair) {
-        p.repair = tickDown(p.repair)
-        if (!p.repair) {
-          this.s.heal(p)
-          p.repair = f.chassis.repair
-        }
-      }
-      return
+    if (!alive(p)) return false
+    if (p.pair) {
+      const [a, b] = p.pair
+      const first = this.tickPower(p, a, wash)
+      const last = this.tickPower(p, b, wash)
+      if (first) this.release(p, a.flag)
+      if (last) this.release(p, b.flag)
+      if (first || last) return false
+      syncPair(p)
+    } else if (p.flag && this.tickPower(p, p, wash)) {
+      this.clear(p)
+      return false
     }
-    if (wantsDrop) return
-    for (let i = 0; i < frame.pickups.length; i++) {
-      const item = frame.pickups[i]
-      if (item.cooldown > 0 || this.released.get(item) === p || !canGrab(p, item, this.s)) continue
+    if (p.handoff > 0) return false
+    if (wantsDrop) {
+      const id = droppablePower(p, this.s.catalog)
+      if (id && !insideCover(p, this.s)) this.release(p, id, true)
+      return false
+    }
+    if (!freeFlagSlot(p, this.s)) return false
+    for (const item of this.s.frame.pickups) {
+      if (
+        item.cooldown > 0 ||
+        item.flag === p.flag ||
+        this.released.get(item) === p ||
+        !canGrab(p, item, this.s)
+      )
+        continue
       this.collect(p, item)
-      return
+      return true
     }
+    return false
   }
   collect(p: Pilot, item: Power) {
     const { catalog, frame, map } = this.s
-    this.equip(p, catalog.flags[item.flag])
+    if (!canTakePower(p, this.s, item.flag)) return
+    const carry = this.attach(p, catalog.flags[item.flag])
+    if (!carry) return
     if (item.expires !== undefined) {
-      const uses = this.uses.get(item)
-      if (uses) this.carries.set(p, { id: item.id, grabs: uses })
-      this.recycle(item, p)
+      carry.id = item.id
+      carry.grabs = this.uses.get(item) ?? carry.grabs
+      this.recycle(item, carry)
     } else if (catalog.flags[item.flag].shot.transferPoints && map.pickups[item.id]) {
-      this.reserved.set(p, item)
+      carry.id = item.id
+      this.reserved.set(carry, item)
     } else return this.replace(item)
     frame.pickups.splice(frame.pickups.indexOf(item), 1)
   }

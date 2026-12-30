@@ -262,7 +262,7 @@
       "type": "string"
     },
     "__schema8": {
-      "maxItems": 4,
+      "maxItems": 5,
       "type": "array",
       "items": {
         "$ref": "#/definitions/__schema9"
@@ -274,7 +274,8 @@
         "own-team-geno",
         "duel-flags",
         "capture-bonus",
-        "score-restore"
+        "score-restore",
+        "double-flags"
       ]
     },
     "__schema10": {

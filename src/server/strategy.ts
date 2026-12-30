@@ -1,5 +1,6 @@
 import { angleTo, clear, dist, support, wrap } from '../shared/geometry.js'
 import { basePosition } from '../shared/layout.js'
+import { freeFlagSlot } from '../shared/flag-pairs.js'
 import { at, hasTeam, HZ, type Arena, type XZ } from '../shared/types.js'
 import type { Hazard } from './navigation.js'
 import type { Contact, Observation } from './perception.js'
@@ -170,7 +171,11 @@ export function strategy(
     if (role === 'runner') return { role, reason: 'Take the baton', collect: '*' }
     const ahead = closest(baton, rivals, 48)
     if (ahead) return { role: 'escort', reason: 'Clear the baton', target: leadGoal(ahead, p), enemy: ahead }
-    if (order.pickup && !p.flag && dist(p, order.pickup) + dist(order.pickup, baton) < dist(p, baton) + 7)
+    if (
+      order.pickup &&
+      freeFlagSlot(p, arena) &&
+      dist(p, order.pickup) + dist(order.pickup, baton) < dist(p, baton) + 7
+    )
       return { role: 'escort', reason: 'Arm on the way to the baton', target: order.pickup }
     return {
       role: 'escort',
@@ -246,7 +251,7 @@ export function strategy(
   }
   if (
     order?.pickup &&
-    !p.flag &&
+    freeFlagSlot(p, arena) &&
     !rivals.some((c) => dist(p, c) < 27) &&
     (!order.destination ||
       dist(p, order.pickup) + dist(order.pickup, order.destination) < dist(p, order.destination) + 20)

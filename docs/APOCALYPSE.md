@@ -18,6 +18,29 @@ Surface roughness, normals, occlusion and reflections only affect lighting.
 Radar tint changes continuously with the driver's elevation. Both clients
 use the same material and height calculations.
 
+## Double flags
+
+Apocalypse enables the built-in `double-flags` map plugin. Drive over a
+second distinct power to use both immediately. You can also carry one
+power and one team flag, in either order. A duplicate or a third flag
+stays in the world. Other stock maps still have one slot.
+
+High Speed and Laser give you a faster tank with a beam. Rapid Fire
+shortens Laser's reload. Weapons that need separate paths, such as Laser
+and Shock Wave, both fire on one trigger and share a reload slot. The Use
+key activates both abilities if both flags have one.
+
+Stealth and Cloaking hide the tank on their usual channels. The team
+flag remains visible in the world and on radar. Thief trades itself
+for one flag and keeps the companion power.
+
+Each flag keeps its own timer, charges and remaining Shield hits. Spending
+Fifty Point or breaking Shield leaves the other power in place. Drop
+(`Q` by default) releases a team flag first, otherwise the most recently
+collected droppable power. Pass only throws the team flag. The HUD and
+scoreboard show both flags. Each carried power has its own `/flag show`
+ID for selective resets.
+
 ## Own Team Geno
 
 Apocalypse enables the built-in `own-team-geno` map plugin in capture
@@ -25,15 +48,16 @@ games. Picking up your own team's flag warns opposing drivers. Shots fired
 while carrying it use the room's Genocide ammunition, even if you return
 or drop the flag before impact. A hostile knockout announces the player
 hit once and uses the ordinary Genocide cascade, including spawn protection.
-Stealing an enemy flag still gives you an ordinary shot.
+The Genocide effect combines with a carried power. An enemy flag leaves
+the carrier's normal weapon or power unchanged.
 
 ## Small teams
 
 The `duel-flags` plugin announces changes between 1v1, 2v1 and normal
-play. A shot that kills an opponent in 1v1 resets the shooter's power
-flag. In 2v1 this only applies to the two players on the larger team.
-The shooter gets a private explanation. The replacement flag follows
-the usual respawn rules, so the shooter cannot pick it back up at their
+play. A shot that kills an opponent in 1v1 resets all of the shooter's
+power flags. In 2v1 this only applies to the two players on the larger team.
+The shooter gets a private explanation. Replacement flags follow
+the usual respawn rules, so the shooter cannot pick them back up at their
 feet. Team flags, including Own Team Geno, stay with the carrier.
 
 This follows the [Scarwall small-team rules](https://github.com/quinn-cc/MyBZFlag/blob/master/bzflag-grue/plugins/scarwallServerMessages/scarwallServerMessages.cpp#L70-L94).
@@ -72,7 +96,8 @@ once, without restoring a tank, inventory or opponent IDs. A listed world
 keeps scores when it empties. Private rooms end when everyone leaves.
 Starting a new round or restarting the host clears the history.
 
-Run `node --import tsx --test tests/apocalypse-rules.test.ts` to check all three plugins.
+Run `node --import tsx --test tests/apocalypse-rules.test.ts tests/double-flags.test.ts`
+to check the map rules and flag combinations.
 
 ## Rebuild or verify
 

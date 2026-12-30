@@ -602,8 +602,8 @@ export const mapSchema = z
     // Map plugins select built-in rules shared with prediction. Maps never
     // provide executable code.
     plugins: z
-      .array(z.enum(['own-team-geno', 'duel-flags', 'capture-bonus', 'score-restore']))
-      .max(4)
+      .array(z.enum(['own-team-geno', 'duel-flags', 'capture-bonus', 'score-restore', 'double-flags']))
+      .max(5)
       .optional(),
     bases: z.array(point).min(2).max(6), // first two are the primary pair
     basePlatforms: z.array(basePlatform).min(2).max(6).optional(),
@@ -737,8 +737,14 @@ export type Mode = (typeof MODES)[number]
 export type Rules = z.infer<typeof rulesSchema>
 export type Physics = z.infer<typeof configSchema>['physics']
 export type GameConfig = z.infer<typeof configSchema>
-export type Flag = z.infer<typeof flagSchema>
-export type Flight = Flag['motion']
+export type Flight = z.infer<typeof flightSchema> & { alsoForward?: true }
+// These derived properties exist only in a live room. A mod cannot supply
+// extra weapons or nested pairs in a flag blueprint.
+export type Flag = z.infer<typeof flagSchema> & {
+  motion: Flight
+  components?: readonly [Flag, Flag]
+  weapons?: readonly [Flag, Flag]
+}
 export type ShotMod = Flag['shot']
 export type Part = z.infer<typeof partSchema>
 export type Model = z.infer<typeof modelSchema>

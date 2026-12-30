@@ -53,7 +53,7 @@ export function silhouettes(frame: Frame, viewer?: Pilot, arena?: Arena): Pilot[
   return result
 }
 export function cloaked(other: Pilot, arena: Arena) {
-  if (other.marked || other.teamFlag || isDecoy(other)) return false
+  if (other.marked || isDecoy(other)) return false
   if (arena.catalog.flags[other.flag]?.sight.cloak === 'always') return true
   if (other.fired < 1) return false
   if (other.hidden) return true
@@ -69,8 +69,9 @@ export function cloaked(other: Pilot, arena: Arena) {
 export function visible(viewer: Pilot, other: Pilot, arena: Arena, channel: 'radar' | 'scene') {
   if (!alive(other)) return false
   if (isDecoy(other)) return true
-  if (viewer.id === other.id || allied(viewer, other, arena.rules.mode) || other.marked || other.teamFlag)
-    return true
+  // A carried objective has its own marker. Its location stays public,
+  // while a companion power can conceal the tank or change its paint.
+  if (viewer.id === other.id || allied(viewer, other, arena.rules.mode) || other.marked) return true
   if (arena.catalog.flags[viewer.flag]?.sight.reveal) return true
   const sight = arena.catalog.flags[other.flag]?.sight
   if (channel === 'radar') return !sight?.noBlip
@@ -88,7 +89,6 @@ function apparentTeam(
   return viewer.id !== other.id &&
     catalog.flags[other.flag]?.sight[layer] &&
     !other.marked &&
-    !other.teamFlag &&
     !catalog.flags[viewer.flag]?.sight.reveal
     ? viewer.team
     : other.team
@@ -173,8 +173,11 @@ export function identifiesFlags(viewer: Pilot, arena: Arena) {
 }
 
 export function identifiesCarrier(viewer: Pilot, other: Pilot, arena: Arena) {
-  return identifiesFlags(viewer, arena) && visible(viewer, other, arena, 'scene') &&
+  return (
+    identifiesFlags(viewer, arena) &&
+    visible(viewer, other, arena, 'scene') &&
     (!concealedFromIdentify(other, arena) || !!arena.catalog.flags[viewer.flag]?.sight.reveal)
+  )
 }
 
 // The forward sight is horizontal. Height and surfaces can block a shot

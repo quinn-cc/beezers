@@ -1,6 +1,7 @@
 import type { Catalog, Rules } from './content.js'
 import { roomCatalog } from './teams.js'
 import { roomFlags } from './flag-settings.js'
+import { pairedFlags } from './flag-pairs.js'
 import type { RoomSettings } from './types.js'
 
 // Each live room owns its physics and gravity, including operator changes.
@@ -9,9 +10,10 @@ export function activeCatalog(base: Catalog, rules: Rules, live?: RoomSettings):
   const catalog = roomCatalog(base, rules)
   const { gravity, ...physics } = rules.world ?? {}
   const map = catalog.maps[rules.map]
+  const flags = roomFlags(catalog.flags, rules.flagSettings)
   return {
     ...catalog,
-    flags: roomFlags(catalog.flags, rules.flagSettings),
+    flags: map.plugins?.includes('double-flags') ? pairedFlags(flags) : flags,
     physics: { ...catalog.physics, ...physics, ...live?.physics },
     maps: {
       ...catalog.maps,

@@ -1,6 +1,6 @@
 # Beezers power flags
 
-These 39 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. Identify shows names and codes on visible flags. Other drivers discover white flags on pickup. A tank can hold one flag. Drop it with Q or middle click. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
+These 39 power blueprints ship with the game. Select **Flag Guide** on the home screen, search for a code and press **Test drive** to try it. Press G to refill in practice. Identify shows names and codes on visible flags. Other drivers discover white flags on pickup. Most maps have one flag slot. [Apocalypse](APOCALYPSE.md#double-flags) lets you combine two different powers or carry one power with a team flag. Q or middle click drops your team flag first, then the newest droppable power. A flag with multiple limits ends as soon as one runs out. The shield icon counts hits left and the lightning bolt counts remaining uses.
 
 This index comes from the [content pack](../content/flags/). Regenerate it with `npm run powers` after editing the pack.
 

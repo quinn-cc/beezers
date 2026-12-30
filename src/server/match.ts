@@ -183,6 +183,7 @@ export class Match extends State {
   }
   private spawn(p: Pilot) {
     delete p.door
+    delete p.pair
     const site = spawnPoint(this, p, this.spawnRoll)
     relocate(p, initialMotion(site.at, site.yaw), {
       hp: this.catalog.physics.health,
@@ -503,8 +504,8 @@ export class Match extends State {
     }
     if (e.pad === 'repair') this.heal(p)
     if (cmd.pass || (cmd.drop && p.teamFlag)) this.goals.release(p, cmd.pass)
-    this.flags.update(p, cmd.drop, e.pad === 'wash')
-    this.triggerMods?.(p, e, !old && !!p.flag)
+    const pickup = this.flags.update(p, cmd.drop, e.pad === 'wash')
+    this.triggerMods?.(p, e, pickup)
     if (cmd.drop || cmd.pass) track?.released(p, this.frame.tick)
     this.combat.ram(p)
     const placement = p.placement ?? 0

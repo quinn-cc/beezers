@@ -1,5 +1,6 @@
 import { angleTo, clamp, dist, wrap, clear } from '../shared/geometry.js'
 import { basePosition } from '../shared/layout.js'
+import { freeFlagSlot } from '../shared/flag-pairs.js'
 import { at, hasTeam, HZ, type Arena, type XZ } from '../shared/types.js'
 import type { Contact, Objective, Observation, PickupMark } from './perception.js'
 import type { Driver } from './sensors.js'
@@ -319,7 +320,7 @@ class Team {
       if (
         !view ||
         !order ||
-        self.flag ||
+        !freeFlagSlot(self, this.arena) ||
         self.teamFlag ||
         order.role === 'runner' ||
         order.role === 'intercept'
@@ -330,7 +331,7 @@ class Team {
         if (!seat.canCollect(self, mark, view.tick) || taken.some((p) => dist(p, mark) < 5)) continue
         const label = known.find((f) => dist(f, mark) < 2)?.identified
         const f = label ? catalog.flags[label] : undefined
-        if (f?.sticky || f?.chassis.blank) continue
+        if (f?.sticky || f?.chassis.blank || f?.id === self.flag) continue
         const cost =
           dist(self, mark) +
           14 * Math.abs(wrap(angleTo(self, mark) - self.yaw)) -

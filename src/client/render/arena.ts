@@ -111,6 +111,17 @@ export class Field {
     const tank = this.tanks.get(e.who)
     if (e.kind === 'hit' && (!e.defeat || e.defeat === 'blast')) tank?.hit()
     const mod = this.arena.catalog.flags[e.info ?? '']?.shot
+    // A Cloaked Bullet pair also hides launch flashes and the early wave
+    // event that can precede its first (filtered) projectile snapshot.
+    if (
+      mod?.cloaked &&
+      e.who !== viewer.id &&
+      !this.arena.catalog.flags[viewer.flag]?.sight.reveal &&
+      (e.kind === 'fire' || e.kind === 'wave' || e.kind === 'beam')
+    ) {
+      if (e.kind === 'beam') this.fx.beams.add(e, this.arena.catalog)
+      return
+    }
     if (e.kind === 'fire' && (mod?.kind !== 'beam' || mod.visual?.flash)) tank?.shoot()
     // A molten hull is the entire laser death effect. It already uses
     // the distant vehicle mesh, with a bounded pool of transient shells.
@@ -249,7 +260,7 @@ export class Field {
         if (cloth?.visible && (team || m)) {
           this.flagLabels.push({
             point: cloth.getWorldPosition(new THREE.Vector3()),
-            name: team ? team.name + ' flag' : m.name,
+            name: [team && team.name + ' flag', m?.name].filter(Boolean).join(' + '),
             color: team ? paletteFor(catalog, p.teamFlag).hud : undefined,
             carried: true,
           })

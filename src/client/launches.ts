@@ -3,7 +3,7 @@ import { LocalDoor } from './local-door.js'
 import { lerpPos } from '../shared/geometry.js'
 import { aimPoint, visible } from '../shared/vision.js'
 import {
-  launchPlan,
+  volley,
   pelletOffset,
   projectile,
   readySlot,
@@ -32,6 +32,7 @@ type Preview = {
   born: number
   tick: number
   flag: string
+  fired: string[]
   slot: number
   reload: number
   ids: number[]
@@ -115,24 +116,14 @@ export class LocalLaunches {
   ) {
     const slot = readySlot(p, this.arena, frame.shots)
     if (slot < 0 || this.flights.size >= 96) return false
-    const {
-      flag,
-      mod: m,
-      fixed,
-      eye,
-      from,
-      ahead,
-      yaw,
-      pitch,
-      reload,
-      count,
-    } = launchPlan(p, this.arena, view)
+    const { flag, plans, reload } = volley(p, this.arena, view)
     const preview: Preview = {
       born: now,
       tick,
       slot,
       reload,
       flag,
+      fired: plans.map((plan) => plan.flag),
       ids: [],
       starts: [],
       direct: [],
@@ -140,32 +131,34 @@ export class LocalLaunches {
     }
     this.flights.set(request, preview)
     spendSlot(p, slot, reload)
-    for (let i = 0; i < count; i++) {
-      const q = projectile(p, this.arena, this.next--, fixed ? from : eye, yaw, pitch, m, flag)
-      preview.ids.push(q.id)
-      q.request = request
-      if (i) q.pellet = i
-      const common = { who: p.id, team: p.team, shot: q.id, info: flag, request }
-      if (i === 0) emit({ kind: 'fire', ...from, ...common })
-      if (fixed) {
-        if (q.kind === 'pod') q.y += 0.4
-        if (q.kind === 'wave') emit({ kind: 'wave', ...from, ...common, value: areaRadius(m) })
-      } else {
-        const beam: Beam | undefined =
-          q.kind === 'beam' ? (a, b) => emit({ kind: 'beam', ...a, ...common, end: b }) : undefined
-        const change = sweep(q, this.arena, m, ahead, beam, true)
-        if (change === 'stop') continue
-        q.yaw += pelletOffset(m, i)
-        if (beam) {
-          sweep(q, this.arena, m, q.life * q.speed, beam)
-          continue
+    for (const { flag, mod: m, fixed, eye, from, ahead, yaw, pitch, count } of plans) {
+      for (let i = 0; i < count; i++) {
+        const q = projectile(p, this.arena, this.next--, fixed ? from : eye, yaw, pitch, m, flag)
+        if (preview.ids.length) q.pellet = preview.ids.length
+        preview.ids.push(q.id)
+        q.request = request
+        const common = { who: p.id, team: p.team, shot: q.id, info: flag, request }
+        if (i === 0) emit({ kind: 'fire', ...from, ...common })
+        if (fixed) {
+          if (q.kind === 'pod') q.y += 0.4
+          if (q.kind === 'wave') emit({ kind: 'wave', ...from, ...common, value: areaRadius(m) })
+        } else {
+          const beam: Beam | undefined =
+            q.kind === 'beam' ? (a, b) => emit({ kind: 'beam', ...a, ...common, end: b }) : undefined
+          const change = sweep(q, this.arena, m, ahead, beam, true)
+          if (change === 'stop') continue
+          q.yaw += pelletOffset(m, i)
+          if (beam) {
+            sweep(q, this.arena, m, q.life * q.speed, beam)
+            continue
+          }
+          if (change === 'straight') {
+            preview.direct.push({ q, speed: q.speed, yaw: q.yaw, pitch: q.pitch })
+            inheritLaunch(q, p, m.inheritVertical ?? this.arena.catalog.physics.inheritVertical)
+          }
         }
-        if (change === 'straight') {
-          preview.direct.push({ q, speed: q.speed, yaw: q.yaw, pitch: q.pitch })
-          inheritLaunch(q, p, m.inheritVertical ?? this.arena.catalog.physics.inheritVertical)
-        }
+        preview.starts.push(q)
       }
-      preview.starts.push(q)
     }
     return true
   }
@@ -193,13 +186,13 @@ export class LocalLaunches {
       const flight = this.flights.get(e.request)
       // A pickup on the server's launch tick can change its visual primitive.
       // Keep the new effect but never sound the same trigger twice.
-      return !flight || (e.kind !== 'fire' && flight.flag !== e.info)
+      return !flight || (e.kind !== 'fire' && !flight.fired.includes(e.info ?? ''))
     })
     const active = new Set<number>()
     for (const q of f.shots) {
       if (q.owner !== this.id || !q.request) continue
       const flight = this.flights.get(q.request)
-      if (flight && flight.flag === q.flag) {
+      if (flight && flight.fired.includes(q.flag)) {
         active.add(q.request)
         flight.confirmed = true
       }

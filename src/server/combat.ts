@@ -1,7 +1,7 @@
 import { flightLeg, redirect, surfaceEpsilon, SurfaceProgress } from '../shared/surfaces.js'
 import {
   hasShotCapacity,
-  launchPlan,
+  volley,
   ownTeamGeno,
   pelletOffset,
   projectile,
@@ -252,10 +252,10 @@ export class Combat {
       // Credit the flag that caused the kill, even if the pilot has swapped flags since firing.
       const wager = catalog.flags[shooter.flag]?.shot.wagerPoints
       if (transfer) this.transferPoints(owner, victim, transfer, true)
-      else if (wager) this.rollKillScore(owner, wager)
-      else if (knockoutPoint) owner.points++
+      if (wager) this.rollKillScore(owner, wager, !!transfer)
+      else if (knockoutPoint && !transfer) owner.points++
       if (teamPoint) frame.scores[owner.team]++
-      if (catalog.flags[owner.flag]?.sticky) this.flags.clear(owner)
+      if (owner.flag) this.flags.clearSticky(owner)
       this.helpers.get(victim.id)?.forEach((when, key) => {
         const assist = this.s.player(key)
         if (assist && key !== owner.id && frame.tick - when <= HZ * 6) assist.assists++
@@ -308,11 +308,11 @@ export class Combat {
     p.reload = m.recovery
     p.cooldown = Math.min(...p.slots)
   }
-  private rollKillScore(p: Pilot, points: number) {
+  private rollKillScore(p: Pilot, points: number, transferred: boolean) {
     const delta = this.s.random() < 0.5 ? points : -points
     p.points += delta
-    // pilotScore already includes +1 for the kill. Replace it with the roll.
-    p.scoreAdjustment = (p.scoreAdjustment ?? 0) + delta - 1
+    // FP has already replaced the base knockout point when both powers apply.
+    p.scoreAdjustment = (p.scoreAdjustment ?? 0) + delta - Number(!transferred)
     this.s.tell?.(
       p.id,
       delta > 0 ? 'Congrats, +' + delta + ' points!' : 'May the odds be ever in your favor... next time',
@@ -354,9 +354,7 @@ export class Combat {
       return
     }
     // A transfer exchanges the carried power itself, including a live shield.
-    if (victim.shield > 0 && m.effect !== 'steal') {
-      victim.shield--
-      if (!victim.shield) this.flags.clear(victim, true)
+    if (m.effect !== 'steal' && this.flags.block(victim)) {
       const direction =
         shot && (shot.kind === 'bolt' || shot.kind === 'beam')
           ? {
@@ -401,35 +399,20 @@ export class Combat {
           }
         }
         break
-      case 'steal':
-        if (
-          !alive(owner) ||
-          owner.id === victim.id ||
-          owner.teamFlag ||
-          catalog.flags[owner.flag]?.shot.effect !== 'steal'
+      case 'steal': {
+        if (!alive(owner) || owner.id === victim.id) break
+        const thief = (owner.pair ?? [owner]).find(
+          (part) => catalog.flags[part.flag]?.shot.effect === 'steal',
         )
-          break
-        if (victim.teamFlag) {
-          if (!this.goals.canCarry(owner)) break
-          this.flags.clear(owner)
-          this.goals.transfer(victim, owner)
-          this.recover(owner, m)
-        } else if (victim.flag) {
-          const stolen = catalog.flags[victim.flag],
-            remaining = victim.duration,
-            shield = victim.shield,
-            charges = victim.charges
-          this.flags.clear(victim, false, owner)
-          // Refit only once, directly between the two sets of dimensions.
-          // Briefly restoring a full-size hull could push it out of a tunnel.
-          this.flags.equip(owner, stolen)
-          this.flags.transferUses(victim, owner)
-          owner.duration = remaining
-          owner.shield = shield
-          owner.charges = charges
+        if (!thief) break
+        if (victim.teamFlag && !owner.teamFlag && this.goals.canCarry(owner)) {
+          this.flags.release(owner, thief.flag)
+          if (this.goals.transfer(victim, owner)) this.recover(owner, m)
+        } else if (victim.flag && this.flags.steal(victim, owner, thief.flag)) {
           this.recover(owner, m)
         }
         break
+      }
       case 'drain':
         if (owner !== victim) this.s.heal(owner)
         break
@@ -493,7 +476,7 @@ export class Combat {
       ) {
         // Use the launch snapshot. The carrier may have returned the
         // objective before this projectile arrived.
-        if (shot?.flag === 'genocide' && ownTeamGeno(shooter, this.s))
+        if (shot && ownTeamGeno(shooter, this.s))
           this.s.announce?.('OUCH! ' + victim.name + ' just got nailed by genocide!')
         for (const ally of frame.pilots) {
           if (ally === victim || ally.team !== victim.team || !this.vulnerable(owner, ally)) continue
@@ -586,10 +569,18 @@ export class Combat {
       break
     }
   }
-  private makeShot(p: Pilot, from: Position, yaw: number, pitch: number, m: ShotMod, flag = p.flag) {
+  private makeShot(
+    p: Pilot,
+    from: Position,
+    yaw: number,
+    pitch: number,
+    m: ShotMod,
+    flag = p.flag,
+    source = snapshot(p),
+  ) {
     const shot = projectile(p, this.s, ++this.s.serial, from, yaw, pitch, m, flag)
     this.touched.set(shot, new Set())
-    this.launches.set(shot, snapshot(p))
+    this.launches.set(shot, source)
     return shot
   }
   mine(p: Pilot) {
@@ -597,71 +588,59 @@ export class Combat {
     this.s.frame.shots.push(this.makeShot(p, { ...position(p), y: p.y + 0.4 }, p.yaw, 0, { kind: 'pod' }, ''))
   }
   fire(p: Pilot, request?: number, view?: ViewPose) {
-    const { frame, catalog } = this.s
+    const { frame } = this.s
     const slot = readySlot(p, this.s, frame.shots)
     if (slot < 0) return
-    const {
-      flag,
-      mod: m,
-      fixed,
-      eye,
-      from,
-      ahead,
-      yaw,
-      pitch,
-      reload,
-      count,
-    } = launchPlan(p, this.s, launchView(p, this.s, view))
-    const f = catalog.flags[flag]
+    const { plans, reload } = volley(p, this.s, launchView(p, this.s, view))
+    const source = snapshot(p)
+    const charged = p.charges ? [...this.flags.held(p)] : undefined
+    const { catalog } = this.s
     spendSlot(p, slot, reload)
-    for (let i = 0; i < count; i++) {
-      const offset = pelletOffset(m, i)
-      const shot = this.makeShot(p, fixed ? from : eye, yaw, pitch, m, flag)
-      // Remember the launch flag, then spend it before even a point-blank
-      // reversal can drop it. The projectile retains its stake in flight.
-      if (!i && m.transferPoints && f?.charges && p.flag === f.id && --p.charges <= 0) this.flags.clear(p)
-      if (request !== undefined) {
-        shot.request = request
-        if (i) shot.pellet = i
-      }
-      if (i === 0) this.s.emit('fire', from, p.id, { info: flag, team: p.team, shot: shot.id, request })
-      if (fixed) {
-        if (shot.kind === 'pod') shot.y = p.y + 0.4
-        if (shot.kind === 'wave')
-          this.s.emit('wave', from, p.id, {
-            team: p.team,
-            value: areaRadius(m),
-            shot: shot.id,
-            info: flag,
-            request,
-          })
-      } else {
-        // Sweep the gap once at time zero. A nearby wall, gate or pilot
-        // must never be skipped when the visible start lies beyond it.
-        if (!this.trace(shot, p, m, ahead, true)) continue
-        shot.yaw += offset
-        if (shot.kind === 'beam') {
-          this.trace(shot, p, m, shot.life * shot.speed)
-          continue
+    let pellet = 0
+    for (const { flag, mod: m, fixed, eye, from, ahead, yaw, pitch, count } of plans) {
+      for (let i = 0; i < count; i++, pellet++) {
+        const offset = pelletOffset(m, i)
+        const shot = this.makeShot(p, fixed ? from : eye, yaw, pitch, m, flag, source)
+        if (!pellet && charged) this.flags.spendShot(p, charged, 'before')
+        if (request !== undefined) {
+          shot.request = request
+          if (pellet) shot.pellet = pellet
         }
-        if (!this.touched.get(shot)?.has('@reflected')) {
-          inheritLaunch(shot, p, m.inheritVertical ?? catalog.physics.inheritVertical)
+        if (i === 0) this.s.emit('fire', from, p.id, { info: flag, team: p.team, shot: shot.id, request })
+        if (fixed) {
+          if (shot.kind === 'pod') shot.y = p.y + 0.4
+          if (shot.kind === 'wave')
+            this.s.emit('wave', from, p.id, {
+              team: p.team,
+              value: areaRadius(m),
+              shot: shot.id,
+              info: flag,
+              request,
+            })
+        } else {
+          // Sweep the gap once at time zero. A nearby wall, gate or pilot
+          // must never be skipped when the visible start lies beyond it.
+          if (!this.trace(shot, p, m, ahead, true)) continue
+          shot.yaw += offset
+          if (shot.kind === 'beam') {
+            this.trace(shot, p, m, shot.life * shot.speed)
+            continue
+          }
+          if (!this.touched.get(shot)?.has('@reflected')) {
+            inheritLaunch(shot, p, m.inheritVertical ?? catalog.physics.inheritVertical)
+          }
         }
+        frame.shots.push(shot)
       }
-      frame.shots.push(shot)
     }
-    if (!m.transferPoints && f?.charges && p.flag === f.id && --p.charges <= 0) this.flags.clear(p)
+    if (charged) this.flags.spendShot(p, charged, 'after')
   }
   use(p: Pilot, view?: ViewPose) {
     if (!alive(p)) return
     const flag = this.s.catalog.flags[p.flag]
     if (!flag) return
-    // Descending is integrated with movement on both host and client.
-    if (flag.use?.kind === 'descend') return
-    if (flag.use?.kind === 'door') {
-      useDoor(this.s, p, flag.use, launchView(p, this.s, view))
-      return
-    }
+    // The same key can also activate descent during movement and target lock.
+    if (flag.use?.kind === 'door') useDoor(this.s, p, flag.use, launchView(p, this.s, view))
     // Older custom packs can still opt into steering with shot.seek.
     if (flag.shot.seek) {
       const { target, locked } = sightSelection(p, this.s.frame, this.s, true)

@@ -143,7 +143,8 @@ export default {
   'Cancel download': 'Cancelar descarga',
   'Capture the Flag': 'Captura la bandera',
   Captures: 'Capturas',
-  'Carry one flag at a time.': 'Solo puedes llevar una bandera a la vez.',
+  'Most maps allow one flag. Apocalypse allows two.':
+    'En la mayoría de los mapas puedes llevar una bandera. En Apocalypse, dos.',
   'Carry the crown to score each second. Knock out the leader to make them drop it.':
     'Lleva la corona para puntuar cada segundo. Elimina al líder para que la suelte.',
   'Carrying your team flag. Bring it home to return it.':
@@ -771,8 +772,8 @@ export default {
   'Radar · far': 'Radar · lejos',
   'Radar · middle': 'Radar · medio',
   'Radar · near': 'Radar · cerca',
-  'Raid the enemy citadel under an eclipse. Own Team Geno gives your shots the power of Genocide while you carry your own flag.':
-    'Asalta la ciudadela enemiga durante un eclipse. Con Own Team Geno, tus disparos tienen el poder de Genocidio mientras lleves tu propia bandera.',
+  'Combine two power flags or carry one alongside a team flag. Own Team Geno gives your shots Genocide while you carry your own flag.':
+    'Combina dos banderas de poder o lleva una junto con una bandera de equipo. Con Own Team Geno, tus disparos tienen el poder de Genocidio mientras lleves tu propia bandera.',
   'Random spawns': 'Apariciones aleatorias',
   'Range ': 'Intervalo ',
   'Range and zoom': 'Alcance y zoom',
@@ -1197,8 +1198,8 @@ export default {
   'Where will you play?': '¿Dónde vas a jugar?',
   'White bars beside the sight are ready shots. Green fills each red bar as it reloads. Tap once per shot or hold for repeat fire when available. A shield counts hits left and a lightning bolt counts remaining uses. Press {key} or right click to spawn when you join and to restart after a knockout.':
     'Las barras blancas de la mira son disparos listos. Las rojas se llenan de verde al recargar. Pulsa una vez por disparo o mantén pulsado si puedes repetir. El escudo indica los impactos que resistes y el rayo, los usos restantes. Pulsa {key} o el botón derecho para aparecer al entrar y volver a jugar tras una baja.',
-  'White flags reveal their effect on pickup. Team flags keep their colors. Carry one flag at a time. Drop a power before taking a rival team’s flag.':
-    'Las banderas blancas revelan su efecto al recogerlas. Las de equipo conservan sus colores. Solo puedes llevar una bandera a la vez. Suelta tu poder antes de recoger la bandera de un rival.',
+  'White flags reveal their effect on pickup. Team flags keep their colors. Most maps allow one flag. On Apocalypse, combine two powers or carry one with a team flag.':
+    'Las banderas blancas revelan su efecto al recogerlas. Las de equipo conservan sus colores. En la mayoría de los mapas puedes llevar una bandera. En Apocalypse, combina dos poderes o lleva uno junto con una bandera de equipo.',
   'Wide coastal avenues lead to four hilltop bases. Corner gates link opposite shores across the open harbor.':
     'Grandes avenidas costeras llevan a cuatro bases elevadas. Los portales de las esquinas conectan las orillas opuestas del puerto.',
   Width: 'Anchura',

@@ -1,4 +1,4 @@
-import type { Combatant, Pilot, Frame, Pickup, Shot, ServerPacket } from './types.js'
+import type { Combatant, Pilot, PowerState, Frame, Pickup, Shot, ServerPacket } from './types.js'
 import { inflateSync } from 'fflate'
 
 // A field order error is a protocol change. Enforce that every required key
@@ -8,7 +8,7 @@ function columns<T>() {
     keys: K & (Exclude<keyof T, K[number]> extends never ? unknown : never),
   ) => keys
 }
-const pilots = columns<Pilot>()([
+const pilots = columns<Omit<Pilot, 'pair'>>()([
   'id',
   'name',
   'team',
@@ -74,6 +74,7 @@ const pilots = columns<Pilot>()([
   'agilityTicks',
   'scoreAdjustment',
 ] as const)
+const powers = columns<PowerState>()(['flag', 'duration', 'charges', 'shield', 'repair'] as const)
 const shots = columns<Shot>()([
   'id',
   'owner',
@@ -127,6 +128,13 @@ function unpack<T>(data: unknown[][], keys: readonly (keyof T)[]) {
   })
 }
 export function encode(frame: Frame, identify = false) {
+  // Keep single-flag packets byte-compatible. Only carriers with two powers
+  // append a pair of short rows, rounded just like their single-slot meters.
+  const drivers: unknown[][] = rows(frame.pilots, pilots)
+  for (let i = 0; i < drivers.length; i++) {
+    const pair = frame.pilots[i].pair
+    if (pair) drivers[i].push(rows(pair, powers))
+  }
   const sites = rows(frame.pickups, pickups)
   if (identify) {
     // Append only materialized effects. A replacement waiting for its
@@ -142,7 +150,7 @@ export function encode(frame: Frame, identify = false) {
     frame: {
       ...frame,
       remaining: Math.round(frame.remaining * 1000) / 1000,
-      pilots: rows(frame.pilots, pilots),
+      pilots: drivers,
       shots: rows(frame.shots, shots),
       pickups: sites,
     },
@@ -173,7 +181,15 @@ export function decode(data: string | ArrayBuffer | Uint8Array): ServerPacket {
     for (const event of f.events) if (event.source) readCarrier(event.source)
   }
   if (packet.op === 'welcome') return packet
-  f.pilots = unpack<Pilot>(f.pilots, pilots)
+  const drivers = unpack<Pilot>(f.pilots, pilots)
+  for (let i = 0; i < drivers.length; i++) {
+    const pair = f.pilots[i][pilots.length]
+    if (Array.isArray(pair) && pair.length === 2) {
+      const [first, second] = unpack<PowerState>(pair, powers)
+      drivers[i].pair = [first, second]
+    }
+  }
+  f.pilots = drivers
   f.shots = unpack<Shot>(f.shots, shots)
   f.pickups = unpack<Pickup>(f.pickups, identifiedPickups)
   return packet

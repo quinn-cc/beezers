@@ -524,6 +524,21 @@
 .flag-status {
   justify-content: flex-end;
 }
+.flag-status.paired {
+  gap: 0.32em;
+}
+.flag-status.paired i {
+  font-style: normal;
+  color: #fff4cb;
+  font-size: 0.8em;
+}
+.flag-status.paired > span {
+  font-size: 0.86em;
+}
+.compact-hud .flag-status.paired > span,
+.compact-hud .flag-status.paired .flag-art {
+  display: none;
+}
 .hud:not(.compact-hud) .flag-status {
   position: relative;
 }

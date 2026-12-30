@@ -236,13 +236,18 @@ function Scoreboard({ session: s, leave, over }: { over: boolean } & MatchProps)
                   </div>
                 </td>
                 <td class="held-col">
-                  {p.teamFlag && p.teamFlag !== '*' ? (
+                  {p.teamFlag && (
                     <b style={{ color: paletteFor(c, p.teamFlag).hud }}>{teamFlagCode(c, p.teamFlag)}</b>
-                  ) : p.flag ? (
-                    <b style={{ color: c.flags[p.flag].color }}>{c.flags[p.flag].code}</b>
-                  ) : (
-                    '–'
                   )}
+                  {p.teamFlag && p.flag && ' + '}
+                  {p.flag &&
+                    (p.pair ?? [p]).map((part, i) => (
+                      <b key={part.flag} style={{ color: c.flags[part.flag].color }}>
+                        {i ? '+' : ''}
+                        {c.flags[part.flag].code}
+                      </b>
+                    ))}
+                  {!p.teamFlag && !p.flag && '–'}
                 </td>
                 <td>
                   <b>{pilotScore(p)}</b>

@@ -68,15 +68,17 @@ export class CaptureRules {
     if (!this.duels) return
     const message =
       this.duel?.mode === '1v1'
-        ? '1v1 mode! Your power flag resets when you shoot down your opponent.'
+        ? '1v1 mode! Shooting down your opponent resets all your power flags.'
         : this.duel
           ? '2v1 mode! ' +
             this.s.catalog.teams[this.duel.larger].name +
-            ' players lose their power flag when they shoot down the solo player. The solo player keeps theirs.'
+            ' players lose all their power flags when they shoot down the solo player. The solo player keeps theirs.'
           : ''
     if (this.announced !== message) {
       this.announced = message
-      this.s.announce?.(message || 'Normal mode. Shooting down an opponent no longer resets your power flag.')
+      this.s.announce?.(
+        message || 'Normal mode. Shooting down an opponent no longer resets your power flags.',
+      )
     } else if (message) joining?.(message)
   }
 
@@ -88,7 +90,8 @@ export class CaptureRules {
       this.duel.mode +
         ' mode! Your ' +
         this.s.catalog.flags[p.flag].name +
-        ' flag reset because you shot ' +
+        (p.pair ? ' flags' : ' flag') +
+        ' reset because you shot ' +
         victim.name +
         '.',
     )

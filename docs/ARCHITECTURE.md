@@ -81,7 +81,9 @@ During play the host rotates the first driver each tick to share priority for co
 | [Objectives](../src/server/objectives.ts) | Tracks possession, passes, resets, relay charge, crown time and team flag delivery. |
 | [Vision](../src/shared/vision.ts) | Supplies the cockpit pose, centered launch point, identification cone, visibility and ranking rules. Ordinary shots follow the sightline. |
 
-One slot holds either an objective or a power. Dropping a benefit before touching a team flag frees the slot. The private server state tracks which power is assigned to each site. The public catalog omits site pools and neither welcome messages nor regular snapshots carry an unclaimed type. A pickup announces its power when someone claims it. Vehicle artwork is cosmetic. Changing the height of a painted fin cannot change the server’s contact bounds. A gameplay flag can explicitly change those bounds.
+Tanks normally have one flag slot. The `double-flags` plugin on [Apocalypse](APOCALYPSE.md#double-flags) allows two distinct powers or one objective and one power. The host keeps each pickup ID, remaining uses and reserved site separate. Two powers use an ordered `first+second` key and append individual meters to the pilot row. The host and both clients resolve that key from the room’s tuned flags. Shots keep their launch key after a drop. Derived flags never enter spawn pools or the published catalog.
+
+The private server state tracks which power is assigned to each site. The public catalog omits site pools and neither welcome messages nor regular snapshots carry an unclaimed type. A pickup announces its power when someone claims it. Vehicle artwork is cosmetic. Changing the height of a painted fin cannot change the server’s contact bounds. A gameplay flag can explicitly change those bounds.
 
 ### Extending an effect
 

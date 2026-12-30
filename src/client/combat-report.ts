@@ -4,16 +4,16 @@ import type { DriverName } from './console-text.js'
 
 function describe(p: Combatant, { catalog, rules }: Arena) {
   const flag = catalog.flags[p.flag]
-  const held =
+  const objective =
     p.teamFlag === '*'
       ? rules.mode === 'relay'
         ? tr('the baton')
         : tr('the crown')
       : p.teamFlag
         ? tr('the {team} flag', { team: catalog.teams[p.teamFlag].name })
-        : flag
-          ? tr(flag.name) + ' (' + flag.code + ')'
-          : tr('no flag')
+        : ''
+  const powers = flag ? (flag.components ?? [flag]).map((f) => tr(f.name) + ' (' + f.code + ')') : []
+  const held = [objective, ...powers].filter(Boolean).join(' + ') || tr('no flag')
   return p.name + tr(' ({team}) with {flag}', { team: catalog.teams[p.team].name, flag: held })
 }
 
